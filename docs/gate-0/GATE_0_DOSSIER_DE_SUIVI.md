@@ -44,19 +44,23 @@
 
 | N° | Livrable | Responsable | Dépend de | État au 19/12/2026 |
 |---|---|---|---|---|
-| 1 | 24 décisions d'architecture signées (§39.2) | Redha | Livrables 7 et 9 pour ADR-009 à ADR-012 | À faire ; recommandations déjà écrites |
-| 2 | Schéma de données du noyau | Redha | O-07, O-08, O-12 | À faire ; base à l'annexe A |
-| 3 | Glossaire validé | Akram | — | Base au chapitre 41 ; liste des termes arabes et anglais à préparer (O-35) |
-| 4 | Modèle de menace | Redha | Livrable 2 | À faire |
-| 5 | Inventaire des données traitées | Redha et Akram | — | À faire |
-| 6 | Matrice légale | Akram, avec un professionnel du droit | O-04, livrable 5 | À faire ; base au chapitre 29 |
-| 7 | Liste des dépendances et licences | Redha | — | À faire ; base au chapitre 32 |
+| 1 | 25 décisions d'architecture signées (§39.2) | Redha | Essai de la pile pour six d'entre elles | **Rédigé** (`docs/adr/`), à signer |
+| 2 | Schéma de données du noyau | Redha | — | **Rédigé et contrôlé** (`01-schema-noyau.md`), six questions, à signer |
+| 3 | Glossaire validé | Akram | Relecteurs arabe et anglais (O-35) | **Rédigé** (`02-glossaire-fr-ar-en.md`), à relire |
+| 4 | Modèle de menace | Redha | — | **Rédigé et contrôlé** (`03-modele-de-menace.md`), à signer |
+| 5 | Inventaire des données traitées | Redha et Akram | — | **Rédigé** (`04-donnees-personnelles-et-matrice-legale.md`), à signer |
+| 6 | Matrice légale | Akram, avec un professionnel du droit | O-04 | Préparée ; **attend le professionnel du droit** |
+| 7 | Liste des dépendances et licences | Redha | — | **Rédigée et contrôlée** (`05-dependances.md`), à signer |
 | 8 | Capacité et calendrier | Akram et Redha | O-05 | Bloqué |
-| 9 | Qualification de la pile technique | Redha | Accord avant tout téléchargement lourd | À faire |
+| 9 | Qualification de la pile technique | Redha | Accord pour télécharger environ 320 Mo | Essai défini, non lancé |
 | 10 | Horloges et formules du lot V1 | Akram | O-03, O-10 | Définitions au §16.4 ; valeurs à signer |
 | 11 | Fiches de reprise de l'ancien dépôt | Redha | — | **Rédigées** (partie 3), à signer |
 
 **Ordre proposé.** L'accord du §4.5 est donné ; le détail est dans `PLAN_DE_DEVELOPPEMENT.md`. Le schéma de données suit O-07, O-08 et O-12 ; le modèle de menace suit le schéma.
+
+---
+
+**Ancien MVP rejoué le 19/12/2026** dans les trois secteurs : voir `06-essai-ancien-mvp.md`. Il n'est pas prêt pour une démonstration tant que le blocage de fin de configuration existe.
 
 ---
 
