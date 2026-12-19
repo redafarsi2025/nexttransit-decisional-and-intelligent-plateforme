@@ -1,0 +1,59 @@
+# Système d'agents de développement
+
+Ce document dit qui écrit quoi, qui contrôle, et comment le travail est assemblé. Il concerne la **construction** du produit. Les agents IA éventuels **dans** le produit relèvent du chapitre 18 du document maître et sont hors du premier lot.
+
+## 1. Les rôles
+
+| Rôle | Fait | Ne fait pas |
+|---|---|---|
+| **Orchestrateur** (Claude, dans le fil du projet) | Découpe, rédige les fiches de mission, lit les différences de code, relance les contrôles, assemble, rend compte | Fusionner sans accord, trancher une question métier |
+| **Socle** | Étapes 1 et 2, fichiers communs, base, contrats | Modules métier de l'étape 3 |
+| **Actifs**, **Maintenance**, **Décision**, **Terrain et interface** | Un domaine réservé chacun, à l'étape 3 | Écrire hors de leur domaine |
+| **Contrôleur** | Relit et cherche à casser | Écrire ou corriger |
+| **Akram** | Accepte les règles métier | — |
+| **Redha** | Accepte la technique, la sécurité et les contrats | — |
+
+Les définitions sont dans `.claude/agents/`.
+
+## 2. Le circuit d'une livraison
+
+1. L'orchestrateur lit le code concerné, puis rédige la fiche. Une question ouverte bloque la fiche : elle est posée avant, pas devinée pendant.
+2. L'agent travaille dans sa branche et sa copie de travail. Il écrit le test et le code.
+3. Il lance `pnpm verify` et rend compte.
+4. L'orchestrateur lit la différence complète et relance lui-même les contrôles.
+5. Le contrôleur reçoit la livraison et le contrat, sans l'avis de l'auteur.
+6. Les points bloquants sont corrigés. Après trois tours sans accord, la question remonte à Redha ou à Akram.
+7. Une demande de fusion est ouverte avec les preuves. La fusion attend un accord écrit.
+
+## 3. La fiche de mission
+
+```text
+But : …                       Terminé quand : …
+Fichiers à toucher : …        Fichiers interdits : …
+Décisions déjà prises, et pourquoi : …
+Faits vérifiés (commande) : …  Faits à revérifier : …
+Sections du document maître : …
+Tests à couvrir (identifiants de l'annexe E) : …
+Contrôles à lancer : pnpm verify, …
+Arrêt : si une contrainte est impossible, s'arrêter et le dire
+Compte rendu : résultat de chaque contrôle, résumé, fichiers changés,
+               ce qui n'a pas pu être vérifié, écarts à la fiche, risques
+```
+
+## 4. Règles de parallélisme
+
+- Deux agents n'ont jamais un fichier en commun. Un besoin sur un fichier commun passe par l'agent Socle.
+- Une première mission est menée jusqu'au bout avant de lancer les suivantes.
+- Le nombre d'agents baisse si plus de trois livraisons attendent une relecture humaine.
+- Un agent ne fusionne pas, ne déploie pas, ne supprime pas de données et n'installe pas de dépendance absente de `docs/gate-0/05-dependances.md`.
+
+## 5. Nombre d'agents par étape
+
+| Étape | Écrivent | Contrôlent |
+|---|---|---|
+| 0. Cadrage | Orchestrateur | 1 |
+| 1. Socle | Socle | 1 |
+| 2. Première tranche | Socle | 1 |
+| 3. Modules | Actifs et Maintenance, puis Décision et Terrain (accord séparé) | 1 |
+| 4. Assemblage | 1 ou 2 | 1 |
+| 5. Mise en service | 1 ou 2 | 1 |

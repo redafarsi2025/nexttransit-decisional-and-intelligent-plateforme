@@ -1,0 +1,59 @@
+# Données personnelles et matrice légale (livrables 5 et 6)
+
+**Ce document prépare le travail d'un professionnel du droit. Il n'est pas un avis juridique.** Les bases juridiques et les durées ne sont pas décidées ici. Source : chapitre 29 du document maître.
+
+## 1. Inventaire des données personnelles du premier lot
+
+| N° | Données | Personnes | Où | Finalité | Responsable probable | Sensibilité |
+|---|---|---|---|---|---|---|
+| D-01 | Nom, adresse e-mail, langue, état du compte | Utilisateurs | `iam` | Accès au service | NextTransit pour le compte ; client pour l'appartenance | Courante |
+| D-02 | Empreinte du mot de passe, second facteur, sessions, adresse IP | Utilisateurs | `iam`, `ops.audit_log` | Sécurité | NextTransit | Forte |
+| D-03 | Rôle, portée, délégations | Utilisateurs | `iam.role_assignment` | Droits d'accès | Client | Courante |
+| D-04 | Affectation d'un actif à une personne | Conducteurs, opérateurs | `assets.asset_assignment` | Responsabilité de l'actif | Client | **Profilage possible** |
+| D-05 | Anomalies, inspections et relevés signés par une personne | Conducteurs, techniciens | `maintenance`, `assets` | Entretien, sécurité | Client | **Profilage possible** |
+| D-06 | Temps de travail, coût horaire, constats | Techniciens | `maintenance.labour_entry`, `repair_finding` | Coût et qualité | Client | **Forte : rendement au travail** |
+| D-07 | Photos | Toute personne visible par accident | `evidence` | Preuve | Client | Variable |
+| D-08 | Décisions, approbations, motifs | Responsables | `decision` | Traçabilité | Client | Courante |
+| D-09 | Textes libres | Toute personne citée | Commentaires, constats | Travail quotidien | Client | Variable |
+| D-10 | Journal des lectures et des actions | Utilisateurs | `privacy`, `ops` | Légalité, sécurité | Client et NextTransit | Forte |
+| D-11 | Identifiants fiscaux d'une entreprise individuelle | Entrepreneurs | `org.legal_entity` | Identification | Client | Courante |
+
+**Absent du premier lot :** position GPS, biométrie, santé, permis de conduire, note individuelle de conduite ou de travail.
+
+## 2. Règles appliquées dès la conception
+
+- Aucun indicateur par personne. Le niveau le plus fin est l'équipe.
+- Le coût horaire est réservé au contrôleur et au responsable de parc.
+- L'écran de photo rappelle d'éviter les visages et les plaques étrangères au sujet.
+- Chaque lecture de D-04, D-05 et D-06 est inscrite au carnet.
+- Le carnet ne sert jamais à un indicateur, au support commercial ou à l'analyse.
+- Développement et démonstration : données fictives.
+
+## 3. Flux vers l'extérieur pendant le développement
+
+| Flux | Donnée personnelle | État |
+|---|---|---|
+| Code et documents vers GitHub | Noms des deux valideurs dans le document maître | Dépôt privé |
+| Travail des agents Claude sur le code | Aucune donnée de client ; jeux fictifs | À maintenir |
+| E-mails, sauvegardes, supervision | Aucun tant qu'aucun serveur n'est choisi | Dépend d'O-04 |
+
+## 4. Matrice légale
+
+| Sujet | Référence du document maître | Ce que le produit prévoit | À obtenir d'un professionnel | Bloque |
+|---|---|---|---|---|
+| Déclaration ou autorisation ANPDP | §29.4, loi 18-07, art. 12 à 14 et 17 | Registre des formalités, verrou S-08 | Régime de chaque traitement | Donnée réelle |
+| Base de chaque traitement | §29.4, art. 7 | Champ obligatoire du registre | Base pour salariés et conducteurs | Donnée réelle |
+| Délégué à la protection des données | §29.4, art. 41 bis | Désignation enregistrée | Personne désignée, côté NextTransit et client | Donnée réelle |
+| Registres et carnet | §29.4, art. 41 bis 2 et 41 bis 3 | Deux registres, carnet avec lectures | Modèle et niveau de détail attendus | Donnée réelle |
+| Contrat de sous-traitance | §29.4, art. 39 | Contrat versionné | Clauses | Donnée réelle |
+| Violation de données | §29.4, art. 43 | Alerte du client dès connaissance | Délai et régime applicables | Donnée réelle |
+| Transfert hors d'Algérie | §29.4, art. 44 et 45 | Aucun flux par défaut | Cas de l'e-mail, des sauvegardes et du support | Choix du serveur |
+| Durées de conservation | §37.1, O-17 | Réglage par type de donnée | Durées approuvées | Donnée réelle |
+| Documents obligatoires des véhicules et engins | §29.2, §29.8 | Types de document par classe, marqués « non relu » | Liste et sources officielles par secteur | Alerte légale active |
+| Conditions de vente et responsabilité | O-04 | — | Contrat client | Vente |
+
+## 5. À lancer maintenant par Akram
+
+1. Choisir le professionnel du droit qui relira ces deux tableaux.
+2. Lui demander d'abord le régime ANPDP des lignes D-04 à D-06 : c'est le point le plus long et il bloque le pilote.
+3. Choisir les deux délégués possibles.

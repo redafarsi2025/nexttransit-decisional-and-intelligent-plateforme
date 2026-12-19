@@ -1,0 +1,72 @@
+# Dépendances, versions et licences (livrable 7)
+
+Versions et licences relevées le 19/12/2026 dans le registre npm et sur Docker Hub. La licence est celle **déclarée par l'éditeur** ; l'analyse des dépendances indirectes sera faite par l'outil de contrôle à l'étape 1. Une dépendance absente de cette liste ne s'installe pas sans accord de Redha.
+
+## 1. Constat qui change un choix
+
+**TypeScript reste en 6.0, pas en 7.1.** La version 7.1.2 est la plus récente, mais l'outil de NestJS 12 demande `~6.0.2`, `@nestjs/swagger` accepte 5.5 à 6, et `typescript-eslint` s'arrête avant 6.1. Passer en 7 maintenant casserait la construction et les contrôles.
+
+## 2. Base et services
+
+| Composant | Version visée | Licence | Image | Taille à télécharger | Étape |
+|---|---|---|---|---:|---|
+| PostgreSQL et PostGIS | 19 et 3.7 | PostgreSQL ; GPL-2.0 pour PostGIS | `postgis/postgis:19-3.7` | 241 Mo | 0 |
+| Repli | 18 et 3.7 | Idem | `postgis/postgis:18-3.7` | 240 Mo | Seulement si l'essai échoue |
+| Valkey | 9.1 | BSD-3-Clause | `valkey/valkey:9.1-alpine` | 18 Mo | 0 |
+| Node.js | 26 LTS | MIT | `node:26-alpine` | 60 Mo | 0 |
+| Boîte d'e-mails de test | À figer | MIT, à confirmer | `axllent/mailpit` | 15 Mo | 1 |
+| SeaweedFS | À figer | Apache-2.0 | `chrislusf/seaweedfs` | 285 Mo | 1, voir ADR-009 |
+| Traccar | 6.18.1 | À archiver avec la version | `traccar/traccar:6.18.1` | 216 Mo | G4 |
+
+Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai de l'étape 0 demande environ 320 Mo.** PostGIS n'est utile qu'avec les cartes et la télématique ; le prendre dès le départ évite un changement d'image plus tard.
+
+## 3. Bibliothèques
+
+| Usage | Paquet | Version | Licence |
+|---|---|---|---|
+| Langage | `typescript` | **6.0.x** | Apache-2.0 |
+| Monorepo | `turbo` avec pnpm 11 | 2.11.17 | MIT |
+| Web | `next`, `react` | 16.5.3, 19.3.1 | MIT |
+| Langues | `next-intl` | 4.17.4 | MIT |
+| Styles | `tailwindcss` | 4.3.5 | MIT |
+| API | `@nestjs/core`, `@nestjs/swagger` | 12.7.3, 12.1.3 | MIT |
+| Validation | `zod` | 4.6.7 | MIT |
+| Accès à la base | `pg`, `kysely` | 8.23.1, 0.29.10 | MIT |
+| Migrations | `dbmate` | 2.39.0 | MIT |
+| Files de tâches | `bullmq`, `ioredis` | 6.9.0, 6.2.0 | MIT |
+| Mots de passe | `@node-rs/argon2` | 2.2.2 | MIT |
+| Lecture XLSX | `exceljs` | 4.4.0 | MIT |
+| Stockage S3 | `@aws-sdk/client-s3` | 3.1194.0 | Apache-2.0 |
+| Hors ligne | `idb` | 8.0.4 | ISC |
+| Journaux | `pino` | 10.4.0 | MIT |
+| Traces | `@opentelemetry/sdk-node` | 0.303.0 | Apache-2.0 |
+| Tests | `vitest`, `fast-check`, `testcontainers` | 5.1.2, 5.0.1, 12.2.3 | MIT |
+| Parcours navigateur | `@playwright/test` | 1.66.1 | Apache-2.0 |
+| Qualité | `eslint`, `typescript-eslint`, `dependency-cruiser` | 10.17.0, à figer, 18.9.1 | MIT |
+| Cartes (G4) | `maplibre-gl` | 6.23.0 | BSD-3-Clause |
+
+**Polices :** IBM Plex Sans et IBM Plex Sans Arabic, SIL OFL 1.1, servies localement avec leur licence.
+
+## 4. Points à surveiller
+
+| Point | Raison | Suite |
+|---|---|---|
+| `exceljs` | Version inchangée depuis longtemps | Vérifier la maintenance et les failles à l'étape 1 ; CSV reste la voie principale |
+| PostGIS | Licence GPL | Utilisé comme service séparé ; obligations à confirmer avant toute distribution d'image |
+| Flyway | Licence de l'édition gratuite et prise en charge de PostgreSQL 19 non confirmées le 19/12/2026 | Écarté au profit de `dbmate` |
+| BullMQ avec Valkey 9.1 | Compatibilité à prouver sur la version exacte | Essai de l'étape 0 |
+| Node 26 | L'ordinateur utilise Node 24.18 | Essai dans une image, puis version figée |
+
+## 5. L'essai de la pile (livrable 9)
+
+Réussi seulement si tout ce qui suit passe sur les versions exactes :
+
+1. PostgreSQL 19 démarre, crée `postgis`, `uuidv7()` répond.
+2. Un rôle sans privilège ne lit aucune ligne sans contexte, et seulement les siennes avec contexte.
+3. Deux transactions successives sur la même connexion ne partagent pas le contexte.
+4. Une migration s'applique sur une base vide, puis sur une base restaurée.
+5. BullMQ exécute, rejoue et met en échec une tâche avec Valkey.
+6. Une API NestJS et une page Next.js se construisent sous Node 26 avec TypeScript 6.
+7. Sauvegarde puis restauration avec RLS conservée.
+
+Si un point échoue à cause de PostgreSQL 19, le même essai est refait sur 18.

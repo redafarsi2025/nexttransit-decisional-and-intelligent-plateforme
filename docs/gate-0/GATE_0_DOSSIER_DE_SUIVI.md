@@ -1,0 +1,236 @@
+# Gate 0 — Dossier de suivi du cadrage
+
+| Champ | Valeur |
+|---|---|
+| Ouvert le | 19 décembre 2026, après l'approbation du document maître (chapitre 43) |
+| Référence | `NEXTTRANSIT_DOCUMENT_REFERENCE_MAITRE_v1.0_12.2027.md`, édition 7 |
+| Rôle de ce fichier | Suivre le travail du Gate 0. **Ce n'est pas une référence** : en cas d'écart, le document maître fait foi. Toute décision prise ici y est reportée |
+| Porteur, métier pilote, juridique, comptable et fiscal | Farsi Mohamed Akram |
+| Technique, sécurité et exploitation | Farsi Mohamed Redha |
+| Fin du Gate 0 | Les livrables de la partie 2 sont approuvés et les décisions de la partie 1 sont prises. Le nouveau dépôt est créé ensuite (§1.3) |
+
+---
+
+# 1. Décisions à prendre
+
+## 1.1 Dès maintenant
+
+| ID | Question | Recommandation | Réponse |
+|---|---|---|---|
+| **O-01** | Secteur et client pilotes ? | Voir partie 4 | **Répondu par le porteur le 19/12/2026 :** aucun client ne signera avant d'avoir vu un MVP opérationnel ; commencer par le transport, la logistique et le BTPH |
+| **O-05** | Combien de personnes, à quel temps ? | Donner le temps humain disponible chaque semaine pour relire et décider | **En partie :** le délai du document est jugé trop long ; un développement à plusieurs agents est envisagé. Temps de relecture à préciser |
+
+## 1.2 Avant la sortie du Gate 0
+
+**Le 19/12/2026, le porteur a accepté toutes les recommandations ci-dessous comme hypothèses de départ, sauf O-04, qui reste ouverte.**
+
+| ID | Question | Recommandation | Décideur | Réponse |
+|---|---|---|---|---|
+| **O-02** | Que reprendre de l'ancien dépôt ? | Voir les trois fiches de la partie 3 | Akram et Redha | |
+| **O-03** | Un arrêt planifié qui déborde devient-il non planifié ? Préavis et tolérance ? Qui remet en service ? | Oui, à partir de l'heure prévue de fin ; 10 % ou 7 jours comme départ ; chef d'atelier | Akram, avec le client pilote | |
+| **O-04** | Hébergement et formalités ANPDP | Hébergement en Algérie ; démarches lancées pendant le Gate 0 | Akram, avec un professionnel du droit | |
+| **O-07** | Arbre d'organisation et rôles du pilote | §6.7 et §31.5 | Akram et client pilote | |
+| **O-08** | Champs obligatoires d'un actif | Identifiant interne, classe, entité juridique, dépôt, état, type de compteur | Akram et client pilote | |
+| **O-09** | Conflits de la saisie hors ligne | Ajout libre pour anomalies, photos et relevés ; conflit visible pour les états ; réseau exigé pour approuver | Redha et chef d'atelier pilote | |
+| **O-10** | Indicateurs AM-01, AM-04 et AM-05 | Les approuver, sans cible par défaut | Akram et client pilote | |
+| **O-12** | Un cabinet comptable est-il un tenant ? | Oui ; chaque dossier client est une organisation de ce tenant | Akram et Redha | |
+| **O-16** | Récupération de compte et e-mails | §35.6 ; voie de secours journalisée | Redha | |
+| **O-21** | « 12.2027 » est-il l'échéance visée ? | Oui | Akram | |
+| **O-25** | Priorité entre deux sources de compteur | Niveau de source le plus élevé et encore frais ; écart signalé | Redha et client pilote | |
+
+---
+
+# 2. Livrables de sortie
+
+| N° | Livrable | Responsable | Dépend de | État au 19/12/2026 |
+|---|---|---|---|---|
+| 1 | 24 décisions d'architecture signées (§39.2) | Redha | Livrables 7 et 9 pour ADR-009 à ADR-012 | À faire ; recommandations déjà écrites |
+| 2 | Schéma de données du noyau | Redha | O-07, O-08, O-12 | À faire ; base à l'annexe A |
+| 3 | Glossaire validé | Akram | — | Base au chapitre 41 ; liste des termes arabes et anglais à préparer (O-35) |
+| 4 | Modèle de menace | Redha | Livrable 2 | À faire |
+| 5 | Inventaire des données traitées | Redha et Akram | — | À faire |
+| 6 | Matrice légale | Akram, avec un professionnel du droit | O-04, livrable 5 | À faire ; base au chapitre 29 |
+| 7 | Liste des dépendances et licences | Redha | — | À faire ; base au chapitre 32 |
+| 8 | Capacité et calendrier | Akram et Redha | O-05 | Bloqué |
+| 9 | Qualification de la pile technique | Redha | Accord avant tout téléchargement lourd | À faire |
+| 10 | Horloges et formules du lot V1 | Akram | O-03, O-10 | Définitions au §16.4 ; valeurs à signer |
+| 11 | Fiches de reprise de l'ancien dépôt | Redha | — | **Rédigées** (partie 3), à signer |
+
+**Ordre proposé.** L'accord du §4.5 est donné ; le détail est dans `PLAN_DE_DEVELOPPEMENT.md`. Le schéma de données suit O-07, O-08 et O-12 ; le modèle de menace suit le schéma.
+
+---
+
+# 3. Fiches de reprise de l'ancien dépôt (O-02)
+
+**Méthode.** Lecture du code sur la branche `feature/mvp-lot1-core` et tests unitaires rejoués le 19/12/2026 : 8 suites, 117 tests, tous réussis. Les tests d'intégration avec la base et le parcours dans le navigateur n'ont **pas** été rejoués pour ces fiches. L'ancien dépôt n'a pas été modifié.
+
+**Proposition d'ensemble.** Aucun des trois n'est repris tel quel. La logique et les cas de test des règles sont gardés, la chaîne Traccar est réécrite à partir de ce qu'elle a appris, et la marque est reprise presque entière.
+
+## 3.1 Règles CAE v0 — reprendre la logique, réécrire l'enveloppe
+
+| Point | Constat |
+|---|---|
+| Besoin couvert | Les six règles de l'annexe H |
+| Code lu | `cae-rules.ts`, `cae01.ts`, `meter-plausibility.ts` |
+| Points forts | Les évaluations des six règles sont des fonctions sans accès à la base. Les seuils viennent du modèle sectoriel, pas du code. Une donnée absente ne devient jamais zéro. Une médiane nulle ne produit aucune conclusion. Un ordre seulement planifié ne déclenche pas CAE-04 |
+
+| Écart avec le document maître | Correction à prévoir |
+|---|---|
+| CAE-01 n'a qu'un pourcentage, utilisé comme préavis ; le retard commence dès l'échéance, sans tolérance | Deux réglages distincts (ARB-39) |
+| L'ancienneté d'un relevé a un seuil unique | Seuil selon le niveau de source N0 à N3 (§7.4) |
+| Les durées se comptent en jours de calendrier | Heures sur le calendrier du client (ARB-38) |
+| CAE-02 range l'écart à la médiane dans une « valeur attendue » | Écart observé, jamais présenté comme un gain (annexe H) |
+| Les phrases sont écrites en français dans le code | Code stable et textes en trois langues (§31.3) |
+| Les montants sont des nombres flottants | Décimales exactes et devise (ADR-020) |
+| Fiabilité « bonne, moyenne, faible » | Échelle et conditions du §7.5 |
+
+**Décision proposée :** garder les algorithmes et transformer leurs tests en cas de référence du nouveau registre. Ne pas copier les fichiers.
+
+## 3.2 Chaîne Traccar et secours Flespi — réécrire, garder les leçons
+
+| Point | Constat |
+|---|---|
+| Besoin couvert | Réception, rattrapage et secours du chapitre 10 |
+| Code lu | `traccar-catch-up.service.ts` en entier ; parties utiles de l'adaptateur, de la synchronisation, du traitement et du stockage ; `traccar.xml` |
+| Points forts | Le rattrapage relit l'historique et n'ajoute que les positions manquantes. Il ne remonte jamais avant la pose du boîtier. Une position sans heure réelle est refusée. Un boîtier relié à plusieurs véhicules est rejeté. Flespi n'est lu qu'après 5 minutes de silence, réglable |
+
+| Écart avec le document maître | Gravité | Correction à prévoir |
+|---|---|---|
+| **Un boîtier sans propriétaire est attribué à l'organisation qui lance la synchronisation** (`gateway-sync.service.ts`, Traccar et Flespi) | **Élevée : isolation des clients** | Quarantaine, puis attribution côté serveur avec preuve (§10.5, §10.8) |
+| Le repère de rattrapage est gardé en mémoire ; au redémarrage, la relecture repart de la dernière activité connue ou de deux jours | Moyenne | Repère enregistré en base (§10.7) |
+| Le rattrapage couvre les positions, pas les événements | Moyenne | Couvrir aussi les événements (§10.8) |
+| La file d'attente est faite à la main, avec repli en mémoire ; BullMQ n'est pas installé | Moyenne | Inbox durable en base, puis BullMQ (§10.4) |
+| Traccar utilise sa base embarquée H2 | Moyenne | Base séparée, sauvegardée et surveillée (§10.7) |
+| Les trois modes Flespi réglés par l'administrateur SaaS n'existent pas sous cette forme | Faible | §10.9 |
+
+**Décision proposée :** réécrire l'adaptateur au Gate 4, avec les cas de test existants comme liste de contrôle. Ne reprendre ni la synchronisation des boîtiers, ni la file d'attente.
+
+**À savoir pour l'ancien dépôt :** le premier écart existe encore dans son code. Il ne faut pas y brancher les boîtiers de plusieurs clients réels avant de l'avoir corrigé.
+
+## 3.3 Marque « Cadran » — reprendre
+
+| Point | Constat |
+|---|---|
+| Besoin couvert | Identité du §31.6 |
+| Éléments | Logo, cadran d'échéance, couleurs des thèmes clair et sombre, polices |
+| Points forts | Composants courts, sans dépendance, qui suivent le thème. Polices servies localement : IBM Plex Sans **et IBM Plex Sans Arabic**, licence SIL OFL 1.1 fournie. Le nom en arabe est déjà prévu dans le logo |
+
+| Écart | Correction à prévoir |
+|---|---|
+| Les couleurs existent en double (`tokens.json` et `tokens/tokens.json`, identiques aujourd'hui), avec deux scripts de génération | Une seule source et un seul script |
+| Les contrastes et l'affichage de droite à gauche n'ont pas été mesurés pour cette fiche | Contrôle WCAG AA et essai en arabe au Gate 1 |
+| Le logo porte l'ancien nom, en français et en arabe | Nouveau logo « NextTransit » à dessiner et à faire approuver ; nom en arabe à choisir |
+
+**Décision proposée :** reprendre le cadran, les couleurs et les polices ; redessiner le logo. Retenir IBM Plex Sans Arabic comme police arabe, ce qui répond au point laissé ouvert au §31.6.
+
+## 3.4 Signature des fiches
+
+| Fiche | Décision proposée | Accord d'Akram | Accord de Redha | Date |
+|---|---|---|---|---|
+| 3.1 Règles CAE | Logique et tests gardés, code réécrit | Accepté | Accepté | 19/12/2026 |
+| 3.2 Traccar et Flespi | Réécriture au Gate 4 | Accepté | Accepté | 19/12/2026 |
+| 3.3 Marque | Reprise, sauf le logo | Accepté | Accepté | 19/12/2026 |
+
+---
+
+# 4. Plan accéléré, accepté le 19/12/2026
+
+**Contraintes données par le porteur.** Pas de client signé avant un MVP opérationnel. Trois secteurs de départ. Un délai plus court que les 9 à 14 mois du document, avec un développement à plusieurs agents.
+
+## 4.1 Ce que change la réponse O-01
+
+| Sujet | Avant | Maintenant |
+|---|---|---|
+| Client pilote | Nommé avant d'ouvrir le lot V1 | Recherché avec le MVP en démonstration ; nommé avant le pilote de 60 jours |
+| Secteurs | Un seul pack sectoriel certifié en premier | Un seul parcours commun et trois packs de configuration : transport, logistique, BTPH. Aucun code propre à un secteur |
+| Décisions attendues du client pilote (O-03, O-07 à O-10, O-25) | Prises avec lui | Prises par Akram, responsable métier, et marquées HYPOTHÈSE jusqu'au premier client |
+| Preuve de valeur | Pilote de 60 jours | Inchangée : une démonstration ne la remplace pas |
+
+## 4.2 Deux voies en parallèle
+
+| Voie | But | Contenu |
+|---|---|---|
+| **A. Montrer** | Trouver le client pilote sans attendre | Le MVP de l'ancien dépôt existe déjà, avec des modèles transport, logistique et BTPH : import du parc, préventif, ordres de travail, saisie terrain, pilotage, rapport de valeur. Il sert de démonstration, avec des données marquées « démonstration ». Aucune donnée de client réel |
+| **B. Construire** | Le produit vendu | Le nouveau dépôt, selon le document maître, avec plusieurs agents |
+
+Avant la première démonstration : parcours complet rejoué dans le navigateur pour les trois secteurs, et GPS laissé hors de la démonstration. La voie A ne reçoit aucune nouvelle fonction, pour ne pas construire deux produits.
+
+## 4.3 Premier lot réduit de la voie B
+
+| Compris | Reporté après la première mise en service |
+|---|---|
+| Comptes, rôles, isolation des clients, trois langues | Traccar et Flespi (G4) |
+| Registre des actifs et import | Contrôle de gestion léger (V1B) |
+| Compteurs, plans préventifs, échéances | Fonctions avancées de la salle de contrôle, passation de quart |
+| Anomalies, ordres de travail, remise en service | Stocks, Opérations, Comptabilité, Audit, Fiscalité |
+| Saisie terrain hors ligne | Modèles physiques et agents IA dans le produit |
+| Six règles CAE, dossiers de décision, résultat mesuré | |
+| Indicateurs du §16.3 dont la définition est signée | |
+| Trois packs sectoriels | |
+
+Jamais réduits (§38.4) : isolation, sauvegarde et restauration, données personnelles, preuve et traçabilité, parcours complet sans GPS.
+
+## 4.4 Développement à plusieurs agents
+
+| Étape | Travail | Agents en parallèle |
+|---|---|---|
+| 1. Fondation | Schéma, contrats entre modules, isolation, tests bloquants | **Un seul.** Tout le reste en dépend |
+| 2. Première tranche | Un actif importé, une anomalie, un ordre clos, un indicateur, de bout en bout | Un ou deux |
+| 3. Modules | Actifs et import ; maintenance ; règles et indicateurs ; interface, langues et terrain | Jusqu'à quatre, un par module |
+| 4. Assemblage | Parcours complets des trois secteurs, dans le navigateur | Un pour assembler, un pour contrôler |
+
+**Règles**
+
+1. Un agent par module et par copie de travail. Deux agents n'écrivent jamais les mêmes fichiers.
+2. Les contrats entre modules sont fixés à l'étape 1. Les changer demande l'accord de Redha.
+3. L'agent qui contrôle n'est jamais celui qui a écrit.
+4. Rien n'est fusionné si un test d'isolation, de calcul ou de parcours échoue.
+5. Aucun envoi sur GitHub, aucun déploiement et aucune suppression sans accord.
+6. Akram valide les règles métier, Redha la technique et la sécurité.
+
+**Ce que les agents ne raccourcissent pas :** les formalités ANPDP, les avis de professionnels, la relecture en arabe et en anglais, le pilote de 60 jours et vos propres relectures. Ces relectures deviennent le point le plus lent.
+
+**Délai.** Aucune date n'est promise ici, car rien n'a encore été mesuré. La durée réelle de l'étape 2 servira à estimer la suite.
+
+**Coût.** Plusieurs agents consomment plus d'usage de votre abonnement qu'un seul. Le nombre d'agents se décide à chaque étape.
+
+## 4.5 Accord donné
+
+| Point | Accord | Date |
+|---|---|---|
+| Deux voies en parallèle | Accepté par le porteur | 19/12/2026 |
+| Premier lot réduit du §4.3 | Accepté par le porteur | 19/12/2026 |
+| Développement à plusieurs agents selon le §4.4 | Accepté par le porteur | 19/12/2026 |
+| Recommandations de la partie 1.2 adoptées comme hypothèses de départ, et fiches de la partie 3 signées | Accepté par le porteur | 19/12/2026 |
+
+O-04 reste à traiter à part : ses formalités doivent être terminées avant toute donnée réelle, mais ne retardent pas le début du développement.
+
+---
+
+# 5. Corrections à reporter dans le document maître
+
+Le document est approuvé : une correction passe par une nouvelle édition datée (§1.2), pas par une retouche silencieuse.
+
+| N° | Passage | Correction | Accord |
+|---|---|---|---|
+| 1 | Annexe B, FL-14 : formule encore écrite depuis « entrée atelier » | Aligner sur ARB-41 : depuis le premier passage de l'ordre à « En cours ». En attendant, ARB-41 s'applique | |
+| 2 | §31.6 : police arabe « à choisir au Gate 0 » | IBM Plex Sans Arabic, si la fiche 3.3 est signée | |
+| 3 | ARB-21, §1.7, §3.3, §38.2 (G5), chapitre 43 : un seul pack sectoriel | Trois packs : transport, logistique, BTPH | Réponse du porteur du 19/12/2026 ; texte à approuver |
+| 4 | §38.3 : V1 ouvert seulement avec un pilote nommé | Pilote nommé avant le pilote de 60 jours (G7) | Réponse du porteur du 19/12/2026 ; texte à approuver |
+| 5 | §38.4 : calendrier pour 4 à 6 personnes | Développement à plusieurs agents, durée estimée après la première tranche | Si la partie 4 est acceptée |
+
+Les cinq corrections sont faites dans l'édition 6.
+
+---
+
+# 6. Journal
+
+| Date | Fait |
+|---|---|
+| 19/12/2026 | Document maître approuvé. Gate 0 ouvert. 24 anciens documents de référence déplacés dans les archives, sans suppression |
+| 19/12/2026 | Trois fiches de reprise rédigées pour O-02 |
+| 19/12/2026 | O-01 répondu par le porteur ; plan accéléré proposé (partie 4) |
+| 19/12/2026 | Plan accéléré accepté. Édition 6 du document maître. Plan de développement soumis ; dépôt GitHub demandé, non créé avant son accord |
+| 19/12/2026 | Nom du produit fixé par le porteur : NextTransit Decisional and Intelligent Plateforme. Édition 7 du document maître |
+
+**Fin du dossier de suivi du Gate 0.**
