@@ -45,6 +45,7 @@ Compte rendu : résultat de chaque contrôle, résumé, fichiers changés,
 - Deux agents n'ont jamais un fichier en commun. Un besoin sur un fichier commun passe par l'agent Socle.
 - **Propriété des paquets.** Socle possède `/packages` sauf `ui` (Terrain) et `rule-engine`, `calculation-engine`, `decision-engine` (Décision). Les traductions communes sont à Socle aux étapes 1 et 2, puis à Terrain.
 - **À l'étape 3**, Décision possède aussi l'API et la persistance des alertes, dossiers, indicateurs et rapports (`/modules/decision`, `/modules/kpi`, `/modules/reports`) ; Terrain, celles de la synchronisation (`/modules/sync`). Socle reste disponible pour les fichiers communs.
+- Les dossiers `/modules/identity`, `organization`, `ingestion`, `events`, `decision`, `kpi`, `reports` et `sync` complètent la liste du §32.7, qui ne cite que les modules métier. À confirmer par Redha.
 - **Orchestrateur** : `/docs` et `/packs`. Le contenu métier d'un pack est accepté par Akram.
 - Les essais de bout en bout E-12, E-17, E-18 et S-07 : Décision pour E-17 et S-07, Socle pour E-12, orchestrateur pour E-18.
 - Une première mission est menée jusqu'au bout avant de lancer les suivantes.
