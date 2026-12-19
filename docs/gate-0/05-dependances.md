@@ -26,16 +26,16 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 |---|---|---|---|
 | Langage | `typescript` | **6.0.x** | Apache-2.0 |
 | Monorepo | `turbo` avec pnpm 11 | 2.11.17 | MIT |
-| Web | `next`, `react` | 16.5.3, 19.3.1 | MIT |
+| Web | `next`, `react`, `react-dom` | 16.5.3, 19.3.1, 19.3.1 | MIT |
 | Langues | `next-intl` | 4.17.4 | MIT |
 | Styles | `tailwindcss` | 4.3.5 | MIT |
-| API | `@nestjs/core`, `@nestjs/swagger` | 12.7.3, 12.1.3 | MIT |
+| API | `@nestjs/core`, `@nestjs/common`, adaptateur HTTP `@nestjs/platform-fastify`, `@nestjs/swagger` | 12.7.3 pour les trois premiers, 12.1.3 | MIT |
+| Réactif, demandé par NestJS | `rxjs` | 7.8.2 | Apache-2.0 |
 | Validation | `zod` | 4.6.7 | MIT |
 | Accès à la base | `pg`, `kysely` | 8.23.1, 0.29.10 | MIT |
 | Migrations | `dbmate` | 2.39.0 | MIT |
 | Files de tâches | `bullmq`, `ioredis` | 6.9.0, 6.2.0 | MIT |
 | Mots de passe | `@node-rs/argon2` | 2.2.2 | MIT |
-| Lecture XLSX | `exceljs` | 4.4.0 | MIT |
 | Stockage S3 | `@aws-sdk/client-s3` | 3.1194.0 | Apache-2.0 |
 | Hors ligne | `idb` | 8.0.4 | ISC |
 | Journaux | `pino` | 10.4.0 | MIT |
@@ -47,11 +47,15 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 
 **Polices :** IBM Plex Sans et IBM Plex Sans Arabic, SIL OFL 1.1, servies localement avec leur licence.
 
+**Choix à faire avant l'étape concernée, avec accord de Redha :** bibliothèque décimale (étape 1, ADR-020), envoi d'e-mails (étape 1), antivirus des fichiers (étape 1, §30.8), production de PDF (étape 3).
+
 ## 4. Points à surveiller
 
 | Point | Raison | Suite |
 |---|---|---|
-| `exceljs` | Version inchangée depuis longtemps | Vérifier la maintenance et les failles à l'étape 1 ; CSV reste la voie principale |
+| `exceljs` | Version ancienne ; `npm audit` signale une faille haute par une dépendance (`unzipper`) | **Ne pas l'installer.** L'étape 1 importe le CSV ; un lecteur XLSX sera choisi ensuite |
+| `@nestjs/cli` | `npm audit` signale `minimatch` | Outil de construction seulement ; corrigé par une version forcée ou accepté par écrit |
+| Toute dépendance en faille ou abandonnée | E-03, §32.6 | Analyse à chaque envoi ; faille haute : correction, remplacement ou exception datée signée par Redha ; le code passe par une interface interne pour pouvoir changer |
 | PostGIS | Licence GPL | Utilisé comme service séparé ; obligations à confirmer avant toute distribution d'image |
 | Flyway | Licence de l'édition gratuite et prise en charge de PostgreSQL 19 non confirmées le 19/12/2026 | Écarté au profit de `dbmate` |
 | BullMQ avec Valkey 9.1 | Compatibilité à prouver sur la version exacte | Essai de l'étape 0 |
@@ -68,5 +72,7 @@ Réussi seulement si tout ce qui suit passe sur les versions exactes :
 5. BullMQ exécute, rejoue et met en échec une tâche avec Valkey.
 6. Une API NestJS et une page Next.js se construisent sous Node 26 avec TypeScript 6.
 7. Sauvegarde puis restauration avec RLS conservée.
+8. Les fonctions étroites répondent, et `nt_auth` ne lit aucune table directement.
+9. Tout se reconstruit depuis un dépôt cloné à neuf, avec les versions figées (E-04).
 
 Si un point échoue à cause de PostgreSQL 19, le même essai est refait sur 18.

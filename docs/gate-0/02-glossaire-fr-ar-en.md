@@ -16,7 +16,8 @@ Il complète le chapitre 41 du document maître pour les mots **visibles à l'é
 | `WORKSHOP_MANAGER` | Chef d'atelier | رئيس الورشة | Workshop manager |
 | `TECHNICIAN` | Technicien | تقني | Technician |
 | `DRIVER_OPERATOR` | Conducteur, opérateur | سائق / مشغّل | Driver, operator |
-| `CONTROLLER` | Contrôleur de gestion | مراقب التسيير | Financial controller |
+| `EXECUTIVE` | Direction | الإدارة العامة | Management |
+| `CONTROLLER` | Contrôleur de gestion | مراقب التسيير | Management controller |
 | `AUDITOR` | Auditeur | مدقق | Auditor |
 | `TENANT_ADMIN` | Administrateur | مسؤول النظام | Administrator |
 
@@ -45,9 +46,9 @@ Il complète le chapitre 41 du document maître pour les mots **visibles à l'é
 | Code | Français | العربية | English |
 |---|---|---|---|
 | `DRAFT` | Brouillon | مسودة | Draft |
-| `ACTIVE` | Actif | نشط | Active |
+| `ACTIVE` | En service | في الخدمة | In service |
 | `IN_TRANSFER` | En transfert | قيد التحويل | In transfer |
-| `DISPOSED` | Sorti | خارج الحظيرة | Disposed |
+| `DISPOSED` | Sorti du parc | مشطوب من الحظيرة | Disposed |
 | `AVAILABLE` | Disponible | متاح | Available |
 | `UNAVAILABLE_PLANNED` | Arrêt planifié | توقف مبرمج | Planned downtime |
 | `UNAVAILABLE_UNPLANNED` | Arrêt non planifié | توقف غير مبرمج | Unplanned downtime |
@@ -61,7 +62,7 @@ Il complète le chapitre 41 du document maître pour les mots **visibles à l'é
 | `PREVENTIVE` | Préventif | الصيانة الوقائية | Preventive maintenance |
 | `CORRECTIVE` | Correctif | الصيانة التصحيحية | Corrective maintenance |
 | `SERVICE_PLAN` | Plan d'entretien | مخطط الصيانة | Service plan |
-| `DUE` | Échéance | موعد الاستحقاق | Due date |
+| `DUE` | Échéance (date, km ou heures) | حد الاستحقاق | Due point |
 | `NOTICE` | Préavis | مهلة التنبيه المسبق | Advance notice |
 | `TOLERANCE` | Tolérance | هامش التسامح | Tolerance |
 | `DUE_SOON` | Bientôt dû | مستحق قريبًا | Due soon |
@@ -93,6 +94,9 @@ Il complète le chapitre 41 du document maître pour les mots **visibles à l'é
 | `ALERT` | Alerte | تنبيه | Alert |
 | `CRITICAL` / `HIGH` / `MEDIUM` / `INFO` | Critique / Haute / Moyenne / Information | حرج / مرتفع / متوسط / معلومة | Critical / High / Medium / Information |
 | `ACKNOWLEDGED` | Prise en charge | تم التكفل به | Acknowledged |
+| `OPEN` | Ouverte | مفتوح | Open |
+| `SNOOZED` | Reportée | مؤجَّل | Snoozed |
+| `RESOLVED` | Résolue | تم الحل | Resolved |
 | `ESCALATED` | Escaladée | مُصعَّد | Escalated |
 | `FALSE_ALERT` | Fausse alerte | تنبيه خاطئ | False alert |
 | `RISK_ACCEPTED` | Risque accepté | خطر مقبول | Risk accepted |
@@ -101,7 +105,7 @@ Il complète le chapitre 41 du document maître pour les mots **visibles à l'é
 | `OPTION` | Option | خيار | Option |
 | `OUTCOME` | Résultat | النتيجة | Outcome |
 | `KPI` | Indicateur | مؤشر | Indicator |
-| `AVAILABILITY_RATE` | Taux de disponibilité | نسبة الجاهزية | Availability rate |
+| `AVAILABILITY_RATE` | Taux de disponibilité | نسبة الإتاحة | Availability rate |
 | `COST_PER_KM` | Coût au kilomètre | التكلفة لكل كيلومتر | Cost per kilometre |
 
 ## 6. État de la donnée
@@ -117,6 +121,8 @@ Il complète le chapitre 41 du document maître pour les mots **visibles à l'é
 | `INSUFFICIENT_DATA` | Données insuffisantes | بيانات غير كافية | Insufficient data |
 | `NOT_CALCULABLE` | Non calculable | غير قابل للحساب | Cannot be calculated |
 | `RELIABILITY` (`HIGH` / `MEDIUM` / `LOW`) | Fiabilité (haute / moyenne / basse) | الموثوقية (عالية / متوسطة / منخفضة) | Reliability (high / medium / low) |
+
+**Reste à écrire :** les états d'une anomalie et d'un import, dès que leurs codes sont figés à l'étape 1.
 
 ## 7. À vérifier en priorité par le relecteur arabe
 

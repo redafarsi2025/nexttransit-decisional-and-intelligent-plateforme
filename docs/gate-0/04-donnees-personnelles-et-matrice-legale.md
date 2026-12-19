@@ -16,18 +16,23 @@
 | D-08 | Décisions, approbations, motifs | Responsables | `decision` | Traçabilité | Client | Courante |
 | D-09 | Textes libres | Toute personne citée | Commentaires, constats | Travail quotidien | Client | Variable |
 | D-10 | Journal des lectures et des actions | Utilisateurs | `privacy`, `ops` | Légalité, sécurité | Client et NextTransit | Forte |
+| D-12 | Copies dans les lignes importées, les événements et les preuves | Toute personne citée | `ingest`, `events`, `evidence` | Traçabilité | Client | **Tables en ajout seul : conflit avec l'effacement** |
+| D-13 | Position et appareil cachés dans une photo | Auteur de la photo | `evidence` | Aucune | Client | Forte : retirés à l'envoi |
+| D-14 | Adresse d'un invité | Invités | `iam.invitation`, `ops.guest_link` | Invitation | Client | Courante |
+| D-15 | Contacts chez un fournisseur ou un garage | Tiers | `maintenance` | Réparation | Client | Courante |
 | D-11 | Identifiants fiscaux d'une entreprise individuelle | Entrepreneurs | `org.legal_entity` | Identification | Client | Courante |
 
 **Absent du premier lot :** position GPS, biométrie, santé, permis de conduire, note individuelle de conduite ou de travail.
 
 ## 2. Règles appliquées dès la conception
 
-- Aucun indicateur par personne. Le niveau le plus fin est l'équipe.
+- Aucun indicateur de rendement par personne. Le niveau le plus fin est l'équipe. DC-02, qui montre les dossiers par propriétaire, est soumis à Akram (schéma, question 6).
 - Le coût horaire est réservé au contrôleur et au responsable de parc.
 - L'écran de photo rappelle d'éviter les visages et les plaques étrangères au sujet.
-- Chaque lecture de D-04, D-05 et D-06 est inscrite au carnet.
+- Toute lecture de données personnelles est inscrite au carnet (§29.4, S-04). Une liste affichée compte pour une lecture, avec son périmètre.
 - Le carnet ne sert jamais à un indicateur, au support commercial ou à l'analyse.
 - Développement et démonstration : données fictives.
+- **Effacement et ajout seul.** Les événements et les preuves portent un identifiant de personne, jamais son nom. Le nom vit dans `org.person` et `iam.user_identity`, où il peut être anonymisé sans casser le chaînage. Les lignes brutes importées ont une durée de conservation courte, à approuver.
 
 ## 3. Flux vers l'extérieur pendant le développement
 
@@ -50,7 +55,9 @@
 | Transfert hors d'Algérie | §29.4, art. 44 et 45 | Aucun flux par défaut | Cas de l'e-mail, des sauvegardes et du support | Choix du serveur |
 | Durées de conservation | §37.1, O-17 | Réglage par type de donnée | Durées approuvées | Donnée réelle |
 | Documents obligatoires des véhicules et engins | §29.2, §29.8 | Types de document par classe, marqués « non relu » | Liste et sources officielles par secteur | Alerte légale active |
-| Conditions de vente et responsabilité | O-04 | — | Contrat client | Vente |
+| Étude d'impact | §29.4, §29.9 | Modèle à remplir par traitement | Nécessité et contenu | Donnée réelle |
+| Information et droits des personnes | §29.4, §29.9 | Registre des demandes | Textes d'information, délais | Donnée réelle |
+| Conditions de vente et responsabilité | Non traité par le document maître | — | Contrat client | Vente |
 
 ## 5. À lancer maintenant par Akram
 

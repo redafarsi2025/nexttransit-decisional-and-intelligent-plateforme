@@ -45,18 +45,24 @@ Navigateur ou téléphone → API → base. API → file de tâches → jobs →
 | T-09 | Détourner la récupération de compte | Usurpation | Haute | Jeton à usage unique et court, même réponse que l'adresse existe ou non, voie de secours journalisée (O-16) | Essai à l'étape 1 |
 | T-10 | Fichier piégé ou déguisé | Altération | Haute | Type réel vérifié, taille limitée, analyse avant lecture, domaine ou en-têtes de téléchargement séparés | Essai à l'étape 1 |
 | T-11 | Formule dangereuse dans un export CSV ou XLSX | Altération | Moyenne | Cellules commençant par `=`, `+`, `-`, `@` neutralisées | Essai à l'étape 1 |
-| T-12 | Import géant ou archive piégée | Déni de service | Moyenne | Limites de taille, de lignes et de temps ; traitement par lots | E-08 |
+| T-12 | Import géant ou archive piégée | Déni de service | Moyenne | Limites de taille, de lignes et de temps ; traitement par lots | E-08 pour le volume ; essai d'archive piégée à ajouter à l'étape 1 |
 | T-13 | Texte injecté dans l'interface ou dans un rapport | Altération | Haute | Échappement par défaut, politique de contenu stricte, aucun HTML saisi | Essai à l'étape 1 |
 | T-14 | Réécrire une preuve, un relevé ou une décision | Répudiation, altération | Haute | Ajout seul, chaînage, contrôle périodique | E-13, §33.8 |
 | T-15 | Signer sa propre remise en service | Élévation | Haute | Contrôle du serveur ; exception motivée et visible | M-10, S-06 |
 | T-16 | Baisser la gravité d'une anomalie pour éviter un arrêt | Altération | Haute | Droit distinct, historique | M-06 |
 | T-17 | Accès permanent et invisible de l'équipe de support | Divulgation | Haute | Accès temporaire, accordé, visible et journalisé | §33.4 |
 | T-18 | Lien invité copié | Usurpation | Moyenne | Une demande, expiration, révocation, journal | S-03 |
-| T-19 | Téléphone perdu avec des données locales | Divulgation | Moyenne | Périmètre minimal, effacement à la déconnexion et à la révocation | M-11 |
+| T-19 | Téléphone perdu avec des données locales | Divulgation | Moyenne | Périmètre minimal, effacement à la déconnexion et à la révocation | Essai à ajouter à l'étape 3 |
 | T-20 | Dépendance compromise | Altération | Haute | Versions figées, scripts d'installation bloqués par défaut, analyse, registre | E-03, E-09 |
 | T-21 | Secret publié dans le dépôt ou les journaux | Divulgation | Haute | Contrôle à chaque envoi, rotation, journaux filtrés | E-09 |
-| T-22 | Sauvegarde volée ou inutilisable | Divulgation, déni de service | Haute | Sauvegarde chiffrée, restauration essayée | E-28 |
+| T-22 | Sauvegarde volée ou inutilisable | Divulgation, déni de service | Haute | Sauvegarde chiffrée, restauration essayée | E-28 pour la restauration ; contrôle du chiffrement à ajouter |
 | T-23 | Lecture de données personnelles sans trace | Répudiation | Haute | Lectures inscrites au carnet | S-04 |
+| T-25 | Injection SQL, requête envoyée vers un service interne, chemin de fichier détourné | Altération, divulgation | Haute | Requêtes paramétrées, aucun appel vers une adresse fournie par l'utilisateur, noms de fichier générés | Essai à l'étape 1 |
+| T-26 | Compte administrateur de la plateforme compromis | Élévation | Critique | Second facteur, comptes nominatifs, aucun accès aux clients sans accès accordé, alerte | Essai à l'étape 1 |
+| T-27 | Un client sature le service pour les autres | Déni de service | Moyenne | Quotas et limites par client, files équitables | Essai de charge, G7 |
+| T-28 | Tâche falsifiée dans Valkey | Altération | Haute | Réseau privé, authentification ; la tâche ne porte que des identifiants, relus en base | Essai à l'étape 1 |
+| T-29 | Fuite d'une clé de chiffrement | Divulgation | Haute | Clés hors du dépôt et de la base, rotation, procédure de remplacement | Exercice, G7 |
+| T-30 | Abus d'une fonction de base étroite | Élévation | Critique | Liste fermée, `search_path` fixé, un test d'abus par fonction | E-06 |
 | T-24 | Agent de développement qui envoie du code défectueux | Altération | Haute | Contrôleur séparé, contrôles relancés, fusion humaine | `docs/agents.md` |
 
 ## 5. Risques acceptés pour le moment

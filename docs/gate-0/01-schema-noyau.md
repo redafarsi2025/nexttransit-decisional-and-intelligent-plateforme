@@ -13,7 +13,7 @@
 | Schémas PostgreSQL | Un schéma par propriétaire : `iam`, `org`, `packs`, `ingest`, `events`, `evidence`, `assets`, `maintenance`, `decision`, `kpi`, `privacy`, `ops`. La propriété d'une table se lit dans son nom et se contrôle en CI (S-01) |
 | Identifiant | `id uuid`, généré en version 7 (`uuidv7()`, fourni par PostgreSQL 18 et 19). Les saisies de terrain apportent leur propre identifiant |
 | Client | `tenant_id uuid NOT NULL` et `UNIQUE (tenant_id, id)` sur toute table d'un client. Les clés étrangères entre tables d'un client portent toujours les deux colonnes |
-| Isolation | RLS activée **et** forcée. Politique unique : `tenant_id = current_setting('app.tenant_id', true)::uuid`, en lecture et en écriture. Sans contexte, aucune ligne |
+| Isolation | RLS activée **et** forcée. Politique unique, en lecture et en écriture : `tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid`. Sans contexte, aucune ligne. Le `NULLIF` est nécessaire : après une première transaction, PostgreSQL garde une valeur vide sur la connexion, et la conversion échouerait |
 | Suivi | `created_at`, `created_by`, et `version` pour tout objet modifiable |
 | Dates | `timestamptz` en UTC ; `date` pour une échéance légale. Fuseau porté par le client |
 | Montants | `numeric(18,2)` avec `currency char(3)` ; prix unitaire `numeric(18,4)` |
@@ -28,7 +28,25 @@
 | `nt_owner` | Migrations seulement | Propriétaire des objets ; n'est jamais utilisé par l'application |
 | `nt_app` | API | Sans `BYPASSRLS` ; aucun droit de modification ou de suppression sur les tables en ajout seul |
 | `nt_worker` | Jobs | Comme `nt_app`, un seul client par transaction |
-| `nt_auth` | Connexion, avant que le client soit connu | Exécute seulement trois fonctions : trouver une identité, lister ses appartenances, ouvrir une session |
+| `nt_auth` | Connexion, avant que le client soit connu | Aucun droit sur les tables ; exécute seulement les fonctions étroites ci-dessous |
+| `nt_definer` | Propriétaire des fonctions étroites | `NOLOGIN`, `BYPASSRLS` : personne ne peut s'y connecter. Nécessaire, car une fonction du propriétaire reste soumise à la RLS forcée |
+| `nt_publisher` | Publication des packs, règles et indicateurs partagés | Seul à écrire dans les tables **V** ; les autres les lisent |
+| `nt_backup` | Sauvegarde | Lecture seule avec `BYPASSRLS`, utilisable depuis la machine de sauvegarde seulement |
+
+**Fonctions étroites.** Chacune reçoit une valeur précise, rend le strict nécessaire, fixe son `search_path` et a son test d'abus :
+
+| Fonction | Appelée par | Rend |
+|---|---|---|
+| Trouver une identité par adresse | `nt_auth` | Identifiant, empreinte du mot de passe, état |
+| Inscrire une personne et créer son organisation | `nt_auth` | Identifiants créés |
+| Créer, vérifier et consommer un jeton de compte | `nt_auth` | Réussite ou échec, sans dire si l'adresse existe |
+| Lire et confirmer un second facteur | `nt_auth` | Réussite ou échec |
+| Ouvrir, vérifier et révoquer une session | `nt_auth` | Identité et client actif |
+| Lister les appartenances d'une personne vérifiée | `nt_auth` | Clients et états |
+| Accepter une invitation par son jeton | `nt_auth` | Client et rôle |
+| Lister les clients ayant un travail en attente | `nt_worker` | Identifiants de clients seulement |
+
+`nt_app` n'a aucun droit sur `user_identity`, `credential`, `session`, `mfa_factor` et `account_token`. Il lit la vue `iam.tenant_member_view` : nom et adresse des seuls membres du client actif.
 
 Le choix du client suit toujours le même ordre : identité vérifiée, appartenance active vérifiée, transaction ouverte, contexte posé.
 
@@ -48,13 +66,16 @@ erDiagram
   asset ||--o{ meter_reading : "relève"
   asset ||--o{ asset_document : "justifie"
   asset ||--o{ service_plan : "suit"
+  service_plan ||--|{ service_plan_criterion : "se déclenche sur"
   asset ||--o{ defect : "signale"
   asset ||--o{ work_order : "reçoit"
   asset ||--o{ downtime_event : "immobilise"
   defect }o--o| work_order : "traitée par"
-  service_plan ||--o{ work_order : "déclenche"
+  service_plan ||--o{ due_item : "prévoit"
+  due_item }o--o| work_order : "faite par"
   work_order ||--o{ labour_entry : "temps"
   work_order ||--o{ part_requirement : "pièces"
+  work_order ||--o{ maintenance_cost_detail : "autres coûts"
   work_order ||--o| technical_release : "remis en service"
   rule_version ||--o{ rule_evaluation : "produit"
   rule_evaluation ||--o| alert : "lève"
@@ -74,7 +95,7 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | Table | Portée | Colonnes propres | Contraintes |
 |---|---|---|---|
 | `iam.user_identity` | G | `email`, `email_verified_at`, `display_name`, `status` | Adresse unique sans tenir compte de la casse |
-| `iam.credential` | G | `user_id`, `kind`, `secret_hash`, `changed_at` | Argon2id ; jamais lu par `nt_app` |
+| `iam.credential` | G | `user_id`, `kind`, `secret_hash`, `changed_at` | Argon2id |
 | `iam.session` | G | `user_id`, `token_hash`, `active_tenant_id`, `expires_at`, `revoked_at` | Jeton stocké en empreinte |
 | `iam.mfa_factor` | G | `user_id`, `kind`, `secret_encrypted`, `confirmed_at` | Obligatoire pour les rôles privilégiés |
 | `iam.account_token` | G | `user_id`, `purpose`, `token_hash`, `expires_at`, `used_at` | Usage unique : vérification, récupération |
@@ -87,15 +108,16 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `org.org_node` | C | `type`, `parent_id`, `code`, `name`, `valid_from`, `valid_to` | Types : `LEGAL_ENTITY`, `BUSINESS_UNIT`, `SITE`, `TEAM` ; aucune boucle. Voir question 1 |
 | `org.legal_entity` | C | `org_node_id`, `legal_form`, `nif`, `nis`, `rc` | Identifiants fiscaux facultatifs au départ |
 | `org.operational_entity` | C | `entity_type`, `org_node_id`, `label` | Un seul rattachement de responsabilité (ARB-19) |
+| `org.person` | C | `display_name`, `kind`, `employer`, `membership_id` | Salarié, conducteur ou prestataire, **avec ou sans compte** (ARB-15) |
 | `org.entity_relation` | C | `from_id`, `to_id`, `relation_type`, `valid_from`, `valid_to` | Deux entités du même client |
 | `packs.pack`, `packs.pack_version` | V | `code`, `kind`, `version`, `content`, `content_hash`, `published_at` | Version immuable après publication |
 | `packs.pack_activation` | C | `pack_version_id`, `activated_at`, `activated_by` | Plusieurs packs actifs possibles |
 | `packs.taxonomy_item` | V | `taxonomy`, `code`, `label_fr`, `label_ar`, `label_en` | Trois libellés obligatoires |
 | `packs.unit_definition` | G | `code`, `dimension`, `factor` | Une seule conversion par mesure |
-| `packs.setting` | C | `key`, `value`, `status`, `confirmed_by`, `confirmed_at` | `status` : `HYPOTHESIS` ou `CONFIRMED` (annexe P) |
+| `packs.setting_version` | C | `key`, `value`, `status`, `version`, `effective_from`, `set_by`, `confirmed_by` | Ajout seul : chaque changement est une nouvelle version ; `HYPOTHESIS` ou `CONFIRMED` (annexe P) |
 | `ops.business_calendar`, `ops.calendar_day` | C | `weekend_days`, `working_hours`, `date`, `kind` | Pack `DZ` : vendredi et samedi, HYPOTHÈSE |
 | `ingest.source_system` | C | `kind`, `source_level`, `owner_id`, `expected_every` | Niveau N0 à N3 ; propriétaire obligatoire |
-| `ingest.ingestion_batch` | C | `source_id`, `file_id`, `file_hash`, `mapping_version`, `status`, `row_count` | États de l'annexe D ; publication refusée avec un contrôle rouge ouvert |
+| `ingest.ingestion_batch` | C | `source_id`, `legal_entity_id`, `site_node_id` facultatif, `file_id`, `file_hash`, `mapping_version`, `status`, `row_count` | États de l'annexe D ; publication refusée avec un contrôle rouge ouvert |
 | `ingest.source_record` | C | `batch_id`, `row_number`, `raw`, `status`, `issues` | Ajout seul pour `raw` |
 | `ingest.column_mapping` | C | `source_id`, `version`, `mapping` | Proposée au fichier suivant |
 | `ingest.idempotency_ledger` | C | `source_id`, `key`, `result_ref` | `UNIQUE (tenant_id, source_id, key)` ; jamais partitionnée |
@@ -106,7 +128,7 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `events.dead_letter` | C | `event_id`, `consumer`, `error`, `attempts`, `resolved_at` | Lève une alerte d'exploitation |
 | `evidence.file_object` | C | `storage_key`, `sha256`, `mime_type`, `size_bytes`, `scan_status` | Nom non devinable ; illisible avant analyse |
 | `evidence.evidence` | C | `kind`, `content_hash`, `snapshot`, `file_id`, `captured_at`, `source_level` | Ajout seul |
-| `evidence.evidence_link` | C | `evidence_id`, `object_type`, `object_id` | Ajout seul |
+| `evidence.evidence_link` | C | `evidence_id`, `object_type`, `object_id` | Ajout seul ; lien générique vérifié par déclencheur (règle 1) |
 | `ops.audit_log` | C | `actor_id`, `action`, `object_type`, `object_id`, `before`, `after`, `ip` | Ajout seul |
 | `privacy.processing_activity_log` | C | `actor_id`, `operation`, `purpose`, `subject_type`, `subject_id`, `at` | Ajout seul ; **lectures comprises** ; jamais réutilisée pour des indicateurs (§29.4) |
 | `privacy.processing_register`, `privacy.authority_filing`, `privacy.dpo_designation`, `privacy.retention_policy` | C | Champs du §29.4 et du §29.5 | Verrou avant toute donnée réelle (S-08) |
@@ -115,36 +137,43 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 
 | Table | Portée | Colonnes propres | Contraintes |
 |---|---|---|---|
-| `assets.asset_class` | C | `code`, `meter_kind`, `required_documents`, `max_daily_usage` | Compteur : `KM`, `HOURS`, `CYCLES`, `NONE` |
-| `assets.asset` | C | `entity_id`, `class_id`, `internal_code`, `lifecycle`, `commissioned_on` | `UNIQUE (tenant_id, internal_code)` ; cycle de vie de l'annexe D |
+| `assets.asset_class` | C | `code`, `meter_kinds`, `primary_meter`, `required_documents`, `required_identifiers` | Zéro, un ou plusieurs compteurs parmi `KM`, `HOURS`, `CYCLES` |
+| `assets.asset_meter` | C | `asset_id`, `kind`, `unit_code`, `max_daily_usage`, `active` | Un compteur par type et par actif ; l'usage maximal signale un relevé impossible |
+| `assets.asset` | C | `entity_id`, `class_id`, `internal_code`, `lifecycle`, `make`, `model`, `model_year`, `commissioned_on` | `UNIQUE (tenant_id, internal_code)` ; cycle de vie de l'annexe D |
 | `assets.asset_identifier` | C | `asset_id`, `kind`, `value_normalized`, `valid_to` | Unique par client et par type tant qu'il est actif |
-| `assets.asset_assignment` | C | `asset_id`, `org_node_id`, `custodian_membership_id`, `from`, `to` | Une seule affectation ouverte |
+| `assets.asset_assignment` | C | `asset_id`, `org_node_id`, `custodian_id`, `from`, `to` | Une seule affectation ouverte ; `custodian_id` vise `org.person` |
 | `assets.asset_movement` | C | `asset_id`, `from_node_id`, `to_node_id`, `at`, `approved_by` | Ne change pas le cycle de vie |
-| `assets.meter_reading` | C | `asset_id`, `value`, `unit_code`, `read_at`, `source_level`, `quality`, `corrects_id`, `evidence_id` | Ajout seul ; une correction est un nouveau relevé |
+| `assets.meter_reading` | C | `asset_meter_id`, `source_id`, `value`, `unit_code`, `read_at`, `source_level`, `quality`, `corrects_id`, `evidence_id` | Ajout seul ; une correction est un nouveau relevé |
+| `assets.meter_reading_review` | C | `reading_id`, `verdict`, `reason`, `reviewed_by`, `reviewed_at` | Ajout seul : accepte ou rejette un relevé en quarantaine sans le modifier |
 | `assets.asset_document` | C | `asset_id`, `kind`, `file_id`, `issued_on`, `expires_on` | « Expiré » et « absent » distincts |
-| `assets.duplicate_candidate` | C | `asset_a`, `asset_b`, `reason`, `resolution`, `resolved_by` | Jamais de fusion automatique |
-| `maintenance.service_plan` | C | `asset_id` ou `class_id`, `interval_value`, `interval_unit`, `interval_days`, `notice`, `tolerance` | Préavis et tolérance séparés (ARB-39) |
-| `maintenance.due_item` | C | `plan_id`, `asset_id`, `due_at_meter`, `due_on`, `projected`, `status` | Projection reconstructible |
+| `assets.duplicate_candidate` | C | `existing_asset_id`, `proposed`, `source_record_id`, `other_asset_id`, `reason`, `resolution`, `resolved_by` | Le second terme est une ligne d'import, une saisie proposée ou un autre actif. L'actif refusé n'est pas créé. Jamais de fusion automatique |
+| `maintenance.service_plan` | C | `asset_id` ou `class_id`, `name`, `version`, `status` | Contient un ou plusieurs critères ; le premier atteint déclenche |
+| `maintenance.service_plan_criterion` | C | `plan_id`, `kind`, `interval`, `unit_code`, `notice`, `tolerance` | `kind` : `KM`, `HOURS`, `CYCLES`, `DAYS`. Préavis et tolérance séparés (ARB-39) |
+| `maintenance.service_baseline` | C | `plan_id`, `asset_id`, `meter_values`, `done_on`, `source`, `work_order_id` | Dernier entretien connu, déclaré ou issu d'un ordre ; « inconnu » est un état permis |
+| `maintenance.due_item` | C | `plan_id`, `asset_id`, `criterion_id`, `due_value`, `due_on`, `projected`, `status`, `work_order_id`, `completed_at`, `within_tolerance` | L'échéance ouverte se reconstruit ; l'échéance faite est conservée pour FL-03 |
 | `maintenance.inspection`, `maintenance.inspection_result` | C | `asset_id`, `template`, `measure`, `limit_value`, `passed` | Limite fixée par le client, jamais par défaut |
 | `maintenance.defect` | C | `asset_id`, `severity`, `system_code`, `reported_by`, `reported_at`, `status`, `work_order_id` | Le déclarant ne baisse pas la gravité |
-| `maintenance.work_order` | C | `number`, `asset_id`, `type`, `origin`, `planned`, `status`, `priority`, `assigned_to` | États de l'annexe D |
+| `maintenance.work_order` | C | `number`, `asset_id`, `type`, `origin`, `planned`, `status`, `priority`, `assigned_to`, `no_parts_reason`, `previous_work_order_id` | États de l'annexe D ; « aucune pièce nécessaire » est déclaré (M-07) ; lien vers la réparation précédente (M-09) |
 | `maintenance.work_order_transition` | C | `work_order_id`, `from`, `to`, `actor_id`, `at`, `reason` | Ajout seul |
 | `maintenance.work_order_operation` | C | `work_order_id`, `description`, `status` | — |
-| `maintenance.labour_entry` | C | `work_order_id`, `membership_id`, `started_at`, `ended_at`, `hours`, `hourly_cost` | Donnée personnelle |
+| `maintenance.labour_entry` | C | `work_order_id`, `person_id`, `started_at`, `ended_at`, `hours`, `hourly_cost` | Donnée personnelle |
 | `maintenance.part_requirement` | C | `work_order_id`, `designation`, `quantity`, `unit_price`, `supplier`, `supply` | `supply = MANUAL` en V1 ; aucun stock créé |
+| `maintenance.maintenance_cost_detail` | C | `work_order_id`, `category`, `supplier`, `description`, `amount`, `currency`, `document_id` | Réparation en garage extérieur, dépannage, transport. Entre dans FL-08, FL-09 et CAE-02 |
 | `maintenance.repair_finding` | C | `work_order_id`, `cause`, `causal_confidence`, `system_code` | Confiance : inconnue, possible, étayée, confirmée |
 | `maintenance.technical_release` | C | `work_order_id`, `signed_by`, `signed_at`, `exception_reason` | Signataire différent du technicien, sauf exception motivée |
 | `maintenance.downtime_event` | C | `asset_id`, `started_at`, `planned_end_at`, `ended_at`, `planned`, `cause` | Une seule période ouverte par actif |
 | `decision.rule_registry`, `decision.rule_version` | V | `code`, `version`, `definition`, `effective_from`, `effective_to`, `status` | Immuable après publication |
-| `decision.rule_evaluation` | C | `rule_version_id`, `entity_id`, `result`, `inputs`, `inputs_hash`, `evaluated_at` | Ajout seul ; cinq résultats du §33.2 |
-| `decision.alert` | C | `rule_code`, `entity_id`, `period_key`, `severity`, `owner_id`, `due_at`, `status`, `outcome`, `recurrence` | Une seule alerte ouverte par règle, objet et période (S-11). Voir question 2 |
-| `decision.control_case`, `decision.case_item` | C | `question`, `owner_id`, `due_at`, `status` ; lien vers alerte ou preuve | États de l'annexe D |
-| `decision.decision_option`, `decision.decision`, `decision.decision_approval` | C | Options, motif, décideur, `inputs_hash`, versions utilisées | Refus sans motif, preuve ou approbateur |
+| `decision.rule_evaluation` | C | `rule_version_id`, `entity_id`, `result`, `inputs`, `inputs_hash`, `evaluated_at` | Ajout seul ; cinq résultats du §14.3 |
+| `decision.alert` | C | `rule_code`, `object_type`, `object_id`, `period_key`, `severity`, `owner_membership_id`, `due_at`, `snoozed_until`, `snooze_reason`, `status`, `outcome`, `recurrence` | Une seule alerte ouverte par règle, objet et période (S-11). L'objet est toujours renseigné : actif, source ou dossier. Voir question 2 |
+| `decision.alert_evaluation` | C | `alert_id`, `evaluation_id` | Relie l'alerte à chaque évaluation qui l'a levée ou mise à jour |
+| `decision.control_case`, `decision.case_item` | C | `question`, `legal_entity_id`, `owner_membership_id`, `due_at`, `status` ; lien vers alerte ou preuve | États de l'annexe D |
+| `decision.decision_option`, `decision.decision`, `decision.decision_approval` | C | Options, motif, décideur, `expected_effect`, `review_on`, `inputs_hash`, versions utilisées | Refus sans motif, preuve ou approbateur |
 | `decision.decision_right` | C | `role_code`, `org_node_id`, `limit_amount`, `criticality`, `valid_from` | Versionnée ; n'affecte pas un dossier ouvert (S-17) |
-| `decision.action`, `decision.outcome`, `decision.value_entry` | C | `case_id`, `kind`, `work_order_id`, `measured_at`, `amount`, `nature` | Non mesurable distinct de zéro |
+| `decision.action` | C | `decision_id`, `kind`, `owner_membership_id`, `due_at`, `status`, `work_order_id` | Une action a un responsable et une échéance (DC-02) |
+| `decision.outcome`, `decision.value_entry` | C | `action_id`, `measured_at`, `amount`, `nature`, `reviewed_by` | Non mesurable distinct de zéro ; alimente DC-03 |
 | `kpi.kpi_definition`, `kpi.kpi_version` | V | `code`, `formula`, `unit`, `direction`, `status` | Version datée |
 | `kpi.kpi_run`, `kpi.kpi_result`, `kpi.kpi_input_link` | C | `period`, `scope`, `value`, `status`, lignes incluses et exclues | Descente jusqu'à la ligne |
-| `ops.asset_state_current`, `ops.asset_state_history` | C | `lifecycle`, `availability`, `cause`, `as_of`, `freshness` | Projection : supprimée puis reconstruite à l'identique (S-07) |
+| `ops.asset_state_current`, `ops.asset_state_history` | C | `lifecycle`, `availability`, `cause`, `as_of`, `freshness`, `nature`, `source_level` | Projection : supprimée puis reconstruite à l'identique (S-07) |
 | `ops.notification` | C | `recipient_id`, `alert_id`, `channel`, `status` | Langue du destinataire |
 
 ## 3.3 Étape 3 — Compléments
@@ -152,12 +181,15 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | Table | Portée | Rôle |
 |---|---|---|
 | `ops.device_client`, `ops.sync_operation`, `ops.sync_conflict` | C | Saisie hors ligne : appareil, opération rejouable, conflit montré |
-| `ops.workflow_definition`, `ops.workflow_version`, `ops.workflow_instance`, `ops.workflow_transition` | V et C | Procédures du client ; une instance garde sa version |
+| `packs.workflow_template` | V | Modèles partagés, sans donnée de client |
+| `ops.workflow_definition`, `ops.workflow_version`, `ops.workflow_instance`, `ops.workflow_transition` | C | Procédures propres au client, copiées d'un modèle ou créées ; une instance garde sa version |
+| `privacy.data_subject_request`, `privacy.data_breach`, `privacy.legal_hold` | C | Demandes des personnes, violations, conservations bloquées ; avant toute donnée réelle |
+| `ops.platform_role_assignment` | G | Rôles de l'équipe NextTransit ; aucun accès aux données d'un client sans accès de support accordé |
 | `ops.shift`, `ops.shift_handover` | C | Passation, forme simple |
 | `ops.report`, `ops.report_version` | C | Rapports approuvés et réédités |
 | `ops.guest_link`, `ops.guest_access_log` | C | Une demande par lien, expiration, révocation |
 
-**Reporté avec son lot ou son gate :** télématique (G4), modèles physiques (G6), écarts et budgets (V1B), stocks, missions, comptabilité, audit, fiscalité, abonnements détaillés.
+**Reporté avec son lot ou son gate :** télématique (G4), modèles physiques (G6), écarts et budgets (V1B), stocks, missions, comptabilité, audit, fiscalité, abonnements détaillés, ainsi que les tables `domain` et `process` du §8.3 (liste de codes suffisante au premier lot).
 
 # 4. Les champs d'un actif (O-08)
 
@@ -167,14 +199,14 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | Classe | Obligatoire | Fixe le compteur et les documents |
 | Entité juridique et dépôt | Obligatoires | Par le nœud de rattachement |
 | Cycle de vie | Obligatoire | « Brouillon » au départ |
-| Type de compteur | Obligatoire | Vient de la classe |
+| Compteurs | Obligatoire | Viennent de la classe ; un porteur peut avoir kilomètres et heures |
 | Immatriculation, châssis, numéro de série | Facultatifs | Réclamés selon la classe |
 | Premier relevé | Facultatif | Sans relevé, aucune échéance au compteur n'est calculée |
 | Marque, modèle, année, mise en service | Facultatifs | Affichés comme manquants |
 
 # 5. Règles vérifiées par la base elle-même
 
-1. Une référence ne peut pas pointer vers un autre client.
+1. Une référence ne peut pas pointer vers un autre client : par clé composite, ou par déclencheur pour les liens génériques (`evidence_link`, `alert`). Un propriétaire est toujours une **appartenance** au client, jamais l'identité globale.
 2. Les tables en ajout seul refusent modification et suppression, même par erreur de code.
 3. Une seule immobilisation ouverte, une seule affectation ouverte, une seule alerte ouverte par règle, objet et période.
 4. Une date de fin ne précède jamais un début.
@@ -189,3 +221,5 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | 2 | L'inventaire du §8.3 n'a pas de table d'alerte, alors que le §14.12 décrit son cycle de vie complet | Ajouter `decision.alert`, distincte du signal et de la notification |
 | 3 | `signal` et `correlation` sont-ils utiles au premier lot ? | Non : l'évaluation lève l'alerte, et le dossier regroupe les alertes. Les deux tables viennent avec la corrélation entre modules |
 | 4 | Qui lit le coût horaire d'une personne ? | Le contrôleur et le responsable de parc ; les autres voient le coût total de l'ordre |
+| 5 | Que fait-on d'un coût horaire non renseigné ? | Le coût de main-d'œuvre est « non calculable ». Aucun tarif par défaut : l'ancien MVP appliquait 1 500 DZD par heure sans que le client l'ait saisi |
+| 6 | DC-02 montre les dossiers par propriétaire. Est-ce un suivi individuel ? | À trancher par Akram. Proposition : le propriétaire voit les siens, le responsable voit la liste de travail, aucun classement de personnes |
