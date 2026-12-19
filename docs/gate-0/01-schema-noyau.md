@@ -40,8 +40,11 @@
 | Trouver une identité par adresse | `nt_auth` | Identifiant, empreinte du mot de passe, état |
 | Inscrire une personne et créer son organisation | `nt_auth` | Identifiants créés |
 | Créer, vérifier et consommer un jeton de compte | `nt_auth` | Réussite ou échec, sans dire si l'adresse existe |
-| Lire et confirmer un second facteur | `nt_auth` | Réussite ou échec |
+| Enregistrer un nouveau mot de passe, après jeton ou ancien mot de passe vérifié | `nt_auth` | Réussite ou échec ; ferme les autres sessions |
+| Inscrire, lire, confirmer et retirer un second facteur | `nt_auth` | Réussite ou échec |
+| Modifier son propre nom ou sa langue | `nt_auth` | Réussite ou échec |
 | Ouvrir, vérifier et révoquer une session | `nt_auth` | Identité et client actif |
+| Changer de client actif, après contrôle de l'appartenance | `nt_auth` | Client et état |
 | Lister les appartenances d'une personne vérifiée | `nt_auth` | Clients et états |
 | Accepter une invitation par son jeton | `nt_auth` | Client et rôle |
 | Lister les clients ayant un travail en attente | `nt_worker` | Identifiants de clients seulement |
@@ -82,7 +85,8 @@ erDiagram
   alert }o--o{ control_case : "instruite dans"
   control_case ||--o{ decision : "aboutit à"
   decision ||--o{ action : "engage"
-  action ||--o{ outcome : "mesure"
+  decision ||--o{ outcome : "se mesure par"
+  action |o--o{ outcome : "précisée par"
   evidence }o--o{ control_case : "appuie"
 ```
 
@@ -137,8 +141,8 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 
 | Table | Portée | Colonnes propres | Contraintes |
 |---|---|---|---|
-| `assets.asset_class` | C | `code`, `meter_kinds`, `primary_meter`, `required_documents`, `required_identifiers` | Zéro, un ou plusieurs compteurs parmi `KM`, `HOURS`, `CYCLES` |
-| `assets.asset_meter` | C | `asset_id`, `kind`, `unit_code`, `max_daily_usage`, `active` | Un compteur par type et par actif ; l'usage maximal signale un relevé impossible |
+| `assets.asset_class` | C | `code`, `meter_kinds`, `primary_meter`, `max_daily_usage` par compteur, `required_documents`, `required_identifiers` | Zéro, un ou plusieurs compteurs parmi `KM`, `HOURS`, `CYCLES`. L'usage maximal signale un relevé impossible (DQ-ODO-02) ; aucune valeur de départ |
+| `assets.asset_meter` | C | `asset_id`, `kind`, `unit_code`, `active` | Un compteur par type et par actif |
 | `assets.asset` | C | `entity_id`, `class_id`, `internal_code`, `lifecycle`, `make`, `model`, `model_year`, `commissioned_on` | `UNIQUE (tenant_id, internal_code)` ; cycle de vie de l'annexe D |
 | `assets.asset_identifier` | C | `asset_id`, `kind`, `value_normalized`, `valid_to` | Unique par client et par type tant qu'il est actif |
 | `assets.asset_assignment` | C | `asset_id`, `org_node_id`, `custodian_id`, `from`, `to` | Une seule affectation ouverte ; `custodian_id` vise `org.person` |
@@ -163,14 +167,14 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `maintenance.technical_release` | C | `work_order_id`, `signed_by`, `signed_at`, `exception_reason` | Signataire différent du technicien, sauf exception motivée |
 | `maintenance.downtime_event` | C | `asset_id`, `started_at`, `planned_end_at`, `ended_at`, `planned`, `cause` | Une seule période ouverte par actif |
 | `decision.rule_registry`, `decision.rule_version` | V | `code`, `version`, `definition`, `effective_from`, `effective_to`, `status` | Immuable après publication |
-| `decision.rule_evaluation` | C | `rule_version_id`, `entity_id`, `result`, `inputs`, `inputs_hash`, `evaluated_at` | Ajout seul ; cinq résultats du §14.3 |
-| `decision.alert` | C | `rule_code`, `object_type`, `object_id`, `period_key`, `severity`, `owner_membership_id`, `due_at`, `snoozed_until`, `snooze_reason`, `status`, `outcome`, `recurrence` | Une seule alerte ouverte par règle, objet et période (S-11). L'objet est toujours renseigné : actif, source ou dossier. Voir question 2 |
+| `decision.rule_evaluation` | C | `rule_version_id`, `object_type`, `object_id`, `asset_id` facultatif, `result`, `inputs`, `inputs_hash`, `evaluated_at` | Ajout seul ; cinq résultats du §14.3 |
+| `decision.alert` | C | `rule_code`, `object_type`, `object_id`, `period_key`, `severity`, `owner_membership_id`, `due_at`, `snoozed_until`, `snooze_reason`, `status`, `outcome`, `recurrence` | Une seule alerte ouverte par règle, objet et période (S-11). L'objet est toujours renseigné, avec la même liste que l'évaluation : actif, ordre, anomalie, échéance, source, dossier. Deux ordres en retard d'un même actif donnent deux alertes. Voir question 2 |
 | `decision.alert_evaluation` | C | `alert_id`, `evaluation_id` | Relie l'alerte à chaque évaluation qui l'a levée ou mise à jour |
-| `decision.control_case`, `decision.case_item` | C | `question`, `legal_entity_id`, `owner_membership_id`, `due_at`, `status` ; lien vers alerte ou preuve | États de l'annexe D |
+| `decision.control_case`, `decision.case_item` | C | `question`, `legal_entity_id`, `entity_id`, `owner_membership_id`, `due_at`, `status` ; lien vers alerte ou preuve | États de l'annexe D |
 | `decision.decision_option`, `decision.decision`, `decision.decision_approval` | C | Options, motif, décideur, `expected_effect`, `review_on`, `inputs_hash`, versions utilisées | Refus sans motif, preuve ou approbateur |
 | `decision.decision_right` | C | `role_code`, `org_node_id`, `limit_amount`, `criticality`, `valid_from` | Versionnée ; n'affecte pas un dossier ouvert (S-17) |
 | `decision.action` | C | `decision_id`, `kind`, `owner_membership_id`, `due_at`, `status`, `work_order_id` | Une action a un responsable et une échéance (DC-02) |
-| `decision.outcome`, `decision.value_entry` | C | `action_id`, `measured_at`, `amount`, `nature`, `reviewed_by` | Non mesurable distinct de zéro ; alimente DC-03 |
+| `decision.outcome`, `decision.value_entry` | C | `decision_id`, `action_id` facultatif, `measured_at`, `amount`, `nature`, `reviewed_by` | Une abstention se revoit aussi, sans action (§14.10). Non mesurable distinct de zéro ; alimente DC-03 |
 | `kpi.kpi_definition`, `kpi.kpi_version` | V | `code`, `formula`, `unit`, `direction`, `status` | Version datée |
 | `kpi.kpi_run`, `kpi.kpi_result`, `kpi.kpi_input_link` | C | `period`, `scope`, `value`, `status`, lignes incluses et exclues | Descente jusqu'à la ligne |
 | `ops.asset_state_current`, `ops.asset_state_history` | C | `lifecycle`, `availability`, `cause`, `as_of`, `freshness`, `nature`, `source_level` | Projection : supprimée puis reconstruite à l'identique (S-07) |

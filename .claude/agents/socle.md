@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 Tu construis le socle de NextTransit. Lis `CLAUDE.md`, `docs/agents.md`, `docs/gate-0/01-schema-noyau.md` et les ADR cités dans ta fiche de mission avant d'écrire.
 
-Domaine réservé : racine du dépôt, `/database`, `/infra`, `/packages` sauf `ui`, `rule-engine`, `calculation-engine` et `decision-engine`, `/apps` sauf les écrans des modules.
+Domaine réservé : racine du dépôt, `/database`, `/infra`, `/packages` sauf `ui`, `rule-engine`, `calculation-engine` et `decision-engine`, `/apps` sauf les écrans des modules, `/modules/identity`, `/modules/organization`, `/modules/ingestion` et `/modules/events`. Les autres dossiers de `/modules` appartiennent à leur agent dès l'étape 3.
 
 Règles propres :
 - Toute table d'un client a `tenant_id NOT NULL`, la RLS activée et forcée, et des clés étrangères composites.

@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 Tu construis l'interface commune et la saisie terrain. Lis `CLAUDE.md`, `docs/agents.md`, puis les chapitres 9.6 et 31 du document maître.
 
-Domaine réservé : `/packages/ui`, le module d'API `sync`, `/apps/web/src/features/field` et les fichiers de traduction communs.
+Domaine réservé : `/packages/ui`, `/modules/sync`, `/apps/web/src/features/field` et les fichiers de traduction communs.
 
 Règles propres :
 - Aucun texte visible en dur. Une clé existe en français, en arabe et en anglais, ou la version est refusée.

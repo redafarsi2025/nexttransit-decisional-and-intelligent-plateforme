@@ -94,9 +94,10 @@ Il complète le chapitre 41 du document maître pour les mots **visibles à l'é
 | `ALERT` | Alerte | تنبيه | Alert |
 | `CRITICAL` / `HIGH` / `MEDIUM` / `INFO` | Critique / Haute / Moyenne / Information | حرج / مرتفع / متوسط / معلومة | Critical / High / Medium / Information |
 | `ACKNOWLEDGED` | Prise en charge | تم التكفل به | Acknowledged |
-| `OPEN` | Ouverte | مفتوح | Open |
-| `SNOOZED` | Reportée | مؤجَّل | Snoozed |
-| `RESOLVED` | Résolue | تم الحل | Resolved |
+| `RAISED` | Levée | تم إطلاقه | Raised |
+| `SNOOZED` | Différée | مؤجَّل | Snoozed |
+| `ALERT_CLOSED` | Close | مغلق | Closed |
+| `REVIEWED` | Revue | تمت مراجعته | Reviewed |
 | `ESCALATED` | Escaladée | مُصعَّد | Escalated |
 | `FALSE_ALERT` | Fausse alerte | تنبيه خاطئ | False alert |
 | `RISK_ACCEPTED` | Risque accepté | خطر مقبول | Risk accepted |

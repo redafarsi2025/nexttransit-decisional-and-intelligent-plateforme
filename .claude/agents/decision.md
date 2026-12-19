@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 Tu construis la partie décision. Lis `CLAUDE.md`, `docs/agents.md`, puis les chapitres 7, 12, 13, 14 et 16 et les annexes B, H, J et P du document maître.
 
-Domaine réservé : `/packages/rule-engine`, `/packages/calculation-engine`, `/packages/decision-engine`, les modules d'API `decision`, `kpi` et `reports`, `/apps/web/src/features/control-room` et `/apps/web/src/features/insights`.
+Domaine réservé : `/packages/rule-engine`, `/packages/calculation-engine`, `/packages/decision-engine`, `/modules/decision`, `/modules/kpi`, `/modules/reports`, `/apps/web/src/features/control-room` et `/apps/web/src/features/insights`.
 
 Règles propres :
 - Les moteurs sont des fonctions pures : aucune lecture de base, aucune horloge cachée.

@@ -53,7 +53,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 
 | Point | Raison | Suite |
 |---|---|---|
-| `exceljs` | Version ancienne ; `npm audit` signale une faille haute par une dépendance (`unzipper`) | **Ne pas l'installer.** L'étape 1 importe le CSV ; un lecteur XLSX sera choisi ensuite |
+| `exceljs` | Version ancienne ; `npm audit` signale une faille haute par une dépendance (`unzipper`) | **Ne pas l'installer.** L'import XLSX reste prévu en H1 (§9.1) : CSV à l'étape 1, XLSX à l'étape 3 avec un lecteur choisi et accepté |
 | `@nestjs/cli` | `npm audit` signale `minimatch` | Outil de construction seulement ; corrigé par une version forcée ou accepté par écrit |
 | Toute dépendance en faille ou abandonnée | E-03, §32.6 | Analyse à chaque envoi ; faille haute : correction, remplacement ou exception datée signée par Redha ; le code passe par une interface interne pour pouvoir changer |
 | PostGIS | Licence GPL | Utilisé comme service séparé ; obligations à confirmer avant toute distribution d'image |
@@ -73,6 +73,7 @@ Réussi seulement si tout ce qui suit passe sur les versions exactes :
 6. Une API NestJS et une page Next.js se construisent sous Node 26 avec TypeScript 6.
 7. Sauvegarde puis restauration avec RLS conservée.
 8. Les fonctions étroites répondent, et `nt_auth` ne lit aucune table directement.
-9. Tout se reconstruit depuis un dépôt cloné à neuf, avec les versions figées (E-04).
+9. Une projection est supprimée puis reconstruite à l'identique depuis le journal d'événements (E-04).
+10. Tout se construit depuis un dépôt cloné à neuf, avec les versions figées.
 
 Si un point échoue à cause de PostgreSQL 19, le même essai est refait sur 18.
