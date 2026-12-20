@@ -23,6 +23,7 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 |---|---|
 | Un client ne voit que ses lignes | Politique de chaque table, contexte posé par `withTenant` seulement |
 | Un rôle vaut pour son nœud et ses descendants ; dates, client et appartenance relus à chaque décision | `modules/identity/src/authorization.ts` |
+| Un nœud terminé, avec ce qu'il contient, se lit encore mais ne se modifie plus (décision du 20/12/2026) | `modules/identity/src/authorization.ts` |
 | Personne ne donne plus que ce qu'il a, ni ne change ses propres droits | `modules/identity/src/administration.ts` |
 | Un client garde un administrateur actif, sans échéance, sur tout le client | Déclencheurs `iam.keep_tenant_admin` |
 | Une attribution terminée ou un accès révoqué ne se rouvre pas | Déclencheurs `iam.refuse_change` |
@@ -31,4 +32,4 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 
 ## Ajouter une permission
 
-Une migration l'ajoute à `iam.permission` et aux rôles voulus, **dont `TENANT_ADMIN`** : il ne peut donner un rôle que s'il en a toutes les permissions. Elle s'ajoute aussi à la liste de `modules/identity/src/authorization.ts`. Un essai refuse un écart.
+Une migration l'ajoute à `iam.permission` et aux rôles voulus, **dont `TENANT_ADMIN`** : il ne peut donner un rôle que s'il en a toutes les permissions. Elle s'ajoute aussi à la liste de `modules/identity/src/authorization.ts`. Son nom finit par `.read` si elle ne fait que lire, et seulement dans ce cas : une permission de lecture ouvre aussi les nœuds terminés. Un essai refuse un écart.

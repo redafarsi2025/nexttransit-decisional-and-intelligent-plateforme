@@ -85,6 +85,7 @@ async function buildWorld() {
     neighbour: (await make.node(a, 'SITE', region)).id,
     far: (await make.node(a, 'SITE', otherRegion)).id,
     closed: closed.id,
+    closedEntity: closedEntity.id,
     underClosedEntity: (await make.node(a, 'SITE', closedEntity)).id,
     underClosed: (await make.node(a, 'TEAM', closed)).id,
     upcoming: (await make.node(a, 'SITE', region, { from: 2 })).id,
@@ -229,16 +230,30 @@ describe('ce qui est permis', () => {
   it("un rôle donné sur un nœud vaut pour ce nœud et ses descendants, et pour rien d'autre", async () => {
     const { manager, admin, auditor, technician, regionAdmin } = world.members;
     const { entity, region, otherRegion, site: depot, team, neighbour, far } = world.nodes;
+    const { closed, underClosed, underClosedEntity, closedEntity } = world.nodes;
     const read = 'organization.read';
     expect(await visible(manager.actor, read)).toEqual([depot, team].sort());
-    expect(await visible(regionAdmin.actor, read)).toEqual([region, depot, team, neighbour].sort());
-    const all = [entity, region, otherRegion, depot, team, neighbour, far].sort();
+    expect(await visible(regionAdmin.actor, read)).toEqual([region, depot, team, neighbour, closed, underClosed].sort());
+    const open = [entity, region, otherRegion, depot, team, neighbour, far];
+    const all = [...open, closed, underClosed, closedEntity, underClosedEntity].sort();
     expect(await visible(admin.actor, read)).toEqual(all);
     expect(await visible(auditor.actor, read)).toEqual(all);
+    expect(await visible(admin.actor, 'organization.manage')).toEqual(open.sort());
     expect(await visible(technician.actor, read)).toEqual([]);
     expect(await can(manager.actor, read, depot)).toBe(true);
     expect(await can(manager.actor, read, team)).toBe(true);
     expect(await can(admin.actor, 'settings.manage', null)).toBe(true);
+  });
+
+  it("un nœud terminé et ce qu'il contient restent lisibles, et se reconnaissent", async () => {
+    const { closed, underClosed, region, site: depot } = world.nodes;
+    expect(await visible(world.members.ofClosed.actor, 'organization.read')).toEqual([closed, underClosed].sort());
+    const states = await attempt(async (transaction) => {
+      const { visibleNodes } = authorize(transaction, world.members.regionAdmin.actor);
+      const nodes = await listNodes(transaction, visibleNodes('organization.read'));
+      return Object.fromEntries(nodes.map((node) => [node.id, node.closed]));
+    });
+    expect(states).toMatchObject({ [region]: false, [depot]: false, [closed]: true, [underClosed]: true });
   });
 
   it('un accès support valide lit dans sa portée seulement', async () => {
@@ -340,11 +355,15 @@ const refusals: Record<string, Refusal[]> = {
     ['le voisin', () => can(world.members.manager.actor, 'organization.read', world.nodes.neighbour), false],
     ['une autre branche', () => can(world.members.regionAdmin.actor, 'organization.read', world.nodes.far), false],
     ['tout le client, avec un rôle sur un nœud', () => can(world.members.regionAdmin.actor, 'settings.manage', null), false],
-    ['un nœud terminé', () => can(world.members.admin.actor, 'organization.read', world.nodes.closed), false],
-    ['sous un nœud terminé', () => can(world.members.admin.actor, 'organization.read', world.nodes.underClosed), false],
-    ['sous une entité juridique terminée', () => can(world.members.admin.actor, 'organization.read', world.nodes.underClosedEntity), false],
+    ['modifier un nœud terminé', () => can(world.members.admin.actor, 'organization.manage', world.nodes.closed), false],
+    ['modifier sous un nœud terminé', () => can(world.members.admin.actor, 'organization.manage', world.nodes.underClosed), false],
+    ['modifier sous une entité juridique terminée', () => can(world.members.admin.actor, 'organization.manage', world.nodes.underClosedEntity), false],
+    ['créer sous un nœud terminé', () => inOrganization(world.members.admin, (t, caller) => createNode(t, caller, { ...site(world.nodes.closed), type: 'TEAM' })), denied],
+    ['déplacer vers un nœud terminé', () => inOrganization(world.members.admin, (t, caller) => moveNode(t, caller, world.nodes.team, world.nodes.closed)), denied],
+    ['sortir un nœud de son parent terminé', () => inOrganization(world.members.admin, (t, caller) => moveNode(t, caller, world.nodes.underClosed, world.nodes.site)), denied],
+    ['lire un nœud terminé hors de sa portée', () => can(world.members.manager.actor, 'organization.read', world.nodes.closed), false],
     ['un nœud à venir', () => can(world.members.admin.actor, 'organization.read', world.nodes.upcoming), false],
-    ['un rôle posé sur un nœud terminé', () => visible(world.members.ofClosed.actor, 'organization.read'), []],
+    ['modifier avec un rôle posé sur un nœud terminé', () => visible(world.members.ofClosed.actor, 'organization.manage'), []],
     ['une permission que le rôle ne donne pas', () => can(world.members.manager.actor, 'organization.manage', world.nodes.site), false],
     ['une personne sans rôle', () => can(world.members.nobody.actor, 'organization.read', world.nodes.site), false],
     ['un nœud inconnu, même réponse', () => can(world.members.admin.actor, 'organization.read', randomUUID() as OrgNodeId), false],

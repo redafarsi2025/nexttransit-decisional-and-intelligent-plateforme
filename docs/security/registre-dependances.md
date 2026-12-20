@@ -24,7 +24,6 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 |---|---|---|---|---|
 | `typescript` | 6.0.3 | Apache-2.0 | github.com/microsoft/TypeScript | Langage (ADR-025) |
 | `turbo` | 2.11.17 | MIT | github.com/vercel/turborepo | Ordre et cache des constructions |
-
 | `dbmate` | 2.39.0 | MIT | github.com/amacneil/dbmate | Migrations (ADR-016) |
 | `vitest` | 5.1.2 | MIT | github.com/vitest-dev/vitest | Essais |
 | `testcontainers` | 12.2.3 | MIT | github.com/testcontainers/testcontainers-node | Base et Valkey neufs pour les essais |

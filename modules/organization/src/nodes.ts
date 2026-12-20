@@ -73,7 +73,7 @@ export async function moveNode(
     .execute();
 }
 
-/** Termine un nœud. Tout ce qu'il contient devient inaccessible avec lui. */
+/** Termine un nœud. Il reste lisible avec tout ce qu'il contient, mais plus rien n'y change. */
 export async function endNode(
   transaction: TenantTransaction,
   caller: Caller,
@@ -87,12 +87,25 @@ export async function endNode(
     .execute();
 }
 
+/** Remonte du nœud de la requête jusqu'à sa racine : un seul niveau terminé suffit. */
+const isClosed = sql<boolean>`EXISTS (
+  WITH RECURSIVE line AS (
+    SELECT n.tenant_id, n.parent_id, n.valid_to FROM org.org_node n WHERE n.id = org_node.id
+    UNION ALL
+    SELECT n.tenant_id, n.parent_id, n.valid_to
+    FROM line JOIN org.org_node n ON n.tenant_id = line.tenant_id AND n.id = line.parent_id
+  )
+  SELECT FROM line WHERE valid_to <= statement_timestamp()
+)`;
+
 export interface NodeSummary {
   id: OrgNodeId;
   type: OrgNodeType;
   parentId: OrgNodeId | null;
   code: string;
   name: string;
+  /** Terminé, ou contenu dans un nœud terminé : lecture seule. */
+  closed: boolean;
 }
 
 /** `visible` est le filtre du module identity : `authorize(…).visibleNodes('organization.read')`. */
@@ -103,6 +116,7 @@ export async function listNodes(
   return transaction
     .selectFrom('org.org_node')
     .select(['id', 'type', 'parent_id as parentId', 'code', 'name'])
+    .select(isClosed.as('closed'))
     .where('id', 'in', visible)
     .orderBy('code')
     .execute();
