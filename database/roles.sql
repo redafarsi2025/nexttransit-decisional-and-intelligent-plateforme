@@ -41,3 +41,7 @@ BEGIN
   );
 END
 $$;
+
+-- Par défaut, le schéma public appartient à un rôle prédéfini et tout le monde peut s'en servir.
+ALTER SCHEMA public OWNER TO nt_owner;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;

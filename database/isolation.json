@@ -1,6 +1,53 @@
 {
-  "tables": {
-    "public.schema_migrations": "TECHNICAL_INTERNAL"
+  "database": {
+    "nt_app": ["CONNECT"],
+    "nt_worker": ["CONNECT"],
+    "nt_auth": ["CONNECT"],
+    "nt_publisher": ["CONNECT"],
+    "nt_backup": ["CONNECT"]
   },
-  "definerFunctions": []
+  "schemas": {
+    "public": {},
+    "iam": {
+      "nt_app": ["USAGE"],
+      "nt_worker": ["USAGE"],
+      "nt_auth": ["USAGE"],
+      "nt_definer": ["USAGE"]
+    },
+    "org": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "packs": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_publisher": ["USAGE"] },
+    "ingest": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
+    "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "privacy": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] }
+  },
+  "defaultPrivileges": ["nt_owner : functions"],
+  "extensions": ["plpgsql"],
+  "roles": {
+    "nt_owner": { "attributes": ["LOGIN"], "memberOf": { "nt_definer": ["SET"] } },
+    "nt_app": { "attributes": ["LOGIN"], "memberOf": {} },
+    "nt_worker": { "attributes": ["LOGIN"], "memberOf": {} },
+    "nt_auth": { "attributes": ["LOGIN"], "memberOf": {} },
+    "nt_publisher": { "attributes": ["LOGIN"], "memberOf": {} },
+    "nt_definer": { "attributes": ["BYPASSRLS"], "memberOf": {} },
+    "nt_backup": {
+      "attributes": ["BYPASSRLS", "LOGIN"],
+      "memberOf": { "pg_read_all_data": ["INHERIT", "SET"] }
+    },
+    "pg_monitor": {
+      "attributes": [],
+      "memberOf": {
+        "pg_read_all_settings": ["INHERIT", "SET"],
+        "pg_read_all_stats": ["INHERIT", "SET"],
+        "pg_stat_scan_tables": ["INHERIT", "SET"]
+      }
+    }
+  },
+  "tables": {
+    "public.schema_migrations": { "scope": "TECHNICAL_INTERNAL", "rights": {} }
+  },
+  "views": {},
+  "sequences": {},
+  "definerFunctions": {}
 }
