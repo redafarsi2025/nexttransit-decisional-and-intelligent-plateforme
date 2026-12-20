@@ -14,6 +14,7 @@ import { startProductDatabase, type ProductDatabase } from './database.ts';
 
 const declaration = readDeclaration(root);
 const provenView = 'essai à deux clients de la vue';
+const testTitles = isolationTestTitles(root);
 let database: ProductDatabase | undefined;
 let admin: pg.Client;
 /** Fautes de la base elle-même : signalées une fois, par le premier essai, et pas par tous les suivants. */
@@ -22,7 +23,7 @@ let productFaults: string[];
 beforeAll(async () => {
   database = await startProductDatabase();
   admin = await database.connect();
-  productFaults = await isolationFaults(admin, declaration, isolationTestTitles(root));
+  productFaults = await isolationFaults(admin, declaration, testTitles);
 });
 
 afterAll(async () => {
@@ -73,7 +74,7 @@ async function faultsAfter(sql: string, extra: Extra = {}): Promise<string[]> {
   await admin.query('BEGIN');
   try {
     await admin.query(`SET LOCAL ROLE nt_owner; ${sql}; RESET ROLE`);
-    const faults = await isolationFaults(admin, declared(extra), new Set([provenView]));
+    const faults = await isolationFaults(admin, declared(extra), new Set([...testTitles, provenView]));
     return faults.filter((fault) => !productFaults.includes(fault));
   } finally {
     await admin.query('ROLLBACK');
@@ -528,11 +529,15 @@ describe('droits', () => {
     'refuse iam.%s à nt_app et nt_worker, même déclaré',
     async (name) => {
       const faults = await faultsAfter(
-        `CREATE TABLE iam.${name} (id uuid PRIMARY KEY);
-         GRANT SELECT (id) ON iam.${name} TO nt_app; GRANT SELECT ON iam.${name} TO nt_worker, nt_definer`,
+        `CREATE TABLE IF NOT EXISTS iam.${name} (id uuid PRIMARY KEY);
+         GRANT SELECT (id) ON iam.${name} TO nt_app; GRANT SELECT ON iam.${name} TO nt_worker`,
         table(`iam.${name}`, {
           scope: 'GLOBAL_CATALOG',
-          rights: { nt_app: ['SELECT (id)'], nt_worker: ['SELECT'], nt_definer: ['SELECT'] },
+          rights: {
+            ...declaration.tables[`iam.${name}`]?.rights,
+            nt_app: ['SELECT (id)'],
+            nt_worker: ['SELECT'],
+          },
         }),
       );
       expect(faults).toHaveLength(2);
@@ -605,14 +610,13 @@ describe('extensions', () => {
 });
 
 describe('vues', () => {
-  const identity = 'CREATE TABLE iam.user_identity (id uuid PRIMARY KEY, email text);';
-  const declaredTables = tables(tenantTable, table('iam.user_identity', { scope: 'GLOBAL_CATALOG' }));
+
   const view = (more: Partial<IsolationDeclaration['views'][string]> = {}): Extra => ({
-    ...declaredTables,
+    ...tenantTable,
     views: { 'iam.vue': { readers: ['nt_app'], ...more } },
   });
   const create = (query: string, options = 'WITH (security_barrier)') =>
-    `${good('org.essai')} ${identity} CREATE VIEW iam.vue ${options} AS ${query}; GRANT SELECT ON iam.vue TO nt_app;`;
+    `${good('org.essai')} CREATE VIEW iam.vue ${options} AS ${query}; GRANT SELECT ON iam.vue TO nt_app;`;
   const tenantOnly = create('SELECT id FROM org.essai', '');
   const withIdentity = 'SELECT u.email FROM iam.user_identity u JOIN org.essai e USING (id)';
   const proof = { reason: 'nom des membres du client', test: provenView };
@@ -622,14 +626,14 @@ describe('vues', () => {
   });
 
   it('refuse une vue non déclarée, un lecteur non déclaré et une vue absente', async () => {
-    expect(await faultsAfter(tenantOnly, declaredTables)).toEqual([
+    expect(await faultsAfter(tenantOnly, tenantTable)).toEqual([
       'iam.vue : vue non déclarée dans database/isolation.json',
       'iam.vue : nt_app a SELECT, non déclaré',
     ]);
     expect(await faultsAfter(tenantOnly, view({ readers: [] }))).toEqual([
       'iam.vue : nt_app a SELECT, non déclaré',
     ]);
-    expect(await faultsAfter(`${good('org.essai')} ${identity}`, view())).toEqual([
+    expect(await faultsAfter(good('org.essai'), view())).toEqual([
       'iam.vue : déclarée mais absente de la base',
     ]);
   });
@@ -664,11 +668,11 @@ describe('vues', () => {
 
   it('voit une table sans RLS à travers une autre vue', async () => {
     const faults = await faultsAfter(
-      `${good('org.essai')} ${identity}
+      `${good('org.essai')}
        CREATE VIEW iam.relais WITH (security_barrier) AS SELECT * FROM iam.user_identity;
        CREATE VIEW iam.vue WITH (security_barrier) AS SELECT * FROM iam.relais;`,
       {
-        ...declaredTables,
+        ...tenantTable,
         views: { 'iam.relais': { readers: [], ...proof }, 'iam.vue': { readers: [], test: provenView } },
       },
     );

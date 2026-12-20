@@ -9,6 +9,10 @@
 
 Une table, une vue ou un droit s'ajoute à `isolation.json` dans la même livraison, avec un essai à deux clients (`tests/isolation/two-tenants.ts`).
 
+Une clé étrangère d'une table hors client vers une table d'un client est refusée, sauf raison écrite dans `foreignKeyExceptions`. Rien ne permet de déclarer un droit ajouté sur `pg_catalog`, un droit sur un paramètre, une publication logique ou un objet large.
+
+Les types de `packages/database/src/schema.ts` suivent les migrations : les mettre à jour dans la même livraison.
+
 ## Rattraper des données dans une migration
 
 `nt_owner` est soumis à la RLS, car elle est forcée. Dans une migration, aucun client n'est posé : un `UPDATE` ou un `DELETE` sur une table d'un client touche **0 ligne, sans erreur**.

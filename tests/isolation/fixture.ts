@@ -1,0 +1,131 @@
+// Données fictives écrites par nt_owner, pour les essais d'organisation et de droits.
+import { randomUUID } from 'node:crypto';
+import type { MembershipStatus, OrgNodeType, TenantStatus } from '@nexttransit/database';
+import type { MembershipId, OrgNodeId, TenantId, UserId } from '@nexttransit/domain';
+import type pg from 'pg';
+import { inTenant } from './two-tenants.ts';
+
+export async function insert<Id extends string>(
+  client: pg.Client,
+  table: string,
+  row: Record<string, unknown>,
+): Promise<Id> {
+  const given = Object.entries(row).filter(([, value]) => value !== undefined);
+  const columns = given.map(([name]) => name).join(', ');
+  const places = given.map((_, index) => `$${String(index + 1)}`).join(', ');
+  const { rows } = await client.query<{ id: Id }>(
+    `INSERT INTO ${table} (${columns}) VALUES (${places}) RETURNING id`,
+    given.map(([, value]) => value),
+  );
+  const id = rows[0]?.id;
+  if (!id) throw new Error(`Rien d'inséré dans ${table}`);
+  return id;
+}
+
+export const insertTenant = (client: pg.Client, id: string, more: Record<string, unknown> = {}) =>
+  insert(client, 'iam.tenant', {
+    id,
+    tenant_id: id,
+    name: 'Client fictif',
+    country_code: 'DZ',
+    timezone: 'Africa/Algiers',
+    currency: 'DZD',
+    ...more,
+  });
+
+/** Début et fin, en heures par rapport à maintenant ; négatif dans le passé. */
+interface Period {
+  from?: number;
+  to?: number;
+}
+
+export function fixture(owner: pg.Client) {
+  const at = (hours: number | undefined) =>
+    hours === undefined ? undefined : new Date(Date.now() + hours * 3_600_000);
+  const add = <Id extends string>(tenantId: TenantId, table: string, row: Record<string, unknown>) =>
+    inTenant(owner, tenantId, () => insert<Id>(owner, table, { tenant_id: tenantId, ...row }));
+
+  const user = (status: 'ACTIVE' | 'DISABLED' = 'ACTIVE') =>
+    insert<UserId>(owner, 'iam.user_identity', {
+      email: `${randomUUID()}@essai.invalid`,
+      display_name: 'Personne fictive',
+      status,
+    });
+
+  const tenant = async (status: TenantStatus = 'ACTIVE') => {
+    const id = randomUUID() as TenantId;
+    await inTenant(owner, id, () => insertTenant(owner, id, { status }));
+    return id;
+  };
+
+  const member = async (
+    tenantId: TenantId,
+    { status = 'ACTIVE', userId }: { status?: MembershipStatus; userId?: UserId } = {},
+  ) => {
+    const person = userId ?? (await user());
+    const id = await add<MembershipId>(tenantId, 'iam.tenant_membership', {
+      user_id: person,
+      status,
+      joined_at: at(-1),
+      revoked_at: status === 'REVOKED' ? at(0) : undefined,
+    });
+    return { id, userId: person, actor: { kind: 'MEMBER', membershipId: id } as const };
+  };
+
+  const node = async (
+    tenantId: TenantId,
+    type: OrgNodeType,
+    parent?: { id: OrgNodeId; type: OrgNodeType },
+    { from = -1, to }: Period = {},
+  ) => {
+    const id = await add<OrgNodeId>(tenantId, 'org.org_node', {
+      type,
+      parent_id: parent?.id,
+      parent_type: parent?.type,
+      code: randomUUID(),
+      name: 'Nœud fictif',
+      valid_from: at(from),
+      valid_to: at(to),
+    });
+    return { id, type };
+  };
+
+  const role = (
+    tenantId: TenantId,
+    membershipId: MembershipId,
+    roleCode: string,
+    nodeId: OrgNodeId | null,
+    { from = -1, to }: Period = {},
+  ) =>
+    add(tenantId, 'iam.role_assignment', {
+      membership_id: membershipId,
+      role_code: roleCode,
+      scope: nodeId ? 'NODE' : 'TENANT',
+      org_node_id: nodeId,
+      created_at: at(Math.min(from, 0)),
+      valid_from: at(from),
+      valid_to: at(to),
+    });
+
+  const support = async (
+    tenantId: TenantId,
+    author: MembershipId,
+    nodeId: OrgNodeId | null,
+    { from = -1, to = 1, revoked = false, userId }: Period & { revoked?: boolean; userId?: UserId } = {},
+  ) => {
+    const person = userId ?? (await user());
+    const id = await add(tenantId, 'iam.support_access_grant', {
+      user_id: person,
+      reason: 'Essai',
+      scope: nodeId ? 'NODE' : 'TENANT',
+      org_node_id: nodeId,
+      granted_by: author,
+      created_at: at(from),
+      expires_at: at(to),
+      revoked_at: revoked ? at(0) : undefined,
+    });
+    return { id, userId: person, actor: { kind: 'SUPPORT', userId: person } as const };
+  };
+
+  return { user, tenant, member, node, role, support };
+}

@@ -1,0 +1,384 @@
+// Chaque table d'un client, à deux clients ; puis les règles que la base tient seule.
+import { randomUUID } from 'node:crypto';
+import type { OrgNodeType } from '@nexttransit/database';
+import type { MembershipId, OrgNodeId, TenantId } from '@nexttransit/domain';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startProductDatabase, type ProductDatabase } from './database.ts';
+import { fixture, insert, insertTenant } from './fixture.ts';
+import { race } from './race.ts';
+import { inTenant, tenantLeaks, type Operation, type TenantTableCase } from './two-tenants.ts';
+
+let database: ProductDatabase;
+let owner: pg.Client;
+let app: pg.Client;
+let make: ReturnType<typeof fixture>;
+
+beforeAll(async () => {
+  database = await startProductDatabase();
+  owner = await database.connect('nt_owner');
+  app = await database.connect('nt_app');
+  // Sa propre connexion : un essai prépare des lignes pendant qu'une transaction de `owner` est ouverte.
+  make = fixture(await database.connect('nt_owner'));
+});
+afterAll(async () => {
+  await (database as ProductDatabase | undefined)?.stop();
+});
+
+type Row = Record<string, unknown>;
+const inOneHour = () => new Date(Date.now() + 3_600_000);
+
+/** Code d'erreur et règle de PostgreSQL, ou « accepté ». */
+async function verdict(work: () => Promise<unknown>): Promise<string> {
+  try {
+    await work();
+    return 'accepté';
+  } catch (error) {
+    if (!(error instanceof pg.DatabaseError)) throw error;
+    return [error.code, error.constraint].filter(Boolean).join(' ');
+  }
+}
+const asApp = (tenant: TenantId, sql: string, values: unknown[]) =>
+  verdict(() => inTenant(app, tenant, () => app.query(sql, values)));
+
+describe('aucune fuite entre deux clients', () => {
+  const newNode = (tenant: string) => make.node(tenant as TenantId, 'LEGAL_ENTITY').then(({ id }) => id);
+  const newMember = (tenant: string) => make.member(tenant as TenantId).then(({ id }) => id);
+
+  interface TableCase {
+    table: string;
+    /** Ce que nt_app peut faire ; nt_worker lit seulement. */
+    operations: Operation[];
+    /** Une ligne valable pour ce client, sans `tenant_id`. */
+    row: (tenant: string) => Promise<Row>;
+    /** La colonne qui vise une autre table d'un client, et comment créer sa cible. */
+    foreign: { column: string; target: (tenant: string) => Promise<string>; more?: Row };
+  }
+  const cases: TableCase[] = [
+    {
+      table: 'iam.tenant_membership',
+      operations: ['SELECT', 'UPDATE'],
+      row: async () => ({ user_id: await make.user() }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'org.org_node',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: () => Promise.resolve({ type: 'LEGAL_ENTITY', code: randomUUID(), name: 'Nœud' }),
+      foreign: { column: 'parent_id', target: newNode, more: { type: 'SITE', parent_type: 'LEGAL_ENTITY' } },
+    },
+    {
+      table: 'org.legal_entity',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({ org_node_id: await newNode(tenant) }),
+      foreign: { column: 'org_node_id', target: newNode },
+    },
+    {
+      table: 'org.person',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: () => Promise.resolve({ display_name: 'Personne', kind: 'DRIVER' }),
+      foreign: { column: 'membership_id', target: newMember },
+    },
+    {
+      table: 'iam.role_assignment',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({
+        membership_id: await newMember(tenant),
+        role_code: 'AUDITOR',
+        scope: 'TENANT',
+      }),
+      foreign: { column: 'org_node_id', target: newNode, more: { scope: 'NODE' } },
+    },
+    {
+      table: 'iam.support_access_grant',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({
+        user_id: await make.user(),
+        reason: 'Essai',
+        scope: 'TENANT',
+        granted_by: await newMember(tenant),
+        expires_at: inOneHour(),
+      }),
+      foreign: { column: 'org_node_id', target: newNode, more: { scope: 'NODE' } },
+    },
+  ];
+
+  describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
+    const leaks = async (tenants: readonly [string, string], subject: TenantTableCase) => {
+      const operations: Operation[] = role === 'nt_app' ? subject.operations : ['SELECT'];
+      const client = await database.connect(role);
+      return tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: 'version' });
+    };
+
+    it.each(cases)('$table', async ({ table, operations, row, foreign }) => {
+      const tenants = [await make.tenant(), await make.tenant()] as const;
+      const found = await leaks(tenants, {
+        table,
+        operations,
+        insert: async (client, tenant) => insert(client, table, { tenant_id: tenant, ...(await row(tenant)) }),
+        insertParent: (_client, tenant) => foreign.target(tenant),
+        insertChild: async (client, tenant, parent) =>
+          insert(client, table, {
+            tenant_id: tenant,
+            ...(await row(tenant)),
+            ...foreign.more,
+            [foreign.column]: parent,
+          }),
+      });
+      expect(found).toEqual([]);
+    });
+
+    it('iam.tenant', async () => {
+      const subject: TenantTableCase = {
+        table: 'iam.tenant',
+        operations: ['SELECT', 'UPDATE'],
+        insert: insertTenant,
+      };
+      expect(await leaks([randomUUID(), randomUUID()], subject)).toEqual([]);
+    });
+  });
+
+  // tenantLeaks essaie une clé par table : voici les autres.
+  it.each([
+    ['org.org_node', 'created_by'],
+    ['org.person', 'created_by'],
+    ['org.legal_entity', 'created_by'],
+    ['iam.role_assignment', 'created_by'],
+    ['iam.role_assignment', 'membership_id'],
+    ['iam.support_access_grant', 'granted_by'],
+  ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
+    const attempt = async (target: MembershipId) => {
+      const row = { ...(await rowOfA()), [column]: target };
+      return verdict(() => inTenant(owner, a, () => insert(owner, table, row)));
+    };
+    expect(await attempt((await make.member(a)).id)).toBe('accepté');
+    expect(await attempt((await make.member(b)).id)).toContain('23503');
+  });
+});
+
+describe("arbre d'organisation", () => {
+  it('accepte un parent de niveau supérieur, et lui seul', async () => {
+    const tenant = await make.tenant();
+    const entity = await make.node(tenant, 'LEGAL_ENTITY');
+    const unit = await make.node(tenant, 'BUSINESS_UNIT', entity);
+    const site = await make.node(tenant, 'SITE', unit);
+    const team = await make.node(tenant, 'TEAM', site);
+    const under = async (type: OrgNodeType) => {
+      const accepted: string[] = [];
+      for (const parent of [undefined, entity, unit, site, team]) {
+        const result = await verdict(() => make.node(tenant, type, parent));
+        if (result === 'accepté') accepted.push(parent?.type ?? 'racine');
+        else expect(result).toBe('23514 org_node_order_check');
+      }
+      return accepted;
+    };
+    expect(await under('LEGAL_ENTITY')).toEqual(['racine']);
+    expect(await under('BUSINESS_UNIT')).toEqual(['LEGAL_ENTITY']);
+    expect(await under('SITE')).toEqual(['LEGAL_ENTITY', 'BUSINESS_UNIT']);
+    expect(await under('TEAM')).toEqual(['LEGAL_ENTITY', 'BUSINESS_UNIT', 'SITE']);
+  });
+
+  it('refuse un type de parent faux ou oublié, qui permettrait une boucle', async () => {
+    const tenant = await make.tenant();
+    const site = await make.node(tenant, 'SITE', await make.node(tenant, 'LEGAL_ENTITY'));
+    const underItself = (parentType: string | null) =>
+      asApp(tenant, 'UPDATE org.org_node SET parent_id = $1, parent_type = $2 WHERE id = $1', [
+        site.id,
+        parentType,
+      ]);
+    expect(await underItself('BUSINESS_UNIT')).toBe('23503 org_node_parent_fkey');
+    expect(await underItself('SITE')).toBe('23514 org_node_order_check');
+    expect(await underItself(null)).toBe('23514 org_node_order_check');
+  });
+
+  it('deux changements simultanés ne créent pas de boucle', async () => {
+    const tenant = await make.tenant();
+    const entity = await make.node(tenant, 'LEGAL_ENTITY');
+    const unit = await make.node(tenant, 'BUSINESS_UNIT', entity);
+    const site = await make.node(tenant, 'SITE', entity);
+    const other = await database.connect('nt_owner');
+    // Le premier met l'unité sous le site, en changeant son type ; le second met le site sous l'unité.
+    const second = await race(
+      owner,
+      (hold) =>
+        inTenant(other, tenant, async () => {
+          await other.query(
+            "UPDATE org.org_node SET type = 'TEAM', parent_id = $2, parent_type = 'SITE' WHERE id = $1",
+            [unit.id, site.id],
+          );
+          await hold();
+        }),
+      () =>
+        asApp(
+          tenant,
+          "UPDATE org.org_node SET parent_id = $2, parent_type = 'BUSINESS_UNIT' WHERE id = $1",
+          [site.id, unit.id],
+        ),
+    );
+    expect(second).toBe('23503 org_node_parent_fkey');
+  });
+
+  it("le type et le client d'un nœud qui a des enfants ne changent pas, même pour un superutilisateur", async () => {
+    const [tenant, other] = [await make.tenant(), await make.tenant()];
+    const unit = await make.node(tenant, 'BUSINESS_UNIT', await make.node(tenant, 'LEGAL_ENTITY'));
+    await make.node(tenant, 'TEAM', unit);
+    const admin = await database.connect();
+    const change = (column: string, value: string) =>
+      verdict(() => admin.query(`UPDATE org.org_node SET ${column} = $2 WHERE id = $1`, [unit.id, value]));
+    expect(await change('type', 'SITE')).toBe('23503 org_node_parent_fkey');
+    expect(await change('tenant_id', other)).toContain('23503');
+  });
+
+  it('une entité juridique se rattache à un nœud de ce type seulement', async () => {
+    const tenant = await make.tenant();
+    const entity = await make.node(tenant, 'LEGAL_ENTITY');
+    const site = await make.node(tenant, 'SITE', entity);
+    const attach = (node: OrgNodeId) =>
+      asApp(tenant, 'INSERT INTO org.legal_entity (tenant_id, org_node_id) VALUES ($1, $2)', [tenant, node]);
+    expect(await attach(site.id)).toContain('23503');
+    expect(await attach(entity.id)).toBe('accepté');
+  });
+});
+
+describe('personnes et clients', () => {
+  it('une adresse est unique sans tenir compte de la casse', async () => {
+    const email = `${randomUUID()}@essai.invalid`;
+    const add = (value: string) =>
+      verdict(() => insert(owner, 'iam.user_identity', { email: value, display_name: 'Personne' }));
+    expect(await add(email)).toBe('accepté');
+    expect(await add(email.toUpperCase())).toBe('23505 user_identity_email_key');
+  });
+
+  it('un client a tenant_id égal à id, et une langue de la liste, le français par défaut', async () => {
+    const id = randomUUID();
+    const add = (more: Row) =>
+      verdict(() => inTenant(owner, id, () => insertTenant(owner, id, more)));
+    expect(await add({ id: randomUUID() })).toContain('23514');
+    expect(await add({ default_locale: 'es' })).toContain('23514');
+    expect(await add({})).toBe('accepté');
+    const { rows } = await inTenant(owner, id, () => owner.query('SELECT default_locale FROM iam.tenant'));
+    expect(rows).toEqual([{ default_locale: 'fr' }]);
+  });
+});
+
+describe('attributions et accès support', () => {
+  it.each<[string, (node: OrgNodeId) => Row, string]>([
+    ['portée client avec un nœud', (node) => ({ org_node_id: node }), '23514 role_assignment_target_check'],
+    ['portée nœud sans nœud', () => ({ scope: 'NODE' }), '23514 role_assignment_target_check'],
+    ['rôle SUPPORT', () => ({ role_code: 'SUPPORT' }), '23514 role_assignment_support_check'],
+    ['rôle inconnu', () => ({ role_code: 'ROOT' }), '23503 role_assignment_role_code_fkey'],
+    ['début antidaté', () => ({ valid_from: new Date(Date.now() - 60_000) }), '23514'],
+    ['fin avant le début', () => ({ valid_to: new Date(Date.now() - 60_000) }), '23514'],
+  ])('une attribution refuse : %s', async (_case, change, rule) => {
+    const tenant = await make.tenant();
+    const { id } = await make.member(tenant);
+    const node = await make.node(tenant, 'LEGAL_ENTITY');
+    const valid = { tenant_id: tenant, membership_id: id, role_code: 'AUDITOR', scope: 'TENANT' };
+    const add = (more: Row) =>
+      verdict(() => inTenant(app, tenant, () => insert(app, 'iam.role_assignment', { ...valid, ...more })));
+    expect(await add(change(node.id))).toContain(rule);
+    expect(await add({})).toBe('accepté');
+  });
+
+  it('refuse le même rôle ouvert deux fois : en retirer un laisserait l’accès', async () => {
+    const tenant = await make.tenant();
+    const { id } = await make.member(tenant);
+    await make.role(tenant, id, 'AUDITOR', null);
+    const again = await verdict(() => make.role(tenant, id, 'AUDITOR', null));
+    expect(again).toBe('23505 role_assignment_open_key');
+  });
+
+  it('une attribution terminée ne se rouvre pas, et une fin ne recule pas', async () => {
+    const tenant = await make.tenant();
+    const { id } = await make.member(tenant);
+    const ended = await make.role(tenant, id, 'AUDITOR', null, { from: -2, to: -1 });
+    const dated = await make.role(tenant, id, 'AUDITOR', null, { to: 2 });
+    const setEnd = (assignment: string, end: string) =>
+      asApp(tenant, `UPDATE iam.role_assignment SET valid_to = ${end} WHERE id = $1`, [assignment]);
+    const refused = '23514 role_assignment_only_ends';
+    expect(await setEnd(ended, 'NULL')).toBe(refused);
+    expect(await setEnd(ended, "now() + interval '1 hour'")).toBe(refused);
+    expect(await setEnd(ended, 'now()')).toBe(refused);
+    expect(await setEnd(dated, 'NULL')).toBe(refused);
+    expect(await setEnd(dated, "now() + interval '3 hours'")).toBe(refused);
+    expect(await setEnd(dated, "now() - interval '1 minute'")).toBe(refused);
+    expect(await setEnd(dated, "now() + interval '1 hour'")).toBe('accepté');
+  });
+
+  it('un accès support dure 72 heures au plus, a un motif, et sa révocation est définitive', async () => {
+    const tenant = await make.tenant();
+    const author = await make.member(tenant);
+    const user = await make.user();
+    const add = (seconds: number, reason = 'Essai') =>
+      asApp(
+        tenant,
+        `INSERT INTO iam.support_access_grant (tenant_id, user_id, reason, scope, granted_by, expires_at)
+         VALUES ($1, $2, $3, 'TENANT', $4, now() + make_interval(secs => $5))`,
+        [tenant, user, reason, author.id, seconds],
+      );
+    const limit = 72 * 3600;
+    expect(await add(limit)).toBe('accepté');
+    expect(await add(limit + 1)).toBe('23514 support_access_grant_duration_check');
+    expect(await add(0)).toBe('23514 support_access_grant_duration_check');
+    expect(await add(limit, ' ')).toContain('23514');
+    const { id } = await make.support(tenant, author.id, null, { revoked: true });
+    const reopen = 'UPDATE iam.support_access_grant SET revoked_at = NULL WHERE id = $1';
+    expect(await asApp(tenant, reopen, [id])).toBe('23514 support_access_stays_revoked');
+  });
+});
+
+describe('dernier administrateur', () => {
+  const end = 'UPDATE iam.role_assignment SET valid_to = now() WHERE id = $1';
+  const refused = '23514 last_tenant_admin';
+
+  it('ne compte ni un administrateur limité à un nœud, ni daté, ni à venir, ni suspendu', async () => {
+    const tenant = await make.tenant();
+    const node = await make.node(tenant, 'LEGAL_ENTITY');
+    const admin = await make.member(tenant);
+    const only = await make.role(tenant, admin.id, 'TENANT_ADMIN', null);
+    const another = async () => (await make.member(tenant)).id;
+    await make.role(tenant, await another(), 'TENANT_ADMIN', node.id);
+    await make.role(tenant, await another(), 'TENANT_ADMIN', null, { to: 5 });
+    await make.role(tenant, await another(), 'TENANT_ADMIN', null, { from: 5 });
+    await make.role(tenant, await another(), 'AUDITOR', null);
+    const suspended = await make.member(tenant, { status: 'SUSPENDED' });
+    await make.role(tenant, suspended.id, 'TENANT_ADMIN', null);
+
+    expect(await asApp(tenant, end, [only])).toBe(refused);
+    const later = "UPDATE iam.role_assignment SET valid_to = now() + interval '1 day' WHERE id = $1";
+    expect(await asApp(tenant, later, [only])).toBe(refused);
+    const suspend = "UPDATE iam.tenant_membership SET status = 'SUSPENDED' WHERE id = $1";
+    expect(await asApp(tenant, suspend, [admin.id])).toBe(refused);
+
+    await make.role(tenant, await another(), 'TENANT_ADMIN', null);
+    expect(await asApp(tenant, end, [only])).toBe('accepté');
+  });
+
+  it('résiste à deux retraits simultanés', async () => {
+    const tenant = await make.tenant();
+    const first = await make.role(tenant, (await make.member(tenant)).id, 'TENANT_ADMIN', null);
+    const second = await make.role(tenant, (await make.member(tenant)).id, 'TENANT_ADMIN', null);
+    const other = await database.connect('nt_app');
+    const result = await race(
+      owner,
+      (hold) =>
+        inTenant(other, tenant, async () => {
+          await other.query(end, [first]);
+          await hold();
+        }),
+      () => asApp(tenant, end, [second]),
+    );
+    expect(result).toBe(refused);
+  });
+
+  it("refuse un niveau d'isolation où le verrou ne suffirait pas", async () => {
+    const tenant = await make.tenant();
+    const first = await make.role(tenant, (await make.member(tenant)).id, 'TENANT_ADMIN', null);
+    await make.role(tenant, (await make.member(tenant)).id, 'TENANT_ADMIN', null);
+    const strict = await database.connect('nt_app');
+    await strict.query("SET default_transaction_isolation = 'repeatable read'");
+    await expect(inTenant(strict, tenant, () => strict.query(end, [first]))).rejects.toThrow('read committed');
+  });
+});
