@@ -1,13 +1,34 @@
 export { listMemberships, resolveAccess } from './access.js';
 export type { MembershipSummary } from './access.js';
 export {
-  assignableRoles,
   assignRole,
   changeMembershipStatus,
   endRole,
   grantSupportAccess,
   revokeSupportAccess,
 } from './administration.js';
-export type { AssignableRole, RoleGrant, SupportGrant } from './administration.js';
+export type { RoleGrant, SupportGrant } from './administration.js';
+export {
+  changePassword,
+  completeRecovery,
+  completeSignup,
+  endSession,
+  issueAccountToken,
+  login,
+  readSession,
+  switchTenant,
+} from './accounts.js';
+export type { NewAccount, NewOrganization, Session } from './accounts.js';
+export { durations } from './durations.js';
+export {
+  acceptInvitation,
+  cancelInvitation,
+  inviteMember,
+  issueInvitationToken,
+  listInvitations,
+} from './invitations.js';
+export type { InvitationMessage, InvitationSummary, NewInvitation } from './invitations.js';
+export { listMembers } from './members.js';
+export type { MemberSummary } from './members.js';
 export { authorize, permissions } from './authorization.js';
 export type { Actor, Authorization, Permission } from './authorization.js';

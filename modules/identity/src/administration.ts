@@ -1,29 +1,21 @@
 // Donner et retirer des accès. Toute règle qui empêche une élévation est ici ou dans la base.
 import { activeTenant, lockTenant, sql, type TenantTransaction } from '@nexttransit/database';
-import { AccessDenied, type MembershipId, type OrgNodeId, type UserId } from '@nexttransit/domain';
+import {
+  AccessDenied,
+  type AssignableRole,
+  type MembershipId,
+  type OrgNodeId,
+  type UserId,
+} from '@nexttransit/domain';
 import { authorize, type Actor, type Permission } from './authorization.js';
 
-/** Rôles qu'un client peut donner (§31.5). SUPPORT n'en est pas : il passe par un accès temporaire. */
-export const assignableRoles = [
-  'TENANT_ADMIN',
-  'EXECUTIVE',
-  'FINANCE_EXECUTIVE',
-  'FLEET_MANAGER',
-  'WORKSHOP_MANAGER',
-  'TECHNICIAN',
-  'OPERATOR',
-  'CONTROLLER',
-  'AUDITOR',
-] as const;
-export type AssignableRole = (typeof assignableRoles)[number];
-
-function memberOf(actor: Actor): MembershipId {
+export function memberOf(actor: Actor): MembershipId {
   if (actor.kind !== 'MEMBER') throw new AccessDenied();
   return actor.membershipId;
 }
 
 /** Exige la permission, et toutes celles du rôle : personne ne donne plus que ce qu'il a, ni pour plus longtemps. */
-async function requireDelegation(
+export async function requireDelegation(
   transaction: TenantTransaction,
   actor: Actor,
   permission: Permission,
@@ -43,7 +35,7 @@ async function requireDelegation(
 }
 
 /** Pour retirer un accès sur un nœud terminé, où plus personne n'a de droit, il faut l'avoir sur tout le client. */
-async function reachableScope(
+export async function reachableScope(
   transaction: TenantTransaction,
   actor: Actor,
   permission: Permission,
@@ -53,7 +45,7 @@ async function reachableScope(
 }
 
 /** Attribution en cours ou à venir. */
-const isOpen = sql<boolean>`(valid_to IS NULL OR valid_to > statement_timestamp())`;
+export const isOpen = sql<boolean>`(valid_to IS NULL OR valid_to > statement_timestamp())`;
 
 export interface RoleGrant {
   membershipId: MembershipId;
