@@ -228,8 +228,11 @@ describe('inscription', () => {
   });
 
   it('refuse un jeton inconnu, altéré, déjà utilisé, expiré ou fait pour la récupération', async () => {
-    const used = await signupToken();
+    const first = newEmail();
+    const used = await signupToken(first);
     expect(await finish(used)).not.toBeNull();
+    // L'adresse redevient libre : le jeton, lui, reste utilisé.
+    await set('iam.user_identity', `email = '${newEmail()}'`, 'email', first);
     const expired = await signupToken();
     const past = "created_at = now() - interval '2 days', expires_at = now()";
     await set('iam.account_token', past, 'token_hash', hashToken(expired));
@@ -720,6 +723,10 @@ describe('invitation', () => {
       await expect(cancel(who)).rejects.toThrow('Accès refusé');
     }
     await expect(cancel(other.actor, other.tenantId)).rejects.toThrow('Accès refusé');
+    // Gérer les membres se fait sur tout le client, même pour une invitation de sa propre région.
+    const local = await invite(tenantId, actor, newEmail(), 'AUDITOR', node);
+    const late = as(tenantId, (transaction) => cancelInvitation(transaction, regional.actor, local));
+    await expect(late).rejects.toThrow('Accès refusé');
     await cancel(actor);
     await expect(cancel(actor)).rejects.toThrow('Accès refusé');
   });

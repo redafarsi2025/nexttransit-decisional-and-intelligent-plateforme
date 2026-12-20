@@ -43,6 +43,7 @@ Une nouvelle table se déclare dans `database/isolation.json`, dans la même liv
 
 | Document | Rôle |
 |---|---|
+| [Passation](docs/HANDOFF.md) | Où en est le travail, à lire en premier |
 | [Document de référence maître](docs/reference/NEXTTRANSIT_DOCUMENT_REFERENCE_MAITRE_v1.0_12.2027.md) | Seule référence du projet |
 | [Plan de développement](docs/gate-0/PLAN_DE_DEVELOPPEMENT.md) | Étapes et accords |
 | [Suivi du cadrage](docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md) | Décisions et livrables |
