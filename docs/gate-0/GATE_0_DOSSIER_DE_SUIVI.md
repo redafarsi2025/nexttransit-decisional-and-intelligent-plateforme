@@ -44,7 +44,7 @@
 
 | N° | Livrable | Responsable | Dépend de | État au 19/12/2026 |
 |---|---|---|---|---|
-| 1 | 25 décisions d'architecture signées (§39.2) | Redha | Essai de la pile pour six d'entre elles | **Rédigé** (`docs/adr/`), à signer |
+| 1 | 25 décisions d'architecture signées (§39.2) | Redha | — | **Rédigé** (`docs/adr/`), à signer |
 | 2 | Schéma de données du noyau | Redha | — | **Rédigé et contrôlé** (`01-schema-noyau.md`), six questions, à signer |
 | 3 | Glossaire validé | Akram | Relecteurs arabe et anglais (O-35) | **Rédigé** (`02-glossaire-fr-ar-en.md`), à relire |
 | 4 | Modèle de menace | Redha | — | **Rédigé et contrôlé** (`03-modele-de-menace.md`), à signer |
@@ -52,7 +52,7 @@
 | 6 | Matrice légale | Akram, avec un professionnel du droit | O-04 | Préparée ; **attend le professionnel du droit** |
 | 7 | Liste des dépendances et licences | Redha | — | **Rédigée et contrôlée** (`05-dependances.md`), à signer |
 | 8 | Capacité et calendrier | Akram et Redha | O-05 | Bloqué |
-| 9 | Qualification de la pile technique | Redha | Accord pour télécharger environ 320 Mo | Essai défini, non lancé |
+| 9 | Qualification de la pile technique | Redha | — | **Réussie le 20/12/2026** (`07-essai-de-la-pile.md`), à signer |
 | 10 | Horloges et formules du lot V1 | Akram | O-03, O-10 | Définitions au §16.4 ; valeurs à signer |
 | 11 | Fiches de reprise de l'ancien dépôt | Redha | — | **Rédigées** (partie 3), à signer |
 

@@ -15,5 +15,6 @@ Plateforme d'intelligence opérationnelle et décisionnelle, multi-tenant et mul
 | [Données personnelles et matrice légale](docs/gate-0/04-donnees-personnelles-et-matrice-legale.md) | Conformité |
 | [Dépendances](docs/gate-0/05-dependances.md) | Versions et licences |
 | [Essai de l'ancien MVP](docs/gate-0/06-essai-ancien-mvp.md) | Défauts à ne pas refaire |
+| [Essai de la pile](docs/gate-0/07-essai-de-la-pile.md) | Versions retenues |
 | [Décisions d'architecture](docs/adr/README.md) | ADR |
 | [Système d'agents](docs/agents.md) | Qui écrit, qui contrôle |

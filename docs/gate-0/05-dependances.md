@@ -24,15 +24,15 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 
 | Usage | Paquet | Version | Licence |
 |---|---|---|---|
-| Langage | `typescript` | **6.0.x** | Apache-2.0 |
+| Langage | `typescript` | **6.0.3** | Apache-2.0 |
 | Monorepo | `turbo` avec pnpm 11 | 2.11.17 | MIT |
 | Web | `next`, `react`, `react-dom` | 16.5.3, 19.3.1, 19.3.1 | MIT |
 | Langues | `next-intl` | 4.17.4 | MIT |
 | Styles | `tailwindcss` | 4.3.5 | MIT |
 | API | `@nestjs/core`, `@nestjs/common`, adaptateur HTTP `@nestjs/platform-fastify`, `@nestjs/swagger` | 12.7.3 pour les trois premiers, 12.1.3 | MIT |
-| Réactif, demandé par NestJS | `rxjs` | 7.8.2 | Apache-2.0 |
+| Demandés par NestJS | `rxjs`, `reflect-metadata` | 7.8.2, 0.2.2 | Apache-2.0 |
 | Validation | `zod` | 4.6.7 | MIT |
-| Accès à la base | `pg`, `kysely` | 8.23.1, 0.29.10 | MIT |
+| Accès à la base | `pg`, `kysely`, `@types/pg` | 8.23.1, 0.29.10, 8.23.1 | MIT |
 | Migrations | `dbmate` | 2.39.0 | MIT |
 | Files de tâches | `bullmq`, `ioredis` | 6.9.0, 6.2.0 | MIT |
 | Mots de passe | `@node-rs/argon2` | 2.2.2 | MIT |
@@ -54,7 +54,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Point | Raison | Suite |
 |---|---|---|
 | `exceljs` | Version ancienne ; `npm audit` signale une faille haute par une dépendance (`unzipper`) | **Ne pas l'installer.** L'import XLSX reste prévu en H1 (§9.1) : CSV à l'étape 1, XLSX à l'étape 3 avec un lecteur choisi et accepté |
-| `@nestjs/cli` | `npm audit` signale `minimatch` | Outil de construction seulement ; corrigé par une version forcée ou accepté par écrit |
+| `@nestjs/cli` | `npm audit` signale `minimatch`, gravité basse | Outil de construction seulement ; corrigé par une version forcée ou accepté par écrit |
 | Toute dépendance en faille ou abandonnée | E-03, §32.6 | Analyse à chaque envoi ; faille haute : correction, remplacement ou exception datée signée par Redha ; le code passe par une interface interne pour pouvoir changer |
 | PostGIS | Licence GPL | Utilisé comme service séparé ; obligations à confirmer avant toute distribution d'image |
 | Flyway | Licence de l'édition gratuite et prise en charge de PostgreSQL 19 non confirmées le 19/12/2026 | Écarté au profit de `dbmate` |
@@ -62,6 +62,8 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Node 26 | L'ordinateur utilise Node 24.18 | Essai dans une image, puis version figée |
 
 ## 5. L'essai de la pile (livrable 9)
+
+**Réussi le 20/12/2026 :** résultats dans `07-essai-de-la-pile.md`.
 
 Réussi seulement si tout ce qui suit passe sur les versions exactes :
 

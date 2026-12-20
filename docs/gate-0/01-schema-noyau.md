@@ -31,7 +31,7 @@
 | `nt_auth` | Connexion, avant que le client soit connu | Aucun droit sur les tables ; exécute seulement les fonctions étroites ci-dessous |
 | `nt_definer` | Propriétaire des fonctions étroites | `NOLOGIN`, `BYPASSRLS` : personne ne peut s'y connecter. Nécessaire, car une fonction du propriétaire reste soumise à la RLS forcée |
 | `nt_publisher` | Publication des packs, règles et indicateurs partagés | Seul à écrire dans les tables **V** ; les autres les lisent |
-| `nt_backup` | Sauvegarde | Lecture seule avec `BYPASSRLS`, utilisable depuis la machine de sauvegarde seulement |
+| `nt_backup` | Sauvegarde | Lecture seule (`pg_read_all_data`) avec `BYPASSRLS`, utilisable depuis la machine de sauvegarde seulement |
 
 **Fonctions étroites.** Chacune reçoit une valeur précise, rend le strict nécessaire, fixe son `search_path` et a son test d'abus :
 

@@ -9,17 +9,17 @@ Les 24 décisions du §39.2, rédigées pour signature. « Proposée » : la rec
 | 003 | Évaluateur de règles interne, déclaratif, en TypeScript pur | Explicable, testable, sans licence | Moins de fonctions qu'un moteur du marché | Proposée |
 | 004 | Machines à états internes, définitions versionnées | Une instance garde sa version | Pas d'éditeur visuel en H1 | Proposée |
 | 005 | Identité globale et appartenances ; aucun `tenant_id` sur l'utilisateur | Une personne peut travailler pour plusieurs organisations | Une étape de choix de l'organisation | Proposée |
-| 006 | RLS forcée et contexte par transaction ; quatre rôles de base distincts | L'isolation ne dépend pas d'un oubli dans le code | Toute requête passe par une transaction | Proposée, confirmée par l'essai |
+| 006 | RLS forcée et contexte par transaction ; quatre rôles de base distincts | L'isolation ne dépend pas d'un oubli dans le code | Toute requête passe par une transaction | Proposée, essai réussi |
 | 007 | Traccar auto-hébergé, base séparée, webhook et réconciliation ; Flespi en essais et secours | §10 | Hors du premier lot | Proposée |
 | 008 | Jumeau DT-0 et DT-1 en H1 | Suffit aux décisions du premier lot | Aucune simulation | Proposée |
 | 009 | Fichiers derrière une interface compatible S3. SeaweedFS dès l'étape 1, y compris en développement | Même comportement partout | 285 Mo de plus à télécharger à l'étape 1 | Après essai à l'étape 1 |
-| 010 | Valkey et BullMQ pour les tâches ; la base reste la source de vérité | Libre, répandu | Un service de plus à surveiller | Après essai |
-| 011 | Node 26 LTS, version figée | Node 22 arrive en fin de vie le 30/04/2027 | Mise à jour du poste | Après essai |
-| 012 | PostgreSQL 19 et PostGIS 3.7 ; repli documenté sur 18 | Version courante | Un mois de recul seulement | Après essai |
+| 010 | Valkey et BullMQ pour les tâches ; la base reste la source de vérité | Libre, répandu | Un service de plus à surveiller | Proposée, essai réussi |
+| 011 | Node 26 LTS, version figée | Node 22 arrive en fin de vie le 30/04/2027 | Mise à jour du poste | Proposée, essai réussi |
+| 012 | PostgreSQL 19 et PostGIS 3.7 ; repli documenté sur 18 | Version courante | Un mois de recul seulement | Proposée, essai réussi |
 | 013 | Aucune migration de code de l'ancien dépôt ; données par import contrôlé | §1.3 et fiches O-02 | Réécriture | Acceptée par les fiches O-02 |
 | 014 | Publication d'une règle légale par une personne qualifiée | Risque pour le client | Règles légales inactives au départ | Proposée |
 | 015 | Aucun agent IA dans le produit en H1 | Le parcours doit fonctionner sans IA | — | Proposée |
-| 016 | `dbmate` : migrations en SQL simple, un dossier par module, seulement vers l'avant ; une migration publiée est verrouillée par son empreinte en CI | Licence MIT, relecture facile, indépendant du langage | Retour arrière par une nouvelle migration ou une restauration | Après essai |
+| 016 | `dbmate` : migrations en SQL simple, un dossier par module, seulement vers l'avant ; une migration publiée est verrouillée par son empreinte en CI | Licence MIT, relecture facile, indépendant du langage | Retour arrière par une nouvelle migration ou une restauration | Proposée, essai réussi |
 | 017 | Un dossier et un schéma de base par module ; imports interdits contrôlés en CI | Permet plusieurs agents en parallèle | Contrats à écrire avant | Proposée |
 | 018 | Outbox dans la transaction métier ; consommateurs idempotents avec reçu | Ni perte, ni doublon | Publication différée | Proposée |
 | 019 | Application web installable ; identifiant créé par le téléphone ; conflit montré | Pas d'application de magasin à publier | Limites des navigateurs mobiles, à essayer sur de vrais téléphones | Proposée |
