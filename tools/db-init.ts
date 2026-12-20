@@ -3,7 +3,15 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { composeFile, composeProjects, foreignProjectFaults } from './compose.ts';
 import { loginRoles, migrate, prepareDatabase, root, type LoginRole } from './database.ts';
+
+const foreign = foreignProjectFaults(composeProjects(), root);
+if (foreign.length > 0) {
+  console.error(foreign.join('\n'));
+  console.error('Rien n’a été modifié. Lancer « pnpm db:init » depuis ce dossier, ou y retirer d’abord le projet.');
+  process.exit(1);
+}
 
 const envFile = join(root, '.env');
 const variableOf = (role: LoginRole) => `DATABASE_URL_${role.slice(3).toUpperCase()}`;
@@ -35,7 +43,7 @@ const required = (name: string): string => {
 
 execFileSync(
   'docker',
-  ['compose', '--env-file', envFile, '-f', join(root, 'infra/compose/compose.yaml'), 'up', '-d', '--wait'],
+  ['compose', '--env-file', envFile, '-f', composeFile(root), 'up', '-d', '--wait'],
   { stdio: 'inherit' },
 );
 
