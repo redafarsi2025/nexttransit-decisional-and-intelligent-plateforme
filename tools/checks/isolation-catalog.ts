@@ -119,10 +119,11 @@ const relationsQuery = `
 // Sans droit écrit, PostgreSQL applique ses droits d'origine : acldefault les donne.
 const grantsQuery = `
   WITH entries(kind, object, owner, acl) AS (
-    SELECT 'database', '', datdba, coalesce(datacl, acldefault('d', datdba))
+    -- En texte : le type « name » couperait une signature à 63 caractères, et un droit en trop passerait.
+    SELECT 'database', ''::text, datdba, coalesce(datacl, acldefault('d', datdba))
     FROM pg_database WHERE datname = current_database()
     UNION ALL
-    SELECT 'schema', n.nspname, n.nspowner, coalesce(n.nspacl, acldefault('n', n.nspowner))
+    SELECT 'schema', n.nspname::text, n.nspowner, coalesce(n.nspacl, acldefault('n', n.nspowner))
     FROM pg_namespace n WHERE ${inProduct}
     UNION ALL
     SELECT 'relation', n.nspname || '.' || c.relname, c.relowner,

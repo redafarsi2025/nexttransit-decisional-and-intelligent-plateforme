@@ -15,6 +15,20 @@ export type SourceRecordId = Id<'SourceRecordId'>;
 export type IngestionBatchId = Id<'IngestionBatchId'>;
 export type EvidenceId = Id<'EvidenceId'>;
 
+/** Rôles qu'un client peut donner (§31.5). SUPPORT n'en est pas : il passe par un accès temporaire. */
+export const assignableRoles = [
+  'TENANT_ADMIN',
+  'EXECUTIVE',
+  'FINANCE_EXECUTIVE',
+  'FLEET_MANAGER',
+  'WORKSHOP_MANAGER',
+  'TECHNICIAN',
+  'OPERATOR',
+  'CONTROLLER',
+  'AUDITOR',
+] as const;
+export type AssignableRole = (typeof assignableRoles)[number];
+
 /**
  * Refus d'accès. Le même pour « interdit » et « inexistant », sans détail : la différence dirait
  * à l'appelant ce qui existe hors de sa portée.

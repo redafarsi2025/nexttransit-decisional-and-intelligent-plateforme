@@ -287,13 +287,13 @@ describe('partitions et héritage', () => {
   it("refuse qu'une table d'identité soit lisible par une table mère", async () => {
     const faults = await faultsAfter(
       `CREATE TABLE org.mere (id uuid); GRANT SELECT ON org.mere TO nt_app;
-       CREATE TABLE iam.session () INHERITS (org.mere)`,
+       CREATE TABLE iam.mfa_factor () INHERITS (org.mere)`,
       tables(
         table('org.mere', { scope: 'GLOBAL_CATALOG', rights: { nt_app: ['SELECT'] } }),
-        table('iam.session', { scope: 'GLOBAL_CATALOG' }),
+        table('iam.mfa_factor', { scope: 'GLOBAL_CATALOG' }),
       ),
     );
-    expect(faults).toEqual(["iam.session : une table d'identité n'a pas de table mère (org.mere)"]);
+    expect(faults).toEqual(["iam.mfa_factor : une table d'identité n'a pas de table mère (org.mere)"]);
   });
 });
 
@@ -525,23 +525,30 @@ describe('droits', () => {
     }
   });
 
-  it.each(['user_identity', 'credential', 'session', 'mfa_factor', 'account_token'])(
+  it.each([
+    ['user_identity', 'id'],
+    ['credential', 'user_id'],
+    ['session', 'id'],
+    ['mfa_factor', 'id'],
+    ['account_token', 'id'],
+  ])(
     'refuse iam.%s à nt_app et nt_worker, même déclaré',
-    async (name) => {
+    async (name, column) => {
       const faults = await faultsAfter(
         `CREATE TABLE IF NOT EXISTS iam.${name} (id uuid PRIMARY KEY);
-         GRANT SELECT (id) ON iam.${name} TO nt_app; GRANT SELECT ON iam.${name} TO nt_worker`,
+         GRANT SELECT (${column}) ON iam.${name} TO nt_app; GRANT SELECT ON iam.${name} TO nt_worker`,
         table(`iam.${name}`, {
+          ...declaration.tables[`iam.${name}`],
           scope: 'GLOBAL_CATALOG',
           rights: {
             ...declaration.tables[`iam.${name}`]?.rights,
-            nt_app: ['SELECT (id)'],
+            nt_app: [`SELECT (${column})`],
             nt_worker: ['SELECT'],
           },
         }),
       );
       expect(faults).toHaveLength(2);
-      expect(faults[0]).toContain(`iam.${name} : nt_app a SELECT (id), toujours refusé`);
+      expect(faults[0]).toContain(`iam.${name} : nt_app a SELECT (${column}), toujours refusé`);
       expect(faults[1]).toContain(`iam.${name} : nt_worker a SELECT, toujours refusé`);
     },
   );
@@ -717,6 +724,12 @@ describe('fonctions', () => {
     const faults = await faultsAfter(sql, extra);
     expect(faults).toHaveLength(1);
     expect(faults[0]).toContain(fault);
+  });
+
+  it('voit un droit non déclaré sur une fonction dont la signature est longue', async () => {
+    const name = Object.keys(declaration.definerFunctions).find((one) => one.length > 63) ?? '';
+    const sql = `SET LOCAL ROLE nt_definer; GRANT EXECUTE ON FUNCTION ${name.replace(/\(.*/, '')} TO nt_app`;
+    expect(await faultsAfter(sql)).toEqual([`${name} : nt_app a EXECUTE, non déclaré`]);
   });
 
   it('refuse une autre fonction du produit exécutable par tous', async () => {

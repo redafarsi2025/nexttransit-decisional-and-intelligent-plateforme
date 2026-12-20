@@ -8,9 +8,15 @@ import {
   type Database,
   type TenantTransaction,
 } from '@nexttransit/database';
-import type { MembershipId, OrgNodeId, TenantId, UserId } from '@nexttransit/domain';
 import {
   assignableRoles,
+  type AssignableRole,
+  type MembershipId,
+  type OrgNodeId,
+  type TenantId,
+  type UserId,
+} from '@nexttransit/domain';
+import {
   assignRole,
   authorize,
   changeMembershipStatus,
@@ -21,7 +27,6 @@ import {
   resolveAccess,
   revokeSupportAccess,
   type Actor,
-  type AssignableRole,
   type Permission,
 } from '@nexttransit/identity';
 import { createNode, endNode, listNodes, moveNode } from '@nexttransit/organization';
