@@ -89,20 +89,20 @@ async function withPassword(userId: UserId) {
   return { userId, email: rows[0]?.email ?? '', password };
 }
 
-/** Active le facteur de la session ; rend le secret et les codes de secours. */
+/** Active le facteur de la session ; rend le secret, les codes de secours et le nouveau jeton de la session. */
 async function enable(session: Session, password: string) {
   const setup = await startSecondFactor(auth, key, session);
   const secret = fromBase32(setup?.secret ?? '') ?? Buffer.alloc(0);
   const done = await confirmSecondFactor(auth, key, session, password, hotp(secret, now()));
   if (!done) throw new Error('Activation refusée');
-  return { secret, recoveryCodes: done.recoveryCodes };
+  return { secret, recoveryCodes: done.recoveryCodes, token: done.token };
 }
 
 /** Un administrateur avec son facteur actif, dans une session vérifiée. */
 async function protectedAdmin() {
   const person = await admin();
   const factor = await enable(person.session, person.password);
-  const session = await readSession(auth, person.session.token);
+  const session = await readSession(auth, factor.token);
   if (!session?.access) throw new Error('Accès absent');
   return { ...person, ...factor, session };
 }
@@ -159,8 +159,8 @@ describe('qui doit avoir un second facteur', () => {
     if (!session) throw new Error('Session absente');
     expect(await switchTenant(auth, session, owner.tenantId)).toBe(true);
     expect(await readSession(auth, session.token)).toMatchObject({ access: null, secondFactor: { required: true } });
-    await enable(session, helper.password);
-    expect((await readSession(auth, session.token))?.access).toMatchObject({ actor: { kind: 'SUPPORT' } });
+    const { token } = await enable(session, helper.password);
+    expect((await readSession(auth, token))?.access).toMatchObject({ actor: { kind: 'SUPPORT' } });
   });
 });
 
@@ -168,8 +168,8 @@ describe('activer le facteur', () => {
   it('ouvre le client, ferme les autres sessions, et la connexion suivante attend le code', async () => {
     const person = await admin();
     const other = await open(person.email, person.password);
-    await enable(person.session, person.password);
-    expect(await readSession(auth, person.session.token)).toMatchObject({
+    const { token } = await enable(person.session, person.password);
+    expect(await readSession(auth, token)).toMatchObject({
       access: { tenantId: person.tenantId },
       secondFactor: { enabled: true, required: false },
     });
@@ -199,8 +199,63 @@ describe('activer le facteur', () => {
     const stale = fromBase32(first?.secret ?? '') ?? Buffer.alloc(0);
     expect(await confirmSecondFactor(auth, key, person.session, person.password, hotp(stale, now()))).toBeNull();
     const fresh = fromBase32(second?.secret ?? '') ?? Buffer.alloc(0);
-    expect(await confirmSecondFactor(auth, key, person.session, person.password, hotp(fresh, now()))).not.toBeNull();
-    expect(await startSecondFactor(auth, key, person.session)).toBeNull();
+    const done = await confirmSecondFactor(auth, key, person.session, person.password, hotp(fresh, now()));
+    const session = await readSession(auth, done?.token ?? '');
+    if (!session) throw new Error('Session absente');
+    expect(await startSecondFactor(auth, key, session)).toBeNull();
+  });
+
+  it("le jeton change à l'activation : un cookie volé avant n'ouvre pas le client après", async () => {
+    const person = await admin();
+    const stolen = person.session.token;
+    const { token } = await enable(person.session, person.password);
+    expect(token).not.toBe(stolen);
+    expect(await readSession(auth, stolen)).toBeNull();
+    expect((await readSession(auth, token))?.access?.tenantId).toBe(person.tenantId);
+  });
+
+  it('une session qui attend son code ne pose ni ne confirme un facteur, même non confirmé', async () => {
+    const person = await admin();
+    const setup = await startSecondFactor(auth, key, person.session); // facteur posé, pas confirmé
+    const secret = fromBase32(setup?.secret ?? '') ?? Buffer.alloc(0);
+    // La connexion suivante ne demande pas de code (facteur non confirmé) ; on force l'attente en base.
+    const { token } = await open(person.email, person.password);
+    await owner.query(`UPDATE iam.session SET factor_status = 'PENDING' WHERE token_hash = $1`, [hashToken(token)]);
+    const waiting = { ...person.session, token };
+    expect(await startSecondFactor(auth, key, waiting)).toBeNull();
+    expect(await confirmSecondFactor(auth, key, waiting, person.password, hotp(secret, now()))).toBeNull();
+    // Même appelée en direct avec les bonnes empreintes, la base refuse.
+    const { rows } = await owner.query<{ secret_hash: string; secret_encrypted: Buffer }>(
+      `SELECT c.secret_hash, f.secret_encrypted FROM iam.credential c JOIN iam.mfa_factor f USING (user_id)
+       WHERE c.user_id = $1`,
+      [person.session.userId],
+    );
+    const [stored] = rows;
+    if (!stored) throw new Error('Facteur absent');
+    expect(
+      await callAuthFunction(auth, 'iam.confirm_second_factor', hashToken(token), hashToken(newSecret()),
+        stored.secret_hash, stored.secret_encrypted, now(), [hashToken(newSecret())]),
+    ).toEqual([]);
+    expect((await readSession(auth, person.session.token))?.secondFactor.enabled).toBe(false);
+  });
+
+  it('nt_auth ne confirme pas un facteur sans le mot de passe ni le secret enregistrés', async () => {
+    const person = await admin();
+    const setup = await startSecondFactor(auth, key, person.session);
+    const secret = fromBase32(setup?.secret ?? '') ?? Buffer.alloc(0);
+    const { rows } = await owner.query<{ secret_hash: string; secret_encrypted: Buffer }>(
+      `SELECT c.secret_hash, f.secret_encrypted FROM iam.credential c JOIN iam.mfa_factor f USING (user_id)
+       WHERE c.user_id = $1`,
+      [person.session.userId],
+    );
+    const [stored] = rows;
+    if (!stored) throw new Error('Facteur absent');
+    const confirm = (passwordHash: string, sealed: Buffer) =>
+      callAuthFunction(auth, 'iam.confirm_second_factor', hashToken(person.session.token), hashToken(newSecret()),
+        passwordHash, sealed, now(), [hashToken(newSecret())]);
+    expect(await confirm(await hashPassword(person.password), stored.secret_encrypted)).toEqual([]);
+    expect(await confirm(stored.secret_hash, key.seal(person.session.userId, secret))).toEqual([]);
+    expect((await readSession(auth, person.session.token))?.secondFactor.enabled).toBe(false);
   });
 
   it('une session révoquée ou une autre personne ne pose rien sur ce compte', async () => {
@@ -342,6 +397,26 @@ describe('retirer le facteur', () => {
     expect(rows).toEqual([]);
   });
 
+  it('nt_auth ne retire pas un facteur sans le mot de passe ni le secret enregistrés, ni sans preuve', async () => {
+    const person = await protectedAdmin();
+    const { rows } = await owner.query<{ secret_hash: string; secret_encrypted: Buffer }>(
+      `SELECT c.secret_hash, f.secret_encrypted FROM iam.credential c JOIN iam.mfa_factor f USING (user_id)
+       WHERE c.user_id = $1`,
+      [person.session.userId],
+    );
+    const [stored] = rows;
+    if (!stored) throw new Error('Facteur absent');
+    const remove = (passwordHash: string, sealed: Buffer, step: number | null, codeHash: Buffer | null) =>
+      callAuthFunction(auth, 'iam.remove_second_factor', hashToken(person.session.token), passwordHash, sealed, step,
+        codeHash);
+    const step = now() + 1;
+    expect(await remove(await hashPassword(person.password), stored.secret_encrypted, step, null)).toEqual([]);
+    expect(await remove(stored.secret_hash, key.seal(person.session.userId, person.secret), step, null)).toEqual([]);
+    expect(await remove(stored.secret_hash, stored.secret_encrypted, null, null)).toEqual([]);
+    expect(await remove(stored.secret_hash, stored.secret_encrypted, step, hashToken('x'))).toEqual([]);
+    expect((await readSession(auth, person.session.token))?.secondFactor.enabled).toBe(true);
+  });
+
   it('un code de secours suffit aussi, une session sans facteur vérifié ne retire rien', async () => {
     const person = await protectedAdmin();
     const [first = '', second = ''] = person.recoveryCodes;
@@ -399,10 +474,13 @@ describe("par l'API", () => {
     expect(errorOf(wrong)).toBe('403 invalid_credentials');
     const done = await product.send('POST', '/me/second-factor/confirm', { cookie, body: { password, code: codeFor(setup.secret) } });
     expect(done.status).toBe(201);
+    const fresh = cookieOf(done.headers); // l'ancien cookie ne vaut plus rien
+    expect(fresh).not.toBe(cookie);
+    expect((await product.send('GET', '/me', { cookie })).status).toBe(401);
     const { recoveryCodes } = recoveryCodesResponse.parse(done.json());
     expect(recoveryCodes).toHaveLength(10);
-    expect(errorOf(await product.send('POST', '/me/second-factor/setup', { cookie }))).toBe('409 second_factor_enabled');
-    expect((await product.send('GET', '/members', { cookie })).status).toBe(200);
+    expect(errorOf(await product.send('POST', '/me/second-factor/setup', { cookie: fresh }))).toBe('409 second_factor_enabled');
+    expect((await product.send('GET', '/members', { cookie: fresh })).status).toBe(200);
     expect((await product.mailbox.take(email)).subject).toBe('Second facteur activé sur votre compte NextTransit');
     // Ni la clé, ni un code de secours, ni l'adresse dans les journaux.
     for (const secret of [setup.secret, email, ...recoveryCodes]) {

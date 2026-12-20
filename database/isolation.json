@@ -239,7 +239,7 @@
     "iam.accept_invitation(p_token_hash bytea, p_user_id uuid, p_display_name text, p_secret_hash text)": ["nt_auth"],
     "iam.read_second_factor(p_token_hash bytea)": ["nt_auth"],
     "iam.start_second_factor(p_token_hash bytea, p_secret_encrypted bytea)": ["nt_auth"],
-    "iam.confirm_second_factor(p_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint, p_code_hashes bytea[])": ["nt_auth"],
+    "iam.confirm_second_factor(p_token_hash bytea, p_new_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint, p_code_hashes bytea[])": ["nt_auth"],
     "iam.spend_second_factor(p_user_id uuid, p_secret_encrypted bytea, p_step bigint, p_code_hash bytea)": [],
     "iam.verify_second_factor(p_token_hash bytea, p_new_token_hash bytea, p_secret_encrypted bytea, p_step bigint, p_code_hash bytea, p_lifetime_seconds integer)": ["nt_auth"],
     "iam.remove_second_factor(p_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint, p_code_hash bytea)": ["nt_auth"]

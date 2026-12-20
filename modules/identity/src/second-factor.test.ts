@@ -28,6 +28,7 @@ describe('codes TOTP', () => {
     const now = 1_700_000_000_000;
     const step = stepAt(now);
     const codeAt = (offset: number) => hotp(rfcSecret, step + offset);
+    expect(secondFactor.window).toBe(1); // une période de chaque côté, pas plus
     for (let offset = -secondFactor.window; offset <= secondFactor.window; offset++) {
       expect(matchCode(rfcSecret, codeAt(offset), now)).toBe(step + offset);
     }

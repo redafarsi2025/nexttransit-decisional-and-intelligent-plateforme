@@ -101,7 +101,7 @@ async function signUp() {
     const verified = opened.pending ? await completeLogin(auth, key, opened.token, codes.pop() ?? '') : opened.token;
     return verified === null ? null : readSession(auth, verified);
   };
-  const session = await readSession(auth, first.token);
+  const session = await readSession(auth, enabled.token);
   if (session?.access?.actor.kind !== 'MEMBER') throw new Error('Connexion refusée');
   return { email, password, tenantId, session, open, actor: session.access.actor };
 }

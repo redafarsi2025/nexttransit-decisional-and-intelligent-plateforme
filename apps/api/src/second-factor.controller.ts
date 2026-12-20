@@ -52,18 +52,20 @@ export class SecondFactorController {
     return setup;
   }
 
-  /** Rend les codes de secours, une seule fois. Les autres sessions se ferment. */
+  /** Rend les codes de secours, une seule fois. Les autres sessions se ferment ; celle-ci change de jeton. */
   @Post('me/second-factor/confirm')
   async confirm(
     @CurrentSession() session: Session,
     @Body(new Valid(secondFactorProof)) { password, code }: z.infer<typeof secondFactorProof>,
     @Ip() ip: string,
+    @Res({ passthrough: true }) reply: HttpReply,
   ) {
     const refund = await this.limits.spend('password', ip, session.userId);
     const done = await confirmSecondFactor(this.backend.auth, this.backend.secondFactorKey, session, password, code);
     // Mot de passe ou code : une seule réponse, pour ne pas dire lequel était faux.
     if (!done) throw new Refusal(403, 'invalid_credentials');
     await refund();
+    setSessionCookie(reply, done.token);
     await this.backend.sendMail({ kind: 'second_factor_enabled', email: done.email, locale: session.locale });
     return { recoveryCodes: done.recoveryCodes };
   }

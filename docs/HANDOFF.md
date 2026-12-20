@@ -1,19 +1,22 @@
 # Passation
 
-État au 20/12/2026, 18 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 20/12/2026, 21 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
 | Mission | État |
 |---|---|
 | 1.1 Structure, 1.2 Organisations et rôles | Fusionnées dans `main` (demandes 1 et 2) |
-| 1.3 Connexion, partie serveur | Demande de fusion 3, branche `claude/project-thread-oyzqp0` (reprend `etape-1/connexion`) : contrôlée, corrigée, **en attente de l'accord du porteur** |
-| 1.3b Second facteur et écrans en trois langues | À faire. Fiche à écrire |
-| 1.4 Langues ; 1.5 Journal des événements avec 1.7 Contrats gelés ; 1.6 Import CSV et pièces jointes | À faire, une fiche et une demande de fusion chacune |
+| 1.3 Connexion, partie serveur | Fusionnée dans `main` (demande 3) |
+| 1.3b Second facteur et écrans d'authentification | Branche `claude/project-thread-zv411k`, fiche `docs/missions/1.3b-second-facteur.md` : contrôlée, corrigée, **en attente de l'accord du porteur** |
+| 1.4 Trois langues dans toute l'interface | À faire après la 1.3b |
+| 1.5 Journal des événements avec 1.7 Contrats gelés ; 1.6 Import CSV et pièces jointes | En cours, chacune dans son fil |
 
-## Ce qui reste de la 1.3
+## Ce qu'apporte la 1.3b
 
-Contrôle séparé fait le 20/12/2026 : aucun défaut bloquant ; les deux importants (une personne pouvait fermer la connexion d'une autre ; durée de réponse sans essai) et les mineurs sont corrigés, avec contre-essais. Reste l'accord du porteur pour fusionner. Limites restantes : `docs/security/matrice-isolation.md`, « Limites connues ».
+- Second facteur TOTP (application d'authentification) obligatoire pour un rôle qui a une permission privilégiée (`iam.permission.privileged`) et pour un accès support. Connexion en deux temps : `POST /session/open` rend 202, puis `POST /session/second-factor`. Le jeton change à la vérification du code et à l'activation.
+- Le secret est chiffré par `SECOND_FACTOR_KEY` (32 octets en base64url). `pnpm db:init` l'ajoute à `.env` ; l'API refuse de démarrer sans elle.
+- Écrans dans `apps/web` : connexion, inscription, récupération, invitation, mon compte (fr, ar, en). L'application web appelle l'API par le relais `/api` (même origine pour le cookie `__Host-`) ; `API_ORIGIN` change la cible (par défaut `http://127.0.0.1:3101`).
 
 ## Travailler sans Windows
 
@@ -51,11 +54,13 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Une migration déjà dans `main` ne change plus. Après une retouche permise : `pnpm db:seal`.
 - Aucune table partitionnée pour l'instant : incompatible avec `UNIQUE (tenant_id, id)`.
 - Une permission de lecture finit par `.read` ; elle ouvre aussi les sites fermés, qui se lisent mais ne se modifient plus.
+- `pnpm db:seal` n'écrase jamais une empreinte : après une retouche d'une migration encore hors de `main`, retirer sa ligne de `database/migrations.sha256.json` puis relancer `pnpm db:seal`. Une base de `db:init` déjà migrée ne rejoue pas une migration retouchée : `docker compose -p nexttransit … down -v` puis `pnpm db:init`.
+- Un administrateur doit activer son second facteur avant d'entrer chez son client : les aides d'essai (`tests/isolation/product.ts`, `signUp`) le font déjà.
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 
 ## Questions ouvertes
 
-- **Redha (sécurité) :** qui tient la liste de l'équipe de support ? Les durées et limites de la 1.3 conviennent-elles ? Le worker peut-il avoir la connexion `nt_auth` ?
+- **Redha (sécurité) :** qui tient la liste de l'équipe de support ? Les durées et limites de la 1.3 conviennent-elles ? Le worker peut-il avoir la connexion `nt_auth` ? Pour la 1.3b : liste des permissions privilégiées, `trustProxy` derrière le relais `/api`, plafond long des codes faux, rotation de `SECOND_FACTOR_KEY`, bibliothèque de QR code (aucune dans la liste des dépendances), voie de secours quand le téléphone et les codes sont perdus (O-16), accord sur les contrats changés.
 - **Akram (métier) :** la correspondance des rôles et permissions convient-elle ? Faut-il plusieurs niveaux de région ? Le nom d'un membre parti reste-t-il visible dans l'historique (proposé : oui) ? Demander la langue de l'entreprise à l'inscription, au lieu du français d'office ?
-- **Avant un client réel :** second facteur, fournisseur d'e-mails, formalités ANPDP et matrice légale, relecteurs arabe et anglais. Voir aussi « Limites connues » dans `docs/security/matrice-isolation.md`.
+- **Avant un client réel :** fournisseur d'e-mails, formalités ANPDP et matrice légale, relecteurs arabe et anglais. Voir aussi « Limites connues » dans `docs/security/matrice-isolation.md`.
 - **Choix à soumettre le moment venu :** bibliothèque décimale, antivirus, SeaweedFS (ADR-009).

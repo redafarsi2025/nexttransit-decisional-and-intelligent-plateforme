@@ -78,8 +78,8 @@ describe('avec Mailpit', () => {
       organization: product.organization,
     };
     await product.send('POST', '/signup/complete', { body });
-    const cookie = await product.logIn(email, password);
-    await product.enableSecondFactor(cookie, password); // sans lui, l'administrateur n'invite personne
+    // Sans second facteur, l'administrateur n'invite personne ; l'activation change le cookie.
+    const { cookie } = await product.enableSecondFactor(await product.logIn(email, password), password);
     // L'API refuse un tel nom : il est écrit en base, comme si ce contrôle avait manqué.
     const admin = await product.database.connect();
     const name = `Piège\r\nBcc: autre@essai.invalid\r\n\r\nFaux texte\u2028fin`;

@@ -133,6 +133,7 @@ export interface AuthFunctions {
   'iam.confirm_second_factor': {
     parameters: [
       tokenHash: Buffer,
+      newTokenHash: Buffer,
       secretHash: string,
       secretEncrypted: Buffer,
       step: number,

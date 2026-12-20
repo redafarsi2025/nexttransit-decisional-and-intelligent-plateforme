@@ -189,9 +189,11 @@ LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
 $$;
 
 -- p_secret_hash est l'empreinte du mot de passe, p_secret_encrypted le secret, p_step la période du code :
--- tous trois viennent d'être vérifiés par le serveur. Rend l'adresse à prévenir. Ferme les autres sessions.
+-- tous trois viennent d'être vérifiés par le serveur. Rend l'adresse à prévenir. Ferme les autres sessions, et
+-- la session prend un nouveau jeton : un cookie volé avant l'activation n'ouvre rien après.
 CREATE FUNCTION iam.confirm_second_factor(
-  p_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint, p_code_hashes bytea[]
+  p_token_hash bytea, p_new_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint,
+  p_code_hashes bytea[]
 ) RETURNS TABLE (email text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -212,9 +214,10 @@ BEGIN
   IF NOT FOUND THEN RETURN; END IF;
   DELETE FROM iam.mfa_recovery_code c WHERE c.user_id = v_user_id;
   INSERT INTO iam.mfa_recovery_code (user_id, code_hash) SELECT v_user_id, h FROM unnest(p_code_hashes) h;
-  UPDATE iam.session s SET factor_status = 'VERIFIED' WHERE s.token_hash = p_token_hash;
   UPDATE iam.session s SET revoked_at = now()
   WHERE s.user_id = v_user_id AND s.token_hash <> p_token_hash AND s.revoked_at IS NULL;
+  UPDATE iam.session s SET factor_status = 'VERIFIED', token_hash = p_new_token_hash
+  WHERE s.token_hash = p_token_hash;
   RETURN QUERY SELECT u.email FROM iam.user_identity u WHERE u.id = v_user_id;
 END
 $$;
@@ -301,7 +304,7 @@ BEGIN
     'iam.open_session(uuid, text, bytea, integer, integer)', 'iam.read_session(bytea, integer)',
     'iam.switch_tenant(bytea, uuid)', 'iam.change_password(bytea, text, text)',
     'iam.read_second_factor(bytea)', 'iam.start_second_factor(bytea, bytea)',
-    'iam.confirm_second_factor(bytea, text, bytea, bigint, bytea[])',
+    'iam.confirm_second_factor(bytea, bytea, text, bytea, bigint, bytea[])',
     'iam.verify_second_factor(bytea, bytea, bytea, bigint, bytea, integer)',
     'iam.remove_second_factor(bytea, text, bytea, bigint, bytea)'
   ]::regprocedure[] LOOP

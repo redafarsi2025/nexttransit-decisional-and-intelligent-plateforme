@@ -5,22 +5,28 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from '../i18n/navigation';
 import { get, post } from '../lib/api';
+import type { Failure } from '../lib/api';
 import { Field, Problem, Submit, useSubmit } from './form';
 
 export function AccountPanel() {
   const t = useTranslations('Auth.account');
   const router = useRouter();
   const [me, setMe] = useState<MeResponse | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  // Seule une session absente renvoie à la connexion ; une panne du réseau ou de l'API s'affiche.
   const load = useCallback(async () => {
     const answer = await get<MeResponse>('/me');
-    if (answer.ok) setMe(answer.data);
-    else router.replace('/login');
+    if (answer.ok) {
+      setMe(answer.data);
+      setFailure(null);
+    } else if (answer.status === 401) router.replace('/login');
+    else setFailure(answer.error);
   }, [router]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (!me) return <p role="status">{t('loading')}</p>;
+  if (!me) return failure ? <Problem error={failure} /> : <p role="status">{t('loading')}</p>;
   const company = me.tenants.find(({ tenantId }) => tenantId === me.active?.tenantId);
   const leave = (everywhere: boolean) => () => {
     void post(everywhere ? '/session/close-all' : '/session/close').then(() => {

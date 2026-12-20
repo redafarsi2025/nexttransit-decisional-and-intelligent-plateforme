@@ -165,7 +165,7 @@ export async function startProduct(sender?: MailSender) {
     return cookieOf(headers);
   }
 
-  /** Active le second facteur de la session ; rend la clé et les codes de secours. */
+  /** Active le second facteur de la session ; rend la clé, les codes de secours et le nouveau cookie. */
   async function enableSecondFactor(cookie: string, password: string) {
     const setup = await send('POST', '/me/second-factor/setup', { cookie });
     if (setup.status !== 201) throw new Error(`Activation refusée : ${String(setup.status)}`);
@@ -176,7 +176,7 @@ export async function startProduct(sender?: MailSender) {
     });
     if (confirmed.status !== 201) throw new Error(`Confirmation refusée : ${String(confirmed.status)}`);
     const { recoveryCodes } = confirmed.json() as { recoveryCodes: string[] };
-    return { secret, recoveryCodes };
+    return { secret, recoveryCodes, cookie: cookieOf(confirmed.headers) };
   }
 
   const organization = {
@@ -194,8 +194,7 @@ export async function startProduct(sender?: MailSender) {
     const { status } = await send('POST', '/signup/complete', { body });
     if (status !== 201) throw new Error(`Inscription refusée : ${String(status)}`);
     // L'administrateur est privilégié : sans second facteur, il n'entre pas chez son client.
-    const cookie = await logIn(email, password);
-    const { secret, recoveryCodes } = await enableSecondFactor(cookie, password);
+    const { secret, recoveryCodes, cookie } = await enableSecondFactor(await logIn(email, password), password);
     spareCodes.set(email, [...recoveryCodes]);
     await mailbox.take(email); // « second facteur activé »
     return { email, password, cookie, secret, recoveryCodes };

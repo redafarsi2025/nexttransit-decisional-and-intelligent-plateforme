@@ -83,7 +83,7 @@ export interface SecondFactorKey {
 
 const keyVersion = 1;
 /** Les données associées lient le secret à une personne : recopié sur un autre compte, il ne s'ouvre pas. */
-const boundTo = (userId: UserId) => Buffer.from(`nexttransit:second-factor:${userId}`);
+const boundTo = (userId: UserId) => Buffer.from(`nexttransit:second-factor:v${String(keyVersion)}:${userId}`);
 
 /** 32 octets en base64url. Toute autre valeur arrête le démarrage. */
 export function secondFactorKey(encoded: string): SecondFactorKey {
@@ -175,7 +175,7 @@ export async function startSecondFactor(
 
 /**
  * Confirme le secret posé, avec le mot de passe et un code à 6 chiffres. Rend les codes de secours, à montrer
- * une seule fois, et l'adresse à prévenir. `null` pour tout refus.
+ * une seule fois, l'adresse à prévenir et le nouveau jeton de la session. `null` pour tout refus.
  */
 export async function confirmSecondFactor(
   auth: Database,
@@ -183,23 +183,25 @@ export async function confirmSecondFactor(
   session: Session,
   password: string,
   code: string,
-): Promise<{ recoveryCodes: string[]; email: string } | null> {
+): Promise<{ recoveryCodes: string[]; email: string; token: string } | null> {
   const passwordHash = await checkedPassword(auth, session, password);
   const factor = await factorOf(auth, key, session.token);
   if (!passwordHash || !factor || factor.confirmed || factor.pending) return null;
   const step = matchCode(factor.secret, code.replace(/\s/g, ''));
   if (step === null) return null;
   const recoveryCodes = newRecoveryCodes();
+  const token = newToken();
   const [confirmed] = await callAuthFunction(
     auth,
     'iam.confirm_second_factor',
     hashToken(session.token),
+    hashToken(token),
     passwordHash,
     factor.secret_encrypted,
     step,
     recoveryCodes.map((one) => hashRecoveryCode(one.replaceAll('-', ''))),
   );
-  return confirmed ? { recoveryCodes, email: confirmed.email } : null;
+  return confirmed ? { recoveryCodes, email: confirmed.email, token } : null;
 }
 
 /** La personne d'une session qui attend son code, pour compter ses tentatives. */
