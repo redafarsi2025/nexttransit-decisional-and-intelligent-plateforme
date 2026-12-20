@@ -1,0 +1,10 @@
+{
+  "Home": {
+    "title": "NextTransit Decisional and Intelligent Plateforme",
+    "languages": "Langues"
+  },
+  "NotFound": {
+    "title": "Page introuvable",
+    "back": "Retour à l'accueil"
+  }
+}

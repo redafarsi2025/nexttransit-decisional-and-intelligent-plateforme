@@ -225,6 +225,12 @@ Le document est approuvé : une correction passe par une nouvelle édition daté
 
 Les cinq corrections sont faites dans l'édition 6.
 
+**Depuis l'édition 7**, les écarts s'ajoutent ici, sans nouvelle édition (règle d'économie du 20/12/2026) :
+
+| N° | Passage | Écart | Accord |
+|---|---|---|---|
+| 6 | Tables partitionnées par date | PostgreSQL interdit `UNIQUE (tenant_id, id)` sur une table partitionnée par date, et cette contrainte protège les clés entre tables d'un client. Aucune table n'est donc partitionnée dans le premier lot. À revoir avec un volume mesuré, avant la télématique (G4) | Choix technique réversible, à confirmer par Redha |
+
 ---
 
 # 6. Journal
@@ -236,5 +242,10 @@ Les cinq corrections sont faites dans l'édition 6.
 | 19/12/2026 | O-01 répondu par le porteur ; plan accéléré proposé (partie 4) |
 | 19/12/2026 | Plan accéléré accepté. Édition 6 du document maître. Plan de développement soumis ; dépôt GitHub demandé, non créé avant son accord |
 | 19/12/2026 | Nom du produit fixé par le porteur : NextTransit Decisional and Intelligent Plateforme. Édition 7 du document maître |
+| 20/12/2026 | Essai de la pile réussi. Documents envoyés sur le dépôt privé |
+| 20/12/2026 | **Cadrage accepté** : « Accordé », écrit par Reda Farsi dans le fil du projet, en réponse à la question « Akram et Redha acceptent-ils le cadrage avec mes propositions, pour que je lance l'étape 1 […] ? ». Les livrables 1 à 5, 7, 9 et 11 sont acceptés, ainsi que les propositions de la partie 6 du schéma. Étape 1 ouverte |
+| 20/12/2026 | Mission 1.1 livrée, puis contrôlée par un agent séparé : 5 trous d'isolation et 10 défauts mineurs. Mission 1.1b : tous fermés. Les attaques du contrôleur ont été rejouées par l'orchestrateur sur une base neuve : toutes refusées |
+
+**Restent ouverts après cet accord :** O-04 et la matrice légale (professionnel du droit), O-35 (relecteurs arabe et anglais), O-05 (temps de relecture), ADR-009 (essai de SeaweedFS). Aucun ne bloque l'étape 1 ; les deux premiers bloquent toute donnée réelle.
 
 **Fin du dossier de suivi du Gate 0.**

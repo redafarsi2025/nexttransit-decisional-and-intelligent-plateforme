@@ -1,0 +1,24 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Versions exactes dans chaque package.json ; pnpm verify refuse une plage.
+saveExact: true
+engineStrict: true
+
+# Une version publiée depuis moins d'un jour n'est pas installée.
+minimumReleaseAge: 1440
+blockExoticSubdeps: true
+
+# sharp et libvips sont exclus (docs/gate-0/05-dependances.md, partie 3).
+overrides:
+  sharp: "-"
+
+# Scripts d'installation : bloqués par défaut, et aucun n'est nécessaire aujourd'hui.
+# Un nouveau paquet qui en demande un fait échouer l'installation tant qu'il n'est pas tranché ici.
+allowBuilds:
+  '@parcel/watcher': false # binaire déjà fourni par @parcel/watcher-<plateforme>
+  '@swc/core': false # binaire déjà fourni par @swc/core-<plateforme>
+  cpu-features: false # accélération facultative de ssh2
+  protobufjs: false # simple avertissement de version
+  ssh2: false # chiffrement natif facultatif ; Docker est joint sans SSH

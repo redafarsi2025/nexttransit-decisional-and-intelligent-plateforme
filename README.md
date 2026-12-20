@@ -2,7 +2,41 @@
 
 Plateforme d'intelligence opérationnelle et décisionnelle, multi-tenant et multi-activité, avec ou sans télématique.
 
-**État : cadrage (étape 0). Aucun code applicatif n'est encore écrit.**
+**État : étape 1, structure du dépôt. Aucun écran métier n'existe encore.**
+
+## Démarrer sous Windows
+
+Il faut Docker Desktop lancé, Git, et pnpm 11 (`npm install --global pnpm@11.25.0`). Node 26 est téléchargé par pnpm : la version installée sur l'ordinateur ne compte pas.
+
+```powershell
+git clone <adresse du dépôt> nexttransit ; cd nexttransit
+pnpm install
+pnpm db:init
+pnpm dev
+```
+
+`pnpm db:init` crée les mots de passe du poste dans `.env`, démarre PostgreSQL et Valkey, puis applique les migrations. Il peut être relancé.
+
+| Service | Adresse |
+|---|---|
+| Site | http://127.0.0.1:3100 |
+| API | http://127.0.0.1:3101/health |
+| PostgreSQL, Valkey | 127.0.0.1:5442, 127.0.0.1:6392 |
+
+pnpm range ses paquets sur le disque du dépôt. Son cache va sur C : pour l'éviter, définir la variable `pnpm_config_cache_dir`.
+
+## Commandes
+
+| Commande | Effet |
+|---|---|
+| `pnpm verify` | Tous les contrôles, avec un résumé. Docker doit tourner. Obligatoire avant toute livraison |
+| `pnpm test` | Les essais seuls, sur la version déjà construite (`pnpm build`) |
+| `pnpm db:migrate` | Applique les migrations en attente |
+| `pnpm db:seal` | Enregistre l'empreinte d'une nouvelle migration. Une migration publiée ne change plus |
+
+Une nouvelle table se déclare dans `database/isolation.json`, dans la même livraison ([base de données](database/README.md)).
+
+## Documents
 
 | Document | Rôle |
 |---|---|

@@ -1,0 +1,157 @@
+// La version construite démarre vraiment : API, site dans les trois langues, worker.
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { existsSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { imageOf, root } from '../tools/database.ts';
+
+async function freePort(): Promise<number> {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  await once(server, 'close');
+  return port;
+}
+
+const children: ChildProcess[] = [];
+
+/** Lance un programme Node et attend le texte qui annonce qu'il est prêt. */
+async function start(folder: string, args: string[], env: Record<string, string>, ready: string) {
+  const child = spawn(process.execPath, args, {
+    cwd: join(root, folder),
+    env: { ...process.env, NODE_ENV: 'production', ...env },
+  });
+  children.push(child);
+  let output = '';
+  await new Promise<void>((resolve, reject) => {
+    const read = (chunk: Buffer) => {
+      output += chunk.toString();
+      if (output.includes(ready)) resolve();
+    };
+    child.stdout.on('data', read);
+    child.stderr.on('data', read);
+    child.once('exit', (code) => {
+      reject(new Error(`Arrêt avant d'être prêt (code ${String(code)}) :\n${output}`));
+    });
+  });
+  return { child, output: () => output };
+}
+
+afterAll(() => {
+  for (const child of children) {
+    const { pid, exitCode } = child;
+    if (exitCode !== null || pid === undefined) continue;
+    // « next dev » lance un second processus, que Windows ne ferme pas avec le premier.
+    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(pid), '/t', '/f']);
+    else child.kill();
+  }
+});
+
+describe('API', () => {
+  it('répond sur /health', async () => {
+    const port = await freePort();
+    await start('apps/api', ['dist/main.js'], { API_PORT: String(port) }, 'API prête');
+    const response = await fetch(`http://127.0.0.1:${String(port)}/health`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: 'ok' });
+  });
+});
+
+describe('site', () => {
+  let url = '';
+  beforeAll(async () => {
+    const port = await freePort();
+    url = `http://127.0.0.1:${String(port)}`;
+    const next = ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)];
+    await start('apps/web', next, { NEXT_TELEMETRY_DISABLED: '1' }, 'Ready');
+  });
+
+  it.each([
+    ['fr', 'ltr', 'Langues'],
+    ['ar', 'rtl', 'اللغات'],
+    ['en', 'ltr', 'Languages'],
+  ])('/%s s’affiche dans sa langue et son sens de lecture', async (locale, direction, label) => {
+    const response = await fetch(`${url}/${locale}`);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(html).toContain(`<html lang="${locale}" dir="${direction}"`);
+    expect(html).toContain('<h1>NextTransit Decisional and Intelligent Plateforme</h1>');
+    expect(html).toContain(`aria-label="${label}"`);
+  });
+
+  it('« / » mène au français, même pour un navigateur en anglais', async () => {
+    const headers = { 'accept-language': 'en' };
+    const response = await fetch(url, { redirect: 'manual', headers });
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toMatch(/\/fr$/);
+  });
+
+  it('une adresse inconnue donne une page 404 traduite', async () => {
+    const response = await fetch(`${url}/ar/inconnue`);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain('الصفحة غير موجودة');
+  });
+});
+
+describe('site en développement', () => {
+  it('n’écrit aucun fichier de consignes pour agents', async () => {
+    const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => join(root, 'apps/web', name));
+    expect(files.filter((file) => existsSync(file))).toEqual([]);
+    const port = String(await freePort());
+    const next = ['node_modules/next/dist/bin/next', 'dev', '-H', '127.0.0.1', '-p', port];
+    const env = { NODE_ENV: 'development', NEXT_TELEMETRY_DISABLED: '1' };
+    await start('apps/web', next, env, 'Ready');
+    // Next.js écrit ces fichiers avant de répondre à la première demande.
+    expect((await fetch(`http://127.0.0.1:${port}/fr`)).status).toBe(200);
+    expect(files.filter((file) => existsSync(file))).toEqual([]);
+  });
+});
+
+describe('worker', () => {
+  const password = randomBytes(12).toString('hex');
+  let valkey: StartedTestContainer;
+  const address = (secret: string) =>
+    `redis://:${secret}@127.0.0.1:${String(valkey.getMappedPort(6379))}`;
+  const connections = async () =>
+    (await valkey.exec(['valkey-cli', '--no-auth-warning', '-a', password, 'CLIENT', 'LIST'])).output;
+
+  beforeAll(async () => {
+    valkey = await new GenericContainer(imageOf('valkey/valkey'))
+      .withCommand(['valkey-server', '--requirepass', password])
+      .withExposedPorts(6379)
+      .withWaitStrategy(Wait.forLogMessage('Ready to accept connections'))
+      .start();
+  });
+  afterAll(async () => {
+    await valkey.stop();
+  });
+
+  it("se connecte, puis s'arrête proprement au signal", async () => {
+    // Windows ne sait pas envoyer SIGTERM à un autre processus : le signal est émis dans le worker lui-même.
+    const signal =
+      "data:text/javascript,process.stdin.once('data',()=>{process.stdin.destroy();process.emit('SIGTERM')})";
+    const { child, output } = await start(
+      'apps/workers',
+      ['--import', signal, 'dist/main.js'],
+      { VALKEY_URL: address(password) },
+      'Worker prêt',
+    );
+    expect(await connections()).toContain('name=nexttransit-workers');
+    const exit = once(child, 'exit');
+    child.stdin.write('stop');
+    expect(await exit).toEqual([0, null]);
+    expect(output()).toContain('Worker arrêté proprement');
+    expect(await connections()).not.toContain('name=nexttransit-workers');
+  });
+
+  it('refuse de démarrer avec un mauvais mot de passe', async () => {
+    await expect(
+      start('apps/workers', ['dist/main.js'], { VALKEY_URL: address('faux') }, 'Worker prêt'),
+    ).rejects.toThrow('Connexion à Valkey impossible');
+  });
+});

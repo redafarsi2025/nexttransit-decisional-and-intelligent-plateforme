@@ -1,0 +1,31 @@
+# Registre des dépendances
+
+Paquets installés directement par le dépôt, et leur raison d'être (document maître, §32.6). `pnpm verify` refuse un paquet direct absent de ce registre ou de `docs/gate-0/05-dependances.md`. Les versions exactes, y compris celles des paquets indirects, sont dans `pnpm-lock.yaml`.
+
+## Dans le produit
+
+| Paquet | Version | Licence | Dépôt source | Usage |
+|---|---|---|---|---|
+| `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-fastify` | 12.7.3 | MIT | github.com/nestjs/nest | API |
+| `rxjs` | 7.8.2 | Apache-2.0 | github.com/reactivex/rxjs | Demandé par NestJS |
+| `reflect-metadata` | 0.2.2 | Apache-2.0 | github.com/rbuckton/reflect-metadata | Demandé par NestJS |
+| `next` | 16.5.3 | MIT | github.com/vercel/next.js | Site |
+| `react`, `react-dom` | 19.3.1 | MIT | github.com/react/react | Site |
+| `next-intl` | 4.17.4 | MIT | github.com/amannn/next-intl | Trois langues |
+| `zod` | 4.6.7 | MIT | github.com/colinhacks/zod | Contrats vérifiés à l'exécution |
+| `ioredis` | 6.2.0 | MIT | github.com/redis/ioredis | Connexion du worker à Valkey |
+
+## Pour construire et contrôler
+
+| Paquet | Version | Licence | Dépôt source | Usage |
+|---|---|---|---|---|
+| `typescript` | 6.0.3 | Apache-2.0 | github.com/microsoft/TypeScript | Langage (ADR-025) |
+| `turbo` | 2.11.17 | MIT | github.com/vercel/turborepo | Ordre et cache des constructions |
+| `pg` | 8.23.1 | MIT | github.com/brianc/node-postgres | Préparation de la base, contrôle d'isolation |
+| `dbmate` | 2.39.0 | MIT | github.com/amacneil/dbmate | Migrations (ADR-016) |
+| `vitest` | 5.1.2 | MIT | github.com/vitest-dev/vitest | Essais |
+| `testcontainers` | 12.2.3 | MIT | github.com/testcontainers/testcontainers-node | Base et Valkey neufs pour les essais |
+| `eslint`, `@eslint/js` | 10.17.0, 10.0.1 | MIT | github.com/eslint/eslint | Style de code |
+| `typescript-eslint` | 8.76.0 | MIT | github.com/typescript-eslint/typescript-eslint | Règles qui lisent les types |
+| `dependency-cruiser` | 18.9.1 | MIT | github.com/sverweij/dependency-cruiser | Frontières entre modules |
+| `@types/node`, `@types/pg`, `@types/react`, `@types/react-dom` | 26.6.12, 8.23.1, 19.3.4, 19.3.0 | MIT | github.com/DefinitelyTyped/DefinitelyTyped | Types (compagnons autorisés) |
