@@ -1,0 +1,38 @@
+{
+  "name": "nexttransit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.15.1",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "dev": "turbo watch dev",
+    "build": "turbo run build",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "verify": "node tools/verify.ts",
+    "db:init": "node tools/db-init.ts",
+    "db:migrate": "node tools/db-migrate.ts",
+    "db:seal": "node tools/db-seal.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "dbmate": "2.39.0",
+    "dependency-cruiser": "18.9.1",
+    "eslint": "10.17.0",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.3",
+    "turbo": "2.11.17",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}

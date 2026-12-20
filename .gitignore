@@ -8,3 +8,7 @@ coverage/
 .env.*
 !.env.example
 .worktrees/
+
+# Produits par les outils
+*.tsbuildinfo
+next-env.d.ts
