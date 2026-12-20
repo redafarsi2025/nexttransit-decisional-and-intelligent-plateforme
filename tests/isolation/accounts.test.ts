@@ -534,7 +534,7 @@ describe('invitation', () => {
       INSERT INTO iam.role VALUES ('ESSAI_INVITE'), ('ESSAI_DONNE');
       INSERT INTO iam.role_permission VALUES
         ('ESSAI_INVITE', 'member.manage'), ('ESSAI_DONNE', 'role.assign'),
-        ('ESSAI_DONNE', 'organization.read'), ('ESSAI_DONNE', 'member.read')`);
+        ('ESSAI_DONNE', 'organization.read'), ('ESSAI_DONNE', 'member.read'), ('ESSAI_DONNE', 'import.read')`);
     const refused = async (title: string, who: Actor, role: AssignableRole, on: OrgNodeId | null = null) => {
       await expect(invite(tenantId, who, newEmail(), role, on), title).rejects.toThrow('Accès refusé');
     };

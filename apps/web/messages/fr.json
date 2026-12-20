@@ -3,6 +3,84 @@
     "title": "NextTransit Decisional and Intelligent Plateforme",
     "languages": "Langues"
   },
+  "Import": {
+    "kind": {
+      "ASSET_REGISTER": "Registre des actifs",
+      "METER_READING": "Relevés de compteur"
+    },
+    "field": {
+      "internal_code": "Identifiant interne",
+      "class_code": "Classe",
+      "registration": "Immatriculation",
+      "chassis": "Numéro de châssis",
+      "serial_number": "Numéro de série",
+      "make": "Marque",
+      "model": "Modèle",
+      "model_year": "Année du modèle",
+      "commissioned_on": "Date de mise en service",
+      "km_value": "Kilométrage (km)",
+      "hours_value": "Heures moteur (h)",
+      "reading_at": "Date du relevé",
+      "asset_code": "Identifiant de l'actif",
+      "read_at": "Date et heure du relevé"
+    },
+    "batchStatus": {
+      "RECEIVED": "Déposé",
+      "MAPPED": "Colonnes associées",
+      "CHECKED": "Contrôlé",
+      "PUBLISHED": "Publié",
+      "REJECTED": "Rejeté"
+    },
+    "recordStatus": {
+      "RECEIVED": "À contrôler",
+      "VALID": "Valide",
+      "WARNING": "À décider",
+      "INVALID": "Bloquante",
+      "EXCLUDED": "Exclue",
+      "PUBLISHED": "Publiée",
+      "DUPLICATE": "Déjà importée"
+    },
+    "severity": {
+      "RED": "Bloque la publication",
+      "AMBER": "Décision requise"
+    },
+    "issue": {
+      "COLUMN_COUNT": "Le nombre de colonnes de cette ligne ne correspond pas à l'en-tête.",
+      "REQUIRED": "Champ obligatoire vide : {field}.",
+      "NOT_A_NUMBER": "Nombre illisible : {field}. Vérifiez le séparateur décimal choisi.",
+      "NEGATIVE": "Valeur négative interdite : {field}.",
+      "NOT_A_DATE": "Date illisible : {field}. Vérifiez l'ordre jour, mois, année choisi.",
+      "NOT_A_YEAR": "Année attendue sur quatre chiffres : {field}.",
+      "FUTURE_DATE": "Date dans le futur : {field}.",
+      "NO_READING": "Aucun relevé : indiquez le kilométrage ou les heures moteur.",
+      "DUPLICATE_IN_FILE": "Ligne identique à une ligne précédente du fichier : elle ne sera publiée qu'une fois.",
+      "CONFLICT_IN_FILE": "Une autre ligne du fichier donne des valeurs différentes pour le même objet.",
+      "ALREADY_IMPORTED": "Déjà publiée par un import précédent : elle ne sera pas publiée de nouveau.",
+      "CONFLICT_WITH_IMPORTED": "Contredit une valeur déjà publiée. Une correction passe par une demande de correction, pas par un nouvel import."
+    },
+    "refusal": {
+      "file_too_large": "Le fichier dépasse la taille permise.",
+      "not_utf8": "Le fichier n'est pas encodé en UTF-8. Dans Excel, enregistrez-le au format « CSV UTF-8 ».",
+      "malformed_csv": "Le fichier CSV est mal formé : un guillemet n'est pas fermé ou est mal placé.",
+      "no_header": "La première ligne doit contenir les noms des colonnes.",
+      "empty_header": "Une colonne n'a pas de nom dans la première ligne.",
+      "duplicate_header": "Deux colonnes portent le même nom.",
+      "no_rows": "Le fichier ne contient aucune ligne de données.",
+      "too_many_rows": "Le fichier contient plus de lignes que permis.",
+      "unknown_field": "Ce champ n'existe pas pour cette nature d'import.",
+      "unknown_header": "Cette colonne n'existe pas dans le fichier.",
+      "header_mapped_twice": "Une même colonne est associée à deux champs.",
+      "required_field_unmapped": "Un champ obligatoire n'est associé à aucune colonne.",
+      "owner_inactive": "Le propriétaire d'une source doit être un membre actif.",
+      "site_outside_entity": "Ce site n'appartient pas à l'entité juridique choisie.",
+      "reason_required": "Indiquez un motif.",
+      "record_closed": "Cette ligne est déjà publiée, exclue ou reconnue en double.",
+      "batch_received": "Associez d'abord les colonnes du fichier.",
+      "batch_mapped": "Contrôlez d'abord le lot.",
+      "batch_published": "Ce lot est déjà publié.",
+      "batch_rejected": "Ce lot est rejeté."
+    }
+  },
   "NotFound": {
     "title": "Page introuvable",
     "back": "Retour à l'accueil"

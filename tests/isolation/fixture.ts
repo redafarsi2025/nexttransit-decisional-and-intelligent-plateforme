@@ -1,7 +1,16 @@
 // Données fictives écrites par nt_owner, pour les essais d'organisation et de droits.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { MembershipStatus, OrgNodeType, TenantStatus } from '@nexttransit/database';
-import type { MembershipId, OrgNodeId, TenantId, UserId } from '@nexttransit/domain';
+import type {
+  IngestionBatchId,
+  LegalEntityId,
+  MembershipId,
+  OrgNodeId,
+  SourceRecordId,
+  SourceSystemId,
+  TenantId,
+  UserId,
+} from '@nexttransit/domain';
 import type pg from 'pg';
 import { inTenant } from './two-tenants.ts';
 
@@ -127,5 +136,46 @@ export function fixture(owner: pg.Client) {
     return { id, userId: person, actor: { kind: 'SUPPORT', userId: person } as const };
   };
 
-  return { user, tenant, member, node, role, support };
+  /** Entité juridique : son nœud et sa fiche. */
+  const legalEntity = async (tenantId: TenantId) => {
+    const { id: nodeId } = await node(tenantId, 'LEGAL_ENTITY');
+    const id = await add<LegalEntityId>(tenantId, 'org.legal_entity', { org_node_id: nodeId });
+    return { id, nodeId };
+  };
+
+  /** Source de fichiers, dont un membre répond. */
+  const source = async (tenantId: TenantId, ownerId?: MembershipId) =>
+    add<SourceSystemId>(tenantId, 'ingest.source_system', {
+      name: randomUUID(),
+      kind: 'FILE',
+      source_level: 'N0',
+      owner_id: ownerId ?? (await member(tenantId)).id,
+    });
+
+  /** Lot déposé, vide. */
+  const batch = async (tenantId: TenantId) => {
+    const author = (await member(tenantId)).id;
+    return add<IngestionBatchId>(tenantId, 'ingest.ingestion_batch', {
+      source_id: await source(tenantId, author),
+      kind: 'METER_READING',
+      legal_entity_id: (await legalEntity(tenantId)).id,
+      file_name: 'releves.csv',
+      file_hash: randomBytes(32),
+      original: Buffer.from('a\n1\n'),
+      delimiter: ',',
+      headers: '["a"]',
+      row_count: 1,
+      created_by: author,
+    });
+  };
+
+  /** Ligne d'un lot. */
+  const record = async (tenantId: TenantId) =>
+    add<SourceRecordId>(tenantId, 'ingest.source_record', {
+      batch_id: await batch(tenantId),
+      row_number: 2,
+      raw: '["1"]',
+    });
+
+  return { user, tenant, member, node, role, support, add, legalEntity, source, batch, record };
 }
