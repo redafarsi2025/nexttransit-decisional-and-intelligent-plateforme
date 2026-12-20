@@ -56,7 +56,8 @@ export class Backend implements OnApplicationShutdown {
     work: (transaction: TenantTransaction, actor: Actor) => Promise<T>,
   ): Promise<T> {
     if (!access) throw new Refusal(403, 'no_active_tenant');
-    return withTenant(this.api, access.tenantId, (transaction) => work(transaction, access.actor));
+    // L'acteur part aussi dans le contexte de la transaction : journal d'audit et carnet.
+    return withTenant(this.api, access.tenantId, (transaction) => work(transaction, access.actor), access.actor);
   }
 
   async onApplicationShutdown(): Promise<void> {

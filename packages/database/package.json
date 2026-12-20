@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@nexttransit/contracts": "workspace:*",
     "@nexttransit/domain": "workspace:*",
     "kysely": "0.29.10",
     "pg": "8.23.1"

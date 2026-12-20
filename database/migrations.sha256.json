@@ -5,5 +5,8 @@
   "database/migrations/socle/20261220110200_roles_et_portee.sql": "5e45397fcf426c8f815d54a2da6e0b731bf33e3dd35fec94c6683df4595ccd5a",
   "database/migrations/socle/20261220110300_fonctions_de_connexion.sql": "95226a68562d70cded6505ca9a16c6a1b1d1046975b084b30620cd5935812061",
   "database/migrations/socle/20261220120000_comptes_et_invitations.sql": "bd29d960ab42b827e1c6ff6b6d98c32f6c4ad73d121e5d0935148a88fde2127a",
-  "database/migrations/socle/20261220120100_fonctions_de_compte.sql": "605c3209bc07e97fb6af7e4da296fc01455e30e6d37575d927071c009e6534ee"
+  "database/migrations/socle/20261220120100_fonctions_de_compte.sql": "605c3209bc07e97fb6af7e4da296fc01455e30e6d37575d927071c009e6534ee",
+  "database/migrations/socle/20261220135000_journal_d_audit.sql": "bcacafc66b64ea7f1aca8dc19db1be6c05a0e360b412fdd10db2f4622eb58c7a",
+  "database/migrations/socle/20261220135100_journal_des_evenements.sql": "91187ab3da7e8894b15bc9cf4e6193c48c81289662b8a5fbc032f5eb2b49aea5",
+  "database/migrations/socle/20261220135200_entites_operationnelles.sql": "cac4b8d780b84137e06399f2653aa187b7f08814e255e85dc8c28ea40f3d2126"
 }

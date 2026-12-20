@@ -33,6 +33,22 @@ export const insertTenant = (client: pg.Client, id: string, more: Record<string,
     ...more,
   });
 
+/** Une ligne d'outbox valable pour la base. Le contenu n'est vérifié que par packages/contracts. */
+export const outboxRow = (): Record<string, unknown> => ({
+  event_type: 'MeterReadingRecorded',
+  schema_version: 1,
+  idempotency_key: randomUUID(),
+  occurred_at: new Date(),
+  source_module: 'assets',
+  aggregate_type: 'meter_reading',
+  aggregate_id: randomUUID(),
+  aggregate_version: 1,
+  system_actor: 'essai',
+  source_channel: 'job',
+  correlation_id: randomUUID(),
+  payload: {},
+});
+
 /** Début et fin, en heures par rapport à maintenant ; négatif dans le passé. */
 interface Period {
   from?: number;

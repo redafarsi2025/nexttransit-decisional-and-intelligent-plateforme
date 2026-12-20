@@ -19,7 +19,7 @@
     "ingest": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "privacy": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] }
   },
   "defaultPrivileges": ["nt_owner : functions"],
@@ -193,6 +193,85 @@
         ],
         "nt_worker": ["SELECT"]
       }
+    },
+    "org.operational_entity": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, entity_type, org_node_id, label, created_by)",
+          "UPDATE (org_node_id, label, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "org.entity_relation": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, from_id, to_id, relation_type, valid_from, valid_to, created_by)",
+          "UPDATE (valid_to, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "ops.audit_log": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_definer": ["INSERT (tenant_id, actor_kind, actor_id, action, object_type, object_id, before, after)"]
+      }
+    },
+    "privacy.processing_activity_log": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"],
+        "nt_worker": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"]
+      }
+    },
+    "events.outbox_event": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, event_type, schema_version, idempotency_key, occurred_at, legal_entity_id, org_scope, source_module, aggregate_type, aggregate_id, aggregate_version, actor_id, system_actor, actor_role, source_channel, correlation_id, causation_id, workflow_id, source_record_id, source_level, ingestion_batch_id, evidence_ids, quality_status, payload)"
+        ],
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, event_type, schema_version, idempotency_key, occurred_at, legal_entity_id, org_scope, source_module, aggregate_type, aggregate_id, aggregate_version, actor_id, system_actor, actor_role, source_channel, correlation_id, causation_id, workflow_id, source_record_id, source_level, ingestion_batch_id, evidence_ids, quality_status, payload)",
+          "UPDATE (published_at)"
+        ],
+        "nt_definer": ["SELECT (tenant_id, published_at)"]
+      }
+    },
+    "events.event_log": {
+      "scope": "TENANT_SCOPED",
+      "rights": { "nt_worker": ["SELECT"], "nt_definer": ["INSERT"] }
+    },
+    "events.event_sequence": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_worker": ["SELECT"],
+        "nt_definer": [
+          "SELECT (tenant_id, last_sequence, last_hash)",
+          "INSERT (tenant_id)",
+          "UPDATE (last_sequence, last_hash)"
+        ]
+      }
+    },
+    "events.consumer_receipt": {
+      "scope": "TENANT_SCOPED",
+      "rights": { "nt_worker": ["SELECT", "INSERT (tenant_id, consumer, event_id)"] }
+    },
+    "events.dead_letter": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, event_id, consumer, error, attempts)",
+          "UPDATE (error, attempts, failed_at, version)"
+        ]
+      }
     }
   },
   "views": {
@@ -216,6 +295,9 @@
     "iam.complete_recovery(p_token_hash bytea, p_secret_hash text)": ["nt_auth"],
     "iam.change_password(p_token_hash bytea, p_current_hash text, p_new_hash text)": ["nt_auth"],
     "iam.find_invitation(p_token_hash bytea)": ["nt_auth"],
-    "iam.accept_invitation(p_token_hash bytea, p_user_id uuid, p_display_name text, p_secret_hash text)": ["nt_auth"]
+    "iam.accept_invitation(p_token_hash bytea, p_user_id uuid, p_display_name text, p_secret_hash text)": ["nt_auth"],
+    "ops.audit_row()": [],
+    "events.chain_event()": [],
+    "events.tenants_with_pending_events()": ["nt_worker"]
   }
 }

@@ -19,7 +19,8 @@
     "verify": "node tools/verify.ts",
     "db:init": "node tools/db-init.ts",
     "db:migrate": "node tools/db-migrate.ts",
-    "db:seal": "node tools/db-seal.ts"
+    "db:seal": "node tools/db-seal.ts",
+    "events:lock": "node tools/events-lock.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
