@@ -1,0 +1,22 @@
+{
+  "signup": {
+    "subject": "Créez votre compte NextTransit",
+    "body": "Bonjour,\n\nPour créer votre compte et votre entreprise, ouvrez ce lien :\n{link}\n\nIl est valable {hours} heures et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message : aucun compte n'est créé."
+  },
+  "known_account": {
+    "subject": "Vous avez déjà un compte NextTransit",
+    "body": "Bonjour,\n\nUne inscription a été demandée avec cette adresse, qui a déjà un compte. Pour vous connecter ou retrouver votre mot de passe, ouvrez ce lien :\n{link}\n\nSi vous n'avez rien demandé, ignorez ce message : votre compte n'a pas changé."
+  },
+  "recovery": {
+    "subject": "Choisissez un nouveau mot de passe NextTransit",
+    "body": "Bonjour,\n\nPour choisir un nouveau mot de passe, ouvrez ce lien :\n{link}\n\nIl est valable {minutes} minutes et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez ce message : votre mot de passe n'a pas changé."
+  },
+  "password_changed": {
+    "subject": "Votre mot de passe NextTransit a changé",
+    "body": "Bonjour,\n\nLe mot de passe de votre compte vient de changer, et vos autres sessions ont été fermées.\n\nSi ce n'est pas vous, choisissez tout de suite un nouveau mot de passe :\n{link}"
+  },
+  "invitation": {
+    "subject": "Vous êtes invité à rejoindre une entreprise sur NextTransit",
+    "body": "Bonjour,\n\nVous êtes invité à rejoindre cette entreprise sur NextTransit : {tenant}\n\nPour accepter, ouvrez ce lien :\n{link}\n\nIl est valable {days} jours et ne sert qu'une fois. Si vous ne connaissez pas cette entreprise, ignorez ce message."
+  }
+}

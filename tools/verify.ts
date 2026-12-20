@@ -19,7 +19,7 @@ import {
   strayMigrationFaults,
 } from './checks/migrations.ts';
 import { repositorySecretFaults } from './checks/secrets.ts';
-import { readMessages, translationFaults } from './checks/translations.ts';
+import { messageFolders, readMessages, translationFaults } from './checks/translations.ts';
 import { root } from './database.ts';
 
 process.env['NEXT_TELEMETRY_DISABLED'] = '1';
@@ -70,7 +70,7 @@ const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
   ['Types', () => [...run('pnpm exec turbo run typecheck --concurrency=2'), ...run('pnpm exec tsc')]],
   ['Style de code', () => run('pnpm exec eslint . --max-warnings=0')],
   ['Frontières', () => boundaryFaults(root)],
-  ['Traductions', () => translationFaults(readMessages(root))],
+  ['Traductions', () => messageFolders.flatMap((folder) => translationFaults(readMessages(root, folder)))],
   [
     'Migrations',
     () => [

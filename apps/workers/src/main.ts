@@ -1,9 +1,28 @@
+import { openDatabase } from '@nexttransit/database';
+import { smtpSender } from './mail-sender.js';
 import { startWorker } from './worker.js';
 
-const url = process.env['VALKEY_URL'];
-if (!url) throw new Error('VALKEY_URL est absente : lancer « pnpm db:init »');
+const required = (name: string): string => {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} est absente : lancer « pnpm db:init »`);
+  return value;
+};
+const open = (name: string) =>
+  openDatabase(required(name), {
+    maxConnections: 5,
+    onError: (error) => {
+      console.error(`Base : ${error.message}`);
+    },
+  });
 
-const worker = await startWorker(url);
+const services = {
+  jobs: open('DATABASE_URL_WORKER'),
+  auth: open('DATABASE_URL_AUTH'),
+  sender: smtpSender(process.env),
+  webOrigin: new URL(required('WEB_ORIGIN')).origin,
+};
+const worker = await startWorker(required('VALKEY_URL'), services);
+if (!services.sender) console.error("Aucun envoi d'e-mails n'est réglé : chaque e-mail échouera");
 console.log('Worker prêt : connecté à Valkey');
 
 let stopping = false;
@@ -11,6 +30,7 @@ async function stop(): Promise<void> {
   if (stopping) return;
   stopping = true;
   await worker.stop();
+  await Promise.all([services.jobs.close(), services.auth.close()]);
   console.log('Worker arrêté proprement');
 }
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
