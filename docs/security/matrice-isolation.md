@@ -13,7 +13,7 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Réutilisation d'une connexion entre clients | Couvert | `jobs.test.ts`, une seule connexion pour toutes les tâches ; `tenantLeaks`, « lecture après une transaction terminée » |
 | Correspondance Traccar et appareil inconnu | **Hors du premier lot** | Après la première mise en service |
 | Falsification de `tenant_id` | Couvert dans la base, les tâches et les routes : en-tête, paramètre et corps | `authorization.test.ts`, « client falsifié » ; `jobs.test.ts` ; `http.test.ts`, « client actif » |
-| Accès par un rôle privilégié non autorisé | Couvert pour les rôles de la base et ceux du client | `authorization.test.ts`, « rôles de la base » et « élévation » ; `accounts.test.ts`, « invitation » et « droits de la base » ; `catalog.test.ts` |
+| Accès par un rôle privilégié non autorisé | Couvert pour les rôles de la base et ceux du client ; un rôle privilégié ou un accès support sans second facteur vérifié n'entre pas | `authorization.test.ts`, « rôles de la base » et « élévation » ; `accounts.test.ts`, « invitation » et « droits de la base » ; `catalog.test.ts` ; `second-factor.test.ts` |
 | Accès support expiré ou révoqué | Couvert | `authorization.test.ts`, « accès support » |
 | Accès support visible dans un journal | **Non couvert : le journal n'existe pas** | Étape 1, livraison 5 (journal des événements) |
 
@@ -33,6 +33,12 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Une invitation ne change ni un membre actif, ni un membre suspendu ; un membre révoqué revient sans ses anciens rôles, et ses autres invitations sont annulées | `iam.accept_invitation` |
 | Un jeton sert une fois, pour un seul usage et une durée fixe ; la base n'en garde que l'empreinte | `iam.account_token`, `iam.invitation` et leurs fonctions |
 | Changer ou récupérer son mot de passe ferme les autres sessions ; une suspension agit dès la requête suivante | `iam.change_password`, `iam.complete_recovery`, `iam.read_session` |
+| Un rôle qui porte une permission marquée `privileged`, ou un accès support, n'ouvre le client qu'avec un second facteur vérifié dans la session ; sinon la session reste, sans client, et l'API répond `second_factor_required` | `iam.read_session`, colonne `iam.permission.privileged` |
+| Avec un facteur actif, le mot de passe n'ouvre qu'une session en attente, 5 minutes, qui ne sert qu'à donner le code ; le code juste change le jeton | `iam.open_session`, `iam.verify_second_factor` |
+| Un code TOTP ne sert qu'une fois (dernière période gardée) ; un code de secours aussi ; une seule période d'écart | `iam.spend_second_factor`, `modules/identity/src/second-factor.ts` |
+| Le secret est chiffré hors de la base (AES-256-GCM, clé `SECOND_FACTOR_KEY`) et lié à la personne ; les codes de secours ne sont gardés qu'en empreinte | `modules/identity/src/second-factor.ts` |
+| Activer ou retirer le facteur demande le mot de passe et un code, ferme les autres sessions et prévient par e-mail ; la récupération par e-mail ne le retire pas | `iam.confirm_second_factor`, `iam.remove_second_factor`, `apps/api/src/second-factor.controller.ts` |
+| Dix codes faux bloquent le code de ce compte un quart d'heure, depuis tout réseau | `apps/api/src/second-factor.controller.ts`, valeur dans `assumptions.ts` |
 | Toute route demande une session, sauf la liste publique écrite dans l'essai | `apps/api/src/access.guard.ts` |
 | Une écriture demande l'origine du site et du JSON | `apps/api/src/access.guard.ts` |
 | Trop de tentatives, ou Valkey en panne : la route refuse. Une route publique compte par réseau, et par adresse depuis un même réseau, jamais par adresse seule : personne ne la ferme à une autre personne. Au-delà de la limite d'e-mails vers une adresse, la demande répond pareil et rien ne part | `apps/api/src/limits.ts`, valeurs dans `modules/identity/src/assumptions.ts` |
@@ -49,7 +55,8 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 - **Les limites de tentatives comptent l'adresse IP vue par l'API.** Derrière un serveur intermédiaire, toutes les personnes auraient la même : à régler avant la mise en ligne, en nommant ce serveur.
 - **Les lignes expirées** (sessions, jetons, invitations) ne sont pas encore effacées.
 - **Valkey coupé juste après l'écriture** (fin de récupération, changement de mot de passe) : le changement est fait, mais l'e-mail qui prévient est perdu et la réponse est 503.
-- **Sans limite par adresse seule**, une attaque depuis beaucoup de réseaux peut essayer plus de mots de passe sur un même compte (10 par réseau et par quart d'heure). Le second facteur (1.3b) la rend inutile pour les rôles privilégiés.
+- **Sans limite par adresse seule**, une attaque depuis beaucoup de réseaux peut essayer plus de mots de passe sur un même compte (10 par réseau et par quart d'heure). Le second facteur la rend inutile pour les comptes qui l'ont activé.
+- **Second facteur.** Une personne qui connaît le mot de passe peut bloquer le code de ce compte un quart d'heure (limite par compte, choisie contre les essais depuis beaucoup de réseaux). Personne ne peut encore remettre à zéro le facteur d'un autre : perdre le téléphone et les codes de secours bloque le compte (voie de secours O-16). Un module qui ajoute une permission doit dire si elle est privilégiée : par défaut, elle ne l'est pas. La clé `SECOND_FACTOR_KEY` n'a pas encore de rotation (la version est écrite dans chaque secret pour la permettre). La fonction `iam.verify_second_factor` croit le serveur sur la période du code : un serveur `nt_auth` compromis passerait le second facteur, comme il passerait déjà le mot de passe.
 - **Durée de réponse** : seul l'écart grossier est vérifié (même calcul d'Argon2 pour une adresse connue ou inconnue), pas une mesure fine.
 - **Le rafraîchissement de l'activité d'une session** se fait au plus une fois par minute (réglage technique de `iam.read_session`, pas un seuil métier).
 - **Les durées et les limites de tentatives** sont des hypothèses à confirmer par Redha.

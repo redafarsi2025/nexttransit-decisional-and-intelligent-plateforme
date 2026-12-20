@@ -13,7 +13,7 @@
     "languages": "Languages",
     "fields": {
       "email": "Email address",
-      "password": "Password",
+      "password": "Your password",
       "newPassword": "New password",
       "currentPassword": "Current password",
       "displayName": "Your name",
