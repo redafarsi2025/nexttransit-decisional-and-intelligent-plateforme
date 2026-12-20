@@ -1,7 +1,8 @@
 // La version construite démarre vraiment : API, site dans les trois langues, worker.
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
@@ -42,7 +43,13 @@ async function start(folder: string, args: string[], env: Record<string, string>
 }
 
 afterAll(() => {
-  for (const child of children) if (child.exitCode === null) child.kill();
+  for (const child of children) {
+    const { pid, exitCode } = child;
+    if (exitCode !== null || pid === undefined) continue;
+    // « next dev » lance un second processus, que Windows ne ferme pas avec le premier.
+    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(pid), '/t', '/f']);
+    else child.kill();
+  }
 });
 
 describe('API', () => {
@@ -88,6 +95,20 @@ describe('site', () => {
     const response = await fetch(`${url}/ar/inconnue`);
     expect(response.status).toBe(404);
     expect(await response.text()).toContain('الصفحة غير موجودة');
+  });
+});
+
+describe('site en développement', () => {
+  it('n’écrit aucun fichier de consignes pour agents', async () => {
+    const files = ['AGENTS.md', 'CLAUDE.md'].map((name) => join(root, 'apps/web', name));
+    expect(files.filter((file) => existsSync(file))).toEqual([]);
+    const port = String(await freePort());
+    const next = ['node_modules/next/dist/bin/next', 'dev', '-H', '127.0.0.1', '-p', port];
+    const env = { NODE_ENV: 'development', NEXT_TELEMETRY_DISABLED: '1' };
+    await start('apps/web', next, env, 'Ready');
+    // Next.js écrit ces fichiers avant de répondre à la première demande.
+    expect((await fetch(`http://127.0.0.1:${port}/fr`)).status).toBe(200);
+    expect(files.filter((file) => existsSync(file))).toEqual([]);
   });
 });
 
