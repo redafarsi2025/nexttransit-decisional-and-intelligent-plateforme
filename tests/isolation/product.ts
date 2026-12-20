@@ -1,0 +1,205 @@
+// Le produit entier pour les essais : base et Valkey neufs, l'API réelle et le worker des e-mails réel.
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { openDatabase } from '@nexttransit/database';
+import { GenericContainer, Wait } from 'testcontainers';
+import { createApp } from '../../apps/api/dist/app.js';
+import { Backend } from '../../apps/api/dist/backend.js';
+import { Limits } from '../../apps/api/dist/limits.js';
+import type { MailServices } from '../../apps/workers/dist/mail-job.js';
+import type { MailMessage, MailSender } from '../../apps/workers/dist/mail-sender.js';
+import { startWorker } from '../../apps/workers/dist/worker.js';
+import { imageOf } from '../../tools/database.ts';
+import { startProductDatabase } from './database.ts';
+
+export const webOrigin = 'http://127.0.0.1:3100';
+export const newEmail = () => `${randomUUID()}@essai.invalid`;
+export const newSecret = () => randomBytes(12).toString('hex');
+/** Une adresse IP réservée aux essais (RFC 2544), pour que les limites d'un essai ne touchent pas les autres. */
+export const newNetwork = () => `198.18.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
+
+export async function startValkey() {
+  const password = newSecret();
+  const container = await new GenericContainer(imageOf('valkey/valkey'))
+    .withCommand(['valkey-server', '--requirepass', password])
+    .withExposedPorts(6379)
+    .withWaitStrategy(Wait.forLogMessage('Ready to accept connections'))
+    .start();
+  return { container, url: `redis://:${password}@127.0.0.1:${String(container.getMappedPort(6379))}` };
+}
+
+/** Attend ce que `read` cherche, jusqu'à dix secondes. */
+export async function eventually<T>(what: string, read: () => Promise<T | undefined> | T | undefined): Promise<T> {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const found = await read();
+    if (found !== undefined) return found;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`Jamais arrivé : ${what}`);
+}
+
+/** Boîte en mémoire : rien ne sort de l'essai. */
+function memoryMailbox() {
+  const messages: MailMessage[] = [];
+  /** Adresses que la boîte refuse, comme un serveur qui cite l'adresse dans son erreur. */
+  const refused = new Set<string>();
+  const sender: MailSender = {
+    send: (message) => {
+      if (refused.has(message.to)) {
+        return Promise.reject(Object.assign(new Error(`Refus de ${message.to}`), { code: 'EENVELOPE' }));
+      }
+      messages.push(message);
+      return Promise.resolve();
+    },
+  };
+  /** Prend le plus ancien message encore là pour cette adresse. */
+  const take = (email: string) =>
+    eventually('un e-mail', () => {
+      const index = messages.findIndex(({ to }) => to === email);
+      return index === -1 ? undefined : messages.splice(index, 1)[0];
+    });
+  return { messages, refused, sender, take };
+}
+
+export const tokenIn = (text: string): string => {
+  const token = /#([\w-]{43})(?:\s|$)/.exec(text)?.[1];
+  if (!token) throw new Error("Aucun jeton dans l'e-mail");
+  return token;
+};
+
+export interface Sent {
+  body?: unknown;
+  cookie?: string;
+  headers?: Record<string, string | undefined>;
+  ip?: string;
+}
+
+export async function startProduct(sender?: MailSender) {
+  const [database, valkey] = await Promise.all([startProductDatabase(), startValkey()]);
+  const app = await createApp({
+    appDatabaseUrl: database.urlOf('nt_app'),
+    authDatabaseUrl: database.urlOf('nt_auth'),
+    valkeyUrl: valkey.url,
+    webOrigin,
+  });
+  const routes: { method: string; url: string }[] = [];
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('onRoute', ({ method, url }) => {
+      for (const one of [method].flat()) routes.push({ method: one, url });
+    });
+  await app.init();
+
+  const mailbox = memoryMailbox();
+  const open = (role: 'nt_worker' | 'nt_auth') =>
+    openDatabase(database.urlOf(role), {
+      maxConnections: 2,
+      onError: (error) => {
+        throw error;
+      },
+    });
+  const services: MailServices = {
+    jobs: open('nt_worker'),
+    auth: open('nt_auth'),
+    sender: sender ?? mailbox.sender,
+    webOrigin,
+  };
+  const worker = await startWorker(valkey.url, services);
+  let working = true;
+  const stopWorker = async () => {
+    if (working) await worker.stop();
+    working = false;
+  };
+
+  /** Envoie comme le fait le site : bonne origine et JSON, sauf mention contraire. */
+  async function send(method: string, url: string, { body, cookie, headers, ip }: Sent = {}) {
+    const changes = !['GET', 'HEAD'].includes(method);
+    const all: Record<string, string | undefined> = {
+      ...(changes && { origin: webOrigin, 'content-type': 'application/json' }),
+      ...(cookie !== undefined && { cookie }),
+      ...headers,
+    };
+    const response = await app.inject({
+      method: method as 'GET',
+      url,
+      remoteAddress: ip ?? newNetwork(),
+      headers: Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined)),
+      ...(changes && { payload: typeof body === 'string' ? body : JSON.stringify(body ?? {}) }),
+    });
+    return {
+      status: response.statusCode,
+      headers: response.headers as Record<string, string | string[] | number | undefined>,
+      text: response.body,
+      json: () => response.json<unknown>(),
+    };
+  }
+
+  async function logIn(email: string, password: string, ip?: string): Promise<string> {
+    const { status, headers } = await send('POST', '/session/open', {
+      body: { email, password },
+      ...(ip !== undefined && { ip }),
+    });
+    if (status !== 204) throw new Error(`Connexion refusée : ${String(status)}`);
+    return String(headers['set-cookie']).split(';')[0] ?? '';
+  }
+
+  const organization = {
+    name: 'Entreprise fictive',
+    countryCode: 'DZ',
+    timezone: 'Africa/Algiers',
+    currency: 'DZD',
+  };
+  /** Inscription complète par l'API et l'e-mail reçu, puis connexion. */
+  async function signUp() {
+    const [email, password] = [newEmail(), newSecret()];
+    await send('POST', '/signup/request', { body: { email } });
+    const token = tokenIn((await mailbox.take(email)).text);
+    const body = { token, account: { displayName: 'Personne fictive', password }, organization };
+    const { status } = await send('POST', '/signup/complete', { body });
+    if (status !== 201) throw new Error(`Inscription refusée : ${String(status)}`);
+    return { email, password, cookie: await logIn(email, password) };
+  }
+
+  /** Un collègue invité par `admin`, entré et connecté. */
+  async function colleague(admin: { cookie: string }, role: string) {
+    const [email, password] = [newEmail(), newSecret()];
+    await send('POST', '/invitations', { cookie: admin.cookie, body: { email, role, nodeId: null } });
+    const token = tokenIn((await mailbox.take(email)).text);
+    const body = { token, account: { displayName: 'Collègue', password } };
+    const { status } = await send('POST', '/invitations/accept', { body });
+    if (status !== 204) throw new Error(`Invitation refusée : ${String(status)}`);
+    return { email, password, cookie: await logIn(email, password) };
+  }
+
+  /** Les compteurs de tentatives écrits dans Valkey, avec les secondes qui leur restent. */
+  const counters = async () => {
+    const { valkey: client } = app.get(Backend);
+    const keys = await client.keys('limit:*');
+    return Promise.all(keys.map(async (key) => ({ key, seconds: await client.ttl(key) })));
+  };
+
+  const stop = async () => {
+    await stopWorker();
+    await app.close();
+    await Promise.all([services.jobs.close(), services.auth.close()]);
+    await Promise.all([database.stop(), valkey.container.stop()]);
+  };
+  return {
+    database,
+    valkey,
+    limits: app.get(Limits),
+    counters,
+    services,
+    routes,
+    mailbox,
+    organization,
+    send,
+    logIn,
+    signUp,
+    colleague,
+    stopWorker,
+    stop,
+  };
+}
+export type Product = Awaited<ReturnType<typeof startProduct>>;

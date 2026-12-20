@@ -4,16 +4,16 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 
 | Scénario du §33.4 | État | Essai, ou livraison qui l'apportera |
 |---|---|---|
-| Lecture croisée sur les tables critiques | Couvert pour les 7 tables d'un client qui existent | `tables.test.ts`, « aucune fuite entre deux clients », avec `nt_app` et `nt_worker` |
+| Lecture croisée sur les tables critiques | Couvert pour les 8 tables d'un client qui existent, et pour chaque route | `tables.test.ts`, « aucune fuite entre deux clients », avec `nt_app` et `nt_worker` ; `http.test.ts`, « la session d'un autre client n'atteint rien » |
 | Écriture, modification et suppression croisées | Couvert pour les mêmes tables, clés étrangères comprises | `tables.test.ts` ; `authorization.test.ts`, « clients croisés » |
 | Export CSV et JSON | **Non couvert : aucun export n'existe** | Première livraison avec un export ; export d'un client à l'étape 5 |
 | Accès aux fichiers | **Non couvert : aucun fichier n'est stocké** | Étape 1, livraison 6 (import et pièces jointes) |
-| Recherche, index, cache et clés | **Non couvert : ni recherche, ni cache** | Livraison qui ajoute le premier |
+| Recherche, index, cache et clés | **Non couvert : ni recherche, ni cache.** Valkey ne garde que des compteurs de tentatives et la file des e-mails | Livraison qui ajoute le premier |
 | Tâches de A vers B | Couvert | `jobs.test.ts`, avec BullMQ et Valkey réels |
 | Réutilisation d'une connexion entre clients | Couvert | `jobs.test.ts`, une seule connexion pour toutes les tâches ; `tenantLeaks`, « lecture après une transaction terminée » |
 | Correspondance Traccar et appareil inconnu | **Hors du premier lot** | Après la première mise en service |
-| Falsification de `tenant_id` | Couvert dans la base et les tâches ; **aucune route HTTP n'existe** | `authorization.test.ts`, « client falsifié » ; `jobs.test.ts` ; routes à l'étape 1, livraison 3 |
-| Accès par un rôle privilégié non autorisé | Couvert pour les rôles de la base et ceux du client | `authorization.test.ts`, « rôles de la base » et « élévation » ; `catalog.test.ts` |
+| Falsification de `tenant_id` | Couvert dans la base, les tâches et les routes : en-tête, paramètre et corps | `authorization.test.ts`, « client falsifié » ; `jobs.test.ts` ; `http.test.ts`, « client actif » |
+| Accès par un rôle privilégié non autorisé | Couvert pour les rôles de la base et ceux du client | `authorization.test.ts`, « rôles de la base » et « élévation » ; `accounts.test.ts`, « invitation » et « droits de la base » ; `catalog.test.ts` |
 | Accès support expiré ou révoqué | Couvert | `authorization.test.ts`, « accès support » |
 | Accès support visible dans un journal | **Non couvert : le journal n'existe pas** | Étape 1, livraison 5 (journal des événements) |
 
@@ -29,13 +29,26 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Un client garde un administrateur actif, sans échéance, sur tout le client | Déclencheurs `iam.keep_tenant_admin` |
 | Une attribution terminée ou un accès révoqué ne se rouvre pas | Déclencheurs `iam.refuse_change` |
 | Un accès support dure 72 heures au plus | Contrainte de `iam.support_access_grant` |
+| Inviter exige les mêmes droits que donner le rôle, sans échéance, à l'envoi puis à l'acceptation, sous le verrou du client | `modules/identity/src/invitations.ts` |
+| Une invitation ne change ni un membre actif, ni un membre suspendu ; un membre révoqué revient sans ses anciens rôles, et ses autres invitations sont annulées | `iam.accept_invitation` |
+| Un jeton sert une fois, pour un seul usage et une durée fixe ; la base n'en garde que l'empreinte | `iam.account_token`, `iam.invitation` et leurs fonctions |
+| Changer ou récupérer son mot de passe ferme les autres sessions ; une suspension agit dès la requête suivante | `iam.change_password`, `iam.complete_recovery`, `iam.read_session` |
+| Toute route demande une session, sauf la liste publique écrite dans l'essai | `apps/api/src/access.guard.ts` |
+| Une écriture demande l'origine du site et du JSON | `apps/api/src/access.guard.ts` |
+| Trop de tentatives, ou Valkey en panne : la route refuse | `apps/api/src/limits.ts` |
+| Une demande d'inscription ou de récupération répond pareil que l'adresse ait un compte ou non | `apps/api/src/accounts.controller.ts` ; le worker seul le découvre |
+| Un jeton n'est ni dans la file, ni dans un journal : le worker le crée au moment de l'envoi | `apps/workers/src/mail-job.ts` |
 | Aucune boucle dans l'arbre | Le type du parent est vérifié par la clé étrangère de `org.org_node` |
 
 ## Limites connues
 
 - **Ces règles sont dans le code, pas dans la base :** en SQL direct, `nt_app` peut rouvrir ou renommer un nœud terminé, réactiver un membre révoqué ou choisir `created_by`, chez son client seulement.
 - **Déplacer un nœud change qui a des droits dessus.** Il faut `organization.manage` au départ et à l'arrivée. Aujourd'hui seul `TENANT_ADMIN` l'a ; un rôle qui l'aurait sans `role.assign` pourrait gagner des droits en déplaçant un nœud vers une région qu'il administre. À revoir avant de créer un tel rôle.
-- **Une identité désactivée** n'est refusée qu'à l'entrée, et compte encore comme dernier administrateur. Mission 1.3.
+- **Une identité désactivée** n'entre plus, et ses invitations ne valent plus rien. Elle compte encore comme dernier administrateur : à régler avec l'écran qui désactivera une identité.
+- **Le worker a aussi la connexion `nt_auth`**, pour créer les jetons d'inscription et de récupération au moment de l'envoi. Elle ouvre toutes les fonctions de connexion.
+- **Les limites de tentatives comptent l'adresse IP vue par l'API.** Derrière un serveur intermédiaire, toutes les personnes auraient la même : à régler avant la mise en ligne, en nommant ce serveur.
+- **Les lignes expirées** (sessions, jetons, invitations) ne sont pas encore effacées.
+- **Les durées et les limites de tentatives** sont des hypothèses à confirmer par Redha.
 - **Un accès support** peut être donné à toute identité qui n'est pas membre : rien ne dit encore qui fait partie de l'équipe de support. Il peut être renouvelé sans limite de nombre, et durer plus longtemps que le rôle de celui qui l'a ouvert.
 
 ## Ajouter une permission
