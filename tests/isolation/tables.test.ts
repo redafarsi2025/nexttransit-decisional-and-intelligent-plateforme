@@ -47,8 +47,9 @@ describe('aucune fuite entre deux clients', () => {
 
   interface TableCase {
     table: string;
-    /** Ce que nt_app peut faire ; nt_worker lit seulement. */
+    /** Ce que nt_app peut faire ; nt_worker lit seulement, sauf mention contraire. */
     operations: Operation[];
+    workerOperations?: Operation[];
     /** Une ligne valable pour ce client, sans `tenant_id`. */
     row: (tenant: string) => Promise<Row>;
     /** La colonne qui vise une autre table d'un client, et comment créer sa cible. */
@@ -101,16 +102,33 @@ describe('aucune fuite entre deux clients', () => {
       }),
       foreign: { column: 'org_node_id', target: newNode, more: { scope: 'NODE' } },
     },
+    {
+      table: 'iam.invitation',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      workerOperations: ['SELECT', 'UPDATE'],
+      row: async (tenant) => ({
+        email: 'invite@essai.invalid',
+        role_code: 'AUDITOR',
+        scope: 'TENANT',
+        created_by: await newMember(tenant),
+        expires_at: inOneHour(),
+      }),
+      foreign: { column: 'org_node_id', target: newNode, more: { scope: 'NODE' } },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
-    const leaks = async (tenants: readonly [string, string], subject: TenantTableCase) => {
-      const operations: Operation[] = role === 'nt_app' ? subject.operations : ['SELECT'];
+    const leaks = async (
+      tenants: readonly [string, string],
+      subject: TenantTableCase,
+      workerOperations: Operation[] = ['SELECT'],
+    ) => {
+      const operations = role === 'nt_app' ? subject.operations : workerOperations;
       const client = await database.connect(role);
       return tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: 'version' });
     };
 
-    it.each(cases)('$table', async ({ table, operations, row, foreign }) => {
+    it.each(cases)('$table', async ({ table, operations, workerOperations, row, foreign }) => {
       const tenants = [await make.tenant(), await make.tenant()] as const;
       const found = await leaks(tenants, {
         table,
@@ -124,7 +142,7 @@ describe('aucune fuite entre deux clients', () => {
             ...foreign.more,
             [foreign.column]: parent,
           }),
-      });
+      }, workerOperations);
       expect(found).toEqual([]);
     });
 
@@ -146,6 +164,7 @@ describe('aucune fuite entre deux clients', () => {
     ['iam.role_assignment', 'created_by'],
     ['iam.role_assignment', 'membership_id'],
     ['iam.support_access_grant', 'granted_by'],
+    ['iam.invitation', 'created_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
@@ -251,13 +270,20 @@ describe('personnes et clients', () => {
     expect(await add(email.toUpperCase())).toBe('23505 user_identity_email_key');
   });
 
-  it('un client a tenant_id égal à id, et une langue de la liste, le français par défaut', async () => {
+  it('un client a tenant_id égal à id, un fuseau connu, et une langue de la liste, le français par défaut', async () => {
     const id = randomUUID();
     const add = (more: Row) =>
       verdict(() => inTenant(owner, id, () => insertTenant(owner, id, more)));
     expect(await add({ id: randomUUID() })).toContain('23514');
     expect(await add({ default_locale: 'es' })).toContain('23514');
+    // Chaque fuseau a une forme valable ; PostgreSQL connaît les trois derniers sans que ce soit un lieu.
+    for (const timezone of ['Africa/Alger', 'africa/algiers', 'EST5EDT', 'Etc/GMT+1', 'posixrules']) {
+      expect(await add({ timezone }), timezone).toBe('23514 tenant_timezone_known');
+    }
     expect(await add({})).toBe('accepté');
+    expect(await asApp(id as TenantId, "UPDATE iam.tenant SET timezone = 'Mars/Base'", [])).toBe(
+      '23514 tenant_timezone_known',
+    );
     const { rows } = await inTenant(owner, id, () => owner.query('SELECT default_locale FROM iam.tenant'));
     expect(rows).toEqual([{ default_locale: 'fr' }]);
   });

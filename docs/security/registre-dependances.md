@@ -16,7 +16,9 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 | `pg` | 8.23.1 | MIT | github.com/brianc/node-postgres | Connexion à la base, par `packages/database` seulement ; préparation et contrôle de la base |
 | `kysely` | 0.29.10 | MIT | github.com/kysely-org/kysely | Requêtes typées et transactions, par `packages/database` seulement |
 | `bullmq` | 6.9.0 | MIT | github.com/taskforcesh/bullmq | Files de tâches. Son accélérateur natif facultatif, `msgpackr-extract`, n'est pas construit |
-| `ioredis` | 6.2.0 | MIT | github.com/redis/ioredis | Connexion du worker à Valkey |
+| `ioredis` | 6.2.0 | MIT | github.com/redis/ioredis | Connexion de l'API et du worker à Valkey |
+| `@node-rs/argon2` | 2.2.2 | MIT | github.com/napi-rs/node-rs | Empreinte des mots de passe (Argon2id), par `modules/identity` seulement |
+| `nodemailer` | 10.6.8 | MIT-0 | github.com/nodemailer/nodemailer | Envoi des e-mails par SMTP, par le worker seulement. Accord du 20/12/2026 |
 
 ## Pour construire et contrôler
 

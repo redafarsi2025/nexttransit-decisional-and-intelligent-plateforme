@@ -28,6 +28,8 @@ export interface Authorization {
   /** Sous-requête des nœuds permis, pour filtrer : `.where('org_node_id', 'in', visibleNodes('…'))`.
    * Avec une permission de lecture, les nœuds terminés y sont aussi. */
   visibleNodes: (permission: Permission) => RawBuilder<OrgNodeId>;
+  /** Permissions que la personne a quelque part, pour choisir ce qu'un écran propose. N'autorise rien. */
+  somewhere: () => Promise<Permission[]>;
 }
 
 /** À l'heure de la base et à l'instant de la requête, pas du début de transaction. */
@@ -94,6 +96,16 @@ export function authorize(transaction: TenantTransaction, actor: Actor): Authori
 
   return {
     visibleNodes: (permission) => nodesWith(permission),
+    somewhere: async () => {
+      const checks = permissions.map(
+        (permission) => sql`SELECT ${permission}::text AS permission WHERE EXISTS ${nodesWith(permission)}
+          OR EXISTS (SELECT FROM (${grantedScopes(actor, permission)}) granted WHERE node_id IS NULL)`,
+      );
+      const { rows } = await sql<{ permission: Permission }>`${sql.join(checks, sql` UNION ALL `)}`.execute(
+        transaction,
+      );
+      return rows.map(({ permission }) => permission);
+    },
     can: async (permission, node, until) => {
       const condition =
         node === null

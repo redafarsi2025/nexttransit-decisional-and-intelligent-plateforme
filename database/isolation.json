@@ -48,7 +48,45 @@
     "public.schema_migrations": { "scope": "TECHNICAL_INTERNAL", "rights": {} },
     "iam.user_identity": {
       "scope": "GLOBAL_CATALOG",
-      "rights": { "nt_definer": ["SELECT (id, status)"] }
+      "rights": {
+        "nt_definer": [
+          "SELECT (id, status, email, display_name)",
+          "INSERT (email, email_verified_at, display_name)"
+        ]
+      }
+    },
+    "iam.credential": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": {
+        "nt_definer": [
+          "SELECT (user_id, secret_hash)",
+          "INSERT (user_id, secret_hash)",
+          "UPDATE (secret_hash, changed_at)"
+        ]
+      }
+    },
+    "iam.session": {
+      "scope": "GLOBAL_CATALOG",
+      "foreignKeyExceptions": {
+        "session_active_tenant_fkey": "Le client actif est posé par les fonctions de connexion, après contrôle de l'accès. Aucun autre rôle ne lit ni n'écrit cette table"
+      },
+      "rights": {
+        "nt_definer": [
+          "SELECT (user_id, token_hash, active_tenant_id, last_seen_at, expires_at, revoked_at)",
+          "INSERT (user_id, token_hash, active_tenant_id, expires_at)",
+          "UPDATE (active_tenant_id, last_seen_at, revoked_at)"
+        ]
+      }
+    },
+    "iam.account_token": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": {
+        "nt_definer": [
+          "SELECT (purpose, email, user_id, token_hash, expires_at, used_at)",
+          "INSERT (purpose, email, user_id, token_hash, expires_at)",
+          "UPDATE (used_at)"
+        ]
+      }
     },
     "iam.role": { "scope": "GLOBAL_CATALOG", "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] } },
     "iam.permission": {
@@ -64,7 +102,10 @@
       "rights": {
         "nt_app": ["SELECT", "UPDATE (name, timezone, default_locale, version)"],
         "nt_worker": ["SELECT"],
-        "nt_definer": ["SELECT (tenant_id, name, status)"]
+        "nt_definer": [
+          "SELECT (tenant_id, name, status, default_locale)",
+          "INSERT (id, tenant_id, name, country_code, timezone, currency)"
+        ]
       }
     },
     "iam.tenant_membership": {
@@ -72,7 +113,11 @@
       "rights": {
         "nt_app": ["SELECT", "UPDATE (status, locale, revoked_at, version)"],
         "nt_worker": ["SELECT"],
-        "nt_definer": ["SELECT (id, tenant_id, user_id, status)"]
+        "nt_definer": [
+          "SELECT (id, tenant_id, user_id, status, locale, version)",
+          "INSERT (tenant_id, user_id, created_by)",
+          "UPDATE (status, joined_at, revoked_at, version)"
+        ]
       }
     },
     "iam.role_assignment": {
@@ -83,7 +128,29 @@
           "INSERT (tenant_id, membership_id, role_code, scope, org_node_id, valid_from, valid_to, created_by)",
           "UPDATE (valid_to, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": ["SELECT"],
+        "nt_definer": ["INSERT (tenant_id, membership_id, role_code, scope, org_node_id, created_by)"]
+      }
+    },
+    "iam.invitation": {
+      "scope": "TENANT_SCOPED",
+      "uniqueExceptions": {
+        "invitation_token_hash_key": "Le jeton est aléatoire et se cherche avant que le client soit connu. L'empreinte ne dit rien d'un autre client"
+      },
+      "rights": {
+        "nt_app": [
+          "SELECT (id, tenant_id, email, role_code, scope, org_node_id, created_at, created_by, expires_at, accepted_at, cancelled_at, version)",
+          "INSERT (tenant_id, email, role_code, scope, org_node_id, created_by, expires_at)",
+          "UPDATE (cancelled_at, version)"
+        ],
+        "nt_worker": [
+          "SELECT (id, tenant_id, email, expires_at, accepted_at, cancelled_at, version)",
+          "UPDATE (token_hash, version)"
+        ],
+        "nt_definer": [
+          "SELECT (id, tenant_id, email, role_code, scope, org_node_id, token_hash, created_by, expires_at, accepted_at, cancelled_at, version)",
+          "UPDATE (accepted_at, cancelled_at, version)"
+        ]
       }
     },
     "iam.support_access_grant": {
@@ -138,6 +205,17 @@
   "sequences": {},
   "definerFunctions": {
     "iam.list_memberships(p_user_id uuid)": ["nt_auth"],
-    "iam.resolve_access(p_user_id uuid, p_tenant_id uuid)": ["nt_auth"]
+    "iam.resolve_access(p_user_id uuid, p_tenant_id uuid)": ["nt_auth"],
+    "iam.find_credential(p_email text)": ["nt_auth"],
+    "iam.open_session(p_user_id uuid, p_secret_hash text, p_token_hash bytea, p_lifetime_seconds integer)": ["nt_auth"],
+    "iam.read_session(p_token_hash bytea, p_idle_seconds integer)": ["nt_auth"],
+    "iam.close_sessions(p_token_hash bytea, p_everywhere boolean)": ["nt_auth"],
+    "iam.switch_tenant(p_token_hash bytea, p_tenant_id uuid)": ["nt_auth"],
+    "iam.create_account_token(p_purpose text, p_email text, p_token_hash bytea, p_lifetime_seconds integer)": ["nt_auth"],
+    "iam.complete_signup(p_token_hash bytea, p_display_name text, p_secret_hash text, p_tenant_name text, p_country_code text, p_timezone text, p_currency text)": ["nt_auth"],
+    "iam.complete_recovery(p_token_hash bytea, p_secret_hash text)": ["nt_auth"],
+    "iam.change_password(p_token_hash bytea, p_current_hash text, p_new_hash text)": ["nt_auth"],
+    "iam.find_invitation(p_token_hash bytea)": ["nt_auth"],
+    "iam.accept_invitation(p_token_hash bytea, p_user_id uuid, p_display_name text, p_secret_hash text)": ["nt_auth"]
   }
 }

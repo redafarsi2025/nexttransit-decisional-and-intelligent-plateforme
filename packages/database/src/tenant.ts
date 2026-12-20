@@ -1,8 +1,8 @@
 // La seule façon d'ouvrir une transaction d'un client (document maître, §30.2).
-import { AccessDenied, RuleViolation, type TenantId, type UserId } from '@nexttransit/domain';
+import { AccessDenied, RuleViolation, type MembershipId, type TenantId, type UserId } from '@nexttransit/domain';
 import { Kysely, PostgresDialect, sql, type RawBuilder, type Transaction } from 'kysely';
 import pg from 'pg';
-import type { Schema, TenantStatus } from './schema.js';
+import type { Locale, Schema, TenantStatus } from './schema.js';
 
 /**
  * Des connexions à la base, pour un seul rôle. Elle ne sait rien exécuter elle-même :
@@ -93,7 +93,63 @@ export interface AuthFunctions {
     parameters: [userId: UserId, tenantId: TenantId];
     row: { kind: 'MEMBER' | 'SUPPORT'; membership_id: string | null };
   };
+  'iam.find_credential': { parameters: [email: string]; row: { user_id: UserId; secret_hash: string } };
+  'iam.open_session': {
+    parameters: [userId: UserId, secretHash: string, tokenHash: Buffer, lifetimeSeconds: number];
+    row: { opened: true };
+  };
+  'iam.read_session': {
+    parameters: [tokenHash: Buffer, idleSeconds: number];
+    row: { user_id: UserId; email: string; display_name: string } & (
+      | { tenant_id: TenantId; locale: Locale; access_kind: 'MEMBER'; membership_id: MembershipId }
+      | { tenant_id: TenantId; locale: Locale; access_kind: 'SUPPORT'; membership_id: null }
+      | { tenant_id: null; locale: null; access_kind: null; membership_id: null }
+    );
+  };
+  'iam.close_sessions': { parameters: [tokenHash: Buffer, everywhere: boolean]; row: { closed: true } };
+  'iam.switch_tenant': { parameters: [tokenHash: Buffer, tenantId: TenantId]; row: { switched: true } };
+  'iam.create_account_token': {
+    parameters: [purpose: TokenPurpose, email: string, tokenHash: Buffer, lifetimeSeconds: number];
+    row: { created: true };
+  };
+  'iam.complete_signup': {
+    parameters: [
+      tokenHash: Buffer,
+      displayName: string,
+      secretHash: string,
+      tenantName: string,
+      countryCode: string,
+      timezone: string,
+      currency: string,
+    ];
+    row: { tenant_id: TenantId };
+  };
+  'iam.complete_recovery': { parameters: [tokenHash: Buffer, secretHash: string]; row: { email: string } };
+  'iam.change_password': {
+    parameters: [tokenHash: Buffer, currentHash: string, newHash: string];
+    row: { changed: true };
+  };
+  'iam.find_invitation': {
+    parameters: [tokenHash: Buffer];
+    row: { tenant_id: TenantId; invitation_id: string };
+  };
+  'iam.accept_invitation': {
+    parameters: [
+      tokenHash: Buffer,
+      userId: UserId | null,
+      displayName: string | null,
+      secretHash: string | null,
+    ];
+    row: { outcome: AcceptanceOutcome };
+  };
 }
+export type TokenPurpose = 'SIGNUP' | 'RECOVERY';
+export type AcceptanceOutcome =
+  | 'ACCEPTED'
+  | 'ACCOUNT_REQUIRED'
+  | 'LOGIN_REQUIRED'
+  | 'WRONG_ACCOUNT'
+  | 'ALREADY_MEMBER';
 
 export async function callAuthFunction<Name extends keyof AuthFunctions>(
   database: Database,
@@ -101,5 +157,9 @@ export async function callAuthFunction<Name extends keyof AuthFunctions>(
   ...parameters: AuthFunctions[Name]['parameters']
 ): Promise<AuthFunctions[Name]['row'][]> {
   const call = sql<AuthFunctions[Name]['row']>`SELECT * FROM ${sql.table(name)}(${sql.join(parameters)})`;
-  return (await call.execute(connectionsOf(database))).rows;
+  try {
+    return (await call.execute(connectionsOf(database))).rows;
+  } catch (error) {
+    throw withoutData(error);
+  }
 }

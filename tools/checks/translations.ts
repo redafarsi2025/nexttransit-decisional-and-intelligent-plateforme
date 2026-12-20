@@ -5,9 +5,12 @@ export const locales = ['fr', 'ar', 'en'] as const;
 type Locale = (typeof locales)[number];
 export type Messages = { [key: string]: string | Messages };
 
-export function readMessages(root: string): Record<Locale, Messages> {
+/** Les deux applications qui écrivent à une personne : les écrans et les e-mails. */
+export const messageFolders = ['apps/web/messages', 'apps/workers/messages'];
+
+export function readMessages(root: string, folder: string): Record<Locale, Messages> {
   const read = (locale: Locale) =>
-    JSON.parse(readFileSync(join(root, `apps/web/messages/${locale}.json`), 'utf8')) as Messages;
+    JSON.parse(readFileSync(join(root, folder, `${locale}.json`), 'utf8')) as Messages;
   return { fr: read('fr'), ar: read('ar'), en: read('en') };
 }
 

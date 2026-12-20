@@ -14,7 +14,7 @@ Versions et licences relevées le 19/12/2026 dans le registre npm et sur Docker 
 | Repli | 18 et 3.7 | Idem | `postgis/postgis:18-3.7` | 240 Mo | Seulement si l'essai échoue |
 | Valkey | 9.1 | BSD-3-Clause | `valkey/valkey:9.1-alpine` | 18 Mo | 0 |
 | Node.js | 26 LTS | MIT | `node:26-alpine` | 60 Mo | 0 |
-| Boîte d'e-mails de test | À figer | MIT, à confirmer | `axllent/mailpit` | 15 Mo | 1 |
+| Boîte d'e-mails de test | 1.35.1, accord du 20/12/2026 | MIT | `axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721` | 15 Mo | 1 |
 | SeaweedFS | À figer | Apache-2.0 | `chrislusf/seaweedfs` | 285 Mo | 1, voir ADR-009 |
 | Traccar | 6.18.1 | À archiver avec la version | `traccar/traccar:6.18.1` | 216 Mo | G4 |
 
@@ -36,6 +36,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Migrations | `dbmate` | 2.39.0 | MIT |
 | Files de tâches | `bullmq`, `ioredis` | 6.9.0, 6.2.0 | MIT |
 | Mots de passe | `@node-rs/argon2` | 2.2.2 | MIT |
+| Envoi d'e-mails (accord du 20/12/2026) | `nodemailer` | 10.6.8 | MIT-0 |
 | Stockage S3 | `@aws-sdk/client-s3` | 3.1194.0 | Apache-2.0 |
 | Hors ligne | `idb` | 8.0.4 | ISC |
 | Journaux | `pino` | 10.4.0 | MIT |

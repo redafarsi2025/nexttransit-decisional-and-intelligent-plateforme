@@ -1,0 +1,584 @@
+// L'API réelle, vue de l'extérieur : parcours, sessions, isolation, CSRF, limites et réponses sans fuite.
+import { randomUUID } from 'node:crypto';
+import {
+  errorResponse,
+  invitationsResponse,
+  membersResponse,
+  meResponse,
+} from '@nexttransit/contracts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ErrorsFilter } from '../../apps/api/dist/errors.filter.js';
+import { networkOf, quotas } from '../../apps/api/dist/limits.js';
+import { runMailJob } from '../../apps/workers/dist/mail-job.js';
+import { eventually, newEmail, newNetwork, newSecret, startProduct, tokenIn, webOrigin, type Product } from './product.ts';
+
+let product: Product;
+/** Tout ce que l'API et le worker écrivent pendant les essais. */
+const journal: string[] = [];
+
+beforeAll(async () => {
+  for (const method of ['log', 'info', 'warn', 'error'] as const) {
+    vi.spyOn(console, method).mockImplementation((...parts: unknown[]) => {
+      journal.push(parts.map(String).join(' '));
+    });
+  }
+  // Nest écrit sans passer par la console.
+  for (const output of [process.stdout, process.stderr]) {
+    vi.spyOn(output, 'write').mockImplementation((chunk) => {
+      journal.push(String(chunk));
+      return true;
+    });
+  }
+  product = await startProduct();
+});
+afterAll(async () => {
+  await (product as Product | undefined)?.stop();
+  vi.restoreAllMocks();
+});
+
+const me = async (cookie: string) => meResponse.parse((await product.send('GET', '/me', { cookie })).json());
+const members = async (cookie: string) =>
+  membersResponse.parse((await product.send('GET', '/members', { cookie })).json());
+const invitations = async (cookie: string) =>
+  invitationsResponse.parse((await product.send('GET', '/invitations', { cookie })).json());
+const errorOf = ({ status, json }: Awaited<ReturnType<Product['send']>>) =>
+  `${String(status)} ${errorResponse.parse(json()).error}`;
+
+/** Routes sans session, écrites ici une à une. Toute autre route doit répondre 401. */
+const publicRoutes = [
+  'GET /health',
+  'POST /signup/request',
+  'POST /signup/complete',
+  'POST /recovery/request',
+  'POST /recovery/complete',
+  'POST /session/open',
+  'POST /invitations/accept',
+];
+const allRoutes = () =>
+  product.routes.filter(({ method }) => method !== 'HEAD').map(({ method, url }) => `${method} ${url}`);
+const split = (route: string) => route.split(' ') as [method: string, url: string];
+
+describe('parcours', () => {
+  it("de l'inscription au collègue invité, qui ne voit et ne fait que ce que son rôle permet", async () => {
+    const admin = await product.signUp();
+    const mine = await me(admin.cookie);
+    expect(mine.tenants).toMatchObject([{ tenantName: 'Entreprise fictive', membershipStatus: 'ACTIVE' }]);
+    expect(mine.active?.permissions).toContain('member.manage');
+
+    const auditor = await product.colleague(admin, 'AUDITOR');
+    const technician = await product.colleague(admin, 'TECHNICIAN');
+    const theirs = await me(auditor.cookie);
+    expect(theirs.active?.tenantId).toBe(mine.active?.tenantId);
+    expect(theirs.active?.permissions).toContain('member.read');
+    expect(theirs.active?.permissions).not.toContain('member.manage');
+
+    const seen = await members(auditor.cookie);
+    expect(seen.map(({ email, roles }) => [email, roles.map(({ role }) => role)]).sort()).toEqual(
+      [
+        [admin.email, ['TENANT_ADMIN']],
+        [auditor.email, ['AUDITOR']],
+        [technician.email, ['TECHNICIAN']],
+      ].sort(),
+    );
+    const invite = { body: { email: newEmail(), role: 'AUDITOR', nodeId: null } };
+    expect(errorOf(await product.send('POST', '/invitations', { cookie: auditor.cookie, ...invite }))).toBe(
+      '403 access_denied',
+    );
+    for (const url of ['/members', '/invitations']) {
+      expect(errorOf(await product.send('GET', url, { cookie: technician.cookie })), url).toBe('403 access_denied');
+    }
+  });
+
+  it('un administrateur donne et retire un rôle, suspend un membre, annule une invitation', async () => {
+    const admin = await product.signUp();
+    const guest = await product.colleague(admin, 'TECHNICIAN');
+    const { cookie } = admin;
+    const find = async () => (await members(cookie)).find(({ email }) => email === guest.email);
+    const url = `/members/${String((await find())?.id)}`;
+
+    const validTo = new Date(Date.now() + 3_600_000).toISOString();
+    const given = await product.send('POST', `${url}/roles`, {
+      cookie,
+      body: { role: 'AUDITOR', nodeId: null, validTo },
+    });
+    expect(given.status).toBe(201);
+    const { assignmentId } = given.json() as { assignmentId: string };
+    expect((await find())?.roles).toContainEqual(expect.objectContaining({ assignmentId, role: 'AUDITOR', validTo }));
+    expect((await product.send('GET', '/members', { cookie: guest.cookie })).status).toBe(200);
+    expect((await product.send('POST', `/role-assignments/${assignmentId}/end`, { cookie })).status).toBe(204);
+    expect((await product.send('GET', '/members', { cookie: guest.cookie })).status).toBe(403);
+
+    const suspend = { cookie, body: { status: 'SUSPENDED' } };
+    expect((await product.send('POST', `${url}/status`, suspend)).status).toBe(204);
+    expect((await me(guest.cookie)).active).toBeNull();
+    expect(errorOf(await product.send('GET', '/members', { cookie: guest.cookie }))).toBe('403 no_active_tenant');
+
+    const body = { email: newEmail(), role: 'AUDITOR', nodeId: null };
+    const { invitationId } = (await product.send('POST', '/invitations', { cookie, body })).json() as {
+      invitationId: string;
+    };
+    const token = tokenIn((await product.mailbox.take(body.email)).text);
+    expect((await invitations(cookie)).map(({ id }) => id)).toEqual([invitationId]);
+    expect((await product.send('POST', `/invitations/${invitationId}/cancel`, { cookie })).status).toBe(204);
+    expect(await invitations(cookie)).toEqual([]);
+    expect(errorOf(await product.send('POST', '/invitations/accept', { body: { token } }))).toBe('400 invalid_token');
+  });
+
+  it('une personne de deux clients choisit, et ne voit que le client choisi', async () => {
+    const [first, second] = [await product.signUp(), await product.signUp()];
+    const body = { email: second.email, role: 'AUDITOR', nodeId: null };
+    await product.send('POST', '/invitations', { cookie: first.cookie, body });
+    const token = tokenIn((await product.mailbox.take(second.email)).text);
+    const accept = (cookie?: string) =>
+      product.send('POST', '/invitations/accept', { body: { token }, ...(cookie !== undefined && { cookie }) });
+    expect(errorOf(await accept())).toBe('409 login_required');
+    expect(errorOf(await accept(first.cookie))).toBe('409 wrong_account');
+    expect((await accept(second.cookie)).status).toBe(204);
+    const tenantId = (await me(first.cookie)).active?.tenantId;
+    expect((await members(second.cookie)).map(({ email }) => email)).toEqual([second.email]);
+    const choose = { cookie: second.cookie, body: { tenantId } };
+    expect((await product.send('POST', '/me/tenant', choose)).status).toBe(204);
+    expect((await members(second.cookie)).map(({ email }) => email)).toContain(first.email);
+    const cookie = await product.logIn(second.email, second.password);
+    expect(await me(cookie)).toMatchObject({ active: null, tenants: [{}, {}] });
+  });
+
+  it('récupérer son mot de passe prévient la personne et ferme ses sessions', async () => {
+    const person = await product.signUp();
+    await product.send('POST', '/recovery/request', { body: { email: person.email, locale: 'en' } });
+    const mail = await product.mailbox.take(person.email);
+    expect(mail.subject).toBe('Choose a new NextTransit password');
+    const body = { token: tokenIn(mail.text), password: newSecret() };
+    expect((await product.send('POST', '/recovery/complete', { body })).status).toBe(204);
+    expect((await product.mailbox.take(person.email)).subject).toBe('Votre mot de passe NextTransit a changé');
+    expect(errorOf(await product.send('GET', '/me', { cookie: person.cookie }))).toBe('401 unauthenticated');
+    expect(errorOf(await product.send('POST', '/recovery/complete', { body }))).toBe('400 invalid_token');
+    await product.logIn(person.email, body.password);
+  });
+
+  it('changer son mot de passe ferme les autres sessions, se déconnecter partout les ferme toutes', async () => {
+    const person = await product.signUp();
+    const second = await product.logIn(person.email, person.password);
+    const change = (current: string, next: string) =>
+      product.send('POST', '/me/password', { cookie: person.cookie, body: { current, next } });
+    const next = newSecret();
+    expect(errorOf(await change(newSecret(), next))).toBe('403 invalid_credentials');
+    expect((await change(person.password, next)).status).toBe(204);
+    expect((await product.mailbox.take(person.email)).subject).toBe('Votre mot de passe NextTransit a changé');
+    const status = async (cookie: string) => (await product.send('GET', '/me', { cookie })).status;
+    expect([await status(person.cookie), await status(second)]).toEqual([200, 401]);
+
+    const [third, fourth] = [await product.logIn(person.email, next), await product.logIn(person.email, next)];
+    const closed = await product.send('POST', '/session/close', { cookie: third });
+    expect(closed.headers['set-cookie']).toMatch(/^__Host-nexttransit=; .*Max-Age=0/);
+    expect([await status(third), await status(fourth)]).toEqual([401, 200]);
+    expect((await product.send('POST', '/session/close-all', { cookie: fourth })).status).toBe(204);
+    expect([await status(person.cookie), await status(fourth)]).toEqual([401, 401]);
+  });
+});
+
+describe('toutes les routes', () => {
+  it('une route sans session est une route de la liste publique', () => {
+    expect(allRoutes().length).toBeGreaterThan(publicRoutes.length);
+    expect(allRoutes()).toEqual(expect.arrayContaining(publicRoutes));
+  });
+
+  it('sans session, ou avec un cookie inventé, toute autre route répond 401', async () => {
+    const cookies = [undefined, '__Host-nexttransit=', `__Host-nexttransit=${'A'.repeat(43)}`];
+    for (const { method, url } of product.routes) {
+      if (publicRoutes.includes(`${method.replace('HEAD', 'GET')} ${url}`)) continue;
+      for (const cookie of cookies) {
+        const sent = cookie === undefined ? {} : { cookie };
+        const { status } = await product.send(method, url.replace(':id', randomUUID()), sent);
+        expect(status, `${method} ${url}`).toBe(401);
+      }
+    }
+  });
+
+  it("la session d'un autre client n'atteint rien, route par route", async () => {
+    const [victim, intruder] = [await product.signUp(), await product.signUp()];
+    const guest = await product.colleague(victim, 'TECHNICIAN');
+    const email = newEmail();
+    const invited = { cookie: victim.cookie, body: { email, role: 'AUDITOR', nodeId: null } };
+    const { invitationId } = (await product.send('POST', '/invitations', invited)).json() as { invitationId: string };
+    const before = [await members(victim.cookie), await invitations(victim.cookie)];
+    const target = before[0]?.find((member) => member.email === guest.email);
+    const { id, roles } = target as { id: string; roles: { assignmentId: string }[] };
+    const tenantId = (await me(victim.cookie)).active?.tenantId;
+    const refused = '403 access_denied';
+    const own = async (url: string) => {
+      const { status, text } = await product.send('GET', url, { cookie: intruder.cookie });
+      expect(status).toBe(200);
+      for (const secret of [victim.email, guest.email, email, id, invitationId, tenantId]) {
+        expect(text, url).not.toContain(secret);
+      }
+    };
+    const attempt = async (url: string, body: unknown = {}) => {
+      expect(errorOf(await product.send('POST', url, { cookie: intruder.cookie, body })), url).toBe(refused);
+    };
+    const nothingToReach = () => Promise.resolve();
+    const attacks: Record<string, () => Promise<void>> = {
+      'GET /me': () => own('/me'),
+      'GET /members': () => own('/members'),
+      'GET /invitations': () => own('/invitations'),
+      'POST /me/tenant': () => attempt('/me/tenant', { tenantId }),
+      'POST /members/:id/status': () => attempt(`/members/${id}/status`, { status: 'REVOKED' }),
+      'POST /members/:id/roles': () =>
+        attempt(`/members/${id}/roles`, { role: 'TENANT_ADMIN', nodeId: null, validTo: null }),
+      'POST /role-assignments/:id/end': () => attempt(`/role-assignments/${String(roles[0]?.assignmentId)}/end`),
+      'POST /invitations/:id/cancel': () => attempt(`/invitations/${invitationId}/cancel`),
+      // Elles n'acceptent aucun identifiant : la session seule dit qui est visé.
+      'POST /invitations': nothingToReach,
+      'POST /me/password': nothingToReach,
+      'POST /session/close': nothingToReach,
+      'POST /session/close-all': nothingToReach,
+    };
+    expect(Object.keys(attacks).sort()).toEqual(
+      allRoutes()
+        .filter((route) => !publicRoutes.includes(route))
+        .sort(),
+    );
+    for (const attack of Object.values(attacks)) await attack();
+    expect([await members(victim.cookie), await invitations(victim.cookie)]).toEqual(before);
+  });
+
+  it('une écriture sans origine, depuis une autre origine ou sans JSON est refusée partout', async () => {
+    const { cookie } = await product.signUp();
+    const cases: [headers: Record<string, string | undefined>, refusal: string][] = [
+      [{ origin: undefined }, '403 origin_refused'],
+      [{ origin: 'null' }, '403 origin_refused'],
+      [{ origin: 'https://ailleurs.invalid' }, '403 origin_refused'],
+      [{ origin: `${webOrigin}.ailleurs.invalid` }, '403 origin_refused'],
+      [{ 'content-type': 'text/plain' }, '415 json_required'],
+      [{ 'content-type': undefined }, '415 json_required'],
+      [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
+    ];
+    const writes = allRoutes().filter((route) => !route.startsWith('GET '));
+    expect(writes).toHaveLength(15);
+    for (const route of writes) {
+      const [method, url] = split(route);
+      for (const [headers, refusal] of cases) {
+        const answer = await product.send(method, url.replace(':id', randomUUID()), { cookie, headers });
+        expect(errorOf(answer), `${route} ${JSON.stringify(headers)}`).toBe(refusal);
+      }
+    }
+    expect((await product.send('GET', '/me', { cookie })).status).toBe(200); // rien n'a été fermé
+  });
+
+  it('aucune réponse ne se garde en cache', async () => {
+    const { cookie } = await product.signUp();
+    for (const url of ['/me', '/members']) {
+      expect((await product.send('GET', url, { cookie })).headers['cache-control']).toBe('no-store');
+    }
+  });
+});
+
+describe('client actif', () => {
+  it('un client falsifié en en-tête, en paramètre ou dans le corps ne change rien', async () => {
+    const [person, other] = [await product.signUp(), await product.signUp()];
+    const { cookie } = person;
+    const tenantId = (await me(other.cookie)).active?.tenantId ?? '';
+    const headers = { 'x-tenant-id': tenantId, 'x-nexttransit-tenant': tenantId, 'tenant-id': tenantId };
+    for (const query of ['', `?tenantId=${tenantId}`, `?tenant_id=${tenantId}`]) {
+      const answer = await product.send('GET', `/members${query}`, { cookie, headers });
+      expect(membersResponse.parse(answer.json()).map(({ email }) => email)).toEqual([person.email]);
+    }
+    const body = { email: newEmail(), role: 'AUDITOR', nodeId: null };
+    const forged = await product.send('POST', '/invitations', { cookie, body: { ...body, tenantId } });
+    expect(errorOf(forged)).toBe('400 invalid_request');
+    expect((await product.send('POST', '/invitations', { cookie, headers, body })).status).toBe(201);
+    expect(await invitations(other.cookie)).toEqual([]);
+    expect(await invitations(cookie)).toHaveLength(1);
+  });
+
+  it('un client suspendu ne donne plus accès, sur la session déjà ouverte', async () => {
+    const { cookie } = await product.signUp();
+    const tenantId = (await me(cookie)).active?.tenantId;
+    const admin = await product.database.connect();
+    await admin.query("UPDATE iam.tenant SET status = 'SUSPENDED' WHERE tenant_id = $1", [tenantId]);
+    expect(errorOf(await product.send('GET', '/members', { cookie }))).toBe('403 no_active_tenant');
+    expect(errorOf(await product.send('POST', '/me/tenant', { cookie, body: { tenantId } }))).toBe(
+      '403 access_denied',
+    );
+    expect((await me(cookie)).active).toBeNull();
+  });
+});
+
+describe('réponses sans fuite', () => {
+  const visible = ({ status, text, headers }: Awaited<ReturnType<Product['send']>>) => {
+    const { date, ...rest } = headers;
+    expect(date).toBeDefined();
+    return { status, text, rest };
+  };
+
+  it.each([
+    ['/signup/request', 202, {}],
+    ['/recovery/request', 202, {}],
+    ['/session/open', 401, { password: newSecret() }],
+  ])('%s répond pareil pour une adresse connue et une inconnue', async (url, status, more) => {
+    const { email } = await product.signUp();
+    const answers = [];
+    for (const one of [email, newEmail()]) {
+      answers.push(visible(await product.send('POST', url, { body: { email: one, ...more } })));
+    }
+    expect(answers[0]?.status).toBe(status);
+    expect(answers[0]).toEqual(answers[1]);
+  });
+
+  it('une adresse inconnue coûte le même calcul qu’une adresse connue', async () => {
+    const { email } = await product.signUp();
+    const time = async (one: string) => {
+      const start = performance.now();
+      await product.send('POST', '/session/open', { body: { email: one, password: newSecret() } });
+      return performance.now() - start;
+    };
+    const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+    const known: number[] = [];
+    const unknown: number[] = [];
+    for (let count = 0; count < 7; count += 1) {
+      known.push(await time(email));
+      unknown.push(await time(newEmail()));
+    }
+    // Sans le calcul d'Argon2 pour une adresse inconnue, la réponse arrive plusieurs fois plus vite.
+    expect(median(unknown)).toBeGreaterThan(median(known) / 2);
+  });
+
+  it('seul l’e-mail dit si l’adresse a un compte', async () => {
+    const { email } = await product.signUp();
+    await product.send('POST', '/signup/request', { body: { email } });
+    const mail = await product.mailbox.take(email);
+    expect(mail.subject).toBe('Vous avez déjà un compte NextTransit');
+    expect(mail.text).not.toContain('#');
+    const stranger = newEmail();
+    await runMailJob(product.services, { kind: 'recovery', email: stranger, locale: 'fr' });
+    expect(product.mailbox.messages.map(({ to }) => to)).not.toContain(stranger);
+  });
+
+  it('un jeton de session vient de l’API, dans un cookie fermé aux scripts', async () => {
+    const { email, password } = await product.signUp();
+    const answer = await product.send('POST', '/session/open', { body: { email, password } });
+    expect(answer.headers['set-cookie']).toMatch(
+      /^__Host-nexttransit=[\w-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800$/,
+    );
+    expect(answer.text).toBe('');
+  });
+
+  it('une erreur nomme les champs et la règle, jamais la valeur refusée', async () => {
+    const secret = newSecret();
+    const illegible = await product.send('POST', '/session/open', { body: `{"password": "${secret}"` });
+    expect(illegible.text).toBe('{"error":"invalid_request"}');
+    const short = { email: secret, password: secret.slice(0, 5), locale: 'fr' };
+    const wrong = await product.send('POST', '/signup/request', { body: short });
+    expect(errorResponse.parse(wrong.json())).toEqual({ error: 'invalid_request', fields: ['email'] });
+    const long = await product.send('POST', '/session/open', { body: { password: 'a'.repeat(20_000) } });
+    expect(errorOf(long)).toBe('413 invalid_request');
+    expect(errorOf(await product.send('GET', `/${secret}`))).toBe('404 not_found');
+  });
+
+  it.each([
+    ['un mot de passe de 11 caractères', { account: { displayName: 'X', password: 'a'.repeat(11) } }, 'account.password'],
+    ['un mot de passe de 129 caractères', { account: { displayName: 'X', password: 'a'.repeat(129) } }, 'account.password'],
+    ['un pays inconnu', { organization: { countryCode: 'ZZ' } }, 'organization.countryCode'],
+    ['une devise inconnue', { organization: { currency: 'ABC' } }, 'organization.currency'],
+    ['un retour à la ligne dans le nom', { organization: { name: 'A\r\nBcc: x' } }, 'organization.name'],
+  ])('l’inscription refuse %s', async (_title, change, field) => {
+    const { organization } = product;
+    const body = {
+      token: 'A'.repeat(43),
+      account: { displayName: 'X', password: newSecret() },
+      ...change,
+      organization: { ...organization, ...('organization' in change && change.organization) },
+    };
+    const answer = await product.send('POST', '/signup/complete', { body });
+    expect(errorResponse.parse(answer.json())).toEqual({ error: 'invalid_request', fields: [field] });
+  });
+
+  it('une erreur interne ne cite pas son message, ni dans la réponse ni dans le journal', () => {
+    const secret = newEmail();
+    const sent: unknown[] = [];
+    const reply = {
+      status: (status: number) => ({ send: (body: unknown) => sent.push(status, body) }),
+    };
+    const host = { switchToHttp: () => ({ getResponse: () => reply }) };
+    const from = journal.length;
+    new ErrorsFilter().catch(new Error(`échec pour ${secret}`), host as never);
+    expect(sent).toEqual([500, { error: 'internal' }]);
+    expect(journal.slice(from).join('\n')).toContain('Erreur interne : Error');
+    expect(journal.slice(from).join('\n')).not.toContain(secret);
+  });
+
+  it('un envoi qui échoue est journalisé sans l’adresse ni le lien', async () => {
+    const email = newEmail();
+    product.mailbox.refused.add(email);
+    await product.send('POST', '/signup/request', { body: { email } });
+    const line = await eventually('la ligne du journal', () => journal.find((one) => one.startsWith('E-mail «')));
+    expect(line).toBe('E-mail « signup », essai 1 : Envoi impossible : EENVELOPE');
+  });
+
+  it('sans envoi réglé, une tâche échoue en disant pourquoi', async () => {
+    const job = { kind: 'signup', email: newEmail(), locale: 'fr' };
+    const failure = runMailJob({ ...product.services, sender: null }, job);
+    await expect(failure).rejects.toThrow("Aucun envoi d'e-mails n'est réglé");
+  });
+});
+
+describe('limites de tentatives', () => {
+  it('dix mots de passe faux depuis un réseau bloquent ce réseau pour cette adresse, pas la personne ailleurs', async () => {
+    const person = await product.signUp();
+    const ip = newNetwork();
+    const attempt = (password: string, from = ip, headers = {}) =>
+      product.send('POST', '/session/open', { body: { email: person.email, password }, ip: from, headers });
+    for (let count = 0; count < 10; count += 1) {
+      expect(errorOf(await attempt(newSecret()))).toBe('401 invalid_credentials');
+    }
+    expect(errorOf(await attempt(person.password))).toBe('429 too_many_requests');
+    // Un en-tête ne change pas de réseau.
+    const forged = await attempt(person.password, ip, { 'x-forwarded-for': newNetwork() });
+    expect(errorOf(forged)).toBe('429 too_many_requests');
+    expect((await attempt(person.password, newNetwork())).status).toBe(204);
+  });
+
+  it('se connecter avec succès ne compte pas', async () => {
+    const person = await product.signUp();
+    const ip = newNetwork();
+    for (let count = 0; count < 12; count += 1) await product.logIn(person.email, person.password, ip);
+  });
+
+  it.each([
+    ['/signup/request', {}, 3],
+    ['/recovery/request', {}, 3],
+  ])('%s s’arrête après trois demandes pour une adresse', async (url, more, allowed) => {
+    const [email, ip] = [newEmail(), newNetwork()];
+    const ask = (one: string) => product.send('POST', url, { body: { email: one, ...more }, ip });
+    for (let count = 0; count < allowed; count += 1) expect((await ask(email)).status).toBe(202);
+    expect(errorOf(await ask(email.toUpperCase()))).toBe('429 too_many_requests');
+    expect((await ask(newEmail())).status).toBe(202);
+  });
+
+  it('des réseaux nombreux ne ferment ni la connexion ni la récupération d’une autre personne', async () => {
+    const person = await product.signUp();
+    const allowed = quotas.recovery.mailbox;
+    for (let count = 0; count < allowed + 2; count += 1) {
+      const asked = await product.send('POST', '/recovery/request', { body: { email: person.email } });
+      expect(asked.status).toBe(202);
+    }
+    const received = () => product.mailbox.messages.filter(({ to }) => to === person.email);
+    await eventually('les e-mails permis', () => (received().length >= allowed ? true : undefined));
+    // Au-delà, rien ne part : la boîte n'est pas inondée, et la personne a déjà des liens valables.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(received()).toHaveLength(allowed);
+    for (let count = 0; count < 2 * quotas.login.pair; count += 1) {
+      const wrong = { email: person.email, password: newSecret() };
+      expect(errorOf(await product.send('POST', '/session/open', { body: wrong }))).toBe('401 invalid_credentials');
+    }
+    expect((await product.send('POST', '/session/open', { body: { email: person.email, password: person.password } })).status).toBe(204);
+  });
+
+  it('un membre sans droit qui insiste pour inviter ne bloque que lui-même', async () => {
+    const admin = await product.signUp();
+    const intruder = await product.colleague(admin, 'AUDITOR');
+    const invite = (cookie: string) =>
+      product.send('POST', '/invitations', { cookie, body: { email: newEmail(), role: 'AUDITOR', nodeId: null } });
+    for (let count = 0; count < quotas.invitation.subject; count += 1) {
+      expect(errorOf(await invite(intruder.cookie))).toBe('403 access_denied');
+    }
+    expect(errorOf(await invite(intruder.cookie))).toBe('429 too_many_requests');
+    expect((await invite(admin.cookie)).status).toBe(201);
+  });
+
+  it('deviner un jeton ou son propre mot de passe s’arrête aussi', async () => {
+    const ip = newNetwork();
+    const guess = (url: string, more = {}) =>
+      product.send('POST', url, { body: { token: newSecret().padEnd(43, 'A'), ...more }, ip });
+    for (let count = 0; count < quotas.token.network; count += 1) {
+      expect(errorOf(await guess('/invitations/accept'))).toBe('400 invalid_token');
+    }
+    for (const [url, more] of [
+      ['/invitations/accept', {}],
+      ['/recovery/complete', { password: newSecret() }],
+      ['/signup/complete', { account: { displayName: 'X', password: newSecret() }, organization: product.organization }],
+    ] as const) {
+      expect(errorOf(await guess(url, more)), url).toBe('429 too_many_requests');
+    }
+    const person = await product.signUp();
+    const change = (current: string) =>
+      product.send('POST', '/me/password', { cookie: person.cookie, body: { current, next: newSecret() } });
+    for (let count = 0; count < quotas.password.subject; count += 1) await change(newSecret());
+    expect(errorOf(await change(person.password))).toBe('429 too_many_requests');
+  });
+
+  it('chaque compteur a sa limite et son échéance, et ne contient aucune adresse', async () => {
+    const { limits } = product;
+    const refusedAfter = async (spend: (count: number) => Promise<unknown>) => {
+      for (let count = 0; ; count += 1) {
+        const refused = await spend(count).then(
+          () => false,
+          (error: unknown) => error instanceof Error && error.message === 'too_many_requests',
+        );
+        if (refused) return count;
+      }
+    };
+    const email = newEmail();
+    const ip = newNetwork();
+    const network = (count: number) => `203.0.${String(count)}.1`;
+    // Aucune route publique ne compte par adresse seule : des réseaux nombreux ne ferment rien à la personne.
+    for (let count = 0; count < 150; count += 1) await limits.spend('login', network(count), email);
+    for (let count = 0; count < 150; count += 1) await limits.spend('recovery', network(count), email);
+    expect(await refusedAfter((count) => limits.spend('login', ip, String(count)))).toBe(300);
+    expect(await refusedAfter(() => limits.spend('invitation', newNetwork(), email))).toBe(100);
+    const mails = [];
+    for (let count = 0; count < 12; count += 1) mails.push(await limits.allowMail('signup', email));
+    expect(mails.filter(Boolean)).toHaveLength(10);
+    expect(mails.slice(10)).toEqual([false, false]);
+    const counters = await product.counters();
+    expect(counters.length).toBeGreaterThan(100);
+    for (const { key, seconds } of counters) {
+      expect(key).not.toContain('@');
+      expect(seconds, key).toBeGreaterThan(0);
+      expect(seconds, key).toBeLessThanOrEqual(3600);
+    }
+  });
+
+  it('un bloc IPv6 compte pour un seul réseau', () => {
+    expect(networkOf('::ffff:192.0.2.7')).toBe('192.0.2.7');
+    expect(networkOf('2001:db8:12:1::5')).toBe(networkOf('2001:db8:12:ffff:1:2:3:4'));
+    expect(networkOf('2001:db8:13::5')).not.toBe(networkOf('2001:db8:12::5'));
+    expect(networkOf('2001::5')).toBe('2001:0:0');
+    expect(networkOf('::1')).toBe('0:0:0');
+  });
+});
+
+describe('Valkey arrêté', () => {
+  it('ce qui est limité répond 503 sans rien faire, une session ouverte continue', async () => {
+    const person = await product.signUp();
+    const admin = await product.database.connect();
+    const sessions = async () => (await admin.query('SELECT FROM iam.session')).rowCount;
+    const before = await sessions();
+    await product.stopWorker();
+    await product.valkey.container.stop();
+    const { email, password, cookie } = person;
+    const attempts: [string, object][] = [
+      ['/session/open', { email, password }],
+      ['/signup/request', { email: newEmail() }],
+      ['/recovery/request', { email }],
+      ['/me/password', { current: password, next: newSecret() }],
+      ['/invitations', { email: newEmail(), role: 'AUDITOR', nodeId: null }],
+    ];
+    for (const [url, body] of attempts) {
+      expect(errorOf(await product.send('POST', url, { cookie, body })), url).toBe('503 unavailable');
+    }
+    expect(await sessions()).toBe(before);
+    expect(await invitations(cookie)).toEqual([]);
+    expect((await product.send('GET', '/me', { cookie })).status).toBe(200);
+  });
+});
+
+it('aucun mot de passe, jeton ni adresse des essais n’est dans le journal', () => {
+  const text = journal.join('\n');
+  // Le journal a bien été lu, erreurs comprises.
+  expect(text).toContain('Erreur interne : ');
+  expect(text).toContain('Mapped {/session/open, POST} route');
+  expect(text).not.toMatch(/@essai\.invalid/);
+  expect(text).not.toMatch(/\b[0-9a-f]{24}\b/); // forme des mots de passe de newSecret
+  expect(text).not.toMatch(/(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Z])[\w-]{43}(?![\w-])/); // forme d'un jeton
+});

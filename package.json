@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@nexttransit/contracts": "workspace:*",
     "@nexttransit/database": "workspace:*",
     "@nexttransit/domain": "workspace:*",
     "@nexttransit/identity": "workspace:*",

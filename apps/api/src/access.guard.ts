@@ -1,0 +1,70 @@
+// Toute requête passe ici. Une route est fermée sauf si elle porte @Public().
+import { createParamDecorator, SetMetadata, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { durations, readSession, type Session } from '@nexttransit/identity';
+import type { Backend } from './backend.js';
+import { Refusal } from './refusal.js';
+
+/** Ce que l'API lit d'une requête Fastify. */
+export interface HttpRequest {
+  method: string;
+  headers: Record<string, string | string[] | undefined>;
+  session?: Session;
+}
+export interface HttpReply {
+  header: (name: string, value: string) => unknown;
+}
+
+const isPublic = 'nexttransit:public';
+export const Public = () => SetMetadata(isPublic, true);
+/** La session vérifiée par la garde. */
+export const CurrentSession = createParamDecorator((_data: unknown, context: ExecutionContext): Session => {
+  const { session } = context.switchToHttp().getRequest<HttpRequest>();
+  if (!session) throw new Refusal(401, 'unauthenticated');
+  return session;
+});
+
+// « __Host- » : le navigateur exige Secure et Path=/, et refuse qu'un sous-domaine pose ce cookie.
+const cookieName = '__Host-nexttransit';
+const attributes = 'Path=/; HttpOnly; Secure; SameSite=Lax';
+
+export const setSessionCookie = (reply: HttpReply, token: string) =>
+  reply.header(
+    'set-cookie',
+    `${cookieName}=${token}; ${attributes}; Max-Age=${String(durations.sessionLifetime)}`,
+  );
+export const clearSessionCookie = (reply: HttpReply) =>
+  reply.header('set-cookie', `${cookieName}=; ${attributes}; Max-Age=0`);
+
+export async function sessionOf(backend: Backend, request: HttpRequest): Promise<Session | null> {
+  const token = new RegExp(`(?:^|;\\s*)${cookieName}=([\\w-]{43})(?:;|$)`).exec(
+    String(request.headers['cookie'] ?? ''),
+  )?.[1];
+  return token ? readSession(backend.auth, token) : null;
+}
+
+export class AccessGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly backend: Backend,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<HttpRequest>();
+    context.switchToHttp().getResponse<HttpReply>().header('cache-control', 'no-store');
+
+    // Protection CSRF : un autre site ne peut ni se donner notre origine, ni envoyer du JSON sans la demander.
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      if (request.headers['origin'] !== this.backend.webOrigin) throw new Refusal(403, 'origin_refused');
+      const type = String(request.headers['content-type'] ?? '').split(';')[0];
+      if (type?.trim().toLowerCase() !== 'application/json') throw new Refusal(415, 'json_required');
+    }
+
+    const handlers = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride<boolean | undefined>(isPublic, handlers)) return true;
+    const session = await sessionOf(this.backend, request);
+    if (!session) throw new Refusal(401, 'unauthenticated');
+    request.session = session;
+    return true;
+  }
+}

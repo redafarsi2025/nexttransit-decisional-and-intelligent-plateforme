@@ -10,10 +10,13 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@nexttransit/contracts": "workspace:*",
     "@nexttransit/database": "workspace:*",
     "@nexttransit/domain": "workspace:*",
+    "@nexttransit/identity": "workspace:*",
     "bullmq": "6.9.0",
     "ioredis": "6.2.0",
+    "nodemailer": "10.6.8",
     "zod": "4.6.7"
   }
 }

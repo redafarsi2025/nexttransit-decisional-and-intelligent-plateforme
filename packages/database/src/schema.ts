@@ -62,6 +62,18 @@ export interface Schema {
       valid_from: ColumnType<Date, Date | undefined, never>;
       valid_to: Generated<Date | null>;
     };
+  'iam.invitation': TenantTable & {
+    email: Once<string>;
+    role_code: Once<string>;
+    scope: Once<Scope>;
+    org_node_id: Once<OrgNodeId | null>;
+    /** Jamais lue : nt_app n'y a aucun droit, nt_worker l'écrit seulement. */
+    token_hash: ColumnType<never, never, Buffer>;
+    created_by: Once<MembershipId>;
+    expires_at: Once<Date>;
+    accepted_at: Fixed<Date | null>;
+    cancelled_at: ColumnType<Date | null, never, Date>;
+  };
   'iam.support_access_grant': TenantTable & {
     user_id: Once<UserId>;
     reason: Once<string>;

@@ -20,6 +20,15 @@ async function freePort(): Promise<number> {
 
 const children: ChildProcess[] = [];
 
+/** Les bases ne s'ouvrent qu'à la première requête : ces essais n'en font aucune. */
+const settings = {
+  DATABASE_URL_APP: 'postgresql://127.0.0.1:1/absente',
+  DATABASE_URL_AUTH: 'postgresql://127.0.0.1:1/absente',
+  DATABASE_URL_WORKER: 'postgresql://127.0.0.1:1/absente',
+  VALKEY_URL: 'redis://127.0.0.1:1',
+  WEB_ORIGIN: 'http://127.0.0.1:3100',
+};
+
 /** Lance un programme Node et attend le texte qui annonce qu'il est prêt. */
 async function start(folder: string, args: string[], env: Record<string, string>, ready: string) {
   const child = spawn(process.execPath, args, {
@@ -55,10 +64,26 @@ afterAll(() => {
 describe('API', () => {
   it('répond sur /health', async () => {
     const port = await freePort();
-    await start('apps/api', ['dist/main.js'], { API_PORT: String(port) }, 'API prête');
+    await start('apps/api', ['dist/main.js'], { ...settings, API_PORT: String(port) }, 'API prête');
     const response = await fetch(`http://127.0.0.1:${String(port)}/health`);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: 'ok' });
+  });
+});
+
+describe('réglages', () => {
+  it.each([
+    ['apps/api', 'DATABASE_URL_APP'],
+    ['apps/api', 'DATABASE_URL_AUTH'],
+    ['apps/api', 'VALKEY_URL'],
+    ['apps/api', 'WEB_ORIGIN'],
+    ['apps/workers', 'DATABASE_URL_WORKER'],
+    ['apps/workers', 'DATABASE_URL_AUTH'],
+    ['apps/workers', 'VALKEY_URL'],
+    ['apps/workers', 'WEB_ORIGIN'],
+  ])('%s refuse de démarrer sans %s', async (folder, name) => {
+    const env = { ...settings, API_PORT: String(await freePort()), [name]: '' };
+    await expect(start(folder, ['dist/main.js'], env, 'prêt')).rejects.toThrow(`${name} est absente`);
   });
 });
 
@@ -138,7 +163,7 @@ describe('worker', () => {
     const { child, output } = await start(
       'apps/workers',
       ['--import', signal, 'dist/main.js'],
-      { VALKEY_URL: address(password) },
+      { ...settings, VALKEY_URL: address(password) },
       'Worker prêt',
     );
     expect(await connections()).toContain('name=nexttransit-workers');
@@ -151,7 +176,7 @@ describe('worker', () => {
 
   it('refuse de démarrer avec un mauvais mot de passe', async () => {
     await expect(
-      start('apps/workers', ['dist/main.js'], { VALKEY_URL: address('faux') }, 'Worker prêt'),
+      start('apps/workers', ['dist/main.js'], { ...settings, VALKEY_URL: address('faux') }, 'Worker prêt'),
     ).rejects.toThrow('Connexion à Valkey impossible');
   });
 });

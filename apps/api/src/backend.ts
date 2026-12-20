@@ -1,0 +1,67 @@
+// Les connexions de l'API : deux rôles de la base, Valkey et la file des e-mails.
+import { mailQueueName, type MailJob } from '@nexttransit/contracts';
+import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
+import { mailDelivery, type Actor, type Session } from '@nexttransit/identity';
+import type { OnApplicationShutdown } from '@nestjs/common';
+import { Queue } from 'bullmq';
+import { Redis } from 'ioredis';
+import type { ApiConfig } from './config.js';
+import { Refusal } from './refusal.js';
+
+const report = (service: string) => (error: Error) => {
+  console.error(`${service} : ${error.message}`);
+};
+
+export class Backend implements OnApplicationShutdown {
+  readonly webOrigin: string;
+  readonly api: Database;
+  readonly auth: Database;
+  readonly valkey: Redis;
+  readonly #mail: Queue<MailJob>;
+
+  constructor(config: ApiConfig) {
+    this.webOrigin = config.webOrigin;
+    const options = { maxConnections: 10, onError: report('Base') };
+    this.api = openDatabase(config.appDatabaseUrl, options);
+    this.auth = openDatabase(config.authDatabaseUrl, options);
+    this.valkey = new Redis(config.valkeyUrl, {
+      connectionName: 'nexttransit-api',
+      // Valkey en panne : la requête échoue tout de suite, elle n'attend pas son retour.
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 0,
+      commandTimeout: 2000,
+    });
+    this.valkey.on('error', report('Valkey'));
+    this.#mail = new Queue(mailQueueName, { connection: this.valkey });
+    this.#mail.on('error', report('File des e-mails'));
+  }
+
+  /** À appeler après la validation de la transaction. La tâche, qui porte une adresse, ne reste pas dans Valkey. */
+  async sendMail(job: MailJob): Promise<void> {
+    try {
+      await this.#mail.add(job.kind, job, {
+        attempts: mailDelivery.attempts,
+        backoff: { type: 'exponential', delay: mailDelivery.firstRetrySeconds * 1000 },
+        removeOnComplete: true,
+        removeOnFail: true,
+      });
+    } catch {
+      throw new Refusal(503, 'unavailable');
+    }
+  }
+
+  /** Le client vient de la session relue en base, jamais de la requête. */
+  async inActiveTenant<T>(
+    { access }: Session,
+    work: (transaction: TenantTransaction, actor: Actor) => Promise<T>,
+  ): Promise<T> {
+    if (!access) throw new Refusal(403, 'no_active_tenant');
+    return withTenant(this.api, access.tenantId, (transaction) => work(transaction, access.actor));
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.#mail.close();
+    this.valkey.disconnect();
+    await Promise.all([this.api.close(), this.auth.close()]);
+  }
+}

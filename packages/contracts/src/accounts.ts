@@ -1,0 +1,136 @@
+// Ce que l'API accepte et rend pour les comptes, les sessions, les invitations et les membres.
+import { assignableRoles, type MembershipId, type OrgNodeId, type TenantId } from '@nexttransit/domain';
+import { z } from 'zod';
+
+const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
+
+export const locales = ['fr', 'ar', 'en'] as const;
+/** Langue choisie sur la page, avant la connexion (document maître, §31.3). */
+const locale = z.enum(locales).default('fr');
+
+export const emailAddress = z.string().trim().max(254).pipe(z.email());
+/** 12 à 128 caractères, sans règle de composition. */
+const password = z.string().min(12).max(128);
+/** Un nom tient sur une ligne : un retour à la ligne pourrait fabriquer du texte dans un message. */
+const name = z.string().trim().min(1).max(120).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
+/** 32 octets en base64url. */
+const token = z.string().regex(/^[\w-]{43}$/);
+
+// Listes de référence d'ICU, fournies par Node et par les navigateurs. Le fuseau est vérifié par la base.
+const currencies = new Set(Intl.supportedValuesOf('currency'));
+const regions = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
+const country = z
+  .string()
+  .refine((code) => /^[A-Z]{2}$/.test(code) && code !== 'ZZ' && regions.of(code) !== undefined);
+const currency = z.string().refine((code) => currencies.has(code));
+
+const account = z.strictObject({ displayName: name, password });
+
+export const emailRequest = z.strictObject({ email: emailAddress, locale });
+export const signupCompletion = z.strictObject({
+  token,
+  account,
+  organization: z.strictObject({
+    name,
+    countryCode: country,
+    timezone: z.string().max(64),
+    currency,
+  }),
+});
+export const loginRequest = z.strictObject({ email: emailAddress, password: z.string().max(128) });
+export const recoveryCompletion = z.strictObject({ token, password, locale });
+export const passwordChange = z.strictObject({ current: z.string().max(128), next: password });
+export const tenantChoice = z.strictObject({ tenantId: id<TenantId>() });
+
+const role = z.enum(assignableRoles);
+/** `null` : tout le client. Toujours écrit : un oubli ne doit pas élargir un rôle. */
+const nodeId = id<OrgNodeId>().nullable();
+export const invitationRequest = z.strictObject({ email: emailAddress, role, nodeId });
+/** `account` seulement si l'adresse n'a pas encore de compte. */
+export const invitationAcceptance = z.strictObject({ token, account: account.optional() });
+export const memberStatusChange = z.strictObject({ status: z.enum(['ACTIVE', 'SUSPENDED', 'REVOKED']) });
+/** `validTo: null` : sans fin. */
+export const roleRequest = z.strictObject({
+  role,
+  nodeId,
+  validTo: z.iso.datetime().nullable(),
+});
+
+const date = z.iso.datetime();
+export const meResponse = z.strictObject({
+  displayName: z.string(),
+  email: z.string(),
+  tenants: z.array(
+    z.strictObject({
+      tenantId: id<TenantId>(),
+      tenantName: z.string(),
+      tenantStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
+      membershipStatus: z.enum(['ACTIVE', 'SUSPENDED']),
+    }),
+  ),
+  /** `null` : aucun client choisi, ou plus d'accès à celui qui l'était. */
+  active: z
+    .strictObject({
+      tenantId: id<TenantId>(),
+      locale: z.enum(locales),
+      /** Ce que la personne peut faire quelque part chez ce client. Le serveur décide à chaque demande. */
+      permissions: z.array(z.string()),
+    })
+    .nullable(),
+});
+export const membersResponse = z.array(
+  z.strictObject({
+    id: id<MembershipId>(),
+    displayName: z.string(),
+    email: z.string(),
+    status: z.enum(['ACTIVE', 'SUSPENDED']),
+    roles: z.array(
+      z.strictObject({
+        assignmentId: z.uuid(),
+        role: z.string(),
+        nodeId,
+        validFrom: date,
+        validTo: date.nullable(),
+      }),
+    ),
+  }),
+);
+export const invitationsResponse = z.array(
+  z.strictObject({
+    id: z.uuid(),
+    email: z.string(),
+    role: z.string(),
+    nodeId,
+    invitedBy: id<MembershipId>(),
+    expiresAt: date,
+  }),
+);
+
+/** Codes d'erreur stables. L'écran les traduit ; la réponse ne contient jamais la donnée refusée. */
+export const errorCodes = [
+  'invalid_request',
+  'rule_violated',
+  'invalid_token',
+  'invalid_credentials',
+  'unauthenticated',
+  'access_denied',
+  'no_active_tenant',
+  'account_required',
+  'login_required',
+  'wrong_account',
+  'already_member',
+  'origin_refused',
+  'json_required',
+  'too_many_requests',
+  'unavailable',
+  'not_found',
+  'internal',
+] as const;
+export type ErrorCode = (typeof errorCodes)[number];
+export const errorResponse = z.strictObject({
+  error: z.enum(errorCodes),
+  /** Avec `invalid_request` : les champs refusés, jamais leur valeur. */
+  fields: z.array(z.string()).optional(),
+  /** Avec `rule_violated` : le nom de la règle. */
+  rule: z.string().optional(),
+});
