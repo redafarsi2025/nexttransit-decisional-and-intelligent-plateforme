@@ -4,5 +4,6 @@ import { routing } from './i18n/routing';
 export default createMiddleware(routing);
 
 export const config = {
-  matcher: '/((?!_next|.*\\..*).*)',
+  // /api va tel quel à l'API, sans préfixe de langue.
+  matcher: '/((?!api/|_next|.*\\..*).*)',
 };

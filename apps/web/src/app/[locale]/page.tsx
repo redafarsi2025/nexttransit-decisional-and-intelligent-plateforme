@@ -7,6 +7,10 @@ export default function HomePage() {
   return (
     <main>
       <h1>{t('title')}</h1>
+      <p className="links">
+        <Link href="/login">{t('login')}</Link>
+        <Link href="/signup">{t('signup')}</Link>
+      </p>
       <nav aria-label={t('languages')}>
         <ul>
           {routing.locales.map((locale) => (

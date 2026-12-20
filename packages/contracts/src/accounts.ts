@@ -9,8 +9,9 @@ export const locales = ['fr', 'ar', 'en'] as const;
 const locale = z.enum(locales).default('fr');
 
 export const emailAddress = z.string().trim().max(254).pipe(z.email());
-/** 12 à 128 caractères, sans règle de composition. */
-const password = z.string().min(12).max(128);
+/** Longueur d'un mot de passe, sans règle de composition. Les écrans la lisent ici. */
+export const passwordLength = { min: 12, max: 128 } as const;
+const password = z.string().min(passwordLength.min).max(passwordLength.max);
 /** Un nom tient sur une ligne : un retour à la ligne pourrait fabriquer du texte dans un message. */
 const name = z.string().trim().min(1).max(120).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
 /** 32 octets en base64url. */
@@ -148,6 +149,11 @@ export const errorCodes = [
   'internal',
 ] as const;
 export type ErrorCode = (typeof errorCodes)[number];
+export type MeResponse = z.infer<typeof meResponse>;
+export type SecondFactorSetupResponse = z.infer<typeof secondFactorSetupResponse>;
+export type RecoveryCodesResponse = z.infer<typeof recoveryCodesResponse>;
+export type Locale = (typeof locales)[number];
+
 export const errorResponse = z.strictObject({
   error: z.enum(errorCodes),
   /** Avec `invalid_request` : les champs refusés, jamais leur valeur. */

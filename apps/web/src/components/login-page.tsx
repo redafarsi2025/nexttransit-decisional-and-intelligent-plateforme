@@ -1,0 +1,22 @@
+'use client';
+import { useTranslations } from 'next-intl';
+import { Link, useRouter } from '../i18n/navigation';
+import { LoginForm } from './login-form';
+
+export function LoginPage() {
+  const t = useTranslations('Auth.login');
+  const router = useRouter();
+  return (
+    <>
+      <LoginForm
+        onDone={() => {
+          router.push('/account');
+        }}
+      />
+      <p className="links">
+        <Link href="/recovery">{t('forgot')}</Link>
+        <Link href="/signup">{t('noAccount')}</Link>
+      </p>
+    </>
+  );
+}
