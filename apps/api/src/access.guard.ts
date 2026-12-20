@@ -13,6 +13,7 @@ export interface HttpRequest {
 }
 export interface HttpReply {
   header: (name: string, value: string) => unknown;
+  status: (code: number) => unknown;
 }
 
 const isPublic = 'nexttransit:public';
@@ -36,10 +37,17 @@ export const setSessionCookie = (reply: HttpReply, token: string) =>
 export const clearSessionCookie = (reply: HttpReply) =>
   reply.header('set-cookie', `${cookieName}=; ${attributes}; Max-Age=0`);
 
+/** Le jeton du cookie de session, sans rien vérifier. */
+export function tokenOf(request: HttpRequest): string | null {
+  return (
+    new RegExp(`(?:^|;\\s*)${cookieName}=([\\w-]{43})(?:;|$)`).exec(String(request.headers['cookie'] ?? ''))?.[1] ??
+    null
+  );
+}
+
+/** Une session qui attend son second facteur n'est pas une session : `null`. */
 export async function sessionOf(backend: Backend, request: HttpRequest): Promise<Session | null> {
-  const token = new RegExp(`(?:^|;\\s*)${cookieName}=([\\w-]{43})(?:;|$)`).exec(
-    String(request.headers['cookie'] ?? ''),
-  )?.[1];
+  const token = tokenOf(request);
   return token ? readSession(backend.auth, token) : null;
 }
 

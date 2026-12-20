@@ -95,16 +95,71 @@ export interface AuthFunctions {
   };
   'iam.find_credential': { parameters: [email: string]; row: { user_id: UserId; secret_hash: string } };
   'iam.open_session': {
-    parameters: [userId: UserId, secretHash: string, tokenHash: Buffer, lifetimeSeconds: number];
-    row: { opened: true };
+    parameters: [
+      userId: UserId,
+      secretHash: string,
+      tokenHash: Buffer,
+      lifetimeSeconds: number,
+      pendingSeconds: number,
+    ];
+    /** `pending` : un second facteur est attendu avant tout le reste. */
+    row: { pending: boolean };
   };
   'iam.read_session': {
     parameters: [tokenHash: Buffer, idleSeconds: number];
-    row: { user_id: UserId; email: string; display_name: string } & (
-      | { tenant_id: TenantId; locale: Locale; access_kind: 'MEMBER'; membership_id: MembershipId }
-      | { tenant_id: TenantId; locale: Locale; access_kind: 'SUPPORT'; membership_id: null }
-      | { tenant_id: null; locale: null; access_kind: null; membership_id: null }
+    row: {
+      user_id: UserId;
+      email: string;
+      display_name: string;
+      /** La langue chez le client actif, même quand le second facteur y manque. */
+      locale: Locale | null;
+      factor_enabled: boolean;
+      /** Le client actif exige un second facteur que cette session n'a pas vérifié : l'accès reste NULL. */
+      factor_required: boolean;
+    } & (
+      | { tenant_id: TenantId; access_kind: 'MEMBER'; membership_id: MembershipId }
+      | { tenant_id: TenantId; access_kind: 'SUPPORT'; membership_id: null }
+      | { tenant_id: null; access_kind: null; membership_id: null }
     );
+  };
+  'iam.read_second_factor': {
+    parameters: [tokenHash: Buffer];
+    row: { user_id: UserId; secret_encrypted: Buffer; confirmed: boolean; pending: boolean };
+  };
+  'iam.start_second_factor': {
+    parameters: [tokenHash: Buffer, secretEncrypted: Buffer];
+    row: { started: true };
+  };
+  'iam.confirm_second_factor': {
+    parameters: [
+      tokenHash: Buffer,
+      secretHash: string,
+      secretEncrypted: Buffer,
+      step: number,
+      codeHashes: Buffer[],
+    ];
+    row: { email: string };
+  };
+  'iam.verify_second_factor': {
+    parameters: [
+      tokenHash: Buffer,
+      newTokenHash: Buffer,
+      secretEncrypted: Buffer,
+      step: number | null,
+      codeHash: Buffer | null,
+      lifetimeSeconds: number,
+    ];
+    row: { recovery_codes_left: number };
+  };
+  'iam.remove_second_factor': {
+    parameters: [
+      tokenHash: Buffer,
+      secretHash: string,
+      secretEncrypted: Buffer,
+      step: number | null,
+      codeHash: Buffer | null,
+    ];
+    row: { email: string };
   };
   'iam.close_sessions': { parameters: [tokenHash: Buffer, everywhere: boolean]; row: { closed: true } };
   'iam.switch_tenant': { parameters: [tokenHash: Buffer, tenantId: TenantId]; row: { switched: true } };

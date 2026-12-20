@@ -287,13 +287,10 @@ describe('partitions et héritage', () => {
   it("refuse qu'une table d'identité soit lisible par une table mère", async () => {
     const faults = await faultsAfter(
       `CREATE TABLE org.mere (id uuid); GRANT SELECT ON org.mere TO nt_app;
-       CREATE TABLE iam.mfa_factor () INHERITS (org.mere)`,
-      tables(
-        table('org.mere', { scope: 'GLOBAL_CATALOG', rights: { nt_app: ['SELECT'] } }),
-        table('iam.mfa_factor', { scope: 'GLOBAL_CATALOG' }),
-      ),
+       ALTER TABLE iam.mfa_recovery_code INHERIT org.mere`,
+      tables(table('org.mere', { scope: 'GLOBAL_CATALOG', rights: { nt_app: ['SELECT'] } })),
     );
-    expect(faults).toEqual(["iam.mfa_factor : une table d'identité n'a pas de table mère (org.mere)"]);
+    expect(faults).toEqual(["iam.mfa_recovery_code : une table d'identité n'a pas de table mère (org.mere)"]);
   });
 });
 
@@ -529,7 +526,8 @@ describe('droits', () => {
     ['user_identity', 'id'],
     ['credential', 'user_id'],
     ['session', 'id'],
-    ['mfa_factor', 'id'],
+    ['mfa_factor', 'user_id'],
+    ['mfa_recovery_code', 'id'],
     ['account_token', 'id'],
   ])(
     'refuse iam.%s à nt_app et nt_worker, même déclaré',

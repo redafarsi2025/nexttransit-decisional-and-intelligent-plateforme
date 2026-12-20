@@ -10,6 +10,7 @@ import { ErrorsFilter } from './errors.filter.js';
 import { HealthController } from './health.controller.js';
 import { Limits } from './limits.js';
 import { MembersController } from './members.controller.js';
+import { SecondFactorController } from './second-factor.controller.js';
 import { SessionController } from './session.controller.js';
 
 @Module({})
@@ -17,7 +18,7 @@ class AppModule {
   static with(backend: Backend): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AccountsController, SessionController, MembersController],
+      controllers: [HealthController, AccountsController, SessionController, SecondFactorController, MembersController],
       providers: [
         { provide: Backend, useValue: backend },
         { provide: Limits, useValue: new Limits(backend.valkey) },

@@ -56,7 +56,10 @@ async function prepare({ jobs, auth, webOrigin }: MailServices, data: unknown): 
     to: email,
     ...renderMessage(message, locale, { link }),
   });
-  if (kind === 'password_changed') return render(kind, linkTo(locale, 'recovery'));
+  // Un changement sur le compte : si ce n'est pas la personne, elle reprend la main par un nouveau mot de passe.
+  if (kind === 'password_changed' || kind === 'second_factor_enabled' || kind === 'second_factor_removed') {
+    return render(kind, linkTo(locale, 'recovery'));
+  }
   const token = await issueAccountToken(auth, kind === 'signup' ? 'SIGNUP' : 'RECOVERY', email);
   if (token) return render(kind, linkTo(locale, kind, token));
   return kind === 'signup' ? render('known_account', linkTo(locale, 'login')) : null;

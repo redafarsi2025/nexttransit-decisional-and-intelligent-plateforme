@@ -61,7 +61,7 @@ export function isolationTestTitles(root: string): Set<string> {
 // L'expression du schéma (docs/gate-0/01-schema-noyau.md), telle que PostgreSQL la réécrit.
 const tenantExpression =
   "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)";
-const identityTables = ['user_identity', 'credential', 'session', 'mfa_factor', 'account_token'].map(
+const identityTables = ['user_identity', 'credential', 'session', 'mfa_factor', 'mfa_recovery_code', 'account_token'].map(
   (name) => `iam.${name}`,
 );
 /** Seuls objets d'extension admis : les tables de référence de PostGIS, lisibles par tous. */

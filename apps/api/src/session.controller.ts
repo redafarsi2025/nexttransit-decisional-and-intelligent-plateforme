@@ -1,4 +1,4 @@
-import { loginRequest, tenantChoice } from '@nexttransit/contracts';
+import { loginRequest, type loginResponse, tenantChoice } from '@nexttransit/contracts';
 import { authorize, endSession, listMemberships, login, switchTenant, type Session } from '@nexttransit/identity';
 import { Body, Controller, Get, HttpCode, Inject, Ip, Post, Res } from '@nestjs/common';
 import type { z } from 'zod';
@@ -21,19 +21,21 @@ export class SessionController {
     @Inject(Limits) private readonly limits: Limits,
   ) {}
 
+  /** 204 : connecté. 202 : le mot de passe est juste, le code du second facteur est attendu. */
   @Public()
   @Post('session/open')
-  @HttpCode(204)
   async open(
     @Body(new Valid(loginRequest)) { email, password }: z.infer<typeof loginRequest>,
     @Ip() ip: string,
     @Res({ passthrough: true }) reply: HttpReply,
-  ): Promise<void> {
+  ): Promise<z.infer<typeof loginResponse> | undefined> {
     const refund = await this.limits.spend('login', ip, email);
-    const token = await login(this.backend.auth, email, password);
-    if (!token) throw new Refusal(401, 'invalid_credentials');
+    const opened = await login(this.backend.auth, email, password);
+    if (!opened) throw new Refusal(401, 'invalid_credentials');
     await refund();
-    setSessionCookie(reply, token);
+    setSessionCookie(reply, opened.token);
+    reply.status(opened.pending ? 202 : 204);
+    return opened.pending ? { next: 'second_factor' } : undefined;
   }
 
   @Post('session/close')
@@ -58,10 +60,12 @@ export class SessionController {
 
   @Get('me')
   async me(@CurrentSession() session: Session) {
-    const { displayName, email, userId, access } = session;
+    const { displayName, email, userId, locale, secondFactor, access } = session;
     return {
       displayName,
       email,
+      locale,
+      secondFactor,
       tenants: await listMemberships(this.backend.auth, userId),
       active: access && {
         tenantId: access.tenantId,

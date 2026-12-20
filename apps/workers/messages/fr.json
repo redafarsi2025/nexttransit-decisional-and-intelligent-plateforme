@@ -18,5 +18,13 @@
   "invitation": {
     "subject": "Vous êtes invité à rejoindre une entreprise sur NextTransit",
     "body": "Bonjour,\n\nVous êtes invité à rejoindre cette entreprise sur NextTransit : {tenant}\n\nPour accepter, ouvrez ce lien :\n{link}\n\nIl est valable {days} jours et ne sert qu'une fois. Si vous ne connaissez pas cette entreprise, ignorez ce message."
+  },
+  "second_factor_enabled": {
+    "subject": "Second facteur activé sur votre compte NextTransit",
+    "body": "Bonjour,\n\nUn second facteur vient d'être activé sur votre compte, et vos autres sessions ont été fermées. Gardez vos codes de secours en lieu sûr.\n\nSi ce n'est pas vous, choisissez tout de suite un nouveau mot de passe et prévenez l'administrateur de votre entreprise :\n{link}"
+  },
+  "second_factor_removed": {
+    "subject": "Second facteur retiré de votre compte NextTransit",
+    "body": "Bonjour,\n\nLe second facteur de votre compte vient d'être retiré, et vos autres sessions ont été fermées.\n\nSi ce n'est pas vous, choisissez tout de suite un nouveau mot de passe et prévenez l'administrateur de votre entreprise :\n{link}"
   }
 }

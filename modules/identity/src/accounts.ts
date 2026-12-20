@@ -8,8 +8,14 @@ import { hashPassword, hashToken, newToken, verifyPassword } from './secrets.js'
 /** Empreinte d'un mot de passe que personne ne connaît, comparée quand l'adresse n'a pas de compte. */
 const unknownAccount = hashPassword(newToken());
 
+export interface Login {
+  token: string;
+  /** Un second facteur est attendu : la session ne sert à rien d'autre avant le code. */
+  pending: boolean;
+}
+
 /** Ouvre une session et rend son jeton. `null` pour tout refus, après le même calcul dans tous les cas. */
-export async function login(auth: Database, email: string, password: string): Promise<string | null> {
+export async function login(auth: Database, email: string, password: string): Promise<Login | null> {
   const [credential] = await callAuthFunction(auth, 'iam.find_credential', email);
   const isValid = await verifyPassword(credential?.secret_hash ?? (await unknownAccount), password);
   if (!credential || !isValid) return null;
@@ -21,8 +27,9 @@ export async function login(auth: Database, email: string, password: string): Pr
     credential.secret_hash,
     hashToken(token),
     durations.sessionLifetime,
+    durations.secondFactorPending,
   );
-  return session ? token : null;
+  return session ? { token, pending: session.pending } : null;
 }
 
 export interface Session {
@@ -30,6 +37,13 @@ export interface Session {
   userId: UserId;
   email: string;
   displayName: string;
+  /** Langue de la personne chez le client actif ; le français sans client (§31.3). */
+  locale: Locale;
+  secondFactor: {
+    enabled: boolean;
+    /** Le client actif exige un second facteur que cette session n'a pas vérifié : `access` reste `null`. */
+    required: boolean;
+  };
   /** Le client actif, s'il est toujours ouvert à cette personne. */
   access: { tenantId: TenantId; actor: Actor; locale: Locale } | null;
 }
@@ -38,13 +52,21 @@ export interface Session {
 export async function readSession(auth: Database, token: string): Promise<Session | null> {
   const [row] = await callAuthFunction(auth, 'iam.read_session', hashToken(token), durations.sessionIdle);
   if (!row) return null;
-  const person = { token, userId: row.user_id, email: row.email, displayName: row.display_name };
+  const locale = row.locale ?? 'fr';
+  const person = {
+    token,
+    userId: row.user_id,
+    email: row.email,
+    displayName: row.display_name,
+    locale,
+    secondFactor: { enabled: row.factor_enabled, required: row.factor_required },
+  };
   if (row.access_kind === null) return { ...person, access: null };
   const actor: Actor =
     row.access_kind === 'MEMBER'
       ? { kind: 'MEMBER', membershipId: row.membership_id }
       : { kind: 'SUPPORT', userId: row.user_id };
-  return { ...person, access: { tenantId: row.tenant_id, actor, locale: row.locale } };
+  return { ...person, access: { tenantId: row.tenant_id, actor, locale } };
 }
 
 export async function endSession(

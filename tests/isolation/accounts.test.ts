@@ -7,8 +7,10 @@ import {
   cancelInvitation,
   changeMembershipStatus,
   changePassword,
+  completeLogin,
   completeRecovery,
   completeSignup,
+  confirmSecondFactor,
   durations,
   endRole,
   endSession,
@@ -21,11 +23,14 @@ import {
   login,
   readSession,
   resolveAccess,
+  secondFactorKey,
+  startSecondFactor,
   switchTenant,
   type Actor,
 } from '@nexttransit/identity';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fromBase32, hotp, stepAt } from '../../modules/identity/dist/second-factor.js';
 import { hashPassword, hashToken } from '../../modules/identity/dist/secrets.js';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
@@ -70,17 +75,33 @@ const organization = {
   currency: 'DZD',
 };
 
-/** Un compte créé comme le ferait une personne : jeton, inscription, connexion. */
+/** Clé de chiffrement des seconds facteurs pour ces essais. */
+const key = secondFactorKey(randomBytes(32).toString('base64url'));
+
+/**
+ * Un compte créé comme le ferait une personne : jeton, inscription, connexion. L'administrateur est privilégié :
+ * il active son second facteur, puis chaque connexion le demande, ici par un code de secours.
+ */
 async function signUp() {
   const [email, password] = [newEmail(), newSecret()];
   const token = (await issueAccountToken(auth, 'SIGNUP', email)) ?? '';
   const tenantId = await completeSignup(auth, token, { displayName: 'Personne fictive', password }, organization);
   if (!tenantId) throw new Error('Inscription refusée');
-  const open = async (secret = password) => {
-    const opened = await login(auth, email, secret);
-    return opened === null ? null : readSession(auth, opened);
+  const first = await login(auth, email, password);
+  const blocked = first && (await readSession(auth, first.token));
+  if (!first || !blocked?.secondFactor.required) throw new Error('Second facteur non exigé');
+  const setup = await startSecondFactor(auth, key, blocked);
+  const secret = fromBase32(setup?.secret ?? '') ?? Buffer.alloc(0);
+  const enabled = await confirmSecondFactor(auth, key, blocked, password, hotp(secret, stepAt(Date.now())));
+  if (!enabled) throw new Error('Second facteur refusé');
+  const codes = [...enabled.recoveryCodes];
+  const open = async (secretTyped = password) => {
+    const opened = await login(auth, email, secretTyped);
+    if (opened === null) return null;
+    const verified = opened.pending ? await completeLogin(auth, key, opened.token, codes.pop() ?? '') : opened.token;
+    return verified === null ? null : readSession(auth, verified);
   };
-  const session = await open();
+  const session = await readSession(auth, first.token);
   if (session?.access?.actor.kind !== 'MEMBER') throw new Error('Connexion refusée');
   return { email, password, tenantId, session, open, actor: session.access.actor };
 }
@@ -105,8 +126,13 @@ async function whileOpen<T>(query: string, values: unknown[], second: () => Prom
 }
 
 describe('droits de la base', () => {
-  async function direct(role: 'nt_app' | 'nt_worker' | 'nt_auth' | 'nt_publisher', query: string) {
-    const client = await database.connect(role);
+  type LoginRole = 'nt_app' | 'nt_worker' | 'nt_auth' | 'nt_publisher';
+  /** Une connexion par rôle : une requête refusée hors transaction ne la gâche pas. */
+  const connections = new Map<LoginRole, Promise<pg.Client>>();
+  async function direct(role: LoginRole, query: string) {
+    const connection = connections.get(role) ?? database.connect(role);
+    connections.set(role, connection);
+    const client = await connection;
     try {
       await client.query(query);
       return 'accepté';
@@ -116,7 +142,7 @@ describe('droits de la base', () => {
     }
   }
 
-  it.each(['credential', 'session', 'account_token'])(
+  it.each(['credential', 'session', 'account_token', 'mfa_factor', 'mfa_recovery_code'])(
     "aucun rôle de connexion ne lit ni n'efface iam.%s",
     async (table) => {
       for (const role of ['nt_app', 'nt_worker', 'nt_auth', 'nt_publisher'] as const) {
@@ -131,13 +157,16 @@ describe('droits de la base', () => {
       `SELECT oid::regproc::text AS name, pronargs AS arity FROM pg_proc
        WHERE pronamespace = 'iam'::regnamespace AND prosecdef`,
     );
-    expect(rows).toHaveLength(13);
+    expect(rows).toHaveLength(19);
+    // Interne : appelée seulement par les fonctions du second facteur, jamais directement.
+    const internal = ['iam.spend_second_factor'];
     for (const { name, arity } of rows) {
       const call = `SELECT ${name}(${Array(arity).fill('NULL').join(', ')})`;
       for (const role of ['nt_app', 'nt_worker', 'nt_publisher'] as const) {
         expect(await direct(role, call), `${role} ${name}`).toBe('42501');
       }
-      expect(await direct('nt_auth', call), name).not.toBe('42501');
+      if (internal.includes(name)) expect(await direct('nt_auth', call), name).toBe('42501');
+      else expect(await direct('nt_auth', call), name).not.toBe('42501');
     }
   });
 
@@ -505,7 +534,7 @@ describe('invitation', () => {
       status: 'ACTIVE',
       roles: [{ role: 'FLEET_MANAGER', nodeId: node.id, validTo: null }],
     });
-    const session = await readSession(auth, (await login(auth, email, account.password)) ?? '');
+    const session = await readSession(auth, (await login(auth, email, account.password))?.token ?? '');
     if (!session) throw new Error('Connexion refusée');
     expect(session.access?.tenantId).toBe(tenantId);
     expect(await listMemberships(auth, session.userId)).toHaveLength(1);
