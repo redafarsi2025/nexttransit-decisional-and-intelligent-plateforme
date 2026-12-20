@@ -1,0 +1,40 @@
+# Services locaux du poste de développement. Les applications tournent hors de Docker.
+# Lancé par « pnpm db:init », qui crée le fichier .env avec les mots de passe.
+name: nexttransit
+
+services:
+  postgres:
+    # PostgreSQL 19.0, PostGIS 3.7.0 (docs/gate-0/07-essai-de-la-pile.md)
+    image: postgis/postgis@sha256:1052936115a52e738342c49d26b1e3904394ff823754bc984b927aead0fb2e9f
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?lancer pnpm db:init}
+    ports:
+      - '127.0.0.1:5442:5432'
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # Par TCP : pendant l'initialisation, l'image n'écoute que sur la prise locale.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  valkey:
+    # Valkey 9.1.5
+    image: valkey/valkey@sha256:032c1b5d24d87497ad29fb4aeaad05205cf04a3659fa2971fb7a0c33644e6fee
+    command: ['valkey-server', '--requirepass', '${VALKEY_PASSWORD:?lancer pnpm db:init}']
+    environment:
+      REDISCLI_AUTH: ${VALKEY_PASSWORD}
+    ports:
+      - '127.0.0.1:6392:6379'
+    volumes:
+      - valkey:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'valkey-cli ping | grep -q PONG']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres:
+  valkey:

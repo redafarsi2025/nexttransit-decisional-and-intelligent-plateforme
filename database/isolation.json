@@ -1,0 +1,6 @@
+{
+  "tables": {
+    "public.schema_migrations": "TECHNICAL_INTERNAL"
+  },
+  "definerFunctions": []
+}
