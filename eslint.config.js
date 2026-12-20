@@ -23,6 +23,12 @@ const hiddenImports = [
   ':matches(Identifier[name=/^(createRequire|getBuiltinModule)$/], Literal[value=/^(createRequire|getBuiltinModule)$/])',
 ].map((selector) => ({ selector, message: 'Import invisible pour le contrôle des frontières.' }));
 
+// Le client d'une transaction se pose une fois, dans withTenant : le changer en route ouvrirait un autre client.
+const tenantContext = [
+  'Literal[value=/app\\.tenant_id/]',
+  'TemplateElement[value.raw=/app\\.tenant_id/]',
+].map((selector) => ({ selector, message: 'Contexte du client : passer par withTenant et activeTenant.' }));
+
 export default defineConfig(
   { ignores: ['**/dist/', '**/.next/', '**/next-env.d.ts', 'coverage/', 'docs/', 'tests/fixtures/'] },
   js.configs.recommended,
@@ -42,11 +48,15 @@ export default defineConfig(
   },
   {
     files: ['{apps,packages,modules}/**'],
+    rules: { 'no-restricted-syntax': ['error', ...hiddenImports, ...tenantContext] },
+  },
+  {
+    // Chaque bloc remplace le précédent pour ses fichiers : les listes sont donc reprises.
+    files: ['packages/database/**'],
     rules: { 'no-restricted-syntax': ['error', ...hiddenImports] },
   },
   {
-    // Remplace la règle précédente pour ces fichiers : les deux listes sont donc reprises.
     files: ['{apps,packages,modules}/**/*.{tsx,jsx}'],
-    rules: { 'no-restricted-syntax': ['error', ...hiddenImports, ...hardCodedText] },
+    rules: { 'no-restricted-syntax': ['error', ...hiddenImports, ...tenantContext, ...hardCodedText] },
   },
 );

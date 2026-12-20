@@ -47,6 +47,13 @@ const rules: IForbiddenRuleType[] = [
     to: { pathNot: '^packages/domain/' },
   },
   {
+    name: 'base-par-son-paquet',
+    comment: 'Seul packages/database ouvre une connexion : partout ailleurs, withTenant pose le client',
+    severity: 'error',
+    from: { path: '^(apps|packages|modules)/', pathNot: '^packages/database/' },
+    to: { path: '(^|/node_modules/)(pg|pg-[a-z-]+|kysely)(/|$)' },
+  },
+  {
     name: 'site-sans-base',
     comment: "Le site n'atteint ni la base, ni un module serveur, même par un paquet intermédiaire",
     severity: 'error',

@@ -58,6 +58,8 @@ describe('style de code', () => {
     ['createRequire', "import { createRequire } from 'node:module';\nexport const load = createRequire(import.meta.url);", 'packages/domain/src/index.ts', 'no-restricted-syntax'],
     ['node:module par un autre chemin', "export const load = process.getBuiltinModule('node:module');", 'apps/api/src/main.ts', 'no-restricted-syntax'],
     ["un import() d'une valeur calculée", "const name = ['p', 'g'].join('');\nexport const load = () => import(name);", 'apps/workers/src/main.ts', 'no-restricted-syntax'],
+    ['un contexte de client posé hors de packages/database', "export const query = \"SELECT set_config('app.tenant_id', $1, true)\";", 'modules/identity/src/index.ts', 'no-restricted-syntax'],
+    ['un contexte de client dans un modèle de texte', 'export const query = (id: string) => `SET LOCAL app.tenant_id = ${id}`;', 'apps/workers/src/main.ts', 'no-restricted-syntax'],
     ["un import() d'une valeur calculée dans le site", "const name = ['p', 'g'].join('');\nexport const load = () => import(name);", 'apps/web/src/app/[locale]/page.tsx', 'no-restricted-syntax'],
   ])('refuse %s', async (_case, code, file, rule) => {
     expect(await rulesBrokenBy(code, file)).toContain(rule);
@@ -147,16 +149,23 @@ describe('frontières', () => {
       'apps/api/src/missing.ts : import-introuvable',
       'apps/web/src/application.ts : entre-applications',
       'apps/web/src/application.ts : site-sans-base',
+      'apps/web/src/database.ts : base-par-son-paquet',
       'apps/web/src/database.ts : site-sans-base',
       'apps/web/src/indirect.ts : site-sans-base',
       'apps/web/src/module.ts : site-sans-base',
       'modules/maintenance/src/application.ts : module-sans-application',
+      'modules/maintenance/src/database.ts : base-par-son-paquet',
+      'modules/maintenance/src/database.ts : import-introuvable',
       'modules/maintenance/src/index.ts : module-interne',
+      'packages/domain/src/index.ts : base-par-son-paquet',
       'packages/domain/src/index.ts : domaine-seul',
       'packages/shared/src/application.ts : paquet-commun',
+      'packages/shared/src/index.ts : base-par-son-paquet',
       'packages/shared/src/module.ts : paquet-commun',
     ]);
     expect(faults.filter((fault) => fault.endsWith('domaine-seul'))).toHaveLength(2);
+    const ofMaintenance = faults.filter((fault) => /^modules.+base-par-son-paquet$/.test(fault));
+    expect(ofMaintenance).toHaveLength(2); // pg et kysely
   });
 });
 

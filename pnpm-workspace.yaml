@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - modules/*
 
 # Versions exactes dans chaque package.json ; pnpm verify refuse une plage.
 saveExact: true
@@ -20,5 +21,6 @@ allowBuilds:
   '@parcel/watcher': false # binaire déjà fourni par @parcel/watcher-<plateforme>
   '@swc/core': false # binaire déjà fourni par @swc/core-<plateforme>
   cpu-features: false # accélération facultative de ssh2
+  msgpackr-extract: false # accélération facultative de msgpackr, utilisé par bullmq
   protobufjs: false # simple avertissement de version
   ssh2: false # chiffrement natif facultatif ; Docker est joint sans SSH
