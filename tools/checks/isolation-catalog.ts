@@ -226,12 +226,90 @@ const defaultPrivilegesQuery = `
   FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
   ORDER BY 2`;
 
-// Un client posé par défaut remplirait le contexte sans transaction ni contrôle de l'appartenance.
+// Droits ajoutés aux objets de PostgreSQL lui-même. Ses droits d'origine sont dans pg_init_privs
+// quand ils diffèrent du cas général, que donne acldefault.
+const inSystem = "n.nspname IN ('pg_catalog', 'information_schema', 'pg_toast')";
+const systemGrantsQuery = `
+  WITH objects(object, owner, acl, class, oid, part) AS (
+    SELECT n.nspname::text, n.nspowner, coalesce(n.nspacl, acldefault('n', n.nspowner)), 'pg_namespace'::regclass, n.oid, 0
+    FROM pg_namespace n WHERE ${inSystem}
+    UNION ALL
+    SELECT ${functionName}, p.proowner, coalesce(p.proacl, acldefault('f', p.proowner)), 'pg_proc'::regclass, p.oid, 0
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE ${inSystem}
+    UNION ALL
+    SELECT n.nspname || '.' || c.relname, c.relowner, coalesce(c.relacl, acldefault('r', c.relowner)),
+      'pg_class'::regclass, c.oid, 0
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'v') AND ${inSystem}
+    UNION ALL
+    SELECT n.nspname || '.' || c.relname || ' (' || a.attname || ')', c.relowner, a.attacl,
+      'pg_class'::regclass, c.oid, a.attnum
+    FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE a.attacl IS NOT NULL AND ${inSystem}
+  ), added AS (
+    SELECT o.object, x.grantee, x.privilege_type
+    FROM objects o, aclexplode(o.acl) x WHERE x.grantee <> o.owner
+    EXCEPT
+    SELECT o.object, x.grantee, x.privilege_type
+    FROM objects o
+    LEFT JOIN pg_init_privs i ON i.classoid = o.class AND i.objoid = o.oid AND i.objsubid = o.part,
+    aclexplode(coalesce(i.initprivs, CASE WHEN o.part = 0 THEN
+      acldefault(CASE o.class WHEN 'pg_proc'::regclass THEN 'f' WHEN 'pg_namespace'::regclass THEN 'n'
+        ELSE 'r' END::"char", o.owner) END)) x
+  )
+  SELECT object, privilege_type AS "right",
+    CASE grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(grantee)::text END AS role
+  FROM added
+  -- Vues de lecture ouvertes à tous dès l'origine, mais que pg_init_privs ne note pas.
+  WHERE NOT (object ~ '^information_schema(\\.|$)' AND grantee = 0 AND privilege_type IN ('SELECT', 'USAGE'))
+  ORDER BY 1, 3, 2`;
+
+// Objets qui donneraient un pouvoir sans passer par un droit. Un objet créé après l'initialisation du
+// serveur a un oid d'au moins 16384.
+const serverObjectsQuery = `
+  WITH system(object, owner, oid) AS (
+    SELECT ${functionName}, p.proowner, p.oid
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE ${inSystem}
+    UNION ALL
+    SELECT n.nspname || '.' || c.relname, c.relowner, c.oid
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE ${inSystem} AND n.nspname <> 'pg_toast'
+    UNION ALL
+    SELECT n.nspname::text, n.nspowner, n.oid FROM pg_namespace n WHERE ${inSystem}
+  )
+  SELECT object, 'appartient à ' || pg_get_userbyid(owner) || ', refusé pour un objet de PostgreSQL' AS fault
+  FROM system WHERE owner <> 10
+  UNION ALL
+  SELECT object, 'ajouté aux objets de PostgreSQL, refusé' FROM system WHERE oid >= 16384
+  UNION ALL
+  SELECT n.nspname || '.' || c.relname, 'déclencheur ' || t.tgname || ' désactivé'
+  FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE t.tgenabled NOT IN ('O', 'A') AND ${inProduct}
+  UNION ALL
+  SELECT 'abonnement ' || subname, 'refusé' FROM pg_subscription
+  UNION ALL
+  SELECT 'accès distant ' || fdwname, 'refusé' FROM pg_foreign_data_wrapper
+  ORDER BY 1, 2`;
+
+// Le rôle d'amorçage possède tous les paramètres.
+const parameterGrantsQuery = `
+  SELECT p.parname AS object, a.privilege_type AS "right",
+    CASE a.grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END AS role
+  FROM pg_parameter_acl p, aclexplode(p.paracl) a WHERE a.grantee <> 10 ORDER BY 1, 3, 2`;
+
+// Aucun réglage par défaut : un client posé d'avance remplirait le contexte sans contrôle, et
+// session_replication_role couperait les clés étrangères et les déclencheurs.
 const settingsQuery = `
   SELECT coalesce(r.rolname::text, 'toute la base') AS target, split_part(c.setting, '=', 1) AS name
   FROM pg_db_role_setting s CROSS JOIN unnest(s.setconfig) c(setting) LEFT JOIN pg_roles r ON r.oid = s.setrole
-  WHERE c.setting ~* '^app\\.'
+  WHERE s.setdatabase IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))
   ORDER BY 1, 2`;
+
+/** Un droit sur un objet du serveur, hors des schémas du produit. */
+export interface ServerGrant {
+  object: string;
+  role: string;
+  right: string;
+}
 
 export async function readCatalog(client: pg.Client) {
   // Sans chemin de recherche, une fonction homonyme glissée dans un schéma apparaît avec son nom complet.
@@ -272,6 +350,11 @@ export async function readCatalog(client: pg.Client) {
     roles: await read<Role>(rolesQuery),
     defaultPrivileges: await read<{ id: string; name: string }>(defaultPrivilegesQuery),
     settings: await read<{ target: string; name: string }>(settingsQuery),
+    systemGrants: await read<ServerGrant>(systemGrantsQuery),
+    serverObjects: await read<{ object: string; fault: string }>(serverObjectsQuery),
+    parameterGrants: await read<ServerGrant>(parameterGrantsQuery),
+    publications: await read<{ name: string }>('SELECT pubname::text AS name FROM pg_publication ORDER BY 1'),
+    largeObjects: await read<{ id: string }>('SELECT oid::text AS id FROM pg_largeobject_metadata ORDER BY oid'),
   };
 }
 export type Catalog = Awaited<ReturnType<typeof readCatalog>>;

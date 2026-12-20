@@ -230,6 +230,7 @@ Les cinq corrections sont faites dans l'édition 6.
 | N° | Passage | Écart | Accord |
 |---|---|---|---|
 | 6 | Tables partitionnées par date | PostgreSQL interdit `UNIQUE (tenant_id, id)` sur une table partitionnée par date, et cette contrainte protège les clés entre tables d'un client. Aucune table n'est donc partitionnée dans le premier lot. À revoir avec un volume mesuré, avant la télématique (G4) | Choix technique réversible, à confirmer par Redha |
+| 7 | Nœud d'organisation terminé | Un dépôt, un chantier ou toute autre partie fermée de l'organisation reste lisible par ceux qui y ont un droit de lecture, et ne se modifie plus | Demandé par le porteur dans le fil du projet le 20/12/2026 |
 
 ---
 
@@ -245,6 +246,8 @@ Les cinq corrections sont faites dans l'édition 6.
 | 20/12/2026 | Essai de la pile réussi. Documents envoyés sur le dépôt privé |
 | 20/12/2026 | **Cadrage accepté** : « Accordé », écrit par Reda Farsi dans le fil du projet, en réponse à la question « Akram et Redha acceptent-ils le cadrage avec mes propositions, pour que je lance l'étape 1 […] ? ». Les livrables 1 à 5, 7, 9 et 11 sont acceptés, ainsi que les propositions de la partie 6 du schéma. Étape 1 ouverte |
 | 20/12/2026 | Mission 1.1 livrée, puis contrôlée par un agent séparé : 5 trous d'isolation et 10 défauts mineurs. Mission 1.1b : tous fermés. Les attaques du contrôleur ont été rejouées par l'orchestrateur sur une base neuve : toutes refusées |
+| 20/12/2026 | Demande de fusion 1 (missions 1.1 et 1.1b) fusionnée par le porteur |
+| 20/12/2026 | Mission 1.2 livrée, puis contrôlée par un agent séparé : aucune fuite entre clients ; un défaut important (droit vérifié avant le verrou dans l'arbre d'organisation) et des défauts latents ou mineurs. Corrigés ; ce qui reste est écrit dans `docs/security/matrice-isolation.md`, « Limites connues ». Les attaques du contrôleur ont été rejouées par l'orchestrateur |
 
 **Restent ouverts après cet accord :** O-04 et la matrice légale (professionnel du droit), O-35 (relecteurs arabe et anglais), O-05 (temps de relecture), ADR-009 (essai de SeaweedFS). Aucun ne bloque l'étape 1 ; les deux premiers bloquent toute donnée réelle.
 

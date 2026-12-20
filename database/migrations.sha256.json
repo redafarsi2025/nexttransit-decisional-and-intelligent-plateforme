@@ -1,3 +1,7 @@
 {
-  "database/migrations/socle/20261220100000_schemas_du_socle.sql": "1638b3a5fb6a0094186b4923d1824a5d2441d0369868b0f25f341723c4acbbb1"
+  "database/migrations/socle/20261220100000_schemas_du_socle.sql": "1638b3a5fb6a0094186b4923d1824a5d2441d0369868b0f25f341723c4acbbb1",
+  "database/migrations/socle/20261220110000_identites_et_clients.sql": "6cf57b851c242ae9f0f1572eb02395ee4ef1c1577d0d009efb1614159e2bc1d3",
+  "database/migrations/socle/20261220110100_organisation.sql": "60da87ce56d618d2f16ee0b80c62c0b1f60dcc9edabd5516c52c5e6caf31a25b",
+  "database/migrations/socle/20261220110200_roles_et_portee.sql": "5e45397fcf426c8f815d54a2da6e0b731bf33e3dd35fec94c6683df4595ccd5a",
+  "database/migrations/socle/20261220110300_fonctions_de_connexion.sql": "95226a68562d70cded6505ca9a16c6a1b1d1046975b084b30620cd5935812061"
 }

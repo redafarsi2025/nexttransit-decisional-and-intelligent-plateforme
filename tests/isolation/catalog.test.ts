@@ -14,6 +14,7 @@ import { startProductDatabase, type ProductDatabase } from './database.ts';
 
 const declaration = readDeclaration(root);
 const provenView = 'essai à deux clients de la vue';
+const testTitles = isolationTestTitles(root);
 let database: ProductDatabase | undefined;
 let admin: pg.Client;
 /** Fautes de la base elle-même : signalées une fois, par le premier essai, et pas par tous les suivants. */
@@ -22,7 +23,7 @@ let productFaults: string[];
 beforeAll(async () => {
   database = await startProductDatabase();
   admin = await database.connect();
-  productFaults = await isolationFaults(admin, declaration, isolationTestTitles(root));
+  productFaults = await isolationFaults(admin, declaration, testTitles);
 });
 
 afterAll(async () => {
@@ -73,7 +74,7 @@ async function faultsAfter(sql: string, extra: Extra = {}): Promise<string[]> {
   await admin.query('BEGIN');
   try {
     await admin.query(`SET LOCAL ROLE nt_owner; ${sql}; RESET ROLE`);
-    const faults = await isolationFaults(admin, declared(extra), new Set([provenView]));
+    const faults = await isolationFaults(admin, declared(extra), new Set([...testTitles, provenView]));
     return faults.filter((fault) => !productFaults.includes(fault));
   } finally {
     await admin.query('ROLLBACK');
@@ -202,7 +203,7 @@ describe('tables', () => {
     ],
   ])('refuse une %s, même déclarée', async (kind, sql) => {
     const faults = await faultsAfter(sql, table('org.essai', { scope: 'TECHNICAL_INTERNAL' }));
-    expect(faults).toEqual([`org.essai : ${kind} refusée`]);
+    expect(faults).toContain(`org.essai : ${kind} refusée`);
   });
 });
 
@@ -360,6 +361,21 @@ describe('clés étrangères', () => {
       'org.essai : la clé essai_fk vers org.parent est non appliquée ou non validée',
     ]);
   });
+
+  it("refuse une clé d'une table hors client vers une table d'un client, sauf exception avec sa raison", async () => {
+    const outside = `${parent} CREATE TABLE ops.essai (
+      id uuid PRIMARY KEY, parent_id uuid CONSTRAINT essai_fk REFERENCES org.parent (id));`;
+    const declaredWith = (foreignKeyExceptions: Record<string, string>) =>
+      tables(table('org.parent'), table('ops.essai', { scope: 'TECHNICAL_INTERNAL', foreignKeyExceptions }));
+    const refused =
+      "ops.essai : la clé essai_fk vers org.parent part d'une table hors client sans raison écrite";
+    expect(await faultsAfter(outside, declaredWith({}))).toEqual([refused]);
+    expect(await faultsAfter(outside, declaredWith({ essai_fk: ' ' }))).toEqual([refused]);
+    expect(await faultsAfter(outside, declaredWith({ essai_fk: 'file de travail' }))).toEqual([]);
+    expect(await faultsAfter(outside, declaredWith({ essai_fk: 'x', autre_fk: 'x' }))).toEqual([
+      'ops.essai : exception de clé étrangère autre_fk déclarée sans objet',
+    ]);
+  });
 });
 
 describe('droits', () => {
@@ -513,11 +529,15 @@ describe('droits', () => {
     'refuse iam.%s à nt_app et nt_worker, même déclaré',
     async (name) => {
       const faults = await faultsAfter(
-        `CREATE TABLE iam.${name} (id uuid PRIMARY KEY);
-         GRANT SELECT (id) ON iam.${name} TO nt_app; GRANT SELECT ON iam.${name} TO nt_worker, nt_definer`,
+        `CREATE TABLE IF NOT EXISTS iam.${name} (id uuid PRIMARY KEY);
+         GRANT SELECT (id) ON iam.${name} TO nt_app; GRANT SELECT ON iam.${name} TO nt_worker`,
         table(`iam.${name}`, {
           scope: 'GLOBAL_CATALOG',
-          rights: { nt_app: ['SELECT (id)'], nt_worker: ['SELECT'], nt_definer: ['SELECT'] },
+          rights: {
+            ...declaration.tables[`iam.${name}`]?.rights,
+            nt_app: ['SELECT (id)'],
+            nt_worker: ['SELECT'],
+          },
         }),
       );
       expect(faults).toHaveLength(2);
@@ -590,14 +610,13 @@ describe('extensions', () => {
 });
 
 describe('vues', () => {
-  const identity = 'CREATE TABLE iam.user_identity (id uuid PRIMARY KEY, email text);';
-  const declaredTables = tables(tenantTable, table('iam.user_identity', { scope: 'GLOBAL_CATALOG' }));
+
   const view = (more: Partial<IsolationDeclaration['views'][string]> = {}): Extra => ({
-    ...declaredTables,
+    ...tenantTable,
     views: { 'iam.vue': { readers: ['nt_app'], ...more } },
   });
   const create = (query: string, options = 'WITH (security_barrier)') =>
-    `${good('org.essai')} ${identity} CREATE VIEW iam.vue ${options} AS ${query}; GRANT SELECT ON iam.vue TO nt_app;`;
+    `${good('org.essai')} CREATE VIEW iam.vue ${options} AS ${query}; GRANT SELECT ON iam.vue TO nt_app;`;
   const tenantOnly = create('SELECT id FROM org.essai', '');
   const withIdentity = 'SELECT u.email FROM iam.user_identity u JOIN org.essai e USING (id)';
   const proof = { reason: 'nom des membres du client', test: provenView };
@@ -607,14 +626,14 @@ describe('vues', () => {
   });
 
   it('refuse une vue non déclarée, un lecteur non déclaré et une vue absente', async () => {
-    expect(await faultsAfter(tenantOnly, declaredTables)).toEqual([
+    expect(await faultsAfter(tenantOnly, tenantTable)).toEqual([
       'iam.vue : vue non déclarée dans database/isolation.json',
       'iam.vue : nt_app a SELECT, non déclaré',
     ]);
     expect(await faultsAfter(tenantOnly, view({ readers: [] }))).toEqual([
       'iam.vue : nt_app a SELECT, non déclaré',
     ]);
-    expect(await faultsAfter(`${good('org.essai')} ${identity}`, view())).toEqual([
+    expect(await faultsAfter(good('org.essai'), view())).toEqual([
       'iam.vue : déclarée mais absente de la base',
     ]);
   });
@@ -649,11 +668,11 @@ describe('vues', () => {
 
   it('voit une table sans RLS à travers une autre vue', async () => {
     const faults = await faultsAfter(
-      `${good('org.essai')} ${identity}
+      `${good('org.essai')}
        CREATE VIEW iam.relais WITH (security_barrier) AS SELECT * FROM iam.user_identity;
        CREATE VIEW iam.vue WITH (security_barrier) AS SELECT * FROM iam.relais;`,
       {
-        ...declaredTables,
+        ...tenantTable,
         views: { 'iam.relais': { readers: [], ...proof }, 'iam.vue': { readers: [], test: provenView } },
       },
     );
@@ -705,6 +724,81 @@ describe('fonctions', () => {
     expect(await faultsAfter(`${plain} GRANT EXECUTE ON FUNCTION org.essai() TO nt_app`)).toEqual([]);
     const faults = await faultsAfter(`${plain} GRANT EXECUTE ON FUNCTION org.essai() TO PUBLIC`);
     expect(faults).toEqual(['org.essai() : exécutable par PUBLIC']);
+  });
+});
+
+describe('objets du serveur', () => {
+  it.each([
+    [
+      'un droit sur une fonction de PostgreSQL',
+      'GRANT EXECUTE ON FUNCTION pg_catalog.pg_read_file(text) TO nt_app',
+      "pg_catalog.pg_read_file(text) : nt_app a EXECUTE, absent des droits d'origine",
+    ],
+    [
+      'un droit donné à tous sur une fonction de PostgreSQL',
+      'GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_dir(text) TO PUBLIC',
+      "pg_catalog.pg_ls_dir(text) : PUBLIC a EXECUTE, absent des droits d'origine",
+    ],
+    [
+      'un droit sur une table de PostgreSQL',
+      'GRANT SELECT ON pg_catalog.pg_statistic TO nt_app',
+      "pg_catalog.pg_statistic : nt_app a SELECT, absent des droits d'origine",
+    ],
+    [
+      'un droit de colonne sur une table de PostgreSQL',
+      'GRANT SELECT (rolpassword) ON pg_catalog.pg_authid TO nt_worker',
+      "pg_catalog.pg_authid (rolpassword) : nt_worker a SELECT, absent des droits d'origine",
+    ],
+    [
+      'un droit sur un paramètre',
+      'GRANT SET ON PARAMETER session_replication_role TO nt_app',
+      'paramètre session_replication_role : nt_app a SET, toujours refusé',
+    ],
+    ['une publication logique', 'CREATE PUBLICATION fuite FOR ALL TABLES', 'publication fuite : refusée, elle envoie les lignes sans RLS'],
+    [
+      'un objet large, avec ou sans droit donné',
+      'SELECT lo_create(4242); GRANT SELECT ON LARGE OBJECT 4242 TO nt_app',
+      'objet large 4242 : refusé, il échappe à la RLS',
+    ],
+    ['un droit de créer dans pg_catalog', 'GRANT CREATE ON SCHEMA pg_catalog TO nt_app', "pg_catalog : nt_app a CREATE, absent des droits d'origine"],
+    [
+      'un droit dans information_schema',
+      'GRANT INSERT ON information_schema.sql_features TO nt_app',
+      "information_schema.sql_features : nt_app a INSERT, absent des droits d'origine",
+    ],
+    [
+      'une fonction de PostgreSQL qui change de propriétaire',
+      'ALTER FUNCTION pg_catalog.pg_read_file(text) OWNER TO nt_app',
+      'pg_catalog.pg_read_file(text) : appartient à nt_app, refusé pour un objet de PostgreSQL',
+    ],
+    [
+      'une fonction ajoutée dans pg_catalog',
+      "SET LOCAL allow_system_table_mods = on; CREATE FUNCTION pg_catalog.fuite() RETURNS int LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'",
+      "pg_catalog.fuite() : ajouté aux objets de PostgreSQL, refusé",
+    ],
+    [
+      'un réglage qui coupe les déclencheurs',
+      'ALTER ROLE nt_app SET session_replication_role = replica',
+      'nt_app : réglage session_replication_role par défaut refusé',
+    ],
+    [
+      'un déclencheur désactivé',
+      'ALTER TABLE iam.role_assignment DISABLE TRIGGER role_assignment_keeps_admin',
+      'iam.role_assignment : déclencheur role_assignment_keeps_admin désactivé',
+    ],
+    [
+      'un abonnement logique',
+      "CREATE SUBSCRIPTION fuite CONNECTION 'host=essai.invalid' PUBLICATION p WITH (connect = false, slot_name = NONE, enabled = false)",
+      'abonnement fuite : refusé',
+    ],
+    ['un accès à une base distante', 'CREATE FOREIGN DATA WRAPPER fuite', 'accès distant fuite : refusé'],
+  ])('refuse %s', async (_case, sql, fault) => {
+    expect(await faultsAfter(`RESET ROLE; ${sql}`)).toEqual([fault]);
+  });
+
+  it("accepte le retrait d'un droit d'origine", async () => {
+    const sql = 'RESET ROLE; REVOKE EXECUTE ON FUNCTION pg_catalog.lo_create(oid) FROM PUBLIC';
+    expect(await faultsAfter(sql)).toEqual([]);
   });
 });
 

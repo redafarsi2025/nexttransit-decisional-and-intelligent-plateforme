@@ -10,6 +10,10 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "ioredis": "6.2.0"
+    "@nexttransit/database": "workspace:*",
+    "@nexttransit/domain": "workspace:*",
+    "bullmq": "6.9.0",
+    "ioredis": "6.2.0",
+    "zod": "4.6.7"
   }
 }

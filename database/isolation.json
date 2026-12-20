@@ -45,9 +45,99 @@
     }
   },
   "tables": {
-    "public.schema_migrations": { "scope": "TECHNICAL_INTERNAL", "rights": {} }
+    "public.schema_migrations": { "scope": "TECHNICAL_INTERNAL", "rights": {} },
+    "iam.user_identity": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": { "nt_definer": ["SELECT (id, status)"] }
+    },
+    "iam.role": { "scope": "GLOBAL_CATALOG", "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] } },
+    "iam.permission": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] }
+    },
+    "iam.role_permission": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] }
+    },
+    "iam.tenant": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "UPDATE (name, timezone, default_locale, version)"],
+        "nt_worker": ["SELECT"],
+        "nt_definer": ["SELECT (tenant_id, name, status)"]
+      }
+    },
+    "iam.tenant_membership": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "UPDATE (status, locale, revoked_at, version)"],
+        "nt_worker": ["SELECT"],
+        "nt_definer": ["SELECT (id, tenant_id, user_id, status)"]
+      }
+    },
+    "iam.role_assignment": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, membership_id, role_code, scope, org_node_id, valid_from, valid_to, created_by)",
+          "UPDATE (valid_to, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "iam.support_access_grant": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, user_id, reason, scope, org_node_id, granted_by, expires_at)",
+          "UPDATE (revoked_at, version)"
+        ],
+        "nt_worker": ["SELECT"],
+        "nt_definer": ["SELECT (tenant_id, user_id, expires_at, revoked_at)"]
+      }
+    },
+    "org.org_node": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT",
+          "UPDATE (parent_id, parent_type, code, name, valid_to, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "org.legal_entity": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT", "UPDATE (legal_form, nif, nis, rc, version)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "org.person": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT",
+          "UPDATE (display_name, kind, employer, membership_id, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    }
   },
-  "views": {},
+  "views": {
+    "iam.tenant_member_view": {
+      "readers": ["nt_app"],
+      "reason": "Nom et adresse des membres du client actif, sans aucun droit sur iam.user_identity",
+      "test": "la vue des membres ne montre que ceux du client actif"
+    }
+  },
   "sequences": {},
-  "definerFunctions": {}
+  "definerFunctions": {
+    "iam.list_memberships(p_user_id uuid)": ["nt_auth"],
+    "iam.resolve_access(p_user_id uuid, p_tenant_id uuid)": ["nt_auth"]
+  }
 }

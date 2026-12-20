@@ -13,6 +13,9 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 | `react`, `react-dom` | 19.3.1 | MIT | github.com/react/react | Site |
 | `next-intl` | 4.17.4 | MIT | github.com/amannn/next-intl | Trois langues |
 | `zod` | 4.6.7 | MIT | github.com/colinhacks/zod | Contrats vérifiés à l'exécution |
+| `pg` | 8.23.1 | MIT | github.com/brianc/node-postgres | Connexion à la base, par `packages/database` seulement ; préparation et contrôle de la base |
+| `kysely` | 0.29.10 | MIT | github.com/kysely-org/kysely | Requêtes typées et transactions, par `packages/database` seulement |
+| `bullmq` | 6.9.0 | MIT | github.com/taskforcesh/bullmq | Files de tâches. Son accélérateur natif facultatif, `msgpackr-extract`, n'est pas construit |
 | `ioredis` | 6.2.0 | MIT | github.com/redis/ioredis | Connexion du worker à Valkey |
 
 ## Pour construire et contrôler
@@ -21,7 +24,6 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 |---|---|---|---|---|
 | `typescript` | 6.0.3 | Apache-2.0 | github.com/microsoft/TypeScript | Langage (ADR-025) |
 | `turbo` | 2.11.17 | MIT | github.com/vercel/turborepo | Ordre et cache des constructions |
-| `pg` | 8.23.1 | MIT | github.com/brianc/node-postgres | Préparation de la base, contrôle d'isolation |
 | `dbmate` | 2.39.0 | MIT | github.com/amacneil/dbmate | Migrations (ADR-016) |
 | `vitest` | 5.1.2 | MIT | github.com/vitest-dev/vitest | Essais |
 | `testcontainers` | 12.2.3 | MIT | github.com/testcontainers/testcontainers-node | Base et Valkey neufs pour les essais |

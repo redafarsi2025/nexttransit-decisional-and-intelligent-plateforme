@@ -23,8 +23,13 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@nexttransit/database": "workspace:*",
+    "@nexttransit/domain": "workspace:*",
+    "@nexttransit/identity": "workspace:*",
+    "@nexttransit/organization": "workspace:*",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
+    "bullmq": "6.9.0",
     "dbmate": "2.39.0",
     "dependency-cruiser": "18.9.1",
     "eslint": "10.17.0",

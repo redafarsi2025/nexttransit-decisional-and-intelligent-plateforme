@@ -14,6 +14,8 @@ import {
 export interface ProductDatabase {
   /** Connexion réelle du rôle, ou du superutilisateur sans rôle. Fermée par `stop`. */
   connect: (role?: LoginRole | 'nt_definer') => Promise<pg.Client>;
+  /** Adresse pour ouvrir la base comme le fait l'application. */
+  urlOf: (role: LoginRole) => string;
   stop: () => Promise<void>;
 }
 
@@ -48,7 +50,7 @@ export async function startProductDatabase(): Promise<ProductDatabase> {
       clients.push(client);
       return client;
     };
-    return { connect, stop };
+    return { connect, urlOf: (role) => databaseUrl(adminUrl, role, password), stop };
   } catch (error) {
     await stop(); // le conteneur s'arrête même si une migration échoue
     throw error;

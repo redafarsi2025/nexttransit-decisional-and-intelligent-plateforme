@@ -17,6 +17,8 @@ export interface TableDeclaration {
   reason?: string;
   /** Unicité sans tenant_id : nom de l'index → raison. */
   uniqueExceptions?: Record<string, string>;
+  /** Clé d'une table hors client vers une table d'un client : nom de la clé → raison. */
+  foreignKeyExceptions?: Record<string, string>;
 }
 
 /**
@@ -260,9 +262,40 @@ function relationFaults(
   for (const { name, source, target, reliable, tenant_paired } of foreignKeys) {
     const add = (fault: string) => faults.push(`${source} : la clé ${name} vers ${target} ${fault}`);
     if (!reliable) add('est non appliquée ou non validée');
-    if (isTenantScoped(source) && isTenantScoped(target) && !tenant_paired) add('ne porte pas tenant_id');
+    if (!isTenantScoped(target)) continue;
+    if (isTenantScoped(source)) {
+      if (!tenant_paired) add('ne porte pas tenant_id');
+      // Sans client à comparer, la clé dirait quelles lignes existent, chez n'importe quel client.
+    } else if (isBlank(declaration.tables[source]?.foreignKeyExceptions?.[name])) {
+      add("part d'une table hors client sans raison écrite");
+    }
+  }
+  for (const [table, { foreignKeyExceptions = {} }] of Object.entries(declaration.tables)) {
+    const leaving = foreignKeys.filter(
+      ({ source, target }) => source === table && !isTenantScoped(source) && isTenantScoped(target),
+    );
+    for (const name of Object.keys(foreignKeyExceptions)) {
+      if (!leaving.some((key) => key.name === name)) {
+        faults.push(`${table} : exception de clé étrangère ${name} déclarée sans objet`);
+      }
+    }
   }
   return faults;
+}
+
+/** Ce qui contournerait la RLS sans toucher à un objet du produit. Rien n'est déclarable ici. */
+function serverFaults({ systemGrants, serverObjects, parameterGrants, publications, largeObjects }: Catalog): string[] {
+  return [
+    ...systemGrants.map(
+      ({ object, role, right }) => `${object} : ${role} a ${right}, absent des droits d'origine`,
+    ),
+    ...serverObjects.map(({ object, fault }) => `${object} : ${fault}`),
+    ...parameterGrants.map(
+      ({ object, role, right }) => `paramètre ${object} : ${role} a ${right}, toujours refusé`,
+    ),
+    ...publications.map(({ name }) => `publication ${name} : refusée, elle envoie les lignes sans RLS`),
+    ...largeObjects.map(({ id }) => `objet large ${id} : refusé, il échappe à la RLS`),
+  ];
 }
 
 /** La base, les schémas, les droits par défaut et les extensions. */
@@ -391,5 +424,6 @@ export async function isolationFaults(
     ...relationFaults(catalog, declaration, testTitles),
     ...functionFaults(catalog, declaration),
     ...roleFaults(catalog, declaration),
+    ...serverFaults(catalog),
   ];
 }
