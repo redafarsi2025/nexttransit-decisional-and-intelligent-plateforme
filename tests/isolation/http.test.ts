@@ -325,6 +325,23 @@ describe('réponses sans fuite', () => {
     expect(answers[0]).toEqual(answers[1]);
   });
 
+  it('une adresse inconnue coûte le même calcul qu’une adresse connue', async () => {
+    const { email } = await product.signUp();
+    const time = async (one: string) => {
+      const start = performance.now();
+      await product.send('POST', '/session/open', { body: { email: one, password: newSecret() } });
+      return performance.now() - start;
+    };
+    const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
+    const [known, unknown]: number[][] = [[], []];
+    for (let count = 0; count < 7; count += 1) {
+      known.push(await time(email));
+      unknown.push(await time(newEmail()));
+    }
+    // Sans le calcul d'Argon2 pour une adresse inconnue, la réponse arrive plusieurs fois plus vite.
+    expect(median(unknown)).toBeGreaterThan(median(known) / 2);
+  });
+
   it('seul l’e-mail dit si l’adresse a un compte', async () => {
     const { email } = await product.signUp();
     await product.send('POST', '/signup/request', { body: { email } });
@@ -437,6 +454,37 @@ describe('limites de tentatives', () => {
     expect((await ask(newEmail())).status).toBe(202);
   });
 
+  it('des réseaux nombreux ne ferment ni la connexion ni la récupération d’une autre personne', async () => {
+    const person = await product.signUp();
+    const allowed = quotas.recovery.mailbox;
+    for (let count = 0; count < allowed + 2; count += 1) {
+      const asked = await product.send('POST', '/recovery/request', { body: { email: person.email } });
+      expect(asked.status).toBe(202);
+    }
+    const received = () => product.mailbox.messages.filter(({ to }) => to === person.email);
+    await eventually('les e-mails permis', () => (received().length >= allowed ? true : undefined));
+    // Au-delà, rien ne part : la boîte n'est pas inondée, et la personne a déjà des liens valables.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(received()).toHaveLength(allowed);
+    for (let count = 0; count < 2 * quotas.login.pair; count += 1) {
+      const wrong = { email: person.email, password: newSecret() };
+      expect(errorOf(await product.send('POST', '/session/open', { body: wrong }))).toBe('401 invalid_credentials');
+    }
+    expect((await product.send('POST', '/session/open', { body: { email: person.email, password: person.password } })).status).toBe(204);
+  });
+
+  it('un membre sans droit qui insiste pour inviter ne bloque que lui-même', async () => {
+    const admin = await product.signUp();
+    const intruder = await product.colleague(admin, 'AUDITOR');
+    const invite = (cookie: string) =>
+      product.send('POST', '/invitations', { cookie, body: { email: newEmail(), role: 'AUDITOR', nodeId: null } });
+    for (let count = 0; count < quotas.invitation.subject; count += 1) {
+      expect(errorOf(await invite(intruder.cookie))).toBe('403 access_denied');
+    }
+    expect(errorOf(await invite(intruder.cookie))).toBe('429 too_many_requests');
+    expect((await invite(admin.cookie)).status).toBe(201);
+  });
+
   it('deviner un jeton ou son propre mot de passe s’arrête aussi', async () => {
     const ip = newNetwork();
     const guess = (url: string, more = {}) =>
@@ -472,10 +520,15 @@ describe('limites de tentatives', () => {
     const email = newEmail();
     const ip = newNetwork();
     const network = (count: number) => `203.0.${String(count)}.1`;
-    expect(await refusedAfter((count) => limits.spend('login', network(count), email))).toBe(100);
+    // Aucune route publique ne compte par adresse seule : des réseaux nombreux ne ferment rien à la personne.
+    for (let count = 0; count < 150; count += 1) await limits.spend('login', network(count), email);
+    for (let count = 0; count < 150; count += 1) await limits.spend('recovery', network(count), email);
     expect(await refusedAfter((count) => limits.spend('login', ip, String(count)))).toBe(300);
-    expect(await refusedAfter((count) => limits.spend('recovery', network(count), email))).toBe(10);
     expect(await refusedAfter(() => limits.spend('invitation', newNetwork(), email))).toBe(100);
+    const mails = [];
+    for (let count = 0; count < 12; count += 1) mails.push(await limits.allowMail('signup', email));
+    expect(mails.filter(Boolean)).toHaveLength(10);
+    expect(mails.slice(10)).toEqual([false, false]);
     const counters = await product.counters();
     expect(counters.length).toBeGreaterThan(100);
     for (const { key, seconds } of counters) {

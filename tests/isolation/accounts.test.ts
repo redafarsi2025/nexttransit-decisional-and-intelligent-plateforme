@@ -731,6 +731,42 @@ describe('invitation', () => {
     await expect(cancel(actor)).rejects.toThrow('Accès refusé');
   });
 
+  it('un rôle retiré au même moment ne sert plus pour annuler', async () => {
+    const { tenantId, actor } = await signUp();
+    const author = await memberWith(tenantId, 'TENANT_ADMIN');
+    const id = await invite(tenantId, actor, newEmail());
+    const late = race(
+      observer,
+      (hold) =>
+        as(tenantId, async (transaction) => {
+          await endRole(transaction, actor, author.assignment);
+          await hold();
+        }),
+      () => as(tenantId, (transaction) => cancelInvitation(transaction, author.actor, id)),
+    );
+    await expect(late).rejects.toThrow('Accès refusé');
+  });
+
+  it('une invitation annulée ou acceptée ne se rouvre pas, même en SQL direct', async () => {
+    const { tenantId, actor } = await signUp();
+    const cancelled = await invite(tenantId, actor, newEmail());
+    await as(tenantId, (transaction) => cancelInvitation(transaction, actor, cancelled));
+    const accepted = await invite(tenantId, actor, newEmail());
+    expect(await accept(await tokenOf(tenantId, accepted), null, newAccount())).not.toBe('INVALID');
+    const app = await database.connect('nt_app');
+    const change = async (assignment: string, id: string) => {
+      try {
+        await inTenant(app, tenantId, () => app.query(`UPDATE iam.invitation SET ${assignment} WHERE id = $1`, [id]));
+        return 'accepté';
+      } catch (error) {
+        return (error as pg.DatabaseError).code;
+      }
+    };
+    expect(await change('cancelled_at = NULL', cancelled)).toBe('23514');
+    expect(await change('cancelled_at = now()', accepted)).toBe('23514');
+    await app.end();
+  });
+
   it('lister les membres et les invitations demande member.read sur tout le client', async () => {
     const { tenantId, actor } = await signUp();
     await invite(tenantId, actor, newEmail());

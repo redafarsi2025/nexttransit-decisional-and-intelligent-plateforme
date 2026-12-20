@@ -1,7 +1,7 @@
 // Les connexions de l'API : deux rôles de la base, Valkey et la file des e-mails.
 import { mailQueueName, type MailJob } from '@nexttransit/contracts';
 import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
-import type { Actor, Session } from '@nexttransit/identity';
+import { mailDelivery, type Actor, type Session } from '@nexttransit/identity';
 import type { OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -40,8 +40,8 @@ export class Backend implements OnApplicationShutdown {
   async sendMail(job: MailJob): Promise<void> {
     try {
       await this.#mail.add(job.kind, job, {
-        attempts: 5,
-        backoff: { type: 'exponential', delay: 5000 },
+        attempts: mailDelivery.attempts,
+        backoff: { type: 'exponential', delay: mailDelivery.firstRetrySeconds * 1000 },
         removeOnComplete: true,
         removeOnFail: true,
       });

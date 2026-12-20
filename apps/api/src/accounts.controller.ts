@@ -25,7 +25,7 @@ export class AccountsController {
     @Ip() ip: string,
   ): Promise<void> {
     await this.limits.spend('signup', ip, email);
-    await this.backend.sendMail({ kind: 'signup', email, locale });
+    if (await this.limits.allowMail('signup', email)) await this.backend.sendMail({ kind: 'signup', email, locale });
   }
 
   @Public()
@@ -48,7 +48,9 @@ export class AccountsController {
     @Ip() ip: string,
   ): Promise<void> {
     await this.limits.spend('recovery', ip, email);
-    await this.backend.sendMail({ kind: 'recovery', email, locale });
+    if (await this.limits.allowMail('recovery', email)) {
+      await this.backend.sendMail({ kind: 'recovery', email, locale });
+    }
   }
 
   @Public()

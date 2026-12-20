@@ -98,7 +98,8 @@ export class MembersController {
   ) {
     if (!session.access) throw new Refusal(403, 'no_active_tenant');
     const { tenantId } = session.access;
-    await this.limits.spend('invitation', ip, tenantId);
+    // Par personne : un membre sans droit qui insiste ne bloque que lui-même.
+    await this.limits.spend('invitation', ip, session.userId);
     const invitationId = await this.backend.inActiveTenant(session, (transaction, actor) =>
       inviteMember(transaction, actor, { email, role, node: nodeId }),
     );

@@ -21,7 +21,7 @@ import {
 import type { NewAccount } from './accounts.js';
 import { memberOf, reachableScope, requireDelegation } from './administration.js';
 import { authorize, type Actor } from './authorization.js';
-import { durations } from './durations.js';
+import { durations } from './assumptions.js';
 import { hashPassword, hashToken, newToken } from './secrets.js';
 
 /**

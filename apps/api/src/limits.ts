@@ -1,28 +1,12 @@
 // Limites de tentatives, comptées dans Valkey. Valkey en panne : la route refuse, elle ne s'ouvre pas.
 import { createHash } from 'node:crypto';
 import { isIPv4 } from 'node:net';
+import { quotas, type Quota } from '@nexttransit/identity';
 import type { Redis } from 'ioredis';
 import { Refusal } from './refusal.js';
 
-interface Quota {
-  seconds: number;
-  /** Par réseau, toutes adresses confondues. */
-  network?: number;
-  /** Par adresse depuis un même réseau. */
-  pair?: number;
-  /** Par adresse depuis tous les réseaux. Bien au-dessus de `pair` : un seul réseau ne peut pas l'épuiser. */
-  subject?: number;
-}
-
-/** HYPOTHÈSES, à confirmer par Redha. Beaucoup de personnes partagent parfois une seule adresse IP. */
-export const quotas = {
-  login: { seconds: 900, pair: 10, network: 300, subject: 100 },
-  signup: { seconds: 3600, pair: 3, network: 100, subject: 10 },
-  recovery: { seconds: 3600, pair: 3, network: 100, subject: 10 },
-  token: { seconds: 900, network: 60 },
-  password: { seconds: 900, subject: 10 },
-  invitation: { seconds: 3600, subject: 100 },
-} satisfies Record<string, Quota>;
+/** Les limites elles-mêmes sont des hypothèses, avec les durées des comptes. */
+export { quotas };
 
 /** Une personne reçoit souvent un bloc IPv6 entier : il compte pour un seul réseau. */
 export function networkOf(ip: string): string {
@@ -42,13 +26,12 @@ export class Limits {
 
   /**
    * Compte une tentative et refuse au-delà de la limite. Rend de quoi l'effacer si elle réussit.
-   * `subject` : l'adresse, la personne ou le client visé.
+   * `subject` : l'adresse ou la personne visée.
    */
   async spend(name: keyof typeof quotas, ip: string, subject = ''): Promise<() => Promise<void>> {
     const quota: Quota = quotas[name];
     const network = networkOf(ip);
-    // Une adresse e-mail n'est pas écrite dans Valkey, seulement son empreinte.
-    const who = createHash('sha256').update(subject.toLowerCase()).digest('base64url');
+    const who = this.#fingerprint(subject);
     // Du plus étroit au plus large : une tentative refusée pour ce réseau ne compte pas contre l'adresse.
     const counters: [key: string, limit: number | undefined][] = [
       [`limit:${name}:pair:${who}:${network}`, quota.pair],
@@ -64,6 +47,22 @@ export class Limits {
     return async () => {
       for (const key of spent) await this.#add(key, quota.seconds, -1);
     };
+  }
+
+  /**
+   * Compte un e-mail vers cette adresse et dit s'il peut partir. Au-delà de la limite, la demande répond
+   * pareil : personne ne peut fermer la route à une autre personne, ni inonder sa boîte.
+   */
+  async allowMail(name: 'signup' | 'recovery', email: string): Promise<boolean> {
+    const quota: Quota = quotas[name];
+    if (quota.mailbox === undefined) return true;
+    const key = `limit:${name}:mailbox:${this.#fingerprint(email)}`;
+    return (await this.#add(key, quota.seconds, 1)) <= quota.mailbox;
+  }
+
+  /** Une adresse e-mail n'est pas écrite dans Valkey, seulement son empreinte. */
+  #fingerprint(subject: string): string {
+    return createHash('sha256').update(subject.toLowerCase()).digest('base64url');
   }
 
   /** L'échéance est posée avec la première tentative, dans la même transaction, et n'est pas repoussée. */

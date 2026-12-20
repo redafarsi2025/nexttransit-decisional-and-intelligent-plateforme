@@ -2,7 +2,7 @@
 import { callAuthFunction, type Database, type Locale, type TokenPurpose } from '@nexttransit/database';
 import type { TenantId, UserId } from '@nexttransit/domain';
 import type { Actor } from './authorization.js';
-import { durations } from './durations.js';
+import { durations } from './assumptions.js';
 import { hashPassword, hashToken, newToken, verifyPassword } from './secrets.js';
 
 /** Empreinte d'un mot de passe que personne ne connaît, comparée quand l'adresse n'a pas de compte. */

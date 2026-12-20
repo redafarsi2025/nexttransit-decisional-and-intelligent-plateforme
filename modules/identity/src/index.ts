@@ -19,7 +19,8 @@ export {
   switchTenant,
 } from './accounts.js';
 export type { NewAccount, NewOrganization, Session } from './accounts.js';
-export { durations } from './durations.js';
+export { durations, mailDelivery, quotas } from './assumptions.js';
+export type { Quota } from './assumptions.js';
 export {
   acceptInvitation,
   cancelInvitation,
