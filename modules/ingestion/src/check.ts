@@ -41,7 +41,9 @@ export const issueCodes = [
   'DUPLICATE_IN_FILE',
   'CONFLICT_IN_FILE',
   'ALREADY_IMPORTED',
+  'ALREADY_IMPORTED_PARTLY',
   'CONFLICT_WITH_IMPORTED',
+  'DUPLICATE_IDENTIFIER',
 ] as const;
 export type IssueCode = (typeof issueCodes)[number];
 export type Severity = 'RED' | 'AMBER';
@@ -113,7 +115,12 @@ function readField(
     case 'date': {
       const value = readDate(text, mapping.dateOrder);
       if (value === null) return { issue: 'NOT_A_DATE' };
-      const today = context.now.toISOString().slice(0, 10);
+      const today = new Intl.DateTimeFormat('en-CA', {
+        timeZone: context.timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(context.now); // date du jour chez le client, « AAAA-MM-JJ »
       return definition.future && value > today
         ? futureIssue(value, definition.future)
         : { value };
@@ -185,33 +192,79 @@ export function checkRows(
   });
 }
 
+/** Comparaison de deux lignes de même identité. */
+export type Agreement = 'SAME' | 'PARTIAL' | 'CONFLICT';
+
 /**
- * Compare les lignes entre elles et à ce qui est déjà publié pour la même source (`imported`, par clé en
- * hexadécimal). Même identité, mêmes valeurs : doublon, publié une seule fois. Valeurs différentes : contradiction,
- * qui bloque ; une correction passe par un flux explicite, jamais par un réimport (§9.5).
+ * Une valeur différente sur un champ rempli des deux côtés est une contradiction. Un champ rempli d'un côté
+ * seulement n'en est pas une : une donnée absente n'est pas une valeur (règle du dépôt).
  */
-export function compareRows(rows: CheckedRow[], imported: Map<string, Record<string, string>>): CheckedRow[] {
+export function agreement(a: Record<string, string>, b: Record<string, string>): Agreement {
+  const fields = new Set([...Object.keys(a), ...Object.keys(b)]);
+  let partial = false;
+  for (const field of fields) {
+    const [left, right] = [a[field], b[field]];
+    if (left === undefined || right === undefined) partial = true;
+    else if (left !== right) return 'CONFLICT';
+  }
+  return partial ? 'PARTIAL' : 'SAME';
+}
+
+/** Ce qui est déjà publié pour la même source et ce client, lu par l'appelant. */
+export interface Published {
+  /** Valeurs publiées, par clé d'identité en hexadécimal. */
+  byKey: Map<string, Record<string, string>>;
+  /** Pour chaque identifiant unique (châssis…), valeur → clés d'identité qui le portent déjà. */
+  identifiers: Map<string, Map<string, Set<string>>>;
+}
+
+/**
+ * Compare les lignes entre elles et à ce qui est déjà publié. Même identité et mêmes valeurs : doublon, publié une
+ * seule fois. Valeurs différentes sur un champ rempli des deux côtés : contradiction, qui bloque ; une correction
+ * passe par un flux explicite, jamais par un réimport (§9.5). Un châssis, une immatriculation ou un numéro de série
+ * déjà porté par une autre identité est montré à une personne, jamais fusionné (§9.7).
+ */
+export function compareRows(kind: ImportKind, rows: CheckedRow[], published: Published): CheckedRow[] {
+  const extra = new Map<CheckedRow, Issue[]>();
+  const add = (row: CheckedRow, issue: Issue) => extra.set(row, [...(extra.get(row) ?? []), issue]);
   const groups = new Map<string, CheckedRow[]>();
   for (const row of rows) {
     if (!row.key) continue;
     const hex = row.key.toString('hex');
     groups.set(hex, [...(groups.get(hex) ?? []), row]);
   }
-  const extra = new Map<CheckedRow, Issue[]>();
-  const add = (row: CheckedRow, issue: Issue) => extra.set(row, [...(extra.get(row) ?? []), issue]);
   for (const [hex, group] of groups) {
     const [first] = group;
     if (!first?.normalized) continue;
     const reference = first.normalized;
-    const conflict = group.some((row) => row.normalized && !sameValues(row.normalized, reference));
+    const conflict = group.some((row) => row.normalized && agreement(row.normalized, reference) === 'CONFLICT');
     if (conflict) for (const row of group) add(row, { code: 'CONFLICT_IN_FILE', severity: 'RED' });
     else for (const row of group.slice(1)) add(row, { code: 'DUPLICATE_IN_FILE', severity: 'AMBER' });
-    const before = imported.get(hex);
-    if (before) {
-      for (const row of group) {
-        const same = row.normalized !== null && sameValues(row.normalized, before);
-        add(row, same ? { code: 'ALREADY_IMPORTED', severity: 'AMBER' } : { code: 'CONFLICT_WITH_IMPORTED', severity: 'RED' });
+    const before = published.byKey.get(hex);
+    if (!before) continue;
+    for (const row of group) {
+      const found = row.normalized ? agreement(row.normalized, before) : 'CONFLICT';
+      add(
+        row,
+        found === 'CONFLICT'
+          ? { code: 'CONFLICT_WITH_IMPORTED', severity: 'RED' }
+          : { code: found === 'SAME' ? 'ALREADY_IMPORTED' : 'ALREADY_IMPORTED_PARTLY', severity: 'AMBER' },
+      );
+    }
+  }
+  for (const field of kinds[kind].uniqueIdentifiers ?? []) {
+    const holders = new Map<string, Set<string>>();
+    for (const [value, keys] of published.identifiers.get(field) ?? []) holders.set(value, new Set(keys));
+    for (const row of rows) {
+      const value = row.normalized?.[field];
+      if (value !== undefined && row.key) {
+        holders.set(value, (holders.get(value) ?? new Set()).add(row.key.toString('hex')));
       }
+    }
+    for (const row of rows) {
+      const value = row.normalized?.[field];
+      if (value === undefined || !row.key) continue;
+      if ((holders.get(value)?.size ?? 0) > 1) add(row, { code: 'DUPLICATE_IDENTIFIER', severity: 'AMBER', field });
     }
   }
   return rows.map((row) => {

@@ -282,6 +282,30 @@ describe('contrôle, exclusion et publication', () => {
     expect(row?.issues).toEqual([{ code: 'CONFLICT_WITH_IMPORTED', severity: 'RED' }]);
   });
 
+  it("montre un châssis déjà publié pour un autre actif, chez ce client seulement", async () => {
+    const org = await organization();
+    const other = await organization();
+    const assets: Mapping = {
+      fields: { internal_code: 'Code', class_code: 'Classe', chassis: 'Châssis' },
+      dateOrder: 'DMY',
+      decimalSeparator: ',',
+    };
+    const register = (target: Organization, line: string) =>
+      as(target.tenant, target.admin, async (transaction, caller) => {
+        const bytes = new TextEncoder().encode(`Code;Classe;Châssis\n${line}\n`);
+        const { batchId } = await depositFile(transaction, caller, { ...fileOf(target, bytes), kind: 'ASSET_REGISTER' }, limits);
+        await mapColumns(transaction, caller, batchId, assets);
+        await checkBatch(transaction, caller, batchId);
+        const [row] = await listRecords(transaction, caller, batchId, { limit: 1 });
+        return { batchId, row };
+      });
+    await publish(org, (await register(org, 'A1;CAM;VF1234')).batchId);
+    const { row } = await register(org, 'A2;CAM;vf1234');
+    expect(row).toMatchObject({ status: 'WARNING', issues: [{ code: 'DUPLICATE_IDENTIFIER', severity: 'AMBER', field: 'chassis' }] });
+    expect((await register(org, 'A1;CAM;VF1234')).row?.issues).toEqual([{ code: 'ALREADY_IMPORTED', severity: 'AMBER' }]);
+    expect((await register(other, 'B1;CAM;VF1234')).row).toMatchObject({ status: 'VALID', issues: [] });
+  });
+
   it('suit les états du lot : publier exige un contrôle, un lot clos ne change plus', async () => {
     const org = await organization();
     const { batchId } = await as(org.tenant, org.admin, (transaction, caller) =>
@@ -432,28 +456,84 @@ describe('règles tenues par la base', () => {
     );
   });
 
-  it("une date de décision ou d'exclusion vient de la base, et une décision exige son auteur", async () => {
+  it("le chemin du lot est tenu par la base, même sans passer par le module", async () => {
     const org = await organization();
     const batch = await prepared(org, csv('CAM-1;19/12/2026;1;'));
-    expect(await asApp(org.tenant, "UPDATE ingest.ingestion_batch SET status = 'PUBLISHED' WHERE id = $1", [batch.batchId])).toBe(
+    const id = batch.batchId;
+    const [record] = await as(org.tenant, org.admin, (t, c) => listRecords(t, c, id, { limit: 1 }));
+    const recordId = record?.id;
+    expect(await asApp(org.tenant, "UPDATE ingest.ingestion_batch SET status = 'PUBLISHED', decided_by = $2 WHERE id = $1", [id, org.admin])).toBe(
+      '23514 ingestion_batch_unfinished',
+    );
+    expect(await asApp(org.tenant, "UPDATE ingest.source_record SET status = 'PUBLISHED' WHERE id = $1", [recordId])).toBe(
+      '23514 source_record_ledger',
+    );
+    expect(await asApp(org.tenant, "UPDATE ingest.source_record SET status = 'DUPLICATE' WHERE id = $1", [recordId])).toBe(
+      '23514 source_record_ledger',
+    );
+    expect(await asApp(org.tenant, "INSERT INTO ingest.source_record (tenant_id, batch_id, row_number, raw) VALUES ($1, $2, 9, '[]')", [org.tenant, id])).toBe(
+      '23514 source_record_batch_closed',
+    );
+    const received = await as(org.tenant, org.admin, (transaction, caller) =>
+      depositFile(transaction, caller, fileOf(org, csv('CAM-2;19/12/2026;1;')), limits),
+    );
+    expect(await asApp(org.tenant, "UPDATE ingest.ingestion_batch SET status = 'CHECKED' WHERE id = $1", [received.batchId])).toBe(
+      '23514 ingestion_batch_transition',
+    );
+    // Toutes les lignes traitées : il manque encore l'auteur de la décision.
+    await as(org.tenant, org.admin, (transaction, caller) => excludeRecord(transaction, caller, recordId as SourceRecordId, 'Essai'));
+    expect(await asApp(org.tenant, "UPDATE ingest.ingestion_batch SET status = 'PUBLISHED' WHERE id = $1", [id])).toBe(
       '23514 ingestion_batch_decided_by_check',
     );
   });
 
-  it('une clé ne se publie qu’une fois par source, même écrite à la main', async () => {
+  it("une ligne d'un lot rejeté ne change plus, et ne s'exclut plus", async () => {
     const org = await organization();
     const batch = await prepared(org, csv('CAM-1;19/12/2026;1;'));
-    await publish(org, batch.batchId);
-    const { rows } = await inTenant(owner, org.tenant, () =>
-      owner.query<{ key: Buffer; result_ref: string }>('SELECT key, result_ref FROM ingest.idempotency_ledger'),
+    const [record] = await as(org.tenant, org.admin, (t, c) => listRecords(t, c, batch.batchId, { limit: 1 }));
+    await as(org.tenant, org.admin, (t, c) => rejectBatch(t, c, batch.batchId, 'Mauvais fichier'));
+    expect(await asApp(org.tenant, "UPDATE ingest.source_record SET status = 'INVALID' WHERE id = $1", [record?.id])).toBe(
+      '23514 source_record_batch_closed',
     );
-    const [entry] = rows;
+    expect(
+      await refusal(() => as(org.tenant, org.admin, (t, c) => excludeRecord(t, c, record?.id as SourceRecordId, 'non'))),
+    ).toBe('import.batch_rejected');
+  });
+
+  it("une entrée du registre vise une ligne contrôlée de sa source, avec sa clé", async () => {
+    const org = await organization();
+    const otherSource = await make.source(org.tenant);
+    const batch = await prepared(org, csv('CAM-1;19/12/2026;1;'));
+    const [record] = await as(org.tenant, org.admin, (t, c) => listRecords(t, c, batch.batchId, { limit: 1 }));
+    const { rows } = await inTenant(owner, org.tenant, () =>
+      owner.query<{ idempotency_key: Buffer }>('SELECT idempotency_key FROM ingest.source_record WHERE id = $1', [record?.id]),
+    );
+    const key = rows[0]?.idempotency_key;
+    const entry = 'INSERT INTO ingest.idempotency_ledger (tenant_id, source_id, key, result_ref) VALUES ($1, $2, $3, $4)';
+    expect(await asApp(org.tenant, entry, [org.tenant, otherSource, key, record?.id])).toBe('23514 idempotency_ledger_result_check');
+    expect(await asApp(org.tenant, entry, [org.tenant, org.source, Buffer.alloc(32), record?.id])).toBe(
+      '23514 idempotency_ledger_result_check',
+    );
+    expect(await asApp(org.tenant, entry, [org.tenant, org.source, key, record?.id])).toBe('accepté');
+  });
+
+  it('une clé ne se publie qu’une fois par source, même écrite à la main', async () => {
+    const org = await organization();
+    await publish(org, (await prepared(org, csv('CAM-1;19/12/2026;1;'))).batchId);
+    const again = await prepared(org, csv('CAM-1;19/12/2026;1;')); // ligne contrôlée, même clé
+    const { rows } = await inTenant(owner, org.tenant, () =>
+      owner.query<{ id: string; idempotency_key: Buffer }>(
+        'SELECT id, idempotency_key FROM ingest.source_record WHERE batch_id = $1',
+        [again.batchId],
+      ),
+    );
+    const [row] = rows;
     expect(
       await asApp(org.tenant, 'INSERT INTO ingest.idempotency_ledger (tenant_id, source_id, key, result_ref) VALUES ($1, $2, $3, $4)', [
         org.tenant,
         org.source,
-        entry?.key,
-        entry?.result_ref,
+        row?.idempotency_key,
+        row?.id,
       ]),
     ).toBe('23505 idempotency_ledger_tenant_id_source_id_key_key');
   });

@@ -43,7 +43,8 @@ interface Parts {
 
 const time = String.raw`(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?`;
 const iso = new RegExp(String.raw`^(\d{4})-(\d{2})-(\d{2})${time}(Z|[+-]\d{2}:\d{2})?$`);
-const ordered = new RegExp(String.raw`^(\d{1,4})[/.-](\d{1,2})[/.-](\d{1,4})${time}$`);
+// Le même séparateur deux fois : « 01-01/2026 » est refusé.
+const ordered = new RegExp(String.raw`^(\d{1,4})([/.-])(\d{1,2})\2(\d{1,4})${time}$`);
 
 function readParts(text: string, order: DateOrder): Parts | null {
   const value = text.trim();
@@ -58,12 +59,17 @@ function readParts(text: string, order: DateOrder): Parts | null {
     const [, year, month, day, hour, minute, second, zone] = isoMatch;
     let offset: number | null = null;
     if (zone === 'Z') offset = 0;
-    else if (zone) offset = (zone.startsWith('-') ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4)));
+    else if (zone) {
+      const [hours, minutes] = [Number(zone.slice(1, 3)), Number(zone.slice(4))];
+      // Les décalages réels vont de -12:00 à +14:00.
+      if (hours > 14 || minutes > 59 || (hours === 14 && minutes > 0)) return null;
+      offset = (zone.startsWith('-') ? -1 : 1) * (hours * 60 + minutes);
+    }
     return { year: Number(year), month: Number(month), day: Number(day), ...toTime(hour, minute, second), offset };
   }
   const match = ordered.exec(value);
   if (!match) return null;
-  const [, first = '', middle = '', last = '', hour, minute, second] = match;
+  const [, first = '', , middle = '', last = '', hour, minute, second] = match;
   const [year, month, day] =
     order === 'DMY' ? [last, middle, first] : order === 'MDY' ? [last, first, middle] : [first, middle, last];
   if (year.length !== 4 || day.length > 2) return null;

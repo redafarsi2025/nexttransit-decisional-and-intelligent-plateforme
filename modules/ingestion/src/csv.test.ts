@@ -71,6 +71,7 @@ describe('lecture CSV', () => {
     ['un guillemet jamais fermé', 'a\n"x', 'import.malformed_csv'],
     ['du texte après un guillemet fermant', 'a\n"x"y', 'import.malformed_csv'],
     ['un guillemet au milieu d’une cellule', 'a\nx"y', 'import.malformed_csv'],
+    ['un caractère nul', 'a\nx\u0000y', 'import.malformed_csv'],
   ])('refuse %s', (_label, text, rule) => {
     expect(refusal(() => read(text))).toBe(rule);
   });

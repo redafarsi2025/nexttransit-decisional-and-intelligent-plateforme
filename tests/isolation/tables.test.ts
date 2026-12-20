@@ -52,6 +52,8 @@ describe('aucune fuite entre deux clients', () => {
     workerOperations?: Operation[];
     /** Une ligne valable pour ce client, sans `tenant_id`. */
     row: (tenant: string) => Promise<Row>;
+    /** Insère une ligne qui vise `parent`, quand la ligne de `row` ne suffit pas. */
+    child?: (client: pg.Client, tenant: string, parent: string) => Promise<unknown>;
     /** Une colonne à essayer de modifier ; `version` par défaut. */
     updatable?: string;
     /** La colonne qui vise une autre table d'un client, et comment créer sa cible. */
@@ -166,19 +168,32 @@ describe('aucune fuite entre deux clients', () => {
     {
       table: 'ingest.source_record',
       operations: ['SELECT', 'INSERT', 'UPDATE'],
-      row: async (tenant) => ({ batch_id: await make.batch(tenant as TenantId), row_number: 2, raw: '["A"]' }),
-      foreign: { column: 'batch_id', target: (tenant) => make.batch(tenant as TenantId) },
+      row: async (tenant) => ({ batch_id: (await make.batch(tenant as TenantId)).id, row_number: 2, raw: '["A"]' }),
+      foreign: { column: 'batch_id', target: (tenant) => make.batch(tenant as TenantId).then(({ id }) => id) },
     },
     {
       table: 'ingest.idempotency_ledger',
       operations: ['SELECT', 'INSERT'],
       updatable: 'key',
-      row: async (tenant) => ({
-        source_id: await make.source(tenant as TenantId),
-        key: randomBytes(32),
-        result_ref: await make.record(tenant as TenantId),
-      }),
-      foreign: { column: 'result_ref', target: (tenant) => make.record(tenant as TenantId) },
+      row: async (tenant) => {
+        const { id, sourceId, key } = await make.checkedRecord(tenant as TenantId);
+        return { source_id: sourceId, key, result_ref: id };
+      },
+      foreign: { column: 'result_ref', target: (tenant) => make.checkedRecord(tenant as TenantId).then(({ id }) => id) },
+      // La cible vient avec sa source et sa clé ; celle d'un autre client est invisible : la clé étrangère refuse.
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ source_id: string; idempotency_key: Buffer }>(
+          `SELECT b.source_id, r.idempotency_key FROM ingest.source_record r
+           JOIN ingest.ingestion_batch b ON b.tenant_id = r.tenant_id AND b.id = r.batch_id WHERE r.id = $1`,
+          [parent],
+        );
+        return insert(client, 'ingest.idempotency_ledger', {
+          tenant_id: tenant,
+          source_id: rows[0]?.source_id ?? (await make.source(tenant as TenantId)),
+          key: rows[0]?.idempotency_key ?? randomBytes(32),
+          result_ref: parent,
+        });
+      },
     },
   ];
 
@@ -193,7 +208,7 @@ describe('aucune fuite entre deux clients', () => {
       return tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: subject.updatable ?? 'version' });
     };
 
-    it.each(cases)('$table', async ({ table, operations, workerOperations, updatable, row, foreign }) => {
+    it.each(cases)('$table', async ({ table, operations, workerOperations, updatable, row, foreign, child }) => {
       const tenants = [await make.tenant(), await make.tenant()] as const;
       const found = await leaks(tenants, {
         table,
@@ -201,13 +216,13 @@ describe('aucune fuite entre deux clients', () => {
         ...(updatable && { updatable }),
         insert: async (client, tenant) => insert(client, table, { tenant_id: tenant, ...(await row(tenant)) }),
         insertParent: (_client, tenant) => foreign.target(tenant),
-        insertChild: async (client, tenant, parent) =>
+        insertChild: child ?? (async (client, tenant, parent) =>
           insert(client, table, {
             tenant_id: tenant,
             ...(await row(tenant)),
             ...foreign.more,
             [foreign.column]: parent,
-          }),
+          })),
       }, workerOperations);
       expect(found).toEqual([]);
     });

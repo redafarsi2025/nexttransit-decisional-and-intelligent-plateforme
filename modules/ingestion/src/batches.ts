@@ -21,7 +21,17 @@ import {
   type SourceRecordId,
   type SourceSystemId,
 } from '@nexttransit/domain';
-import { checkRows, compareRows, sameValues, validateMapping, type CheckedRow, type Issue, type Mapping } from './check.js';
+import {
+  checkRows,
+  compareRows,
+  sameValues,
+  validateMapping,
+  type CheckedRow,
+  type Issue,
+  type Mapping,
+  type Published,
+} from './check.js';
+import { kinds } from './kinds.js';
 import { readCsv, type FileLimits } from './csv.js';
 
 export type ImportPermission = 'import.read' | 'import.manage';
@@ -30,6 +40,7 @@ export type ImportPermission = 'import.read' | 'import.manage';
 export const stepRefusals = [
   'import.owner_inactive',
   'import.site_outside_entity',
+  'import.file_name_invalid',
   'import.reason_required',
   'import.record_closed',
   'import.batch_received',
@@ -136,6 +147,10 @@ async function batchFor(
   return found;
 }
 
+async function lockSource(transaction: TenantTransaction, sourceId: SourceSystemId): Promise<void> {
+  await transaction.selectFrom('ingest.source_system').select('id').where('id', '=', sourceId).forNoKeyUpdate().execute();
+}
+
 function requireOpen(batch: BatchRow, allowed: BatchStatus[] = openStatuses): void {
   if (allowed.includes(batch.status)) return;
   const refusals: Record<BatchStatus, StepRefusal> = {
@@ -213,6 +228,8 @@ export async function depositFile(
     .where('id', '=', file.sourceId)
     .executeTakeFirst();
   if (!source) throw new AccessDenied();
+  const fileName = file.fileName.trim();
+  if (fileName === '' || fileName.length > 255 || fileName.includes('\0')) refuse('import.file_name_invalid');
 
   const csv = readCsv(file.bytes, limits);
   const original = Buffer.from(file.bytes);
@@ -224,7 +241,7 @@ export async function depositFile(
       kind: file.kind,
       legal_entity_id: file.legalEntityId,
       site_node_id: file.siteNodeId,
-      file_name: file.fileName,
+      file_name: fileName,
       file_hash: createHash('sha256').update(original).digest(),
       original,
       delimiter: csv.delimiter,
@@ -267,6 +284,8 @@ export async function mapColumns(
   const batch = await batchFor(transaction, caller, 'import.manage', batchId, true);
   requireOpen(batch);
   validateMapping(batch.kind, batch.headers, mapping);
+  // Deux correspondances enregistrées au même moment pour la même source prennent deux versions de suite.
+  await lockSource(transaction, batch.source_id);
   const stored: Mapping = {
     fields: Object.fromEntries(Object.entries(mapping.fields).sort()),
     dateOrder: mapping.dateOrder,
@@ -346,8 +365,8 @@ async function runCheck(transaction: TenantTransaction, batch: BatchRow): Promis
     records.map(({ row_number, raw }) => ({ rowNumber: row_number, cells: raw })),
     { now, timeZone: timezone },
   );
+  const published: Published = { byKey: new Map(), identifiers: new Map() };
   const keys = [...new Set(checked.flatMap(({ key }) => (key ? [key.toString('hex')] : [])))];
-  const imported = new Map<string, Record<string, string>>();
   for (let start = 0; start < keys.length; start += 1000) {
     const found = await transaction
       .selectFrom('ingest.idempotency_ledger as l')
@@ -358,9 +377,28 @@ async function runCheck(transaction: TenantTransaction, batch: BatchRow): Promis
       .where('l.source_id', '=', batch.source_id)
       .where('l.key', 'in', keys.slice(start, start + 1000).map((hex) => Buffer.from(hex, 'hex')))
       .execute();
-    for (const { key, normalized } of found) if (normalized) imported.set(key.toString('hex'), normalized);
+    for (const { key, normalized } of found) if (normalized) published.byKey.set(key.toString('hex'), normalized);
   }
-  const compared = compareRows(checked, imported);
+  // Un identifiant unique se cherche chez tout le client, quelle que soit la source.
+  const identifierFields = kinds[batch.kind].uniqueIdentifiers ?? [];
+  const identifierValues = [
+    ...new Set(checked.flatMap(({ normalized }) => identifierFields.flatMap((field) => normalized?.[field] ?? []))),
+  ];
+  if (identifierValues.length > 0) {
+    const { rows: holders } = await sql<{ field: string; value: string; key: string }>`
+      SELECT f.field, r.normalized ->> f.field AS value, encode(r.idempotency_key, 'hex') AS key
+      FROM ingest.source_record r
+      JOIN ingest.ingestion_batch b ON b.tenant_id = r.tenant_id AND b.id = r.batch_id
+      CROSS JOIN unnest(${identifierFields}::text[]) AS f(field)
+      WHERE r.status = 'PUBLISHED' AND b.kind = ${batch.kind}
+        AND r.normalized ->> f.field = ANY(${identifierValues}::text[])`.execute(transaction);
+    for (const { field, value, key } of holders) {
+      const byValue = published.identifiers.get(field) ?? new Map<string, Set<string>>();
+      byValue.set(value, (byValue.get(value) ?? new Set()).add(key));
+      published.identifiers.set(field, byValue);
+    }
+  }
+  const compared = compareRows(batch.kind, checked, published);
   if (compared.length > 0) {
     const values = compared.map(({ rowNumber, status, normalized, issues, key }) => ({
       row_number: rowNumber,
@@ -446,12 +484,7 @@ export async function publishBatch(
 ): Promise<Publication> {
   const batch = await batchFor(transaction, caller, 'import.manage', batchId, true);
   requireOpen(batch, ['CHECKED']);
-  await transaction
-    .selectFrom('ingest.source_system')
-    .select('id')
-    .where('id', '=', batch.source_id)
-    .forNoKeyUpdate()
-    .execute();
+  await lockSource(transaction, batch.source_id);
   const checked = await runCheck(transaction, batch);
   if (checked.some(({ status }) => status === 'INVALID')) {
     return { outcome: 'BLOCKED', counts: await countRecords(transaction, batchId) };

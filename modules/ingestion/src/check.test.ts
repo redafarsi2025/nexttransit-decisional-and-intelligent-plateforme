@@ -162,15 +162,17 @@ describe('contrôle du registre des actifs', () => {
   });
 });
 
+const nothing = () => ({ byKey: new Map<string, Record<string, string>>(), identifiers: new Map() });
+
 describe('doublons et contradictions', () => {
   it('publie une seule fois deux lignes identiques du même fichier', () => {
-    const rows = compareRows(check(['A', '19/12/2026', '5', ''], ['a', '19/12/2026', '5,0', '']), new Map());
+    const rows = compareRows('METER_READING', check(['A', '19/12/2026', '5', ''], ['a', '19/12/2026', '5,0', '']), nothing());
     expect(rows.map(({ status }) => status)).toEqual(['VALID', 'WARNING']);
     expect(codes(rows[1])).toEqual(['DUPLICATE_IN_FILE']);
   });
 
   it('bloque deux lignes de même identité et de valeurs différentes', () => {
-    const rows = compareRows(check(['A', '19/12/2026', '5', ''], ['A', '19/12/2026', '6', '']), new Map());
+    const rows = compareRows('METER_READING', check(['A', '19/12/2026', '5', ''], ['A', '19/12/2026', '6', '']), nothing());
     expect(rows.map(({ status }) => status)).toEqual(['INVALID', 'INVALID']);
     expect(rows.map(codes)).toEqual([['CONFLICT_IN_FILE'], ['CONFLICT_IN_FILE']]);
   });
@@ -178,12 +180,70 @@ describe('doublons et contradictions', () => {
   it('signale ce qui est déjà publié, et bloque ce qui le contredit', () => {
     const [same, other] = check(['A', '19/12/2026', '5', ''], ['B', '19/12/2026', '7', '']);
     if (!same?.key || !other?.key || !same.normalized || !other.normalized) throw new Error('lignes attendues');
-    const imported = new Map([
+    const byKey = new Map([
       [same.key.toString('hex'), same.normalized],
       [other.key.toString('hex'), { ...other.normalized, km_value: '8' }],
     ]);
-    const rows = compareRows([same, other], imported);
+    const rows = compareRows('METER_READING', [same, other], { byKey, identifiers: new Map() });
     expect(rows.map(codes)).toEqual([['ALREADY_IMPORTED'], ['CONFLICT_WITH_IMPORTED']]);
     expect(rows.map(({ status }) => status)).toEqual(['WARNING', 'INVALID']);
+  });
+
+  it("un champ vide d'un côté seulement n'est pas une contradiction : une donnée absente n'est pas une valeur", () => {
+    const [full, partial] = check(['A', '19/12/2026', '5', '7'], ['A', '19/12/2026', '5', '']);
+    if (!full?.key || !full.normalized || !partial) throw new Error('lignes attendues');
+    const byKey = new Map([[full.key.toString('hex'), full.normalized]]);
+    const [row] = compareRows('METER_READING', [partial], { byKey, identifiers: new Map() });
+    expect(codes(row)).toEqual(['ALREADY_IMPORTED_PARTLY']);
+    expect(row?.status).toBe('WARNING');
+    const inFile = compareRows('METER_READING', check(['A', '19/12/2026', '5', '7'], ['A', '19/12/2026', '5', '']), nothing());
+    expect(inFile.map(codes)).toEqual([[], ['DUPLICATE_IN_FILE']]);
+  });
+});
+
+describe("identifiants uniques d'un actif", () => {
+  const assetHeaders = ['Code', 'Classe', 'Châssis', 'Immatriculation'];
+  const assets: Mapping = {
+    fields: { internal_code: 'Code', class_code: 'Classe', chassis: 'Châssis', registration: 'Immatriculation' },
+    dateOrder: 'DMY',
+    decimalSeparator: ',',
+  };
+  const rowsOf = (...rows: string[][]) =>
+    checkRows('ASSET_REGISTER', assetHeaders, assets, rows.map((cells, index) => ({ rowNumber: index + 2, cells })), context);
+
+  it('montre un châssis ou une immatriculation porté par deux actifs du fichier, sans bloquer', () => {
+    const rows = compareRows('ASSET_REGISTER', rowsOf(['A1', 'CAM', 'VF1234', '123-45'], ['A2', 'CAM', 'vf1234', '999']), nothing());
+    expect(rows.map(codes)).toEqual([['DUPLICATE_IDENTIFIER:chassis'], ['DUPLICATE_IDENTIFIER:chassis']]);
+    expect(rows.map(({ status }) => status)).toEqual(['WARNING', 'WARNING']);
+  });
+
+  it('montre un identifiant déjà publié pour un autre actif, mais pas pour le même', () => {
+    const [same, other] = rowsOf(['A1', 'CAM', 'VF1', ''], ['A2', 'CAM', 'VF2', '']);
+    if (!same?.key) throw new Error('ligne attendue');
+    const identifiers = new Map([['chassis', new Map([['VF1', new Set([same.key.toString('hex')])], ['VF2', new Set(['autre'])]])]]);
+    const rows = compareRows('ASSET_REGISTER', [same, other].filter((row) => row !== undefined), { byKey: new Map(), identifiers });
+    expect(rows.map(codes)).toEqual([[], ['DUPLICATE_IDENTIFIER:chassis']]);
+  });
+});
+
+describe('dates à la limite', () => {
+  it('refuse un décalage horaire impossible et des séparateurs mélangés', () => {
+    expect(readInstant('2026-01-01T10:00+99:99', 'DMY', 'UTC')).toBeNull();
+    expect(readInstant('2026-01-01T10:00+14:30', 'DMY', 'UTC')).toBeNull();
+    expect(readInstant('2026-01-01T10:00+14:00', 'DMY', 'UTC')?.toISOString()).toBe('2025-12-31T20:00:00.000Z');
+    expect(readDate('01-01/2026', 'DMY')).toBeNull();
+  });
+
+  it("juge une mise en service future sur la date du client, pas sur la date UTC", () => {
+    // 20/12/2026 à 23:30 UTC : il est déjà 00:30 le 21 à Alger.
+    const late = { now: new Date('2026-12-20T23:30:00Z'), timeZone: 'Africa/Algiers' };
+    const headersOf = ['Code', 'Classe', 'Mise en service'];
+    const mapping: Mapping = {
+      fields: { internal_code: 'Code', class_code: 'Classe', commissioned_on: 'Mise en service' },
+      dateOrder: 'DMY',
+      decimalSeparator: ',',
+    };
+    const [row] = checkRows('ASSET_REGISTER', headersOf, mapping, [{ rowNumber: 2, cells: ['A', 'CAM', '21/12/2026'] }], late);
+    expect(row?.issues).toEqual([]);
   });
 });

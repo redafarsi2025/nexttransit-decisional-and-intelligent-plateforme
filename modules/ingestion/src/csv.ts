@@ -129,6 +129,8 @@ export function readCsv(bytes: Uint8Array, limits: FileLimits): CsvFile {
   } catch {
     refuse('import.not_utf8');
   }
+  // PostgreSQL ne garde pas le caractère nul dans un texte : un fichier qui en contient n'est pas un CSV.
+  if (text.includes('\0')) refuse('import.malformed_csv');
   const delimiter = detectDelimiter(text);
   const [header, ...body] = records(text, delimiter);
   if (!header || isBlank(header)) refuse('import.no_header');

@@ -21,6 +21,8 @@ export interface KindDefinition {
    * (clé d'idempotence). Deux lignes de même identité et de valeurs différentes se contredisent.
    */
   identity: string[];
+  /** Identifiants qui ne désignent qu'un seul objet : portés par deux identités, ils sont montrés à une personne. */
+  uniqueIdentifiers?: string[];
   /** Groupes dont au moins un champ doit être rempli. */
   atLeastOne?: { fields: string[]; issue: 'NO_READING' }[];
   /** Si l'un des champs de `when` est rempli, `then` devient obligatoire. */
@@ -47,6 +49,7 @@ export const kinds: Record<ImportKind, KindDefinition> = {
       reading_at: { type: 'instant', future: 'RED' },
     },
     identity: ['internal_code'],
+    uniqueIdentifiers: ['registration', 'chassis', 'serial_number'],
     requiredWith: [{ when: ['km_value', 'hours_value'], then: 'reading_at' }],
   },
   METER_READING: {

@@ -38,7 +38,7 @@
       "INVALID": "Bloquante",
       "EXCLUDED": "Exclue",
       "PUBLISHED": "Publiée",
-      "DUPLICATE": "Déjà importée"
+      "DUPLICATE": "Doublon, non publiée"
     },
     "severity": {
       "RED": "Bloque la publication",
@@ -56,7 +56,9 @@
       "DUPLICATE_IN_FILE": "Ligne identique à une ligne précédente du fichier : elle ne sera publiée qu'une fois.",
       "CONFLICT_IN_FILE": "Une autre ligne du fichier donne des valeurs différentes pour le même objet.",
       "ALREADY_IMPORTED": "Déjà publiée par un import précédent : elle ne sera pas publiée de nouveau.",
-      "CONFLICT_WITH_IMPORTED": "Contredit une valeur déjà publiée. Une correction passe par une demande de correction, pas par un nouvel import."
+      "CONFLICT_WITH_IMPORTED": "Contredit une valeur déjà publiée. Une correction passe par une demande de correction, pas par un nouvel import.",
+      "ALREADY_IMPORTED_PARTLY": "Déjà publiée par un import précédent, avec d'autres champs remplis : seules les valeurs déjà publiées comptent.",
+      "DUPLICATE_IDENTIFIER": "Cet identifiant est déjà porté par un autre actif : {field}. À vérifier par une personne ; rien n'est fusionné."
     },
     "refusal": {
       "file_too_large": "Le fichier dépasse la taille permise.",
@@ -78,7 +80,8 @@
       "batch_received": "Associez d'abord les colonnes du fichier.",
       "batch_mapped": "Contrôlez d'abord le lot.",
       "batch_published": "Ce lot est déjà publié.",
-      "batch_rejected": "Ce lot est rejeté."
+      "batch_rejected": "Ce lot est rejeté.",
+      "file_name_invalid": "Le nom du fichier est vide ou trop long."
     }
   },
   "NotFound": {

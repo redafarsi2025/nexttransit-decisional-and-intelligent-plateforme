@@ -38,7 +38,7 @@
       "INVALID": "Blocking",
       "EXCLUDED": "Excluded",
       "PUBLISHED": "Published",
-      "DUPLICATE": "Already imported"
+      "DUPLICATE": "Duplicate, not published"
     },
     "severity": {
       "RED": "Blocks publishing",
@@ -56,7 +56,9 @@
       "DUPLICATE_IN_FILE": "Same as an earlier row of the file: it will be published only once.",
       "CONFLICT_IN_FILE": "Another row of the file gives different values for the same item.",
       "ALREADY_IMPORTED": "Already published by an earlier import: it will not be published again.",
-      "CONFLICT_WITH_IMPORTED": "Contradicts a value already published. A correction goes through a correction request, not a new import."
+      "CONFLICT_WITH_IMPORTED": "Contradicts a value already published. A correction goes through a correction request, not a new import.",
+      "ALREADY_IMPORTED_PARTLY": "Already published by an earlier import, with other fields filled in: only the published values count.",
+      "DUPLICATE_IDENTIFIER": "This identifier is already used by another asset: {field}. A person must check it; nothing is merged."
     },
     "refusal": {
       "file_too_large": "The file is larger than allowed.",
@@ -78,7 +80,8 @@
       "batch_received": "Map the file's columns first.",
       "batch_mapped": "Check the batch first.",
       "batch_published": "This batch is already published.",
-      "batch_rejected": "This batch is rejected."
+      "batch_rejected": "This batch is rejected.",
+      "file_name_invalid": "The file name is empty or too long."
     }
   },
   "NotFound": {

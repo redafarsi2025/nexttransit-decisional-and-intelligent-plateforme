@@ -129,11 +129,28 @@ GRANT SELECT,
   ON ingest.ingestion_batch TO nt_app;
 GRANT SELECT ON ingest.ingestion_batch TO nt_worker;
 
--- Un lot publié ou rejeté ne change plus. La date de décision vient de la base.
+-- Chemin de l'annexe D, tenu par la base : Déposé → Correspondance → Contrôlé → Publié, rejet possible avant la
+-- publication, retour à la correspondance après un contrôle. Un lot publié ou rejeté ne change plus, et un lot n'est
+-- publié que lorsque chaque ligne est publiée, en double ou exclue. La date de décision vient de la base.
 CREATE FUNCTION ingest.guard_batch() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   IF OLD.status IN ('PUBLISHED', 'REJECTED') THEN
     RAISE EXCEPTION 'Lot clos' USING ERRCODE = 'check_violation', CONSTRAINT = 'ingestion_batch_closed';
+  END IF;
+  IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
+    (OLD.status = 'RECEIVED' AND NEW.status IN ('MAPPED', 'REJECTED'))
+    OR (OLD.status = 'MAPPED' AND NEW.status IN ('CHECKED', 'REJECTED'))
+    OR (OLD.status = 'CHECKED' AND NEW.status IN ('MAPPED', 'PUBLISHED', 'REJECTED'))
+  ) THEN
+    RAISE EXCEPTION 'Changement d''état refusé'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'ingestion_batch_transition';
+  END IF;
+  IF NEW.status = 'PUBLISHED' AND EXISTS (
+    SELECT FROM ingest.source_record r
+    WHERE r.tenant_id = NEW.tenant_id AND r.batch_id = NEW.id
+      AND r.status IN ('RECEIVED', 'VALID', 'WARNING', 'INVALID')
+  ) THEN
+    RAISE EXCEPTION 'Lignes non traitées' USING ERRCODE = 'check_violation', CONSTRAINT = 'ingestion_batch_unfinished';
   END IF;
   NEW.decided_at := CASE WHEN NEW.status IN ('PUBLISHED', 'REJECTED') THEN statement_timestamp() END;
   RETURN NEW;
@@ -182,17 +199,47 @@ GRANT SELECT,
   ON ingest.source_record TO nt_app;
 GRANT SELECT ON ingest.source_record TO nt_worker;
 
--- Une ligne publiée, en double ou exclue reste telle quelle au journal. L'heure d'exclusion vient de la base.
+-- Une ligne ne s'ajoute qu'à un lot déposé, et ne change que dans un lot ouvert. Publiée, en double ou exclue, elle
+-- reste telle quelle au journal. « Publiée » et « en double » exigent leur entrée au registre anti-doublon.
+-- L'heure d'exclusion vient de la base.
 CREATE FUNCTION ingest.guard_record() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  batch_status text;
+  batch_source uuid;
 BEGIN
+  SELECT b.status, b.source_id INTO batch_status, batch_source
+  FROM ingest.ingestion_batch b WHERE b.tenant_id = NEW.tenant_id AND b.id = NEW.batch_id;
+  IF NOT FOUND THEN
+    RETURN NEW; -- lot d'un autre client ou inexistant : la clé étrangère refuse
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF batch_status <> 'RECEIVED' THEN
+      RAISE EXCEPTION 'Lot fermé' USING ERRCODE = 'check_violation', CONSTRAINT = 'source_record_batch_closed';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF OLD.status IN ('PUBLISHED', 'DUPLICATE', 'EXCLUDED') THEN
     RAISE EXCEPTION 'Ligne close' USING ERRCODE = 'check_violation', CONSTRAINT = 'source_record_closed';
+  END IF;
+  IF batch_status NOT IN ('RECEIVED', 'MAPPED', 'CHECKED') THEN
+    RAISE EXCEPTION 'Lot fermé' USING ERRCODE = 'check_violation', CONSTRAINT = 'source_record_batch_closed';
+  END IF;
+  IF (NEW.status = 'PUBLISHED' AND NOT EXISTS (
+      SELECT FROM ingest.idempotency_ledger l
+      WHERE l.tenant_id = NEW.tenant_id AND l.source_id = batch_source AND l.key = NEW.idempotency_key
+        AND l.result_ref = NEW.id))
+    OR (NEW.status = 'DUPLICATE' AND NOT EXISTS (
+      SELECT FROM ingest.idempotency_ledger l
+      WHERE l.tenant_id = NEW.tenant_id AND l.source_id = batch_source AND l.key = NEW.idempotency_key
+        AND l.result_ref <> NEW.id))
+  THEN
+    RAISE EXCEPTION 'Registre absent' USING ERRCODE = 'check_violation', CONSTRAINT = 'source_record_ledger';
   END IF;
   NEW.excluded_at := CASE WHEN NEW.status = 'EXCLUDED' THEN statement_timestamp() END;
   RETURN NEW;
 END
 $$;
-CREATE TRIGGER source_record_guard BEFORE UPDATE ON ingest.source_record FOR EACH ROW
+CREATE TRIGGER source_record_guard BEFORE INSERT OR UPDATE ON ingest.source_record FOR EACH ROW
   EXECUTE FUNCTION ingest.guard_record();
 
 -- Anti-doublon par client et par source (annexe A.3) : une même ligne n'est publiée qu'une fois,
@@ -207,6 +254,7 @@ CREATE TABLE ingest.idempotency_ledger (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, id),
   UNIQUE (tenant_id, source_id, key),
+  UNIQUE (tenant_id, result_ref),
   CONSTRAINT idempotency_ledger_source_fkey FOREIGN KEY (tenant_id, source_id)
     REFERENCES ingest.source_system (tenant_id, id),
   CONSTRAINT idempotency_ledger_result_fkey FOREIGN KEY (tenant_id, result_ref)
@@ -218,6 +266,27 @@ CREATE POLICY tenant_isolation ON ingest.idempotency_ledger
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 GRANT SELECT, INSERT (tenant_id, source_id, key, result_ref) ON ingest.idempotency_ledger TO nt_app;
+
+-- Une entrée vise une ligne contrôlée d'un lot contrôlé de la même source, avec la même clé.
+CREATE FUNCTION ingest.guard_ledger() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  record_ok boolean;
+BEGIN
+  SELECT b.source_id = NEW.source_id AND r.idempotency_key = NEW.key AND r.status IN ('VALID', 'WARNING')
+      AND b.status = 'CHECKED'
+    INTO record_ok
+  FROM ingest.source_record r
+  JOIN ingest.ingestion_batch b ON b.tenant_id = r.tenant_id AND b.id = r.batch_id
+  WHERE r.tenant_id = NEW.tenant_id AND r.id = NEW.result_ref;
+  IF FOUND AND NOT record_ok THEN
+    RAISE EXCEPTION 'Entrée sans ligne correspondante'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'idempotency_ledger_result_check';
+  END IF;
+  RETURN NEW; -- ligne d'un autre client ou inexistante : la clé étrangère refuse
+END
+$$;
+CREATE TRIGGER idempotency_ledger_guard BEFORE INSERT ON ingest.idempotency_ledger FOR EACH ROW
+  EXECUTE FUNCTION ingest.guard_ledger();
 GRANT SELECT ON ingest.idempotency_ledger TO nt_worker;
 
 -- migrate:down

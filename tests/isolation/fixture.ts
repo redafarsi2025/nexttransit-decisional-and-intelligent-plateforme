@@ -152,11 +152,12 @@ export function fixture(owner: pg.Client) {
       owner_id: ownerId ?? (await member(tenantId)).id,
     });
 
-  /** Lot déposé, vide. */
+  /** Lot déposé, vide, d'une source neuve. */
   const batch = async (tenantId: TenantId) => {
     const author = (await member(tenantId)).id;
-    return add<IngestionBatchId>(tenantId, 'ingest.ingestion_batch', {
-      source_id: await source(tenantId, author),
+    const sourceId = await source(tenantId, author);
+    const id = await add<IngestionBatchId>(tenantId, 'ingest.ingestion_batch', {
+      source_id: sourceId,
       kind: 'METER_READING',
       legal_entity_id: (await legalEntity(tenantId)).id,
       file_name: 'releves.csv',
@@ -167,15 +168,33 @@ export function fixture(owner: pg.Client) {
       row_count: 1,
       created_by: author,
     });
+    return { id, sourceId, author };
   };
 
-  /** Ligne d'un lot. */
-  const record = async (tenantId: TenantId) =>
-    add<SourceRecordId>(tenantId, 'ingest.source_record', {
-      batch_id: await batch(tenantId),
+  /** Ligne valide d'un lot contrôlé, prête à être publiée : sa source et sa clé d'idempotence. */
+  const checkedRecord = async (tenantId: TenantId) => {
+    const { id: batchId, sourceId, author } = await batch(tenantId);
+    const key = randomBytes(32);
+    const id = await add<SourceRecordId>(tenantId, 'ingest.source_record', {
+      batch_id: batchId,
       row_number: 2,
       raw: '["1"]',
     });
+    await inTenant(owner, tenantId, async () => {
+      await owner.query(
+        `INSERT INTO ingest.column_mapping (tenant_id, source_id, kind, version, mapping, created_by)
+         VALUES ($1, $2, 'METER_READING', 1, '{}', $3)`,
+        [tenantId, sourceId, author],
+      );
+      await owner.query(
+        `UPDATE ingest.source_record SET status = 'VALID', normalized = '{}', idempotency_key = $2 WHERE id = $1`,
+        [id, key],
+      );
+      await owner.query(`UPDATE ingest.ingestion_batch SET mapping_version = 1, status = 'MAPPED' WHERE id = $1`, [batchId]);
+      await owner.query(`UPDATE ingest.ingestion_batch SET status = 'CHECKED' WHERE id = $1`, [batchId]);
+    });
+    return { id, sourceId, key };
+  };
 
-  return { user, tenant, member, node, role, support, add, legalEntity, source, batch, record };
+  return { user, tenant, member, node, role, support, add, legalEntity, source, batch, checkedRecord };
 }
