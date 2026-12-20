@@ -37,9 +37,19 @@ export function openDatabase(
 /** Le client de la transaction, pour remplir `tenant_id` sans le recevoir de l'appelant. */
 export const activeTenant: RawBuilder<TenantId> = sql`current_setting('app.tenant_id')::uuid`;
 
-/** Le message de PostgreSQL cite les valeurs refusées : seul le nom de la règle sort. */
+/**
+ * Met les changements d'accès et d'organisation d'un client l'un après l'autre. À appeler avant de vérifier
+ * un droit : sinon, celui qui vient de le perdre s'en servirait dans une transaction ouverte au même moment.
+ */
+export async function lockTenant(transaction: TenantTransaction): Promise<void> {
+  await transaction.selectFrom('iam.tenant').select('id').forNoKeyUpdate().execute();
+}
+
+/** Le message de PostgreSQL cite les valeurs refusées : seul le nom de la règle, ou le code d'erreur, sort. */
 function withoutData(error: unknown): unknown {
-  if (!(error instanceof pg.DatabaseError) || !error.code?.startsWith('23')) return error;
+  if (!(error instanceof pg.DatabaseError)) return error;
+  if (error.code?.startsWith('22')) return new RuleViolation(error.code); // valeur mal formée
+  if (!error.code?.startsWith('23')) return error;
   // Clé étrangère : l'objet visé n'existe pas chez ce client. Même réponse que pour un accès interdit.
   if (error.code === '23503') return new AccessDenied();
   return new RuleViolation(error.constraint ?? [error.table, error.column].join('.'));

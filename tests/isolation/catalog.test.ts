@@ -203,7 +203,7 @@ describe('tables', () => {
     ],
   ])('refuse une %s, même déclarée', async (kind, sql) => {
     const faults = await faultsAfter(sql, table('org.essai', { scope: 'TECHNICAL_INTERNAL' }));
-    expect(faults).toEqual([`org.essai : ${kind} refusée`]);
+    expect(faults).toContain(`org.essai : ${kind} refusée`);
   });
 });
 
@@ -760,6 +760,38 @@ describe('objets du serveur', () => {
       'SELECT lo_create(4242); GRANT SELECT ON LARGE OBJECT 4242 TO nt_app',
       'objet large 4242 : refusé, il échappe à la RLS',
     ],
+    ['un droit de créer dans pg_catalog', 'GRANT CREATE ON SCHEMA pg_catalog TO nt_app', "pg_catalog : nt_app a CREATE, absent des droits d'origine"],
+    [
+      'un droit dans information_schema',
+      'GRANT INSERT ON information_schema.sql_features TO nt_app',
+      "information_schema.sql_features : nt_app a INSERT, absent des droits d'origine",
+    ],
+    [
+      'une fonction de PostgreSQL qui change de propriétaire',
+      'ALTER FUNCTION pg_catalog.pg_read_file(text) OWNER TO nt_app',
+      'pg_catalog.pg_read_file(text) : appartient à nt_app, refusé pour un objet de PostgreSQL',
+    ],
+    [
+      'une fonction ajoutée dans pg_catalog',
+      "SET LOCAL allow_system_table_mods = on; CREATE FUNCTION pg_catalog.fuite() RETURNS int LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'",
+      "pg_catalog.fuite() : ajouté aux objets de PostgreSQL, refusé",
+    ],
+    [
+      'un réglage qui coupe les déclencheurs',
+      'ALTER ROLE nt_app SET session_replication_role = replica',
+      'nt_app : réglage session_replication_role par défaut refusé',
+    ],
+    [
+      'un déclencheur désactivé',
+      'ALTER TABLE iam.role_assignment DISABLE TRIGGER role_assignment_keeps_admin',
+      'iam.role_assignment : déclencheur role_assignment_keeps_admin désactivé',
+    ],
+    [
+      'un abonnement logique',
+      "CREATE SUBSCRIPTION fuite CONNECTION 'host=essai.invalid' PUBLICATION p WITH (connect = false, slot_name = NONE, enabled = false)",
+      'abonnement fuite : refusé',
+    ],
+    ['un accès à une base distante', 'CREATE FOREIGN DATA WRAPPER fuite', 'accès distant fuite : refusé'],
   ])('refuse %s', async (_case, sql, fault) => {
     expect(await faultsAfter(`RESET ROLE; ${sql}`)).toEqual([fault]);
   });

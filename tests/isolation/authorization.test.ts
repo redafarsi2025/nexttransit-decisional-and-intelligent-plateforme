@@ -114,6 +114,8 @@ async function buildWorld() {
     roleGiver: await memberWith('ESSAI_ROLES'),
     supportGiver: await memberWith('ESSAI_SUPPORT'),
     memberManager: await memberWith('ESSAI_MEMBRES', nodes.entity),
+    clientMemberManager: await memberWith('ESSAI_MEMBRES'),
+    hourAdmin: await memberWith('TENANT_ADMIN', null, { to: 1 }),
     expired: await memberWith('TENANT_ADMIN', null, { from: -3, to: -1 }),
     upcoming: await memberWith('TENANT_ADMIN', null, { from: 2 }),
     ofClosed: await memberWith('TENANT_ADMIN', nodes.closed),
@@ -174,6 +176,7 @@ async function attempt(
   }
   throw new Error('Essai non annulé');
 }
+const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 const denied = 'AccessDenied : Accès refusé';
 const broken = (rule: string) => `RuleViolation : Règle non respectée : ${rule}`;
 
@@ -271,6 +274,9 @@ describe('ce qui est permis', () => {
     expect(await end(regionAdmin.actor, manager.assignment)).toBeUndefined();
     expect(await end(admin.actor, ofClosed.assignment)).toBeUndefined(); // sur un nœud terminé
     expect(await end(admin.actor, world.members.upcoming.assignment)).toBeUndefined();
+    expect(await give(world.members.hourAdmin.actor, nobody.id, 'AUDITOR', null, { validTo: inMinutes(30) })).toEqual(uuid);
+    expect(await setStatus(world.members.clientMemberManager.actor, nobody.id, 'SUSPENDED')).toBeUndefined();
+    expect(await setStatus(admin.actor, ofClosed.id, 'SUSPENDED')).toBeUndefined(); // rôle sur un nœud terminé
     expect(await setStatus(admin.actor, manager.id, 'SUSPENDED')).toBeUndefined();
     expect(await setStatus(admin.actor, suspended.id, 'ACTIVE')).toBeUndefined();
     expect(await openSupport(admin.actor, await make.user(), depot, 72)).toEqual(uuid);
@@ -386,13 +392,25 @@ const refusals: Record<string, Refusal[]> = {
     ['retirer un rôle hors de sa région', () => end(world.members.regionAdmin.actor, world.members.auditor.assignment), denied],
     ["donner un rôle sur un nœud terminé", () => give(world.members.admin.actor, world.members.nobody.id, 'AUDITOR', world.nodes.closed), denied],
     ['donner le rôle SUPPORT', () => give(world.members.admin.actor, world.members.nobody.id, 'SUPPORT' as AssignableRole, null), broken('role_assignment_support_check')],
+    ['révoquer un membre plus fort que soi', () => setStatus(world.members.clientMemberManager.actor, world.members.secondAdmin.id, 'REVOKED'), denied],
+    ['suspendre un membre plus fort que soi sur un nœud', () => setStatus(world.members.clientMemberManager.actor, world.members.regionAdmin.id, 'SUSPENDED'), denied],
+    ['suspendre un membre dont le rôle plus fort est à venir', () => setStatus(world.members.clientMemberManager.actor, world.members.upcoming.id, 'SUSPENDED'), denied],
+    ['réactiver un membre plus fort que soi', () => setStatus(world.members.clientMemberManager.actor, world.members.suspended.id, 'ACTIVE'), denied],
+    ["donner sans fin un rôle que l'on a pour une heure", () => give(world.members.hourAdmin.actor, world.members.nobody.id, 'AUDITOR', null), denied],
+    ['donner un rôle plus longtemps que le sien', () => give(world.members.hourAdmin.actor, world.members.nobody.id, 'AUDITOR', null, { validTo: inMinutes(90) }), denied],
     ['gérer les membres depuis un nœud', () => setStatus(world.members.memberManager.actor, world.members.nobody.id, 'SUSPENDED'), denied],
     ['ouvrir un accès support sans support.grant', async () => openSupport(world.members.roleGiver.actor, await make.user(), null), denied],
-    ["ouvrir un accès support plus large que ses droits", async () => openSupport(world.members.supportGiver.actor, await make.user(), null), denied],
+    ['terminer deux fois le même rôle', () => attempt(async (t) => {
+      await endRole(t, world.members.admin.actor, world.members.manager.assignment);
+      await endRole(t, world.members.admin.actor, world.members.manager.assignment);
+    }), denied],
+    ['ouvrir un accès support hors de sa région', async () => openSupport(world.members.regionAdmin.actor, await make.user(), world.nodes.far), denied],
+    ['ouvrir un accès support sur tout le client depuis une région', async () => openSupport(world.members.regionAdmin.actor, await make.user(), null), denied],
+    ["ouvrir un accès support sans avoir soi-même la lecture qu'il donne", async () => openSupport(world.members.supportGiver.actor, await make.user(), null), denied],
     ['ouvrir un accès support à un membre', () => openSupport(world.members.admin.actor, world.members.nobody.userId, null), denied],
     ["s'ouvrir un accès support", () => openSupport(world.members.admin.actor, world.members.admin.userId, null), denied],
     ['donner un rôle avec un accès support', () => give(world.support.valid.actor, world.members.nobody.id, 'TECHNICIAN', world.nodes.site), denied],
-    ['terminer deux fois le même rôle', () => end(world.members.admin.actor, world.members.expired.assignment), denied],
+    ['terminer un rôle déjà expiré', () => end(world.members.admin.actor, world.members.expired.assignment), denied],
   ],
   appartenance: [
     ['un membre suspendu garde ses rôles, sans effet', () => can(world.members.suspended.actor, 'organization.read', null), false],
@@ -458,7 +476,7 @@ const refusals: Record<string, Refusal[]> = {
       [],
     ],
     ['un contexte vide', () => attempt(async (t) => (await sql`SELECT id FROM iam.tenant`.execute(t)).rows, '' as TenantId), []],
-    ["un contexte qui n'est pas un identifiant", () => attempt((t) => sql`SELECT id FROM iam.tenant`.execute(t), "' OR true --" as TenantId), '22P02'],
+    ["un contexte qui n'est pas un identifiant", () => attempt((t) => sql`SELECT id FROM iam.tenant`.execute(t), "' OR true --" as TenantId), broken('22P02')],
     ["nt_auth pose un contexte et lit", () => direct('nt_auth', 'SELECT id FROM iam.tenant', [], world.a), noRight],
   ],
   'rôles de la base': [
@@ -545,26 +563,79 @@ describe('dernier administrateur', () => {
     );
     expect(second).toBe(denied);
   });
+});
 
-  it("un droit retiré ne sert plus à une action lancée au même moment", async () => {
+describe('au même moment', () => {
+  /** Client avec deux administrateurs, une région et un dépôt ; `chief` n'administre que la région. */
+  const scene = async () => {
     const tenant = await make.tenant();
-    const [admin, leaving, friend] = [await make.member(tenant), await make.member(tenant), await make.member(tenant)];
+    const entity = await make.node(tenant, 'LEGAL_ENTITY');
+    const region = await make.node(tenant, 'BUSINESS_UNIT', entity);
+    const elsewhere = await make.node(tenant, 'BUSINESS_UNIT', entity);
+    const depot = await make.node(tenant, 'SITE', region);
+    const [admin, leaving, chief, friend] = [await make.member(tenant), await make.member(tenant), await make.member(tenant), await make.member(tenant)];
     await make.role(tenant, admin.id, 'TENANT_ADMIN', null);
-    const assignment = await make.role(tenant, leaving.id, 'TENANT_ADMIN', null);
-    const given = await race(
+    await make.role(tenant, chief.id, 'TENANT_ADMIN', region.id);
+    return {
+      tenant, admin, leaving, chief, friend,
+      region: region.id, elsewhere: elsewhere.id, depot: depot.id,
+      assignment: await make.role(tenant, leaving.id, 'TENANT_ADMIN', null),
+      support: await make.support(tenant, admin.id, null),
+      newcomer: await make.user(),
+    };
+  };
+  type Scene = Awaited<ReturnType<typeof scene>>;
+  type Step = (transaction: TenantTransaction, now: Scene) => Promise<unknown>;
+  const callerOf = (t: TenantTransaction, { id, actor }: Scene['admin']) => ({ membershipId: id, can: authorize(t, actor).can });
+  /** Le résultat de `second`, lancé quand `first` a écrit sans avoir validé. */
+  const secondOf = async (first: Step, second: Step) => {
+    const now = await scene();
+    return race(
       owner,
       (hold) =>
-        withTenant(api, tenant, async (transaction) => {
-          await endRole(transaction, admin.actor, assignment);
+        withTenant(api, now.tenant, async (transaction) => {
+          await first(transaction, now);
           await hold();
         }),
-      () =>
-        attempt(
-          (t) => assignRole(t, leaving.actor, { membershipId: friend.id, role: 'TENANT_ADMIN', node: null }),
-          tenant,
-        ),
+      () => attempt((transaction) => second(transaction, now), now.tenant),
     );
-    expect(given).toBe(denied);
+  };
+
+  it.each<[string, Step]>([
+    ['donner un rôle', (t, now) => assignRole(t, now.leaving.actor, { membershipId: now.friend.id, role: 'TENANT_ADMIN', node: null })],
+    ['suspendre un membre', (t, now) => changeMembershipStatus(t, now.leaving.actor, now.friend.id, 'SUSPENDED')],
+    ['ouvrir un accès support', (t, now) => grantSupportAccess(t, now.leaving.actor, { userId: now.newcomer, reason: 'Essai', node: null, hours: 1 })],
+    ['révoquer un accès support', (t, now) => revokeSupportAccess(t, now.leaving.actor, now.support.id)],
+    ['créer un nœud', (t, now) => createNode(t, callerOf(t, now.leaving), site(now.region))],
+    ['déplacer un nœud', (t, now) => moveNode(t, callerOf(t, now.leaving), now.depot, now.elsewhere)],
+    ['terminer un nœud', (t, now) => endNode(t, callerOf(t, now.leaving), now.depot)],
+  ])('un droit retiré ne sert plus à %s', async (_title, action) => {
+    expect(await secondOf((t, now) => endRole(t, now.admin.actor, now.assignment), action)).toBe(denied);
+  });
+
+  it.each<[string, Step, Step]>([
+    [
+      'reprendre un nœud sorti de sa région',
+      (t, now) => moveNode(t, callerOf(t, now.admin), now.depot, now.elsewhere),
+      (t, now) => moveNode(t, callerOf(t, now.chief), now.depot, now.region),
+    ],
+    [
+      'déplacer un nœud terminé',
+      (t, now) => endNode(t, callerOf(t, now.admin), now.depot),
+      (t, now) => moveNode(t, callerOf(t, now.chief), now.depot, now.region),
+    ],
+    [
+      'créer sous un nœud terminé',
+      (t, now) => endNode(t, callerOf(t, now.admin), now.depot),
+      (t, now) => createNode(t, callerOf(t, now.chief), { ...site(now.depot), type: 'TEAM' }),
+    ],
+    [
+      'terminer deux fois un nœud',
+      (t, now) => endNode(t, callerOf(t, now.admin), now.depot),
+      (t, now) => endNode(t, callerOf(t, now.chief), now.depot),
+    ],
+  ])('on ne peut pas %s', async (_title, first, second) => {
+    expect(await secondOf(first, second)).toBe(denied);
   });
 });
 
@@ -622,6 +693,12 @@ describe("transaction d'un client", () => {
   it('une transaction gardée après sa fin est inutilisable', async () => {
     const kept = await withTenant(api, world.a, (transaction) => Promise.resolve({ transaction }));
     await expect(sql`SELECT 1`.execute(kept.transaction)).rejects.toThrow();
+  });
+
+  it("une valeur mal formée ne revient pas dans le message", async () => {
+    const { admin } = world.members;
+    expect(await can(admin.actor, 'organization.read', 'secret' as OrgNodeId)).toBe(broken('22P02'));
+    expect(await openSupport(admin.actor, await make.user(), null, 1.5)).toBe(broken('22P02'));
   });
 
   it("une règle refusée ne montre jamais la donnée en cause", async () => {

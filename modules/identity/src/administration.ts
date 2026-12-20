@@ -1,5 +1,5 @@
 // Donner et retirer des accès. Toute règle qui empêche une élévation est ici ou dans la base.
-import { activeTenant, sql, type TenantTransaction } from '@nexttransit/database';
+import { activeTenant, lockTenant, sql, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type MembershipId, type OrgNodeId, type UserId } from '@nexttransit/domain';
 import { authorize, type Actor, type Permission } from './authorization.js';
 
@@ -17,26 +17,19 @@ export const assignableRoles = [
 ] as const;
 export type AssignableRole = (typeof assignableRoles)[number];
 
-/**
- * Met les changements d'accès d'un client l'un après l'autre : celui qui vient de perdre un droit ne peut
- * pas s'en servir dans une transaction ouverte au même moment.
- */
-async function lockAccessRules(transaction: TenantTransaction): Promise<void> {
-  await transaction.selectFrom('iam.tenant').select('id').forNoKeyUpdate().execute();
-}
-
 function memberOf(actor: Actor): MembershipId {
   if (actor.kind !== 'MEMBER') throw new AccessDenied();
   return actor.membershipId;
 }
 
-/** Exige la permission, et toutes celles du rôle : personne ne donne plus que ce qu'il a. */
+/** Exige la permission, et toutes celles du rôle : personne ne donne plus que ce qu'il a, ni pour plus longtemps. */
 async function requireDelegation(
   transaction: TenantTransaction,
   actor: Actor,
   permission: Permission,
   role: string,
   node: OrgNodeId | null,
+  until?: Date | null,
 ): Promise<void> {
   const { can } = authorize(transaction, actor);
   const given = await transaction
@@ -45,7 +38,7 @@ async function requireDelegation(
     .where('role_code', '=', role)
     .execute();
   for (const needed of [permission, ...given.map((row) => row.permission_code as Permission)]) {
-    if (!(await can(needed, node))) throw new AccessDenied();
+    if (!(await can(needed, node, until))) throw new AccessDenied();
   }
 }
 
@@ -58,6 +51,9 @@ async function reachableScope(
 ): Promise<OrgNodeId | null> {
   return (await authorize(transaction, actor).can(permission, node)) ? node : null;
 }
+
+/** Attribution en cours ou à venir. */
+const isOpen = sql<boolean>`(valid_to IS NULL OR valid_to > statement_timestamp())`;
 
 export interface RoleGrant {
   membershipId: MembershipId;
@@ -76,9 +72,9 @@ export async function assignRole(
   grant: RoleGrant,
 ): Promise<string> {
   const author = memberOf(actor);
-  await lockAccessRules(transaction);
+  await lockTenant(transaction);
   if (grant.membershipId === author) throw new AccessDenied();
-  await requireDelegation(transaction, actor, 'role.assign', grant.role, grant.node);
+  await requireDelegation(transaction, actor, 'role.assign', grant.role, grant.node, grant.validTo ?? null);
   const target = await transaction
     .selectFrom('iam.tenant_membership')
     .select('id')
@@ -110,12 +106,12 @@ export async function endRole(
   assignmentId: string,
 ): Promise<void> {
   const author = memberOf(actor);
-  await lockAccessRules(transaction);
+  await lockTenant(transaction);
   const assignment = await transaction
     .selectFrom('iam.role_assignment')
     .select(['membership_id', 'role_code', 'org_node_id'])
     .where('id', '=', assignmentId)
-    .where(sql<boolean>`(valid_to IS NULL OR valid_to > statement_timestamp())`)
+    .where(isOpen)
     .executeTakeFirst();
   if (!assignment || assignment.membership_id === author) throw new AccessDenied();
   const scope = await reachableScope(transaction, actor, 'role.assign', assignment.org_node_id);
@@ -138,9 +134,20 @@ export async function changeMembershipStatus(
   status: 'ACTIVE' | 'SUSPENDED' | 'REVOKED',
 ): Promise<void> {
   const author = memberOf(actor);
-  await lockAccessRules(transaction);
+  await lockTenant(transaction);
   const allowed = await authorize(transaction, actor).can('member.manage', null);
   if (!allowed || membershipId === author) throw new AccessDenied();
+  // Suspendre ferme ses rôles, réactiver les rouvre : il faut en avoir toutes les permissions.
+  const roles = await transaction
+    .selectFrom('iam.role_assignment')
+    .select(['role_code', 'org_node_id'])
+    .where('membership_id', '=', membershipId)
+    .where(isOpen)
+    .execute();
+  for (const { role_code, org_node_id } of roles) {
+    const scope = await reachableScope(transaction, actor, 'member.manage', org_node_id);
+    await requireDelegation(transaction, actor, 'member.manage', role_code, scope);
+  }
   const changed = await transaction
     .updateTable('iam.tenant_membership')
     .set({
@@ -158,7 +165,7 @@ export async function changeMembershipStatus(
     .updateTable('iam.role_assignment')
     .set({ valid_to: sql`greatest(statement_timestamp(), valid_from)`, version: sql`version + 1` })
     .where('membership_id', '=', membershipId)
-    .where(sql<boolean>`(valid_to IS NULL OR valid_to > statement_timestamp())`)
+    .where(isOpen)
     .execute();
 }
 
@@ -178,7 +185,7 @@ export async function grantSupportAccess(
   grant: SupportGrant,
 ): Promise<string> {
   const author = memberOf(actor);
-  await lockAccessRules(transaction);
+  await lockTenant(transaction);
   await requireDelegation(transaction, actor, 'support.grant', 'SUPPORT', grant.node);
   const member = await transaction
     .selectFrom('iam.tenant_membership')
@@ -208,7 +215,7 @@ export async function revokeSupportAccess(
   grantId: string,
 ): Promise<void> {
   memberOf(actor);
-  await lockAccessRules(transaction);
+  await lockTenant(transaction);
   const grant = await transaction
     .selectFrom('iam.support_access_grant')
     .select('org_node_id')

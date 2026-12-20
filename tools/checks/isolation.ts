@@ -284,11 +284,12 @@ function relationFaults(
 }
 
 /** Ce qui contournerait la RLS sans toucher à un objet du produit. Rien n'est déclarable ici. */
-function serverFaults({ systemGrants, parameterGrants, publications, largeObjects }: Catalog): string[] {
+function serverFaults({ systemGrants, serverObjects, parameterGrants, publications, largeObjects }: Catalog): string[] {
   return [
     ...systemGrants.map(
       ({ object, role, right }) => `${object} : ${role} a ${right}, absent des droits d'origine`,
     ),
+    ...serverObjects.map(({ object, fault }) => `${object} : ${fault}`),
     ...parameterGrants.map(
       ({ object, role, right }) => `paramètre ${object} : ${role} a ${right}, toujours refusé`,
     ),

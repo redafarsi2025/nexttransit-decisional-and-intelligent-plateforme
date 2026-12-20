@@ -20,8 +20,11 @@ export type Actor =
   | { kind: 'SUPPORT'; userId: UserId };
 
 export interface Authorization {
-  /** `null` désigne tout le client : seul un rôle donné sur tout le client suffit alors. */
-  can: (permission: Permission, node: OrgNodeId | null) => Promise<boolean>;
+  /**
+   * `null` désigne tout le client : seul un rôle donné sur tout le client suffit alors.
+   * Avec `until`, le droit doit durer au moins jusque-là ; `null` : sans fin.
+   */
+  can: (permission: Permission, node: OrgNodeId | null, until?: Date | null) => Promise<boolean>;
   /** Sous-requête des nœuds permis, pour filtrer : `.where('org_node_id', 'in', visibleNodes('…'))`.
    * Avec une permission de lecture, les nœuds terminés y sont aussi. */
   visibleNodes: (permission: Permission) => RawBuilder<OrgNodeId>;
@@ -38,8 +41,9 @@ const isReachable = (permission: Permission) =>
   permission.endsWith('.read') ? hasStarted('n') : isCurrent('n');
 
 /** Où la personne a cette permission : un nœud par ligne, NULL pour tout le client. Aucune ligne : refus. */
-function grantedScopes(actor: Actor, permission: Permission): RawBuilder<unknown> {
+function grantedScopes(actor: Actor, permission: Permission, until?: Date | null): RawBuilder<unknown> {
   if (actor.kind === 'MEMBER') {
+    const lasts = until === undefined ? sql`true` : sql`(a.valid_to IS NULL OR a.valid_to >= ${until}::timestamptz)`;
     return sql`
       SELECT a.org_node_id AS node_id
       FROM iam.role_assignment a
@@ -49,6 +53,7 @@ function grantedScopes(actor: Actor, permission: Permission): RawBuilder<unknown
       WHERE a.membership_id = ${actor.membershipId}
         AND p.permission_code = ${permission}
         AND ${isCurrent('a')}
+        AND ${lasts}
         AND m.status = 'ACTIVE'
         AND t.status = 'ACTIVE'`;
   }
@@ -72,8 +77,8 @@ function grantedScopes(actor: Actor, permission: Permission): RawBuilder<unknown
 export function authorize(transaction: TenantTransaction, actor: Actor): Authorization {
   // L'arbre se parcourt depuis ses racines : sous un nœud terminé, plus rien ne se modifie.
   // Un droit passe du parent à l'enfant, jamais dans l'autre sens.
-  const visibleNodes = (permission: Permission): RawBuilder<OrgNodeId> => sql`(
-    WITH RECURSIVE granted AS (${grantedScopes(actor, permission)}),
+  const nodesWith = (permission: Permission, until?: Date | null): RawBuilder<OrgNodeId> => sql`(
+    WITH RECURSIVE granted AS (${grantedScopes(actor, permission, until)}),
     tree AS (
       SELECT n.tenant_id, n.id,
         EXISTS (SELECT FROM granted WHERE node_id IS NULL OR node_id = n.id) AS allowed
@@ -88,12 +93,12 @@ export function authorize(transaction: TenantTransaction, actor: Actor): Authori
   )`;
 
   return {
-    visibleNodes,
-    can: async (permission, node) => {
+    visibleNodes: (permission) => nodesWith(permission),
+    can: async (permission, node, until) => {
       const condition =
         node === null
-          ? sql`EXISTS (SELECT FROM (${grantedScopes(actor, permission)}) granted WHERE node_id IS NULL)`
-          : sql`${node} IN ${visibleNodes(permission)}`;
+          ? sql`EXISTS (SELECT FROM (${grantedScopes(actor, permission, until)}) granted WHERE node_id IS NULL)`
+          : sql`${node} IN ${nodesWith(permission, until)}`;
       const { rows } = await sql<{ allowed: boolean }>`SELECT ${condition} AS allowed`.execute(transaction);
       return rows[0]?.allowed === true;
     },

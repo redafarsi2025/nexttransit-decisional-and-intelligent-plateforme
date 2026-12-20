@@ -24,11 +24,19 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Un client ne voit que ses lignes | Politique de chaque table, contexte posé par `withTenant` seulement |
 | Un rôle vaut pour son nœud et ses descendants ; dates, client et appartenance relus à chaque décision | `modules/identity/src/authorization.ts` |
 | Un nœud terminé, avec ce qu'il contient, se lit encore mais ne se modifie plus (décision du 20/12/2026) | `modules/identity/src/authorization.ts` |
-| Personne ne donne plus que ce qu'il a, ni ne change ses propres droits | `modules/identity/src/administration.ts` |
+| Personne ne donne plus que ce qu'il a, ni pour plus longtemps, ni ne change ses propres droits ; suspendre, réactiver ou révoquer un membre demande d'avoir toutes les permissions de ses rôles | `modules/identity/src/administration.ts` |
+| Un droit se vérifie après le verrou du client : retiré au même moment, il ne sert plus | `lockTenant`, appelé par `administration.ts` et `modules/organization/src/nodes.ts` |
 | Un client garde un administrateur actif, sans échéance, sur tout le client | Déclencheurs `iam.keep_tenant_admin` |
 | Une attribution terminée ou un accès révoqué ne se rouvre pas | Déclencheurs `iam.refuse_change` |
 | Un accès support dure 72 heures au plus | Contrainte de `iam.support_access_grant` |
 | Aucune boucle dans l'arbre | Le type du parent est vérifié par la clé étrangère de `org.org_node` |
+
+## Limites connues
+
+- **Ces règles sont dans le code, pas dans la base :** en SQL direct, `nt_app` peut rouvrir ou renommer un nœud terminé, réactiver un membre révoqué ou choisir `created_by`, chez son client seulement.
+- **Déplacer un nœud change qui a des droits dessus.** Il faut `organization.manage` au départ et à l'arrivée. Aujourd'hui seul `TENANT_ADMIN` l'a ; un rôle qui l'aurait sans `role.assign` pourrait gagner des droits en déplaçant un nœud vers une région qu'il administre. À revoir avant de créer un tel rôle.
+- **Une identité désactivée** n'est refusée qu'à l'entrée, et compte encore comme dernier administrateur. Mission 1.3.
+- **Un accès support** peut être donné à toute identité qui n'est pas membre : rien ne dit encore qui fait partie de l'équipe de support. Il peut être renouvelé sans limite de nombre, et durer plus longtemps que le rôle de celui qui l'a ouvert.
 
 ## Ajouter une permission
 

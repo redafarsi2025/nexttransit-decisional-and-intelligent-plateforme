@@ -1,5 +1,5 @@
 // Arbre d'organisation. L'ordre des niveaux et l'absence de boucle sont tenus par la base.
-import { activeTenant, sql, type Expression, type OrgNodeType, type TenantTransaction } from '@nexttransit/database';
+import { activeTenant, lockTenant, sql, type Expression, type OrgNodeType, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type MembershipId, type OrgNodeId } from '@nexttransit/domain';
 
 /** Ce que l'application fournit : qui agit, et la décision du module identity. */
@@ -36,6 +36,7 @@ export async function createNode(
   caller: Caller,
   { type, parent, code, name }: NewNode,
 ): Promise<OrgNodeId> {
+  await lockTenant(transaction);
   await requireManage(caller, parent);
   const { id } = await transaction
     .insertInto('org.org_node')
@@ -60,6 +61,7 @@ export async function moveNode(
   node: OrgNodeId,
   newParent: OrgNodeId,
 ): Promise<void> {
+  await lockTenant(transaction);
   await requireManage(caller, node);
   await requireManage(caller, newParent);
   await transaction
@@ -79,6 +81,7 @@ export async function endNode(
   caller: Caller,
   node: OrgNodeId,
 ): Promise<void> {
+  await lockTenant(transaction);
   await requireManage(caller, node);
   await transaction
     .updateTable('org.org_node')

@@ -60,6 +60,12 @@ describe('style de code', () => {
     ["un import() d'une valeur calculée", "const name = ['p', 'g'].join('');\nexport const load = () => import(name);", 'apps/workers/src/main.ts', 'no-restricted-syntax'],
     ['un contexte de client posé hors de packages/database', "export const query = \"SELECT set_config('app.tenant_id', $1, true)\";", 'modules/identity/src/index.ts', 'no-restricted-syntax'],
     ['un contexte de client dans un modèle de texte', 'export const query = (id: string) => `SET LOCAL app.tenant_id = ${id}`;', 'apps/workers/src/main.ts', 'no-restricted-syntax'],
+    ['un contexte de client écrit en majuscules', "export const query = \"SELECT set_config('APP.Tenant_Id', $1, true)\";", 'modules/identity/src/index.ts', 'no-restricted-syntax'],
+    ['un contexte de client écrit en morceaux', "export const query = \"SELECT set_config('app.' || 'tenant_id', $1, true)\";", 'modules/identity/src/index.ts', 'no-restricted-syntax'],
+    ['un réglage dont le nom est reçu', 'export const query = (name: string) => `SELECT set_config(${name}, $1, true)`;', 'apps/workers/src/main.ts', 'no-restricted-syntax'],
+    ['un contexte de client entre guillemets', 'export const query = `SET LOCAL app."tenant_id" = $1`;', 'apps/workers/src/main.ts', 'no-restricted-syntax'],
+    ["un require() d'une valeur calculée", "const name = ['p', 'g'].join('');\nmodule.exports = require(name);", 'apps/workers/src/charge.cjs', 'no-restricted-syntax'],
+    ['module.require', "module.exports = module.require('pg');", 'apps/workers/src/charge.cjs', 'no-restricted-syntax'],
     ["un import() d'une valeur calculée dans le site", "const name = ['p', 'g'].join('');\nexport const load = () => import(name);", 'apps/web/src/app/[locale]/page.tsx', 'no-restricted-syntax'],
   ])('refuse %s', async (_case, code, file, rule) => {
     expect(await rulesBrokenBy(code, file)).toContain(rule);

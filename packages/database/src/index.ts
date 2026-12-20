@@ -1,4 +1,4 @@
-export { activeTenant, callAuthFunction, openDatabase, withTenant } from './tenant.js';
+export { activeTenant, callAuthFunction, lockTenant, openDatabase, withTenant } from './tenant.js';
 export type { AuthFunctions, Database, TenantTransaction } from './tenant.js';
 export { orgNodeTypes } from './schema.js';
 export type { Locale, MembershipStatus, OrgNodeType, Schema, TenantStatus } from './schema.js';
