@@ -360,6 +360,21 @@ describe('clés étrangères', () => {
       'org.essai : la clé essai_fk vers org.parent est non appliquée ou non validée',
     ]);
   });
+
+  it("refuse une clé d'une table hors client vers une table d'un client, sauf exception avec sa raison", async () => {
+    const outside = `${parent} CREATE TABLE ops.essai (
+      id uuid PRIMARY KEY, parent_id uuid CONSTRAINT essai_fk REFERENCES org.parent (id));`;
+    const declaredWith = (foreignKeyExceptions: Record<string, string>) =>
+      tables(table('org.parent'), table('ops.essai', { scope: 'TECHNICAL_INTERNAL', foreignKeyExceptions }));
+    const refused =
+      "ops.essai : la clé essai_fk vers org.parent part d'une table hors client sans raison écrite";
+    expect(await faultsAfter(outside, declaredWith({}))).toEqual([refused]);
+    expect(await faultsAfter(outside, declaredWith({ essai_fk: ' ' }))).toEqual([refused]);
+    expect(await faultsAfter(outside, declaredWith({ essai_fk: 'file de travail' }))).toEqual([]);
+    expect(await faultsAfter(outside, declaredWith({ essai_fk: 'x', autre_fk: 'x' }))).toEqual([
+      'ops.essai : exception de clé étrangère autre_fk déclarée sans objet',
+    ]);
+  });
 });
 
 describe('droits', () => {
@@ -705,6 +720,49 @@ describe('fonctions', () => {
     expect(await faultsAfter(`${plain} GRANT EXECUTE ON FUNCTION org.essai() TO nt_app`)).toEqual([]);
     const faults = await faultsAfter(`${plain} GRANT EXECUTE ON FUNCTION org.essai() TO PUBLIC`);
     expect(faults).toEqual(['org.essai() : exécutable par PUBLIC']);
+  });
+});
+
+describe('objets du serveur', () => {
+  it.each([
+    [
+      'un droit sur une fonction de PostgreSQL',
+      'GRANT EXECUTE ON FUNCTION pg_catalog.pg_read_file(text) TO nt_app',
+      "pg_catalog.pg_read_file(text) : nt_app a EXECUTE, absent des droits d'origine",
+    ],
+    [
+      'un droit donné à tous sur une fonction de PostgreSQL',
+      'GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_dir(text) TO PUBLIC',
+      "pg_catalog.pg_ls_dir(text) : PUBLIC a EXECUTE, absent des droits d'origine",
+    ],
+    [
+      'un droit sur une table de PostgreSQL',
+      'GRANT SELECT ON pg_catalog.pg_statistic TO nt_app',
+      "pg_catalog.pg_statistic : nt_app a SELECT, absent des droits d'origine",
+    ],
+    [
+      'un droit de colonne sur une table de PostgreSQL',
+      'GRANT SELECT (rolpassword) ON pg_catalog.pg_authid TO nt_worker',
+      "pg_catalog.pg_authid (rolpassword) : nt_worker a SELECT, absent des droits d'origine",
+    ],
+    [
+      'un droit sur un paramètre',
+      'GRANT SET ON PARAMETER session_replication_role TO nt_app',
+      'paramètre session_replication_role : nt_app a SET, toujours refusé',
+    ],
+    ['une publication logique', 'CREATE PUBLICATION fuite FOR ALL TABLES', 'publication fuite : refusée, elle envoie les lignes sans RLS'],
+    [
+      'un objet large, avec ou sans droit donné',
+      'SELECT lo_create(4242); GRANT SELECT ON LARGE OBJECT 4242 TO nt_app',
+      'objet large 4242 : refusé, il échappe à la RLS',
+    ],
+  ])('refuse %s', async (_case, sql, fault) => {
+    expect(await faultsAfter(`RESET ROLE; ${sql}`)).toEqual([fault]);
+  });
+
+  it("accepte le retrait d'un droit d'origine", async () => {
+    const sql = 'RESET ROLE; REVOKE EXECUTE ON FUNCTION pg_catalog.lo_create(oid) FROM PUBLIC';
+    expect(await faultsAfter(sql)).toEqual([]);
   });
 });
 

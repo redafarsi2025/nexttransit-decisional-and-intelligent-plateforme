@@ -226,12 +226,55 @@ const defaultPrivilegesQuery = `
   FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace
   ORDER BY 2`;
 
+// Droits ajoutés aux objets de PostgreSQL lui-même. Ses droits d'origine sont dans pg_init_privs
+// quand ils diffèrent du cas général, que donne acldefault.
+const systemGrantsQuery = `
+  WITH objects(object, owner, acl, class, oid, part) AS (
+    SELECT ${functionName}, p.proowner, coalesce(p.proacl, acldefault('f', p.proowner)), 'pg_proc'::regclass, p.oid, 0
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'pg_catalog'
+    UNION ALL
+    SELECT n.nspname || '.' || c.relname, c.relowner, coalesce(c.relacl, acldefault('r', c.relowner)),
+      'pg_class'::regclass, c.oid, 0
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'v') AND n.nspname = 'pg_catalog'
+    UNION ALL
+    SELECT n.nspname || '.' || c.relname || ' (' || a.attname || ')', c.relowner, a.attacl,
+      'pg_class'::regclass, c.oid, a.attnum
+    FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE a.attacl IS NOT NULL AND n.nspname = 'pg_catalog'
+  ), added AS (
+    SELECT o.object, x.grantee, x.privilege_type
+    FROM objects o, aclexplode(o.acl) x WHERE x.grantee <> o.owner
+    EXCEPT
+    SELECT o.object, x.grantee, x.privilege_type
+    FROM objects o
+    LEFT JOIN pg_init_privs i ON i.classoid = o.class AND i.objoid = o.oid AND i.objsubid = o.part,
+    aclexplode(coalesce(i.initprivs, CASE WHEN o.part = 0 THEN
+      acldefault(CASE o.class WHEN 'pg_proc'::regclass THEN 'f' ELSE 'r' END::"char", o.owner) END)) x
+  )
+  SELECT object, privilege_type AS "right",
+    CASE grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(grantee)::text END AS role
+  FROM added ORDER BY 1, 3, 2`;
+
+// Le rôle d'amorçage possède tous les paramètres.
+const parameterGrantsQuery = `
+  SELECT p.parname AS object, a.privilege_type AS "right",
+    CASE a.grantee WHEN 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END AS role
+  FROM pg_parameter_acl p, aclexplode(p.paracl) a WHERE a.grantee <> 10 ORDER BY 1, 3, 2`;
+
 // Un client posé par défaut remplirait le contexte sans transaction ni contrôle de l'appartenance.
 const settingsQuery = `
   SELECT coalesce(r.rolname::text, 'toute la base') AS target, split_part(c.setting, '=', 1) AS name
   FROM pg_db_role_setting s CROSS JOIN unnest(s.setconfig) c(setting) LEFT JOIN pg_roles r ON r.oid = s.setrole
   WHERE c.setting ~* '^app\\.'
   ORDER BY 1, 2`;
+
+/** Un droit sur un objet du serveur, hors des schémas du produit. */
+export interface ServerGrant {
+  object: string;
+  role: string;
+  right: string;
+}
 
 export async function readCatalog(client: pg.Client) {
   // Sans chemin de recherche, une fonction homonyme glissée dans un schéma apparaît avec son nom complet.
@@ -272,6 +315,10 @@ export async function readCatalog(client: pg.Client) {
     roles: await read<Role>(rolesQuery),
     defaultPrivileges: await read<{ id: string; name: string }>(defaultPrivilegesQuery),
     settings: await read<{ target: string; name: string }>(settingsQuery),
+    systemGrants: await read<ServerGrant>(systemGrantsQuery),
+    parameterGrants: await read<ServerGrant>(parameterGrantsQuery),
+    publications: await read<{ name: string }>('SELECT pubname::text AS name FROM pg_publication ORDER BY 1'),
+    largeObjects: await read<{ id: string }>('SELECT oid::text AS id FROM pg_largeobject_metadata ORDER BY oid'),
   };
 }
 export type Catalog = Awaited<ReturnType<typeof readCatalog>>;
