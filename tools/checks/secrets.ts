@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { repositoryFiles } from './files.ts';
 
 const patterns: [name: string, pattern: RegExp][] = [
   ['clé privée', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/g],
@@ -20,9 +20,22 @@ const patterns: [name: string, pattern: RegExp][] = [
   ],
   [
     'valeur secrète dans un fichier de variables',
-    /^[A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN|API_?KEY)[A-Z0-9_]*=(?!\$)[^\s#]{4,}/gm,
+    /^\s*(?:-\s+|export\s+)?["']?[A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN|API_?KEY)[A-Z0-9_]*=["']?(?!\$)[^\s#"']{4,}/gm,
   ],
+  ['clé secrète AWS', /\baws_(?:secret_access_key|session_token)\s*[:=]\s*["']?(?!\$)[^\s"']{4,}/gi],
+  // Une valeur de repli est écrite en clair : `${NOM:-valeur}`.
+  ['valeur secrète de repli', /\$\{\w*(?:PASSWORD|SECRET|TOKEN|API_?KEY)\w*:?[-=][^}\s]+\}/gi],
 ];
+
+/** Réglages (YAML, INI…), où une valeur s'écrit sans guillemets. Dans du code, « password: string » est un type. */
+const isCode = /\.(?:[cm]?[jt]sx?|json|md|sql|css|html)$/i;
+const settingPattern = new RegExp(
+  [
+    /^\s*(?:-\s+)?["']?[\w.-]*(?:password|passwd|pwd|secret|token|api_?key|access_?key|mot_?de_?passe)["']?/.source,
+    /\s*[:=]\s*(?!["']?\$|(?:read|write|none|null|true|false|inherit)\s*$)["']?[^\s"'#]+/.source,
+  ].join(''),
+  'gim',
+);
 
 /** Exception unique : un dossier et une valeur exacte, avec la raison. Rien d'autre n'est ignoré. */
 const exception = {
@@ -32,7 +45,10 @@ const exception = {
 };
 
 export function secretFaults(file: string, content: string): string[] {
-  return patterns.flatMap(([name, pattern]) =>
+  const applicable: typeof patterns = isCode.test(file)
+    ? patterns
+    : [...patterns, ['valeur secrète dans un fichier de réglages', settingPattern]];
+  return applicable.flatMap(([name, pattern]) =>
     [...content.matchAll(pattern)]
       .filter(([value]) => !(file.startsWith(exception.folder) && exception.value.test(value)))
       .map((match) => {
@@ -42,14 +58,8 @@ export function secretFaults(file: string, content: string): string[] {
   );
 }
 
-/** Fichiers suivis par Git, et nouveaux fichiers non ignorés : la faute est vue avant le commit. */
 export function repositorySecretFaults(root: string): string[] {
-  const list = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard'], {
-    cwd: root,
-    encoding: 'utf8',
-  });
-  return list
-    .split('\0')
-    .filter((file) => file !== '' && statSync(join(root, file), { throwIfNoEntry: false })?.isFile())
-    .flatMap((file) => secretFaults(file, readFileSync(join(root, file), 'utf8')));
+  return repositoryFiles(root).flatMap((file) =>
+    secretFaults(file, readFileSync(join(root, file), 'utf8')),
+  );
 }

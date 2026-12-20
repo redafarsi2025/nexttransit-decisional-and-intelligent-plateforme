@@ -1,15 +1,22 @@
 // « pnpm verify » : tous les contrôles, dans l'ordre, puis un résumé. Un seul échec suffit à refuser.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { boundaryFaults } from './checks/boundaries.ts';
 import { dependencyFaults, readDependencyInputs } from './checks/dependencies.ts';
-import { disabledTestFaults, type TestReport } from './checks/disabled-tests.ts';
+import {
+  disabledTestFaults,
+  isTestFile,
+  unreportedTestFaults,
+  type TestReport,
+} from './checks/disabled-tests.ts';
+import { repositoryFiles } from './checks/files.ts';
 import {
   currentFingerprints,
   migrationFaults,
   publishedFingerprints,
   readFingerprints,
+  strayMigrationFaults,
 } from './checks/migrations.ts';
 import { repositorySecretFaults } from './checks/secrets.ts';
 import { readMessages, translationFaults } from './checks/translations.ts';
@@ -34,14 +41,27 @@ function nodeFaults(): string[] {
     : [`Node ${process.version} au lieu de ${expected} : lancer « pnpm verify », pas « node »`];
 }
 
+/** Fichiers de test cités par les rapports de cette exécution. */
+const reportedTests: string[] = [];
+
 function tests(project: string): string[] {
   mkdirSync(join(root, 'coverage'), { recursive: true });
   const report = `coverage/${project}.json`;
+  rmSync(join(root, report), { force: true }); // jamais un rapport d'une exécution précédente
   const faults = run(
     `pnpm exec vitest run --project ${project} --reporter=default --reporter=json --outputFile.json=${report}`,
   );
-  if (faults.length > 0) return faults;
-  return disabledTestFaults(JSON.parse(readFileSync(join(root, report), 'utf8')) as TestReport);
+  if (!existsSync(join(root, report))) return [...faults, `${report} : rapport absent`];
+  const content = JSON.parse(readFileSync(join(root, report), 'utf8')) as TestReport;
+  reportedTests.push(...content.testResults.map(({ name }) => name));
+  return faults.length > 0 ? faults : disabledTestFaults(content);
+}
+
+function launchedTestFaults(): string[] {
+  const testFiles = repositoryFiles(root).filter((file) =>
+    isTestFile(file, readFileSync(join(root, file), 'utf8')),
+  );
+  return unreportedTestFaults(root, testFiles, reportedTests);
 }
 
 const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
@@ -53,8 +73,10 @@ const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
   ['Traductions', () => translationFaults(readMessages(root))],
   [
     'Migrations',
-    () =>
-      migrationFaults(currentFingerprints(root), readFingerprints(root), publishedFingerprints(root)),
+    () => [
+      ...migrationFaults(currentFingerprints(root), readFingerprints(root), publishedFingerprints(root)),
+      ...strayMigrationFaults(repositoryFiles(root)),
+    ],
   ],
   ['Secrets', () => repositorySecretFaults(root)],
   [
@@ -63,6 +85,7 @@ const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
   ],
   ['Tests', () => tests('tests')],
   ['Isolation', () => tests('isolation')],
+  ['Tests lancés', launchedTestFaults],
 ];
 
 const results: { name: string; faults: string[]; seconds: number }[] = [];

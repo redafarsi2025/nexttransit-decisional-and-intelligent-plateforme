@@ -16,23 +16,45 @@ const flatten = (messages: Messages, prefix = ''): [string, unknown][] =>
     typeof value === 'object' ? flatten(value, `${prefix}${key}.`) : [[prefix + key, value]],
   );
 
-/** Les paramètres d'un message ICU, avec leur type : `{n, plural, other {# actifs}}` donne `n:plural`. */
+/**
+ * Ce que les trois langues doivent avoir en commun dans un message ICU : les paramètres avec leur type,
+ * les branches d'un `select` et les balises. `{n, plural, other {# actifs}}` donne `n:plural` ;
+ * les branches d'un pluriel changent selon la langue.
+ */
 export function icuParameters(message: string): string[] {
   // Texte entre apostrophes : « '{' » affiche une accolade et n'ouvre pas de paramètre.
-  const text = message.replaceAll("''", '').replace(/'[{}][^']*'/g, '');
+  const text = message.replaceAll("''", '').replace(/'[{}<>][^']*'/g, '');
   const found = new Set<string>();
   let position = 0;
 
   const readText = (nested: boolean): void => {
+    const open: string[] = []; // une balise se ferme dans la branche où elle s'ouvre
+    const end = () => {
+      if (open.length > 0) throw new Error(`balise <${open.at(-1) ?? ''}> non fermée`);
+    };
     while (position < text.length) {
       const character = text[position++];
       if (character === '{') readArgument();
+      else if (character === '<') readTag(open);
       else if (character === '}') {
-        if (nested) return;
-        throw new Error('accolade fermante en trop');
+        if (!nested) throw new Error('accolade fermante en trop');
+        end();
+        return;
       }
     }
     if (nested) throw new Error('accolade non fermée');
+    end();
+  };
+
+  const readTag = (open: string[]): void => {
+    const tag = /^(\/?)([a-z][\w-]*)\s*(\/?)>/i.exec(text.slice(position));
+    if (!tag) return; // un simple « < »
+    position += tag[0].length;
+    const name = tag[2] ?? '';
+    found.add(`<${name}>`);
+    if (tag[1]) {
+      if (open.pop() !== name) throw new Error(`balise </${name}> inattendue`);
+    } else if (!tag[3]) open.push(name);
   };
 
   const readArgument = (): void => {
@@ -40,11 +62,23 @@ export function icuParameters(message: string): string[] {
     if (!header) throw new Error('paramètre sans nom');
     position += header[0].length;
     const type = header[2];
-    found.add(type ? `${header[1] ?? ''}:${type}` : (header[1] ?? ''));
+    const name = header[1] ?? '';
+    const branches: string[] = []; // de plural, select ou selectordinal
+    let label = '';
     while (position < text.length) {
       const character = text[position++];
-      if (character === '}') return;
-      if (character === '{') readText(true); // une branche de plural, select ou selectordinal
+      if (character === '}') {
+        const hasBranches = type === 'plural' || type === 'selectordinal' || type === 'select';
+        if (hasBranches && !branches.includes('other')) throw new Error(`${name} : branche « other » absente`);
+        const detail = type === 'select' ? `(${branches.sort().join('|')})` : '';
+        found.add(type ? `${name}:${type}${detail}` : name);
+        return;
+      }
+      if (character === '{') {
+        branches.push(label.trim().split(/\s+/).at(-1) ?? '');
+        label = '';
+        readText(true);
+      } else label += character ?? '';
     }
     throw new Error('accolade non fermée');
   };

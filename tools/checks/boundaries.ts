@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { cruise, type ICruiseResult, type IForbiddenRuleType } from 'dependency-cruiser';
 
+// Les imports que cette analyse ne peut pas suivre (createRequire, import() calculé) sont refusés par ESLint.
 const rules: IForbiddenRuleType[] = [
   {
     name: 'module-interne',
@@ -23,6 +24,13 @@ const rules: IForbiddenRuleType[] = [
     severity: 'error',
     from: { path: '^packages/' },
     to: { path: '^(modules|apps)/' },
+  },
+  {
+    name: 'module-sans-application',
+    comment: "Un module ne dépend pas d'une application",
+    severity: 'error',
+    from: { path: '^modules/' },
+    to: { path: '^apps/' },
   },
   {
     name: 'entre-applications',
