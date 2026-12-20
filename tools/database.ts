@@ -18,7 +18,7 @@ export const loginRoles = [
 export type LoginRole = (typeof loginRoles)[number];
 
 /** L'image figée d'un service, lue dans compose.yaml : une seule source pour le poste et les essais. */
-export function imageOf(service: 'postgis/postgis' | 'valkey/valkey'): string {
+export function imageOf(service: 'postgis/postgis' | 'valkey/valkey' | 'axllent/mailpit'): string {
   const compose = readFileSync(composeFile(root), 'utf8');
   const image = new RegExp(`image: (${service}@sha256:[0-9a-f]{64})`).exec(compose)?.[1];
   if (!image) throw new Error(`Image ${service} introuvable ou non figée dans compose.yaml`);

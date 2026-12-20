@@ -15,13 +15,16 @@ pnpm db:init
 pnpm dev
 ```
 
-`pnpm db:init` crée les mots de passe du poste dans `.env`, démarre PostgreSQL et Valkey, puis applique les migrations. Il peut être relancé.
+`pnpm db:init` crée les mots de passe du poste dans `.env`, démarre PostgreSQL, Valkey et une boîte d'e-mails d'essai, puis applique les migrations. Il peut être relancé.
 
 | Service | Adresse |
 |---|---|
 | Site | http://127.0.0.1:3100 |
 | API | http://127.0.0.1:3101/health |
+| E-mails d'essai (Mailpit) | http://127.0.0.1:8026 |
 | PostgreSQL, Valkey | 127.0.0.1:5442, 127.0.0.1:6392 |
+
+Sur le poste, aucun e-mail ne part : Mailpit les garde. Ailleurs, `SMTP_URL` et `MAIL_FROM` règlent l'envoi, en TLS obligatoire ; sans eux, chaque envoi échoue en le disant.
 
 pnpm range ses paquets sur le disque du dépôt. Son cache va sur C : pour l'éviter, définir la variable `pnpm_config_cache_dir`.
 

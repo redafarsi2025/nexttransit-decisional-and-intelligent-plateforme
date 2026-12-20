@@ -35,6 +35,13 @@ services:
       timeout: 3s
       retries: 30
 
+  mailpit:
+    # Mailpit 1.35.1 : boîte d'essai. Les e-mails restent en mémoire et ne sont jamais transmis.
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - '127.0.0.1:1026:1025'
+      - '127.0.0.1:8026:8025'
+
 volumes:
   postgres:
   valkey:

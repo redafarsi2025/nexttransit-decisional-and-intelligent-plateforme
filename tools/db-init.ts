@@ -1,8 +1,9 @@
 // Prépare la base locale : mots de passe, services Docker, rôles, migrations. Peut être relancé.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseEnv } from 'node:util';
 import { composeFile, composeProjects, foreignProjectFaults } from './compose.ts';
 import { loginRoles, migrate, prepareDatabase, root, type LoginRole } from './database.ts';
 
@@ -15,6 +16,13 @@ if (foreign.length > 0) {
 
 const envFile = join(root, '.env');
 const variableOf = (role: LoginRole) => `DATABASE_URL_${role.slice(3).toUpperCase()}`;
+
+// Réglages du poste, sans secret. Les e-mails restent dans la boîte d'essai locale, http://127.0.0.1:8026.
+const localSettings = {
+  WEB_ORIGIN: 'http://127.0.0.1:3100',
+  SMTP_URL: 'smtp://127.0.0.1:1026',
+  MAIL_FROM: 'ne-pas-repondre@nexttransit.invalid',
+};
 
 if (existsSync(envFile)) {
   console.log('.env existe déjà : ses mots de passe sont conservés.');
@@ -32,6 +40,10 @@ if (existsSync(envFile)) {
   ];
   writeFileSync(envFile, `${lines.join('\n')}\n`, { mode: 0o600 });
   console.log('.env créé avec des mots de passe neufs.');
+}
+const present = parseEnv(readFileSync(envFile, 'utf8'));
+for (const [name, value] of Object.entries(localSettings)) {
+  if (present[name] === undefined) appendFileSync(envFile, `${name}=${value}\n`);
 }
 process.loadEnvFile(envFile);
 
@@ -65,4 +77,4 @@ try {
   throw error;
 }
 migrate(required('DATABASE_URL_OWNER'));
-console.log('Base prête : PostgreSQL sur 127.0.0.1:5442, Valkey sur 127.0.0.1:6392.');
+console.log('Base prête : PostgreSQL sur 127.0.0.1:5442, Valkey sur 127.0.0.1:6392, e-mails sur http://127.0.0.1:8026.');
