@@ -7,27 +7,13 @@
 | Mission | État |
 |---|---|
 | 1.1 Structure, 1.2 Organisations et rôles | Fusionnées dans `main` (demandes 1 et 2) |
-| 1.3 Connexion, partie serveur | Branche `etape-1/connexion` : **écrite, pas encore contrôlée ni fusionnée** |
+| 1.3 Connexion, partie serveur | Demande de fusion 3, branche `claude/project-thread-oyzqp0` (reprend `etape-1/connexion`) : contrôlée, corrigée, **en attente de l'accord du porteur** |
 | 1.3b Second facteur et écrans en trois langues | À faire. Fiche à écrire |
 | 1.4 Langues ; 1.5 Journal des événements avec 1.7 Contrats gelés ; 1.6 Import CSV et pièces jointes | À faire, une fiche et une demande de fusion chacune |
 
 ## Ce qui reste de la 1.3
 
-1. `pnpm verify` sur le dernier commit. Il a réussi (12 contrôles, 466 essais d'isolation) sur `929bedc` ; deux vérifications ajoutées ensuite à `tests/isolation/accounts.test.ts` ont passé seules, sans contrôle de style.
-2. `pnpm db:init` deux fois de suite sur une base déjà migrée : les ajouts de `tools/db-init.ts` au fichier `.env` et le service Mailpit de `compose.yaml` n'ont jamais été essayés ainsi.
-3. **Relecture, puis contrôle séparé** par un agent qui n'a pas écrit le code : il reçoit la fiche et la branche, pas de conclusion. Ni l'une ni l'autre n'est faite.
-4. Corrections, demande de fusion, accord du porteur.
-
-Points à regarder au contrôle :
-
-- le worker crée le jeton au moment de l'envoi, pour qu'il ne passe jamais par la file ; il a donc aussi la connexion `nt_auth` (à accepter ou non) ;
-- durées et limites de tentatives : hypothèses, réunies dans un seul fichier ;
-- Valkey coupé juste après l'écriture : e-mail perdu et réponse 503, alors que le changement est fait ;
-- derrière un proxy, tout le monde aurait la même adresse réseau pour les limites : à régler avant toute mise en ligne ;
-- les jetons et sessions expirés ne sont jamais effacés ;
-- une identité désactivée compte encore comme dernier administrateur ;
-- la durée de réponse pour une adresse connue ou inconnue n'est pas mesurée ;
-- les e-mails mènent à `/signup`, `/recovery`, `/invitation` et `/login`, pages à créer en 1.3b.
+Contrôle séparé fait le 20/12/2026 : aucun défaut bloquant ; les deux importants (une personne pouvait fermer la connexion d'une autre ; durée de réponse sans essai) et les mineurs sont corrigés, avec contre-essais. Reste l'accord du porteur pour fusionner. Limites restantes : `docs/security/matrice-isolation.md`, « Limites connues ».
 
 ## Travailler sans Windows
 

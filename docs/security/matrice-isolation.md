@@ -27,7 +27,7 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Personne ne donne plus que ce qu'il a, ni pour plus longtemps, ni ne change ses propres droits ; suspendre, réactiver ou révoquer un membre demande d'avoir toutes les permissions de ses rôles | `modules/identity/src/administration.ts` |
 | Un droit se vérifie après le verrou du client : retiré au même moment, il ne sert plus | `lockTenant`, appelé par `administration.ts` et `modules/organization/src/nodes.ts` |
 | Un client garde un administrateur actif, sans échéance, sur tout le client | Déclencheurs `iam.keep_tenant_admin` |
-| Une attribution terminée ou un accès révoqué ne se rouvre pas | Déclencheurs `iam.refuse_change` |
+| Une attribution terminée, un accès révoqué ou une invitation annulée ou acceptée ne se rouvre pas | Déclencheurs `iam.refuse_change` |
 | Un accès support dure 72 heures au plus | Contrainte de `iam.support_access_grant` |
 | Inviter exige les mêmes droits que donner le rôle, sans échéance, à l'envoi puis à l'acceptation, sous le verrou du client | `modules/identity/src/invitations.ts` |
 | Une invitation ne change ni un membre actif, ni un membre suspendu ; un membre révoqué revient sans ses anciens rôles, et ses autres invitations sont annulées | `iam.accept_invitation` |
@@ -35,8 +35,8 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Changer ou récupérer son mot de passe ferme les autres sessions ; une suspension agit dès la requête suivante | `iam.change_password`, `iam.complete_recovery`, `iam.read_session` |
 | Toute route demande une session, sauf la liste publique écrite dans l'essai | `apps/api/src/access.guard.ts` |
 | Une écriture demande l'origine du site et du JSON | `apps/api/src/access.guard.ts` |
-| Trop de tentatives, ou Valkey en panne : la route refuse | `apps/api/src/limits.ts` |
-| Une demande d'inscription ou de récupération répond pareil que l'adresse ait un compte ou non | `apps/api/src/accounts.controller.ts` ; le worker seul le découvre |
+| Trop de tentatives, ou Valkey en panne : la route refuse. Une route publique compte par réseau, et par adresse depuis un même réseau, jamais par adresse seule : personne ne la ferme à une autre personne. Au-delà de la limite d'e-mails vers une adresse, la demande répond pareil et rien ne part | `apps/api/src/limits.ts`, valeurs dans `modules/identity/src/assumptions.ts` |
+| Une demande d'inscription ou de récupération répond pareil que l'adresse ait un compte ou non ; une connexion fait le calcul d'Argon2 même pour une adresse inconnue | `apps/api/src/accounts.controller.ts` ; le worker seul le découvre ; `modules/identity/src/accounts.ts` |
 | Un jeton n'est ni dans la file, ni dans un journal : le worker le crée au moment de l'envoi | `apps/workers/src/mail-job.ts` |
 | Aucune boucle dans l'arbre | Le type du parent est vérifié par la clé étrangère de `org.org_node` |
 
@@ -45,9 +45,13 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 - **Ces règles sont dans le code, pas dans la base :** en SQL direct, `nt_app` peut rouvrir ou renommer un nœud terminé, réactiver un membre révoqué ou choisir `created_by`, chez son client seulement.
 - **Déplacer un nœud change qui a des droits dessus.** Il faut `organization.manage` au départ et à l'arrivée. Aujourd'hui seul `TENANT_ADMIN` l'a ; un rôle qui l'aurait sans `role.assign` pourrait gagner des droits en déplaçant un nœud vers une région qu'il administre. À revoir avant de créer un tel rôle.
 - **Une identité désactivée** n'entre plus, et ses invitations ne valent plus rien. Elle compte encore comme dernier administrateur : à régler avec l'écran qui désactivera une identité.
-- **Le worker a aussi la connexion `nt_auth`**, pour créer les jetons d'inscription et de récupération au moment de l'envoi. Elle ouvre toutes les fonctions de connexion.
+- **Le worker a aussi la connexion `nt_auth`**, pour créer les jetons d'inscription et de récupération au moment de l'envoi. Elle ouvre toutes les fonctions de connexion : un worker compromis lirait toutes les empreintes de mot de passe et pourrait prendre n'importe quel compte, en créant puis en utilisant un jeton de récupération.
 - **Les limites de tentatives comptent l'adresse IP vue par l'API.** Derrière un serveur intermédiaire, toutes les personnes auraient la même : à régler avant la mise en ligne, en nommant ce serveur.
 - **Les lignes expirées** (sessions, jetons, invitations) ne sont pas encore effacées.
+- **Valkey coupé juste après l'écriture** (fin de récupération, changement de mot de passe) : le changement est fait, mais l'e-mail qui prévient est perdu et la réponse est 503.
+- **Sans limite par adresse seule**, une attaque depuis beaucoup de réseaux peut essayer plus de mots de passe sur un même compte (10 par réseau et par quart d'heure). Le second facteur (1.3b) la rend inutile pour les rôles privilégiés.
+- **Durée de réponse** : seul l'écart grossier est vérifié (même calcul d'Argon2 pour une adresse connue ou inconnue), pas une mesure fine.
+- **Le rafraîchissement de l'activité d'une session** se fait au plus une fois par minute (réglage technique de `iam.read_session`, pas un seuil métier).
 - **Les durées et les limites de tentatives** sont des hypothèses à confirmer par Redha.
 - **Un accès support** peut être donné à toute identité qui n'est pas membre : rien ne dit encore qui fait partie de l'équipe de support. Il peut être renouvelé sans limite de nombre, et durer plus longtemps que le rôle de celui qui l'a ouvert.
 

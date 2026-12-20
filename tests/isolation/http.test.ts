@@ -333,7 +333,8 @@ describe('réponses sans fuite', () => {
       return performance.now() - start;
     };
     const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
-    const [known, unknown]: number[][] = [[], []];
+    const known: number[] = [];
+    const unknown: number[] = [];
     for (let count = 0; count < 7; count += 1) {
       known.push(await time(email));
       unknown.push(await time(newEmail()));
