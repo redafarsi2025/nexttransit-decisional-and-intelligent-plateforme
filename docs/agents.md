@@ -62,3 +62,15 @@ Compte rendu : résultat de chaque contrôle, résumé, fichiers changés,
 | 3. Modules | Actifs et Maintenance, puis Décision et Terrain (accord séparé) | 1 |
 | 4. Assemblage | 1 ou 2 | 1 |
 | 5. Mise en service | 1 ou 2 | 1 |
+
+## 6. Économie sans baisse de qualité
+
+Acceptée par le porteur le 20/12/2026, à condition que le développement reste de niveau expert.
+
+| On réduit | On ne réduit jamais |
+|---|---|
+| Lecture : les fiches citent les sections utiles ; personne ne relit le document maître en entier | Les tests, et la preuve que chacun échoue quand on casse le code |
+| Nouvelles éditions du document maître : les écarts s'ajoutent à la liste du dossier de suivi | Le contrôle d'isolation entre clients |
+| Taille des missions : une fonction, des fichiers nommés | Le contrôle par un agent séparé, sur chaque demande de fusion |
+| Contrôles répétés : un par demande de fusion, un second seulement après un défaut grave | Le modèle le plus puissant pour le code, l'architecture, la sécurité et le contrôle ; un modèle léger seulement pour le travail mécanique |
+| Messages : une décision, une relecture ou un blocage | Le compte rendu de ce qui n'a pas été vérifié |
