@@ -42,12 +42,16 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Traces | `@opentelemetry/sdk-node` | 0.303.0 | Apache-2.0 |
 | Tests | `vitest`, `fast-check`, `testcontainers` | 5.1.2, 5.0.1, 12.2.3 | MIT |
 | Parcours navigateur | `@playwright/test` | 1.66.1 | Apache-2.0 |
-| Qualité | `eslint`, `typescript-eslint`, `dependency-cruiser` | 10.17.0, à figer, 18.9.1 | MIT |
+| Qualité | `eslint`, `typescript-eslint`, `dependency-cruiser` | 10.17.0, 8.76.0, 18.9.1 | MIT |
 | Cartes (G4) | `maplibre-gl` | 6.23.0 | BSD-3-Clause |
 
 **Polices :** IBM Plex Sans et IBM Plex Sans Arabic, SIL OFL 1.1, servies localement avec leur licence.
 
 **Choix à faire avant l'étape concernée, avec accord de Redha :** bibliothèque décimale (étape 1, ADR-020), envoi d'e-mails (étape 1), antivirus des fichiers (étape 1, §30.8), production de PDF (étape 3).
+
+**Compagnons autorisés :** les paquets `@types/*` d'une dépendance de la liste et `@eslint/js` 10.0.1 (MIT). Chacun est inscrit au registre de la livraison.
+
+**Exclu :** `sharp` et `libvips`, facultatifs dans Next.js et sous LGPL. Les images sont servies sans ce traitement.
 
 ## 4. Points à surveiller
 

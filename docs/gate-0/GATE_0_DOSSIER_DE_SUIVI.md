@@ -236,5 +236,9 @@ Les cinq corrections sont faites dans l'édition 6.
 | 19/12/2026 | O-01 répondu par le porteur ; plan accéléré proposé (partie 4) |
 | 19/12/2026 | Plan accéléré accepté. Édition 6 du document maître. Plan de développement soumis ; dépôt GitHub demandé, non créé avant son accord |
 | 19/12/2026 | Nom du produit fixé par le porteur : NextTransit Decisional and Intelligent Plateforme. Édition 7 du document maître |
+| 20/12/2026 | Essai de la pile réussi. Documents envoyés sur le dépôt privé |
+| 20/12/2026 | **Cadrage accepté** : « Accordé », écrit par Reda Farsi dans le fil du projet, en réponse à la question « Akram et Redha acceptent-ils le cadrage avec mes propositions, pour que je lance l'étape 1 […] ? ». Les livrables 1 à 5, 7, 9 et 11 sont acceptés, ainsi que les propositions de la partie 6 du schéma. Étape 1 ouverte |
+
+**Restent ouverts après cet accord :** O-04 et la matrice légale (professionnel du droit), O-35 (relecteurs arabe et anglais), O-05 (temps de relecture), ADR-009 (essai de SeaweedFS). Aucun ne bloque l'étape 1 ; les deux premiers bloquent toute donnée réelle.
 
 **Fin du dossier de suivi du Gate 0.**
