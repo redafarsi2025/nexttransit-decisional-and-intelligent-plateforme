@@ -1,0 +1,95 @@
+// La seule réponse à : cette personne peut-elle faire ceci, sur ce nœud, chez ce client, maintenant ?
+import { sql, type RawBuilder, type TenantTransaction } from '@nexttransit/database';
+import type { MembershipId, OrgNodeId, UserId } from '@nexttransit/domain';
+
+/** Permissions du catalogue iam.permission. Chaque module y ajoute les siennes. */
+export const permissions = [
+  'organization.read',
+  'organization.manage',
+  'member.read',
+  'member.manage',
+  'role.assign',
+  'settings.manage',
+  'support.grant',
+] as const;
+export type Permission = (typeof permissions)[number];
+
+/** À quel titre la personne agit, tel que `resolveAccess` l'a établi. */
+export type Actor =
+  | { kind: 'MEMBER'; membershipId: MembershipId }
+  | { kind: 'SUPPORT'; userId: UserId };
+
+export interface Authorization {
+  /** `null` désigne tout le client : seul un rôle donné sur tout le client suffit alors. */
+  can: (permission: Permission, node: OrgNodeId | null) => Promise<boolean>;
+  /** Sous-requête des nœuds permis, pour filtrer : `.where('org_node_id', 'in', visibleNodes('…'))`. */
+  visibleNodes: (permission: Permission) => RawBuilder<OrgNodeId>;
+}
+
+/** Vrai entre deux dates, à l'heure de la base et à l'instant de la requête, pas du début de transaction. */
+const isCurrent = (row: 'a' | 'n') =>
+  sql`${sql.ref(`${row}.valid_from`)} <= statement_timestamp()
+    AND (${sql.ref(`${row}.valid_to`)} IS NULL OR ${sql.ref(`${row}.valid_to`)} > statement_timestamp())`;
+
+/** Où la personne a cette permission : un nœud par ligne, NULL pour tout le client. Aucune ligne : refus. */
+function grantedScopes(actor: Actor, permission: Permission): RawBuilder<unknown> {
+  if (actor.kind === 'MEMBER') {
+    return sql`
+      SELECT a.org_node_id AS node_id
+      FROM iam.role_assignment a
+      JOIN iam.role_permission p ON p.role_code = a.role_code
+      JOIN iam.tenant_membership m ON m.tenant_id = a.tenant_id AND m.id = a.membership_id
+      JOIN iam.tenant t ON t.tenant_id = a.tenant_id
+      WHERE a.membership_id = ${actor.membershipId}
+        AND p.permission_code = ${permission}
+        AND ${isCurrent('a')}
+        AND m.status = 'ACTIVE'
+        AND t.status = 'ACTIVE'`;
+  }
+  return sql`
+    SELECT g.org_node_id AS node_id
+    FROM iam.support_access_grant g
+    JOIN iam.role_permission p ON p.role_code = 'SUPPORT'
+    JOIN iam.tenant t ON t.tenant_id = g.tenant_id
+    WHERE g.user_id = ${actor.userId}
+      AND p.permission_code = ${permission}
+      AND g.expires_at > statement_timestamp()
+      AND g.revoked_at IS NULL
+      AND t.status = 'ACTIVE'
+      -- Un membre suspendu ou révoqué ne revient pas par cette porte.
+      AND NOT EXISTS (
+        SELECT FROM iam.tenant_membership m WHERE m.tenant_id = g.tenant_id AND m.user_id = g.user_id
+      )`;
+}
+
+/** Les décisions sont relues en base à chaque appel : rien n'est gardé d'un appel à l'autre. */
+export function authorize(transaction: TenantTransaction, actor: Actor): Authorization {
+  // L'arbre se parcourt depuis ses racines, par les nœuds en vigueur : sous un nœud terminé, tout est
+  // fermé. Un droit passe du parent à l'enfant, jamais dans l'autre sens.
+  const visibleNodes = (permission: Permission): RawBuilder<OrgNodeId> => sql`(
+    WITH RECURSIVE granted AS (${grantedScopes(actor, permission)}),
+    tree AS (
+      SELECT n.tenant_id, n.id,
+        EXISTS (SELECT FROM granted WHERE node_id IS NULL OR node_id = n.id) AS allowed
+      FROM org.org_node n
+      WHERE n.parent_id IS NULL AND ${isCurrent('n')}
+      UNION ALL
+      SELECT n.tenant_id, n.id, tree.allowed OR EXISTS (SELECT FROM granted WHERE node_id = n.id)
+      FROM tree JOIN org.org_node n ON n.tenant_id = tree.tenant_id AND n.parent_id = tree.id
+      WHERE ${isCurrent('n')}
+    )
+    SELECT id FROM tree WHERE allowed
+  )`;
+
+  return {
+    visibleNodes,
+    can: async (permission, node) => {
+      const condition =
+        node === null
+          ? sql`EXISTS (SELECT FROM (${grantedScopes(actor, permission)}) granted WHERE node_id IS NULL)`
+          : sql`${node} IN ${visibleNodes(permission)}`;
+      const { rows } = await sql<{ allowed: boolean }>`SELECT ${condition} AS allowed`.execute(transaction);
+      return rows[0]?.allowed === true;
+    },
+  };
+}
