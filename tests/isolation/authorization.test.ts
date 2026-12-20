@@ -1,6 +1,13 @@
 // Qui peut faire quoi, sur quel nœud, chez quel client, maintenant : la matrice des accès interdits.
 import { randomUUID } from 'node:crypto';
-import { openDatabase, sql, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
+import {
+  callAuthFunction,
+  openDatabase,
+  sql,
+  withTenant,
+  type Database,
+  type TenantTransaction,
+} from '@nexttransit/database';
 import type { MembershipId, OrgNodeId, TenantId, UserId } from '@nexttransit/domain';
 import {
   assignableRoles,
@@ -68,6 +75,7 @@ async function buildWorld() {
   const otherRegion = await make.node(a, 'BUSINESS_UNIT', entity);
   const site = await make.node(a, 'SITE', region);
   const closed = await make.node(a, 'SITE', region, { from: -3, to: -1 });
+  const closedEntity = await make.node(a, 'LEGAL_ENTITY', undefined, { from: -3, to: -1 });
   const nodes = {
     entity: entity.id,
     region: region.id,
@@ -77,6 +85,7 @@ async function buildWorld() {
     neighbour: (await make.node(a, 'SITE', region)).id,
     far: (await make.node(a, 'SITE', otherRegion)).id,
     closed: closed.id,
+    underClosedEntity: (await make.node(a, 'SITE', closedEntity)).id,
     underClosed: (await make.node(a, 'TEAM', closed)).id,
     upcoming: (await make.node(a, 'SITE', region, { from: 2 })).id,
   };
@@ -333,6 +342,7 @@ const refusals: Record<string, Refusal[]> = {
     ['tout le client, avec un rôle sur un nœud', () => can(world.members.regionAdmin.actor, 'settings.manage', null), false],
     ['un nœud terminé', () => can(world.members.admin.actor, 'organization.read', world.nodes.closed), false],
     ['sous un nœud terminé', () => can(world.members.admin.actor, 'organization.read', world.nodes.underClosed), false],
+    ['sous une entité juridique terminée', () => can(world.members.admin.actor, 'organization.read', world.nodes.underClosedEntity), false],
     ['un nœud à venir', () => can(world.members.admin.actor, 'organization.read', world.nodes.upcoming), false],
     ['un rôle posé sur un nœud terminé', () => visible(world.members.ofClosed.actor, 'organization.read'), []],
     ['une permission que le rôle ne donne pas', () => can(world.members.manager.actor, 'organization.manage', world.nodes.site), false],
@@ -555,6 +565,18 @@ describe('catalogue des rôles', () => {
     expect(held).toEqual([...permissions].sort());
   });
 
+  it("un accès support ne donne aucun rôle, même si une erreur de catalogue lui en donnait le droit", async () => {
+    const admin = await database.connect('nt_owner');
+    await admin.query("INSERT INTO iam.role_permission VALUES ('SUPPORT', 'role.assign')");
+    try {
+      const { actor } = world.support.valid;
+      expect(await can(actor, 'role.assign', world.nodes.site)).toBe(true);
+      expect(await give(actor, world.members.nobody.id, 'TECHNICIAN', world.nodes.site)).toBe(denied);
+    } finally {
+      await admin.query("DELETE FROM iam.role_permission WHERE role_code = 'SUPPORT' AND permission_code = 'role.assign'");
+    }
+  });
+
   it('SUPPORT lit seulement', async () => {
     const held = await read("SELECT permission_code AS code FROM iam.role_permission WHERE role_code = 'SUPPORT'");
     expect(held.filter((code) => !code.endsWith('.read'))).toEqual([]);
@@ -562,6 +584,22 @@ describe('catalogue des rôles', () => {
 });
 
 describe("transaction d'un client", () => {
+  it('une connexion rendue ne garde aucun client', async () => {
+    const onError = () => undefined;
+    const single = openDatabase(database.urlOf('nt_app'), { maxConnections: 1, onError });
+    // Seul appel sans client que le paquet permette ; détourné ici pour lire le réglage de la connexion.
+    const context = () => callAuthFunction(single, 'current_setting' as never, ...(['app.tenant_id', true] as never));
+    try {
+      const inside = await withTenant(single, world.a, async (transaction) =>
+        (await sql`SELECT current_setting('app.tenant_id') AS tenant`.execute(transaction)).rows,
+      );
+      expect(inside).toEqual([{ tenant: world.a }]);
+      expect(await context()).toEqual([{ current_setting: '' }]);
+    } finally {
+      await single.close();
+    }
+  });
+
   it('une transaction gardée après sa fin est inutilisable', async () => {
     const kept = await withTenant(api, world.a, (transaction) => Promise.resolve({ transaction }));
     await expect(sql`SELECT 1`.execute(kept.transaction)).rejects.toThrow();

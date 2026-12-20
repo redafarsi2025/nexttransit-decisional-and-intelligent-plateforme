@@ -116,7 +116,7 @@ END
 $$;
 CREATE TRIGGER role_assignment_only_ends BEFORE UPDATE ON iam.role_assignment FOR EACH ROW
   WHEN (NEW.valid_to IS DISTINCT FROM OLD.valid_to
-    AND (NEW.valid_to IS NULL OR NEW.valid_to < now() OR NEW.valid_to > OLD.valid_to OR OLD.valid_to <= now()))
+    AND (NEW.valid_to IS NULL OR NEW.valid_to < now() OR NEW.valid_to > OLD.valid_to))
   EXECUTE FUNCTION iam.refuse_change();
 CREATE TRIGGER support_access_stays_revoked BEFORE UPDATE ON iam.support_access_grant FOR EACH ROW
   WHEN (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at)
