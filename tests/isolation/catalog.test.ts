@@ -21,8 +21,12 @@ import {
 const password = randomBytes(12).toString('hex');
 const declaration = readDeclaration(root);
 let container: StartedTestContainer;
+/** Rempli au fur et à mesure : le conteneur s'arrête même si une migration échoue. */
+const cleanups: (() => Promise<unknown>)[] = [];
 let adminUrl: string;
 let admin: pg.Client;
+/** Fautes de la base elle-même : signalées une fois, par le premier essai, et pas par tous les suivants. */
+let productFaults: string[];
 
 beforeAll(async () => {
   container = await new GenericContainer(imageOf('postgis/postgis'))
@@ -31,6 +35,7 @@ beforeAll(async () => {
     // Deux fois : l'image redémarre PostgreSQL après son initialisation.
     .withWaitStrategy(Wait.forLogMessage(/database system is ready to accept connections/, 2))
     .start();
+  cleanups.push(() => container.stop());
   adminUrl = `postgresql://postgres:${password}@127.0.0.1:${String(container.getMappedPort(5432))}/postgres`;
   const passwords = Object.fromEntries(loginRoles.map((role) => [role, password])) as Record<
     LoginRole,
@@ -41,11 +46,12 @@ beforeAll(async () => {
   migrate(databaseUrl(adminUrl, 'nt_owner', password));
   admin = new pg.Client({ connectionString: databaseUrl(adminUrl) });
   await admin.connect();
+  cleanups.push(() => admin.end());
+  productFaults = await isolationFaults(admin, declaration);
 });
 
 afterAll(async () => {
-  await admin.end();
-  await container.stop();
+  for (const close of cleanups.reverse()) await close();
 });
 
 const expression = "tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid";
@@ -72,17 +78,18 @@ async function faultsAfter(
   await admin.query('BEGIN');
   try {
     await admin.query(`SET LOCAL ROLE nt_owner; ${sql}; RESET ROLE`);
-    return await isolationFaults(admin, {
+    const faults = await isolationFaults(admin, {
       tables: { ...declaration.tables, ...extra.tables },
       definerFunctions: [...declaration.definerFunctions, ...(extra.definerFunctions ?? [])],
     });
+    return faults.filter((fault) => !productFaults.includes(fault));
   } finally {
     await admin.query('ROLLBACK');
   }
 }
 
-it('la base du produit respecte toutes les règles', async () => {
-  expect(await isolationFaults(admin, declaration)).toEqual([]);
+it('la base du produit respecte toutes les règles', () => {
+  expect(productFaults).toEqual([]);
 });
 
 describe('tables', () => {
