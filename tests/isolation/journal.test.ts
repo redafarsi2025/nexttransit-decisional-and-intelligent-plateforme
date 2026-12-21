@@ -281,6 +281,36 @@ describe("journal d'audit", () => {
     expect(entry?.after).not.toHaveProperty('token_hash');
   });
 
+  it("inscrit les décisions d'un import, sans copier le fichier ni le contenu des lignes", async () => {
+    const tenant = await make.tenant();
+    const { id: recordId } = await make.checkedRecord(tenant);
+    const [{ batch_id: batchId } = { batch_id: '' }] = (
+      await inTenant(owner, tenant, () =>
+        owner.query<{ batch_id: string }>('SELECT batch_id FROM ingest.source_record WHERE id = $1', [recordId]),
+      )
+    ).rows;
+    const batch = await auditOf(tenant, batchId);
+    expect(batch.map(({ action, object_type }) => [action, object_type])).toEqual([
+      ['INSERT', 'ingest.ingestion_batch'],
+      ['UPDATE', 'ingest.ingestion_batch'],
+      ['UPDATE', 'ingest.ingestion_batch'],
+    ]);
+    expect(batch.at(-1)?.after).toMatchObject({ file_name: 'releves.csv', status: 'CHECKED' });
+    for (const { before, after } of batch) {
+      expect(before ?? {}).not.toHaveProperty('original');
+      expect(after ?? {}).not.toHaveProperty('original');
+    }
+    const record = await auditOf(tenant, recordId);
+    expect(record.map(({ action }) => action)).toEqual(['INSERT', 'UPDATE']);
+    expect(record[1]?.after).toMatchObject({ status: 'VALID' });
+    for (const { before, after } of record) {
+      for (const image of [before, after]) {
+        expect(image ?? {}).not.toHaveProperty('raw');
+        expect(image ?? {}).not.toHaveProperty('normalized');
+      }
+    }
+  });
+
   it('chaque table d’un client est suivie par le journal, ou dit pourquoi elle ne l’est pas', async () => {
     // Un journal ne se suit pas lui-même ; les événements sont déjà enregistrés et chaînés.
     const notAudited: Record<string, string> = {

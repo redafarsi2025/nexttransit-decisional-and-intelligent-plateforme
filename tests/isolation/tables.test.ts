@@ -1,5 +1,5 @@
 // Chaque table d'un client, à deux clients ; puis les règles que la base tient seule.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { OrgNodeType } from '@nexttransit/database';
 import type { MembershipId, OrgNodeId, TenantId } from '@nexttransit/domain';
 import pg from 'pg';
@@ -66,6 +66,10 @@ describe('aucune fuite entre deux clients', () => {
     workerOperations?: Operation[];
     /** Une ligne valable pour ce client, sans `tenant_id`. */
     row: (tenant: string) => Promise<Row>;
+    /** Insère une ligne qui vise `parent`, quand la ligne de `row` ne suffit pas. */
+    child?: (client: pg.Client, tenant: string, parent: string) => Promise<unknown>;
+    /** Une colonne à essayer de modifier ; `version` par défaut. */
+    updatable?: string;
     /** La colonne qui vise une autre table d'un client, et comment créer sa cible. */
     foreign: { column: string; target: (tenant: string) => Promise<string>; more?: Row };
   }
@@ -145,6 +149,82 @@ describe('aucune fuite entre deux clients', () => {
       }),
       foreign: { column: 'org_node_id', target: newNode, more: { scope: 'NODE' } },
     },
+    {
+      table: 'ingest.source_system',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({
+        name: randomUUID(),
+        kind: 'FILE',
+        source_level: 'N1',
+        owner_id: await newMember(tenant),
+      }),
+      foreign: { column: 'owner_id', target: newMember },
+    },
+    {
+      table: 'ingest.column_mapping',
+      operations: ['SELECT', 'INSERT'],
+      row: async (tenant) => ({
+        source_id: await make.source(tenant as TenantId),
+        kind: 'METER_READING',
+        version: 1,
+        mapping: '{}',
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'source_id', target: (tenant) => make.source(tenant as TenantId) },
+    },
+    {
+      table: 'ingest.ingestion_batch',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => {
+        const author = await newMember(tenant);
+        return {
+          source_id: await make.source(tenant as TenantId, author),
+          kind: 'ASSET_REGISTER',
+          legal_entity_id: (await make.legalEntity(tenant as TenantId)).id,
+          file_name: 'parc.csv',
+          file_hash: randomBytes(32),
+          original: Buffer.from('code\nA\n'),
+          delimiter: ';',
+          headers: '["code"]',
+          row_count: 1,
+          created_by: author,
+        };
+      },
+      foreign: {
+        column: 'legal_entity_id',
+        target: (tenant) => make.legalEntity(tenant as TenantId).then(({ id }) => id),
+      },
+    },
+    {
+      table: 'ingest.source_record',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({ batch_id: (await make.batch(tenant as TenantId)).id, row_number: 2, raw: '["A"]' }),
+      foreign: { column: 'batch_id', target: (tenant) => make.batch(tenant as TenantId).then(({ id }) => id) },
+    },
+    {
+      table: 'ingest.idempotency_ledger',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'key',
+      row: async (tenant) => {
+        const { id, sourceId, key } = await make.checkedRecord(tenant as TenantId);
+        return { source_id: sourceId, key, result_ref: id };
+      },
+      foreign: { column: 'result_ref', target: (tenant) => make.checkedRecord(tenant as TenantId).then(({ id }) => id) },
+      // La cible vient avec sa source et sa clé ; celle d'un autre client est invisible : la clé étrangère refuse.
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ source_id: string; idempotency_key: Buffer }>(
+          `SELECT b.source_id, r.idempotency_key FROM ingest.source_record r
+           JOIN ingest.ingestion_batch b ON b.tenant_id = r.tenant_id AND b.id = r.batch_id WHERE r.id = $1`,
+          [parent],
+        );
+        return insert(client, 'ingest.idempotency_ledger', {
+          tenant_id: tenant,
+          source_id: rows[0]?.source_id ?? (await make.source(tenant as TenantId)),
+          key: rows[0]?.idempotency_key ?? randomBytes(32),
+          result_ref: parent,
+        });
+      },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
@@ -155,23 +235,24 @@ describe('aucune fuite entre deux clients', () => {
     ) => {
       const operations = role === 'nt_app' ? subject.operations : workerOperations;
       const client = await database.connect(role);
-      return tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: 'version' });
+      return tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: subject.updatable ?? 'version' });
     };
 
-    it.each(cases)('$table', async ({ table, operations, workerOperations, row, foreign }) => {
+    it.each(cases)('$table', async ({ table, operations, workerOperations, updatable, row, foreign, child }) => {
       const tenants = [await make.tenant(), await make.tenant()] as const;
       const found = await leaks(tenants, {
         table,
         operations,
+        ...(updatable && { updatable }),
         insert: async (client, tenant) => insert(client, table, { tenant_id: tenant, ...(await row(tenant)) }),
         insertParent: (_client, tenant) => foreign.target(tenant),
-        insertChild: async (client, tenant, parent) =>
+        insertChild: child ?? (async (client, tenant, parent) =>
           insert(client, table, {
             tenant_id: tenant,
             ...(await row(tenant)),
             ...foreign.more,
             [foreign.column]: parent,
-          }),
+          })),
       }, workerOperations);
       expect(found).toEqual([]);
     });

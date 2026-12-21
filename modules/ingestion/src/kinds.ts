@@ -1,0 +1,65 @@
+// Ce qu'un fichier peut apporter, par nature d'import. Aucun champ propre à un secteur : un camion, un engin
+// de chantier et un chariot ont tous un identifiant interne, une classe et des compteurs en km ou en heures.
+// Les champs d'un actif suivent la partie 4 du schéma du noyau (O-08).
+import type { ImportKind } from '@nexttransit/database';
+
+export type FieldType = 'code' | 'text' | 'year' | 'date' | 'instant' | 'decimal';
+
+export interface FieldDefinition {
+  type: FieldType;
+  required?: boolean;
+  /** Pour un nombre : une valeur négative bloque la publication. */
+  nonNegative?: boolean;
+  /** Pour une date : une date future bloque (« RED ») ou demande une décision (« AMBER »). */
+  future?: 'RED' | 'AMBER';
+}
+
+export interface KindDefinition {
+  fields: Record<string, FieldDefinition>;
+  /**
+   * Champs qui disent « la même chose » : une même identité ne se publie qu'une fois par source
+   * (clé d'idempotence). Deux lignes de même identité et de valeurs différentes se contredisent.
+   */
+  identity: string[];
+  /** Identifiants qui ne désignent qu'un seul objet : portés par deux identités, ils sont montrés à une personne. */
+  uniqueIdentifiers?: string[];
+  /** Groupes dont au moins un champ doit être rempli. */
+  atLeastOne?: { fields: string[]; issue: 'NO_READING' }[];
+  /** Si l'un des champs de `when` est rempli, `then` devient obligatoire. */
+  requiredWith?: { when: string[]; then: string }[];
+}
+
+const reading = { type: 'decimal', nonNegative: true } as const;
+
+export const kinds: Record<ImportKind, KindDefinition> = {
+  ASSET_REGISTER: {
+    fields: {
+      internal_code: { type: 'code', required: true },
+      class_code: { type: 'code', required: true },
+      registration: { type: 'code' },
+      chassis: { type: 'code' },
+      serial_number: { type: 'code' },
+      make: { type: 'text' },
+      model: { type: 'text' },
+      model_year: { type: 'year' },
+      commissioned_on: { type: 'date', future: 'AMBER' },
+      // Premier relevé, facultatif : sans relevé, aucune échéance au compteur n'est calculée.
+      km_value: reading,
+      hours_value: reading,
+      reading_at: { type: 'instant', future: 'RED' },
+    },
+    identity: ['internal_code'],
+    uniqueIdentifiers: ['registration', 'chassis', 'serial_number'],
+    requiredWith: [{ when: ['km_value', 'hours_value'], then: 'reading_at' }],
+  },
+  METER_READING: {
+    fields: {
+      asset_code: { type: 'code', required: true },
+      read_at: { type: 'instant', required: true, future: 'RED' },
+      km_value: reading,
+      hours_value: reading,
+    },
+    identity: ['asset_code', 'read_at'],
+    atLeastOne: [{ fields: ['km_value', 'hours_value'], issue: 'NO_READING' }],
+  },
+};

@@ -28,6 +28,7 @@
     "@nexttransit/database": "workspace:*",
     "@nexttransit/domain": "workspace:*",
     "@nexttransit/identity": "workspace:*",
+    "@nexttransit/ingestion": "workspace:*",
     "@nexttransit/organization": "workspace:*",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",

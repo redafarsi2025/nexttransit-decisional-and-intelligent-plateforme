@@ -11,6 +11,8 @@ export const permissions = [
   'role.assign',
   'settings.manage',
   'support.grant',
+  'import.read',
+  'import.manage',
 ] as const;
 export type Permission = (typeof permissions)[number];
 

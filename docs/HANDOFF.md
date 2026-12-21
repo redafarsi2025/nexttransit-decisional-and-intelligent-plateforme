@@ -9,8 +9,9 @@
 | 1.1 Structure, 1.2 Organisations et rôles | Fusionnées dans `main` (demandes 1 et 2) |
 | 1.3 Connexion, partie serveur | Demande de fusion 3, branche `claude/project-thread-oyzqp0` (reprend `etape-1/connexion`) : contrôlée, corrigée, **en attente de l'accord du porteur** |
 | 1.3b Second facteur et écrans en trois langues | À faire. Fiche à écrire |
-| 1.5 Journaux (audit, carnet 18-07, événements) et 1.7 Contrats | Une demande de fusion, branche `claude/project-thread-dxausr` ; fiche `docs/missions/1.5-1.7-journal-et-contrats.md`. Contrats **à accepter par Redha** |
-| 1.4 Langues ; 1.6 Import CSV et pièces jointes | Chacune dans son fil |
+| 1.5 Journaux (audit, carnet 18-07, événements) et 1.7 Contrats | Demande de fusion 6, branche `claude/project-thread-dxausr` ; fiche `docs/missions/1.5-1.7-journal-et-contrats.md`. Contrats **à accepter par Redha** |
+| 1.4 Langues | À faire, une fiche et une demande de fusion |
+| 1.6 Import CSV | Branche `claude/project-thread-r8itil`, fiche `docs/missions/1.6-import.md`. Pièces jointes et XLSX reportés (écart n° 8 du dossier du Gate 0) |
 
 ## Ce qui reste de la 1.3
 
