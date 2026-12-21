@@ -194,12 +194,18 @@ describe('propriété des tables (S-01)', () => {
         source('modules/organization/src/b.ts', "insertInto('org.node'); selectFrom('iam.member')"),
         source('modules/organization/src/c.ts', "insertInto('events.outbox')"),
         source('modules/identity/src/d.ts', 'FROM org.other'),
+        source('modules/identity/src/f.ts', "deleteFrom('org.node')"),
+        source('modules/identity/src/g.ts', 'UPDATE org.node SET x = 1'),
+        source('apps/api/src/h.ts', "sql`select set_config('app.actor_id', ${id}, true)`"),
         source('packages/database/src/e.ts', "insertInto('events.outbox')"),
       ],
     });
     expect(faults.sort()).toEqual([
+      'apps/api/src/h.ts : le contexte de transaction se pose seulement par withTenant',
       'assets.asset : aucun propriétaire',
       'modules/identity/src/d.ts : org.other appartient à organization, pas à identity',
+      'modules/identity/src/f.ts : org.node est permise en lecture seulement à identity',
+      'modules/identity/src/g.ts : org.node est permise en lecture seulement à identity',
       'modules/organization/src/b.ts : iam.member appartient à identity, pas à organization',
       'modules/organization/src/c.ts : events.outbox appartient à socle, pas à organization',
       'org.other : lecture par identity sans raison',

@@ -20,7 +20,7 @@
     "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
-    "privacy": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] }
+    "privacy": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] }
   },
   "defaultPrivileges": ["nt_owner : functions"],
   "extensions": ["plpgsql"],
@@ -297,6 +297,8 @@
     "iam.find_invitation(p_token_hash bytea)": ["nt_auth"],
     "iam.accept_invitation(p_token_hash bytea, p_user_id uuid, p_display_name text, p_secret_hash text)": ["nt_auth"],
     "ops.audit_row()": [],
+    "ops.current_actor(p_tenant_id uuid, OUT kind text, OUT actor_id uuid)": [],
+    "privacy.stamp_processing()": [],
     "events.chain_event()": [],
     "events.tenants_with_pending_events()": ["nt_worker"]
   }

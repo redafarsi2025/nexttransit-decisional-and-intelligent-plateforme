@@ -59,10 +59,10 @@ ALTER TABLE org.entity_relation FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON org.entity_relation
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
--- Une relation terminée ne se rouvre pas, et sa fin ne recule pas avant maintenant.
+-- Une relation terminée ne se rouvre pas et sa fin ne change plus. Une fin saisie en retard
+-- (date passée) reste permise ; elle ne précède jamais le début (contrainte ci-dessus).
 CREATE TRIGGER entity_relation_only_ends BEFORE UPDATE ON org.entity_relation FOR EACH ROW
-  WHEN (NEW.valid_to IS DISTINCT FROM OLD.valid_to
-    AND (OLD.valid_to IS NOT NULL OR NEW.valid_to IS NULL OR NEW.valid_to < now()))
+  WHEN (NEW.valid_to IS DISTINCT FROM OLD.valid_to AND OLD.valid_to IS NOT NULL)
   EXECUTE FUNCTION iam.refuse_change();
 GRANT SELECT, INSERT (tenant_id, from_id, to_id, relation_type, valid_from, valid_to, created_by),
   UPDATE (valid_to, version)

@@ -211,6 +211,57 @@ describe("journal d'audit", () => {
     ]);
   });
 
+  it('refuse un acteur que la base ne reconnaît pas chez ce client, au journal comme au carnet', async () => {
+    const [tenant, other] = [await make.tenant(), await make.tenant()];
+    const author = await make.member(tenant);
+    const stranger = await make.member(other);
+    const expired = await make.support(tenant, author.id, null, {
+      from: -2,
+      to: -1,
+    });
+    const revoked = await make.support(tenant, author.id, null, {
+      revoked: true,
+    });
+    const elsewhere = await make.support(other, stranger.id, null);
+    const node = await make.node(tenant, 'LEGAL_ENTITY');
+    const app = await database.connect('nt_app');
+    const as = (kind: string, id: string, query: string, values: unknown[]) =>
+      verdict(() =>
+        inTenant(app, tenant, async () => {
+          await app.query(`SELECT set_config('app.actor_kind', $1, true), set_config('app.actor_id', $2, true)`, [
+            kind,
+            id,
+          ]);
+          await app.query(query, values);
+        }),
+      );
+    const rename = (kind: string, id: string) =>
+      as(kind, id, `UPDATE org.org_node SET name = 'Forcé' WHERE id = $1`, [node.id]);
+    const note = (kind: string, id: string) =>
+      as(
+        kind,
+        id,
+        `INSERT INTO privacy.processing_activity_log (tenant_id, operation, purpose, subject_type, subject_id)
+         VALUES ($1, 'READ', 'essai', 'membership', $2)`,
+        [tenant, author.id],
+      );
+    const refused = '23514 known_actor';
+    for (const write of [rename, note]) {
+      expect(await write('MEMBER', stranger.id)).toBe(refused);
+      expect(await write('MEMBER', randomUUID())).toBe(refused);
+      expect(await write('SUPPORT', expired.userId)).toBe(refused);
+      expect(await write('SUPPORT', revoked.userId)).toBe(refused);
+      expect(await write('SUPPORT', elsewhere.userId)).toBe(refused);
+      expect(await write('PLATFORM', '')).toBe(refused);
+      expect(await write('', author.id)).toBe(refused);
+      expect(await write('MEMBER', author.id)).toBe('accepté');
+    }
+    expect((await auditOf(tenant, node.id)).at(-1)).toMatchObject({
+      actor_kind: 'MEMBER',
+      actor_id: author.id,
+    });
+  });
+
   it("ne copie jamais l'empreinte d'un jeton d'invitation", async () => {
     const tenant = await make.tenant();
     const author = await make.member(tenant);

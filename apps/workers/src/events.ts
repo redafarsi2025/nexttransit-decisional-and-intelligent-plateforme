@@ -9,6 +9,7 @@ import {
   callWorkerFunction,
   readEvent,
   sql,
+  withTenant,
   type Database,
   type EventConsumer,
 } from '@nexttransit/database';
@@ -100,7 +101,18 @@ const codeOf = (error: unknown) =>
   (error instanceof Error ? error.name : 'UnknownError').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 100) ||
   'UnknownError';
 
-/** Livre un événement à chaque consommateur qui l'attend, une fois. */
+/** La tâche vise un événement qui n'est pas dans le journal de son client : altérée, elle ne se rejoue pas. */
+class EventMissing extends UnrecoverableError {
+  constructor() {
+    super('Événement absent du journal du client');
+    this.name = 'EventMissing';
+  }
+}
+
+/**
+ * Livre un événement à chaque consommateur qui l'attend, une fois. Un consommateur en échec, ou un client
+ * devenu indisponible, n'arrête pas les autres ; au dernier essai, chaque échec devient une lettre morte.
+ */
 export async function deliverEvent({ jobs, consumers }: EventServices, attempt: DeliveryAttempt): Promise<void> {
   const parsed = eventJobSchema.safeParse(attempt.data);
   if (!parsed.success) throw new UnrecoverableError('Tâche illisible');
@@ -110,7 +122,7 @@ export async function deliverEvent({ jobs, consumers }: EventServices, attempt: 
     try {
       await runTenantJob(jobs, { tenantId }, async (transaction) => {
         const event = await readEvent(transaction, eventId);
-        if (!event) throw new UnrecoverableError('Événement absent du journal du client');
+        if (!event) throw new EventMissing();
         if (!consumer.accepts.includes(event.event_type)) return;
         const receipt = await transaction
           .insertInto('events.consumer_receipt')
@@ -122,16 +134,17 @@ export async function deliverEvent({ jobs, consumers }: EventServices, attempt: 
         await consumer.handle(transaction, event);
       });
     } catch (error) {
-      if (error instanceof UnrecoverableError) throw error;
+      if (error instanceof EventMissing) throw error;
       failed.push({ consumer: consumer.name, error: codeOf(error) });
     }
   }
   if (failed.length === 0) return;
-  const names = failed.map(({ consumer }) => consumer).join(', ');
-  if (attempt.attemptsMade + 1 < attempt.attempts) throw new Error(`Consommateurs en échec : ${names}`);
-  await deadLetter(jobs, tenantId, eventId, failed, attempt.attemptsMade + 1);
+  if (attempt.attemptsMade + 1 < attempt.attempts) {
+    throw new Error(`Consommateurs en échec : ${failed.map(({ consumer }) => consumer).join(', ')}`);
+  }
+  const letters = await deadLetter(jobs, tenantId, eventId, failed, attempt.attemptsMade + 1, consumers);
   // Alerte d'exploitation : ni le contenu, ni le client, seulement l'événement et les consommateurs.
-  console.error(`Événement ${eventId} en lettre morte pour : ${names}`);
+  if (letters.length > 0) console.error(`Événement ${eventId} en lettre morte pour : ${letters.join(', ')}`);
 }
 
 async function deadLetter(
@@ -140,9 +153,18 @@ async function deadLetter(
   eventId: EventId,
   failed: { consumer: string; error: string }[],
   attempts: number,
-): Promise<void> {
-  await runTenantJob(jobs, { tenantId }, async (transaction) => {
-    for (const { consumer, error } of failed) {
+  consumers: readonly EventConsumer[],
+): Promise<string[]> {
+  // Sans vérifier que le client est actif : un client suspendu garde la trace de ce qu'il n'a pas reçu.
+  // Seuls les consommateurs qui attendent cet événement ont une lettre morte.
+  return withTenant(jobs, tenantId, async (transaction) => {
+    const event = await readEvent(transaction, eventId);
+    if (!event) throw new EventMissing();
+    const expected = new Set(
+      consumers.filter(({ accepts }) => accepts.includes(event.event_type)).map(({ name }) => name),
+    );
+    const letters = failed.filter(({ consumer }) => expected.has(consumer));
+    for (const { consumer, error } of letters) {
       await transaction
         .insertInto('events.dead_letter')
         .values({ tenant_id: activeTenant, event_id: eventId, consumer, error, attempts })
@@ -159,5 +181,6 @@ async function deadLetter(
         )
         .execute();
     }
+    return letters.map(({ consumer }) => consumer);
   });
 }

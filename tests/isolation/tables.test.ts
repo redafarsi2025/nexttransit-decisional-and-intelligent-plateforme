@@ -479,14 +479,21 @@ describe('entités opérationnelles', () => {
     expect(await relate(tenant, a, b)).toBe('23505 entity_relation_open_key');
   });
 
-  it('une relation terminée ne se rouvre pas, et sa fin ne recule pas avant maintenant', async () => {
+  it("une relation refuse une entité d'un autre client, à l'une ou l'autre extrémité", async () => {
+    const [tenant, other] = [await make.tenant(), await make.tenant()];
+    const [mine, theirs] = [await entity(tenant), await entity(other)];
+    expect(await relate(tenant, theirs, mine)).toBe('23503 entity_relation_from_fkey');
+    expect(await relate(tenant, mine, theirs)).toBe('23503 entity_relation_to_fkey');
+  });
+
+  it('une relation terminée ne se rouvre pas et sa fin ne change plus ; une fin saisie en retard est permise', async () => {
     const tenant = await make.tenant();
     const [a, b] = [await entity(tenant), await entity(tenant)];
     await relate(tenant, a, b);
     const end = (value: string) =>
       asApp(tenant, `UPDATE org.entity_relation SET valid_to = ${value} WHERE from_id = $1`, [a]);
-    expect(await end("now() - interval '1 hour'")).toBe('23514 entity_relation_only_ends');
-    expect(await end('now()')).toBe('accepté');
+    expect(await end("valid_from - interval '1 second'")).toBe('23514 entity_relation_check');
+    expect(await end('valid_from')).toBe('accepté');
     expect(await end('NULL')).toBe('23514 entity_relation_only_ends');
     expect(await end("now() + interval '1 day'")).toBe('23514 entity_relation_only_ends');
   });

@@ -40,7 +40,8 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Une demande d'inscription ou de récupération répond pareil que l'adresse ait un compte ou non ; une connexion fait le calcul d'Argon2 même pour une adresse inconnue | `apps/api/src/accounts.controller.ts` ; le worker seul le découvre ; `modules/identity/src/accounts.ts` |
 | Un jeton n'est ni dans la file, ni dans un journal : le worker le crée au moment de l'envoi | `apps/workers/src/mail-job.ts` |
 | Aucune boucle dans l'arbre | Le type du parent est vérifié par la clé étrangère de `org.org_node` |
-| Toute modification d'une table sensible d'un client est inscrite, avec son acteur, sans les secrets | Déclencheur `ops.audit_row` (fonction de `nt_definer`) ; acteur posé par `withTenant` |
+| Toute modification d'une table sensible d'un client est inscrite, avec son acteur, sans les secrets | Déclencheur `ops.audit_row` (fonction de `nt_definer`) ; acteur posé par `withTenant`, vérifié par `ops.current_actor` (membre de ce client, ou accès support valide) |
+| Seul `withTenant` pose le client et l'acteur de la transaction | Contrôle « Propriétaires » : `set_config`, `app.tenant_id` et `app.actor_*` refusés dans `modules/` et `apps/` |
 | La consultation des membres et des invitations est inscrite au carnet (S-04) | `recordProcessing`, appelée par `modules/identity/src/members.ts` et `invitations.ts` |
 | Journaux, carnet, journal des événements et réceptions : ni modification, ni suppression | Déclencheurs `append_only` ; aucun droit de l'application |
 | Un événement n'existe qu'avec sa commande ; numéros sans trou ; chaîne vérifiable | `events.chain_event` (différé) ; `events.chain_faults` |
@@ -54,10 +55,13 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 - **Le worker a aussi la connexion `nt_auth`**, pour créer les jetons d'inscription et de récupération au moment de l'envoi. Elle ouvre toutes les fonctions de connexion : un worker compromis lirait toutes les empreintes de mot de passe et pourrait prendre n'importe quel compte, en créant puis en utilisant un jeton de récupération.
 - **Les limites de tentatives comptent l'adresse IP vue par l'API.** Derrière un serveur intermédiaire, toutes les personnes auraient la même : à régler avant la mise en ligne, en nommant ce serveur.
 - **Les lignes expirées** (sessions, jetons, invitations) ne sont pas encore effacées.
-- **Journal d'audit :** l'adresse IP n'est pas encore transmise (colonne vide) ; il couvre les tables des clients, pas les connexions (journal de sécurité à part, §30.6) ; sans chaîne d'empreintes ni rétention fixée. Un superutilisateur peut désactiver un déclencheur.
+- **Journal d'audit :** l'adresse IP n'est pas encore transmise (colonne vide) ; il couvre les tables des clients, pas les connexions (journal de sécurité à part, §30.6) ; sans chaîne d'empreintes ni rétention fixée. Il garde les données personnelles d'avant et d'après sans fin : la rétention et l'effacement (droit à l'oubli) sont à décider. Un superutilisateur, ou `nt_owner` qui possède les tables, peut désactiver un déclencheur.
+- **L'acteur vérifié** est un membre de ce client (quel que soit son statut) ou un accès support valide : la base ne sait pas si le code a bien vérifié la session. Elle refuse un acteur d'un autre client, inventé ou à l'accès expiré. L'acceptation d'une invitation est inscrite comme `PLATFORM` (la personne n'est pas encore membre).
 - **Carnet :** seules les consultations de membres et d'invitations sont inscrites ; les écritures sont dans le journal d'audit (question pour Akram).
 - **Chaîne des événements :** vérifiable par `events.chain_faults`, mais sans point de contrôle hors de la base : un superutilisateur qui réécrit tout le journal et son compteur passerait.
-- **Événement d'un client suspendu entre la publication et la livraison :** la tâche échoue définitivement ; il faudra le republier à la réactivation.
+- **Événement d'un client suspendu entre la publication et la livraison :** après le dernier essai, une lettre morte par consommateur qui l'attendait. Aucun outil ne republie encore une lettre morte (à faire avec l'exploitation).
+- **Tâche bloquée dans Valkey** (worker arrêté pendant une livraison, au-delà des reprises de BullMQ) : l'événement reste publié sans livraison ni lettre morte. Aucune tâche périodique ne lance encore `events.chain_faults` ni ne compare l'outbox aux réceptions.
+- **Le carnet** ne reçoit pas les communications (envoi d'e-mails) : seules les consultations y sont.
 - **Valkey coupé juste après l'écriture** (fin de récupération, changement de mot de passe) : le changement est fait, mais l'e-mail qui prévient est perdu et la réponse est 503.
 - **Sans limite par adresse seule**, une attaque depuis beaucoup de réseaux peut essayer plus de mots de passe sur un même compte (10 par réseau et par quart d'heure). Le second facteur (1.3b) la rend inutile pour les rôles privilégiés.
 - **Durée de réponse** : seul l'écart grossier est vérifié (même calcul d'Argon2 pour une adresse connue ou inconnue), pas une mesure fine.

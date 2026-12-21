@@ -50,6 +50,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Prendre `lockTenant` **avant** de vérifier un droit, pour toute écriture d'accès ou d'organisation. L'oublier a été le défaut important de la 1.2.
 - Toute table, vue, fonction ou droit se déclare dans `database/isolation.json`, avec un essai à deux clients.
 - Toute table d'un client porte le déclencheur `audit_row` (recette dans `database/README.md`), ou une raison dans `tests/isolation/journal.test.ts`. Son schéma a un propriétaire dans `database/owners.json`.
+- Le client et l'acteur d'une transaction se posent seulement par `withTenant` : `set_config` et `app.*` sont refusés dans `modules/` et `apps/`. La base refuse un acteur qui n'est ni membre du client ni un accès support valide.
 - Un module écrit ses événements par `recordEvent` et la consultation de données personnelles par `recordProcessing` (`packages/database`). Un nouveau contenu d'événement : `pnpm build && pnpm events:lock` ; une version verrouillée ne change plus.
 - Une migration déjà dans `main` ne change plus. Après une retouche permise : `pnpm db:seal`.
 - Aucune table partitionnée pour l'instant : incompatible avec `UNIQUE (tenant_id, id)`.

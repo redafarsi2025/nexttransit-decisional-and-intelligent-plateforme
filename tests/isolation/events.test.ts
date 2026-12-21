@@ -12,7 +12,7 @@ import {
   type EventConsumer,
 } from '@nexttransit/database';
 import { RuleViolation, type TenantId } from '@nexttransit/domain';
-import { Queue } from 'bullmq';
+import { Queue, UnrecoverableError } from 'bullmq';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deliverEvent, relayEvents, type EventQueue } from '../../apps/workers/dist/events.js';
@@ -188,6 +188,24 @@ describe('journal chaîné (S-23, §33.8)', () => {
     }
   });
 
+  it('débit mesuré chez un seul client, le cas le plus serré (sans seuil : SD-05 reste une HYPOTHÈSE)', async () => {
+    const tenant = await make.tenant();
+    const total = 200;
+    const started = performance.now();
+    await Promise.all(
+      Array.from({ length: total }, () =>
+        withTenant(api, tenant, (transaction) => recordEvent(transaction, reading())),
+      ),
+    );
+    const seconds = (performance.now() - started) / 1000;
+    // Mesure d'information pour le compte rendu, sur le conteneur d'essai avec 4 connexions : pas une garantie.
+    console.info(
+      `Chaînage S-23 : ${String(total)} événements en ${seconds.toFixed(2)} s, ${(total / seconds).toFixed(0)}/s`,
+    );
+    expect(await count(tenant, 'SELECT count(*) AS n FROM events.event_log', [])).toBe(total);
+    expect(await chainFaults(tenant)).toEqual([]);
+  });
+
   it('une modification d’un octet, une suppression ou une fin de chaîne réécrite se voient', async () => {
     const tenant = await make.tenant();
     for (let i = 0; i < 5; i += 1) await withTenant(api, tenant, (transaction) => recordEvent(transaction, reading()));
@@ -229,6 +247,15 @@ describe('publication et consommation, avec coupures', () => {
     count(tenant, "SELECT count(*) AS n FROM privacy.processing_activity_log WHERE purpose = 'essai_effet' AND subject_id = $1", [
       eventId,
     ]);
+  const letters = async (tenant: TenantId, eventId: string) =>
+    (
+      await inTenant(owner, tenant, () =>
+        owner.query<Record<string, unknown>>(
+          'SELECT consumer, error, attempts FROM events.dead_letter WHERE event_id = $1 ORDER BY consumer',
+          [eventId],
+        ),
+      )
+    ).rows;
   const consumerWith = (failFirst: Set<string>, alwaysFail = new Set<string>()): EventConsumer => ({
     name: 'essai.compteur',
     accepts: ['MeterReadingRecorded'],
@@ -300,6 +327,42 @@ describe('publication et consommation, avec coupures', () => {
     await expect(
       deliverEvent(services, { data: { tenantId: other, eventId: id }, attemptsMade: 0, attempts: 2 }),
     ).rejects.toThrow('Événement absent');
+  });
+
+  it('un consommateur en échec définitif n’empêche pas les autres, et finit en lettre morte', async () => {
+    const tenant = await make.tenant();
+    const id = await withTenant(api, tenant, (transaction) => recordEvent(transaction, reading()));
+    const broken: EventConsumer = {
+      name: 'essai.casse',
+      accepts: ['MeterReadingRecorded'],
+      handle: () => Promise.reject(new UnrecoverableError('cassé')),
+    };
+    const services = { jobs, consumers: [broken, consumerWith(new Set())] };
+    const data = { tenantId: tenant, eventId: id };
+    await expect(deliverEvent(services, { data, attemptsMade: 0, attempts: 2 })).rejects.toThrow('essai.casse');
+    expect(await effects(tenant, id)).toBe(1);
+    await deliverEvent(services, { data, attemptsMade: 1, attempts: 2 });
+    expect(await effects(tenant, id)).toBe(1);
+    expect(await letters(tenant, id)).toEqual([{ consumer: 'essai.casse', error: 'UnrecoverableError', attempts: 2 }]);
+  });
+
+  it('un client suspendu ne reçoit rien, mais garde la lettre morte de ce qui l’attendait', async () => {
+    const tenant = await make.tenant();
+    const id = await withTenant(api, tenant, (transaction) => recordEvent(transaction, reading()));
+    await inTenant(owner, tenant, () => owner.query("UPDATE iam.tenant SET status = 'SUSPENDED'"));
+    const elsewhere: EventConsumer = {
+      name: 'essai.ailleurs',
+      accepts: ['AssetCreated'],
+      handle: () => Promise.resolve(),
+    };
+    const services = { jobs, consumers: [consumerWith(new Set()), elsewhere] };
+    const data = { tenantId: tenant, eventId: id };
+    await expect(deliverEvent(services, { data, attemptsMade: 0, attempts: 2 })).rejects.toThrow('essai.compteur');
+    await deliverEvent(services, { data, attemptsMade: 1, attempts: 2 });
+    expect(await effects(tenant, id)).toBe(0);
+    expect(await letters(tenant, id)).toEqual([
+      { consumer: 'essai.compteur', error: 'UnrecoverableError', attempts: 2 },
+    ]);
   });
 
   it('le worker réel publie et livre tout seul', async () => {

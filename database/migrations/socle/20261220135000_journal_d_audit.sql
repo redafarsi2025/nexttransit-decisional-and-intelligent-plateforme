@@ -18,7 +18,7 @@ CREATE TABLE ops.audit_log (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
   at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  -- MEMBER : appartenance ; SUPPORT : identité de l'accès temporaire ; PLATFORM : aucun acteur connu.
+  -- MEMBER : appartenance ; SUPPORT : identité de la personne, par son accès temporaire ; PLATFORM : aucun acteur.
   actor_kind text NOT NULL CHECK (actor_kind IN ('MEMBER', 'SUPPORT', 'PLATFORM')),
   actor_id uuid,
   action text NOT NULL CHECK (action IN ('INSERT', 'UPDATE', 'DELETE')),
@@ -53,15 +53,14 @@ CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON ops.audit_log
 
 -- Carnet de l'art. 41 bis 3 : collecte, consultation, modification, communication, effacement.
 -- Lectures comprises (S-04). Réservé au contrôle de légalité : jamais lu pour un indicateur.
--- L'application choisit l'opération, la finalité et la personne ; l'heure et l'acteur viennent du contexte.
+-- L'application choisit l'opération, la finalité et la personne ; l'heure et l'acteur viennent de la base.
 CREATE TABLE privacy.processing_activity_log (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
-  at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  actor_kind text NOT NULL
-    DEFAULT coalesce(NULLIF(current_setting('app.actor_kind', true), ''), 'PLATFORM')
-    CHECK (actor_kind IN ('MEMBER', 'SUPPORT', 'PLATFORM')),
-  actor_id uuid DEFAULT NULLIF(current_setting('app.actor_id', true), '')::uuid,
+  -- Posés par privacy.stamp_processing, quoi que l'insertion demande.
+  at timestamptz NOT NULL,
+  actor_kind text NOT NULL CHECK (actor_kind IN ('MEMBER', 'SUPPORT', 'PLATFORM')),
+  actor_id uuid,
   operation text NOT NULL CHECK (operation IN ('COLLECT', 'READ', 'UPDATE', 'COMMUNICATE', 'ERASE')),
   purpose text NOT NULL CHECK (purpose ~ '^[a-z][a-z_]*$'),
   subject_type text NOT NULL CHECK (subject_type ~ '^[a-z][a-z_]*$'),
@@ -83,27 +82,63 @@ CREATE TRIGGER processing_activity_log_no_truncate BEFORE TRUNCATE ON privacy.pr
 GRANT INSERT (tenant_id, operation, purpose, subject_type, subject_id)
   ON privacy.processing_activity_log TO nt_app, nt_worker;
 
+-- L'acteur du contexte (`app.actor_kind`, `app.actor_id`), vérifié chez ce client : une appartenance du client,
+-- ou une personne qui y a un accès support valide. Sans acteur : PLATFORM. Un acteur inconnu refuse l'écriture :
+-- l'application ne peut pas inscrire une personne qui n'existe pas chez ce client.
+CREATE FUNCTION ops.current_actor(p_tenant_id uuid, OUT kind text, OUT actor_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  kind := NULLIF(current_setting('app.actor_kind', true), '');
+  actor_id := NULLIF(current_setting('app.actor_id', true), '')::uuid;
+  IF kind IS NULL AND actor_id IS NULL THEN
+    kind := 'PLATFORM';
+  ELSIF NOT coalesce(CASE kind
+    WHEN 'MEMBER' THEN EXISTS (
+      SELECT FROM iam.tenant_membership m WHERE m.tenant_id = p_tenant_id AND m.id = actor_id)
+    WHEN 'SUPPORT' THEN EXISTS (
+      SELECT FROM iam.support_access_grant g
+      WHERE g.tenant_id = p_tenant_id AND g.user_id = actor_id
+        AND g.revoked_at IS NULL AND g.expires_at > statement_timestamp())
+    ELSE false
+  END, false) THEN
+    RAISE EXCEPTION 'Acteur inconnu chez ce client' USING ERRCODE = 'check_violation', CONSTRAINT = 'known_actor';
+  END IF;
+END
+$$;
+
+-- Le carnet prend l'heure de la base et l'acteur vérifié, quoi que l'insertion demande.
+CREATE FUNCTION privacy.stamp_processing() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  NEW.at := clock_timestamp();
+  SELECT a.kind, a.actor_id INTO NEW.actor_kind, NEW.actor_id FROM ops.current_actor(NEW.tenant_id) a;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER processing_activity_log_stamp BEFORE INSERT ON privacy.processing_activity_log
+  FOR EACH ROW EXECUTE FUNCTION privacy.stamp_processing();
+
 -- Écrit une ligne du journal pour chaque changement de la table visée. Les arguments du déclencheur
 -- nomment les colonnes secrètes, jamais copiées. Fonction de nt_definer : l'application n'a aucun droit
 -- sur le journal, et ne peut donc ni l'écrire à sa façon ni le lire.
 CREATE FUNCTION ops.audit_row() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
-  v_kind text := NULLIF(current_setting('app.actor_kind', true), '');
-  v_actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
   v_before jsonb;
   v_after jsonb;
   v_row jsonb;
+  v_actor record;
 BEGIN
   IF TG_OP <> 'INSERT' THEN v_before := to_jsonb(OLD) - coalesce(TG_ARGV, '{}'); END IF;
   IF TG_OP <> 'DELETE' THEN v_after := to_jsonb(NEW) - coalesce(TG_ARGV, '{}'); END IF;
   v_row := coalesce(v_after, v_before);
+  SELECT a.kind, a.actor_id INTO v_actor FROM ops.current_actor((v_row ->> 'tenant_id')::uuid) a;
   INSERT INTO ops.audit_log
     (tenant_id, actor_kind, actor_id, action, object_type, object_id, before, after)
   VALUES (
     (v_row ->> 'tenant_id')::uuid,
-    coalesce(v_kind, 'PLATFORM'),
-    CASE WHEN v_kind IS NULL THEN NULL ELSE v_actor END,
+    v_actor.kind,
+    v_actor.actor_id,
     TG_OP,
     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
     (v_row ->> 'id')::uuid,
@@ -137,8 +172,11 @@ CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON org.person
   FOR EACH ROW EXECUTE FUNCTION ops.audit_row();
 
 -- Après les déclencheurs : en créer un demande le droit d'exécuter la fonction (database/README.md).
-GRANT CREATE ON SCHEMA ops TO nt_definer;
+GRANT USAGE ON SCHEMA privacy TO nt_definer;
+GRANT CREATE ON SCHEMA ops, privacy TO nt_definer;
+ALTER FUNCTION ops.current_actor(uuid) OWNER TO nt_definer;
+ALTER FUNCTION privacy.stamp_processing() OWNER TO nt_definer;
 ALTER FUNCTION ops.audit_row() OWNER TO nt_definer;
-REVOKE CREATE ON SCHEMA ops FROM nt_definer;
+REVOKE CREATE ON SCHEMA ops, privacy FROM nt_definer;
 
 -- migrate:down
