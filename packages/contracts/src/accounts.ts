@@ -9,8 +9,9 @@ export const locales = ['fr', 'ar', 'en'] as const;
 const locale = z.enum(locales).default('fr');
 
 export const emailAddress = z.string().trim().max(254).pipe(z.email());
-/** 12 à 128 caractères, sans règle de composition. */
-const password = z.string().min(12).max(128);
+/** Longueur d'un mot de passe, sans règle de composition. Les écrans la lisent ici. */
+export const passwordLength = { min: 12, max: 128 } as const;
+const password = z.string().min(passwordLength.min).max(passwordLength.max);
 /** Un nom tient sur une ligne : un retour à la ligne pourrait fabriquer du texte dans un message. */
 const name = z.string().trim().min(1).max(120).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
 /** 32 octets en base64url. */
@@ -42,6 +43,17 @@ export const recoveryCompletion = z.strictObject({ token, password, locale });
 export const passwordChange = z.strictObject({ current: z.string().max(128), next: password });
 export const tenantChoice = z.strictObject({ tenantId: id<TenantId>() });
 
+/** Réponse de `POST /session/open` quand un second facteur est attendu (statut 202). Sinon : 204, sans corps. */
+export const loginResponse = z.strictObject({ next: z.literal('second_factor') });
+/** Un code à 6 chiffres, ou un code de secours ; espaces et tirets permis. */
+const code = z.string().trim().min(6).max(32);
+export const secondFactorCode = z.strictObject({ code });
+/** Activer ou retirer le facteur demande le mot de passe et un code : une session volée ne suffit pas. */
+export const secondFactorProof = z.strictObject({ password: z.string().max(128), code });
+export const secondFactorSetupResponse = z.strictObject({ secret: z.string(), uri: z.string() });
+/** Montrés une seule fois. */
+export const recoveryCodesResponse = z.strictObject({ recoveryCodes: z.array(z.string()) });
+
 const role = z.enum(assignableRoles);
 /** `null` : tout le client. Toujours écrit : un oubli ne doit pas élargir un rôle. */
 const nodeId = id<OrgNodeId>().nullable();
@@ -60,6 +72,13 @@ const date = z.iso.datetime();
 export const meResponse = z.strictObject({
   displayName: z.string(),
   email: z.string(),
+  /** Langue de la personne chez le client actif ; le français sans client. */
+  locale: z.enum(locales),
+  secondFactor: z.strictObject({
+    enabled: z.boolean(),
+    /** Le client actif exige un second facteur que cette session n'a pas vérifié : `active` est `null`. */
+    required: z.boolean(),
+  }),
   tenants: z.array(
     z.strictObject({
       tenantId: id<TenantId>(),
@@ -115,6 +134,9 @@ export const errorCodes = [
   'unauthenticated',
   'access_denied',
   'no_active_tenant',
+  'second_factor_required',
+  'second_factor_enabled',
+  'invalid_code',
   'account_required',
   'login_required',
   'wrong_account',
@@ -127,6 +149,11 @@ export const errorCodes = [
   'internal',
 ] as const;
 export type ErrorCode = (typeof errorCodes)[number];
+export type MeResponse = z.infer<typeof meResponse>;
+export type SecondFactorSetupResponse = z.infer<typeof secondFactorSetupResponse>;
+export type RecoveryCodesResponse = z.infer<typeof recoveryCodesResponse>;
+export type Locale = (typeof locales)[number];
+
 export const errorResponse = z.strictObject({
   error: z.enum(errorCodes),
   /** Avec `invalid_request` : les champs refusés, jamais leur valeur. */

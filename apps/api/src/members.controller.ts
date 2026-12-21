@@ -20,7 +20,7 @@ import {
 import { Body, Controller, Get, HttpCode, Inject, Ip, Param, Post, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession, Public, sessionOf, type HttpRequest } from './access.guard.js';
-import { Backend } from './backend.js';
+import { accessOf, Backend } from './backend.js';
 import { Limits } from './limits.js';
 import { Refusal } from './refusal.js';
 import { Valid } from './valid.pipe.js';
@@ -96,8 +96,7 @@ export class MembersController {
     @Body(new Valid(invitationRequest)) { email, role, nodeId }: z.infer<typeof invitationRequest>,
     @Ip() ip: string,
   ) {
-    if (!session.access) throw new Refusal(403, 'no_active_tenant');
-    const { tenantId } = session.access;
+    const { tenantId } = accessOf(session);
     // Par personne : un membre sans droit qui insiste ne bloque que lui-même.
     await this.limits.spend('invitation', ip, session.userId);
     const invitationId = await this.backend.inActiveTenant(session, (transaction, actor) =>

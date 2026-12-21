@@ -11,6 +11,8 @@ export const mailJobSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('signup'), ...recipient }),
   z.strictObject({ kind: z.literal('recovery'), ...recipient }),
   z.strictObject({ kind: z.literal('password_changed'), ...recipient }),
+  z.strictObject({ kind: z.literal('second_factor_enabled'), ...recipient }),
+  z.strictObject({ kind: z.literal('second_factor_removed'), ...recipient }),
   z.strictObject({
     kind: z.literal('invitation'),
     tenantId: z.uuid() as unknown as z.ZodType<TenantId, string>,

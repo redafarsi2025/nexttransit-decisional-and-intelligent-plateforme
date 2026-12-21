@@ -1,7 +1,9 @@
 {
   "Home": {
     "title": "NextTransit Decisional and Intelligent Plateforme",
-    "languages": "Langues"
+    "languages": "Langues",
+    "login": "Se connecter",
+    "signup": "Créer un compte"
   },
   "Import": {
     "kind": {
@@ -87,5 +89,117 @@
   "NotFound": {
     "title": "Page introuvable",
     "back": "Retour à l'accueil"
+  },
+  "Auth": {
+    "languages": "Langues",
+    "fields": {
+      "email": "Adresse e-mail",
+      "password": "Mot de passe",
+      "newPassword": "Nouveau mot de passe",
+      "currentPassword": "Mot de passe actuel",
+      "displayName": "Votre nom",
+      "code": "Code",
+      "companyName": "Nom de l'entreprise",
+      "country": "Pays",
+      "timezone": "Fuseau horaire",
+      "currency": "Devise",
+      "choose": "Choisir…"
+    },
+    "passwordHint": "De {min} à {max} caractères. Une phrase facile à retenir convient.",
+    "working": "Envoi…",
+    "login": {
+      "title": "Se connecter",
+      "submit": "Se connecter",
+      "forgot": "Mot de passe oublié ?",
+      "noAccount": "Pas encore de compte ? Créer un compte",
+      "codeTitle": "Second facteur",
+      "codeHelp": "Saisissez le code à 6 chiffres de votre application d'authentification, ou un code de secours.",
+      "codeSubmit": "Valider le code",
+      "restart": "Recommencer la connexion"
+    },
+    "signup": {
+      "title": "Créer un compte",
+      "intro": "Saisissez votre adresse. Vous recevrez un lien pour créer votre compte et votre entreprise.",
+      "submit": "Recevoir le lien",
+      "sent": "Si l'adresse peut recevoir un compte, un e-mail vient de partir. Ouvrez le lien qu'il contient.",
+      "completeTitle": "Votre compte et votre entreprise",
+      "person": "Vous",
+      "organization": "Votre entreprise",
+      "completeSubmit": "Créer mon compte",
+      "done": "Votre compte est créé.",
+      "goLogin": "Se connecter"
+    },
+    "recovery": {
+      "title": "Mot de passe oublié",
+      "intro": "Saisissez l'adresse de votre compte. Vous recevrez un lien pour choisir un nouveau mot de passe.",
+      "submit": "Recevoir le lien",
+      "sent": "Si un compte existe pour cette adresse, un e-mail vient de partir.",
+      "completeTitle": "Choisir un nouveau mot de passe",
+      "completeSubmit": "Enregistrer le mot de passe",
+      "done": "Votre mot de passe est changé, et toutes vos sessions ont été fermées. Votre second facteur reste actif.",
+      "goLogin": "Se connecter"
+    },
+    "invitation": {
+      "title": "Invitation",
+      "intro": "Vous êtes invité à rejoindre une entreprise sur NextTransit.",
+      "accept": "Accepter l'invitation",
+      "missing": "Ce lien d'invitation est incomplet. Ouvrez de nouveau le lien reçu par e-mail.",
+      "needAccount": "Créez votre compte pour accepter l'invitation.",
+      "createAndAccept": "Créer mon compte et accepter",
+      "needLogin": "Cette adresse a déjà un compte. Connectez-vous pour accepter l'invitation.",
+      "accepted": "Invitation acceptée.",
+      "goAccount": "Ouvrir mon compte",
+      "goLogin": "Se connecter",
+      "logout": "Se déconnecter"
+    },
+    "account": {
+      "title": "Mon compte",
+      "signedInAs": "Connecté en tant que {name} ({email})",
+      "company": "Entreprise active : {name}",
+      "noCompany": "Aucune entreprise active.",
+      "logout": "Se déconnecter",
+      "logoutAll": "Se déconnecter partout",
+      "loading": "Chargement…",
+      "factor": {
+        "title": "Second facteur",
+        "off": "Le second facteur n'est pas activé.",
+        "on": "Le second facteur est activé.",
+        "required": "Votre rôle demande un second facteur. Activez-le pour accéder à votre entreprise.",
+        "start": "Activer le second facteur",
+        "stepApp": "1. Ajoutez cette clé dans votre application d'authentification :",
+        "openApp": "Ouvrir dans l'application",
+        "stepConfirm": "2. Saisissez votre mot de passe et le code affiché par l'application.",
+        "confirm": "Activer",
+        "codesTitle": "Vos codes de secours",
+        "codesHelp": "Chaque code sert une seule fois, si vous perdez votre téléphone. Notez-les maintenant : ils ne seront plus affichés.",
+        "codesDone": "J'ai noté mes codes",
+        "remove": "Retirer le second facteur",
+        "removeHelp": "Saisissez votre mot de passe et un code de l'application ou un code de secours.",
+        "removeSubmit": "Retirer"
+      }
+    },
+    "errors": {
+      "invalid_request": "Vérifiez les champs du formulaire.",
+      "rule_violated": "Cette valeur n'est pas acceptée.",
+      "invalid_token": "Ce lien n'est plus valable. Demandez-en un nouveau.",
+      "invalid_credentials": "Adresse, mot de passe ou code incorrect.",
+      "unauthenticated": "Votre session a pris fin. Connectez-vous de nouveau.",
+      "access_denied": "Vous n'avez pas accès à cette action.",
+      "no_active_tenant": "Aucune entreprise active.",
+      "second_factor_required": "Activez votre second facteur pour accéder à votre entreprise.",
+      "second_factor_enabled": "Le second facteur est déjà activé.",
+      "invalid_code": "Code incorrect ou déjà utilisé.",
+      "account_required": "Créez votre compte pour continuer.",
+      "login_required": "Connectez-vous avec cette adresse pour continuer.",
+      "wrong_account": "Cette invitation est destinée à une autre adresse. Déconnectez-vous, puis rouvrez le lien.",
+      "already_member": "Vous êtes déjà membre de cette entreprise.",
+      "origin_refused": "Requête refusée. Rechargez la page.",
+      "json_required": "Requête refusée. Rechargez la page.",
+      "too_many_requests": "Trop d'essais. Réessayez dans quelques minutes.",
+      "unavailable": "Service momentanément indisponible. Réessayez dans un instant.",
+      "not_found": "Introuvable.",
+      "internal": "Une erreur est survenue. Réessayez.",
+      "network": "Connexion au serveur impossible. Vérifiez votre réseau."
+    }
   }
 }

@@ -6,6 +6,8 @@ export interface ApiConfig {
   valkeyUrl: string;
   /** Adresse du site, seule origine permise pour une requête qui modifie. */
   webOrigin: string;
+  /** Clé de chiffrement des secrets du second facteur : 32 octets en base64url. */
+  secondFactorKey: string;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv): ApiConfig {
@@ -19,5 +21,6 @@ export function readConfig(env: NodeJS.ProcessEnv): ApiConfig {
     authDatabaseUrl: required('DATABASE_URL_AUTH'),
     valkeyUrl: required('VALKEY_URL'),
     webOrigin: new URL(required('WEB_ORIGIN')).origin,
+    secondFactorKey: required('SECOND_FACTOR_KEY'),
   };
 }

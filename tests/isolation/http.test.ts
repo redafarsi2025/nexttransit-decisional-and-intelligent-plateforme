@@ -52,6 +52,7 @@ const publicRoutes = [
   'POST /recovery/request',
   'POST /recovery/complete',
   'POST /session/open',
+  'POST /session/second-factor',
   'POST /invitations/accept',
 ];
 const allRoutes = () =>
@@ -230,6 +231,9 @@ describe('toutes les routes', () => {
       // Elles n'acceptent aucun identifiant : la session seule dit qui est visé.
       'POST /invitations': nothingToReach,
       'POST /me/password': nothingToReach,
+      'POST /me/second-factor/setup': nothingToReach,
+      'POST /me/second-factor/confirm': nothingToReach,
+      'POST /me/second-factor/remove': nothingToReach,
       'POST /session/close': nothingToReach,
       'POST /session/close-all': nothingToReach,
     };
@@ -254,7 +258,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(15);
+    expect(writes).toHaveLength(19);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {
@@ -355,12 +359,18 @@ describe('réponses sans fuite', () => {
   });
 
   it('un jeton de session vient de l’API, dans un cookie fermé aux scripts', async () => {
-    const { email, password } = await product.signUp();
+    const admin = await product.signUp();
+    const { email, password } = await product.colleague(admin, 'AUDITOR');
+    const cookie = /^__Host-nexttransit=[\w-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800$/;
     const answer = await product.send('POST', '/session/open', { body: { email, password } });
-    expect(answer.headers['set-cookie']).toMatch(
-      /^__Host-nexttransit=[\w-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800$/,
-    );
+    expect(answer.status).toBe(204);
+    expect(answer.headers['set-cookie']).toMatch(cookie);
     expect(answer.text).toBe('');
+    // Avec un second facteur actif, la session attend le code ; le cookie est le même.
+    const pending = await product.send('POST', '/session/open', { body: { email: admin.email, password: admin.password } });
+    expect(pending.status).toBe(202);
+    expect(pending.headers['set-cookie']).toMatch(cookie);
+    expect(pending.json()).toEqual({ next: 'second_factor' });
   });
 
   it('une erreur nomme les champs et la règle, jamais la valeur refusée', async () => {
@@ -435,11 +445,11 @@ describe('limites de tentatives', () => {
     // Un en-tête ne change pas de réseau.
     const forged = await attempt(person.password, ip, { 'x-forwarded-for': newNetwork() });
     expect(errorOf(forged)).toBe('429 too_many_requests');
-    expect((await attempt(person.password, newNetwork())).status).toBe(204);
+    expect((await attempt(person.password, newNetwork())).status).toBe(202); // mot de passe accepté
   });
 
   it('se connecter avec succès ne compte pas', async () => {
-    const person = await product.signUp();
+    const person = await product.colleague(await product.signUp(), 'AUDITOR');
     const ip = newNetwork();
     for (let count = 0; count < 12; count += 1) await product.logIn(person.email, person.password, ip);
   });
@@ -471,7 +481,7 @@ describe('limites de tentatives', () => {
       const wrong = { email: person.email, password: newSecret() };
       expect(errorOf(await product.send('POST', '/session/open', { body: wrong }))).toBe('401 invalid_credentials');
     }
-    expect((await product.send('POST', '/session/open', { body: { email: person.email, password: person.password } })).status).toBe(204);
+    expect((await product.send('POST', '/session/open', { body: { email: person.email, password: person.password } })).status).toBe(202);
   });
 
   it('un membre sans droit qui insiste pour inviter ne bloque que lui-même', async () => {

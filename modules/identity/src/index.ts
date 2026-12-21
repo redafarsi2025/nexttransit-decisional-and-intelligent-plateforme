@@ -18,8 +18,17 @@ export {
   readSession,
   switchTenant,
 } from './accounts.js';
-export type { NewAccount, NewOrganization, Session } from './accounts.js';
-export { durations, mailDelivery, quotas } from './assumptions.js';
+export type { Login, NewAccount, NewOrganization, Session } from './accounts.js';
+export { durations, mailDelivery, quotas, secondFactor } from './assumptions.js';
+export {
+  completeLogin,
+  confirmSecondFactor,
+  findPendingLogin,
+  removeSecondFactor,
+  secondFactorKey,
+  startSecondFactor,
+} from './second-factor.js';
+export type { SecondFactorKey, SecondFactorSetup } from './second-factor.js';
 export type { Quota } from './assumptions.js';
 export {
   acceptInvitation,

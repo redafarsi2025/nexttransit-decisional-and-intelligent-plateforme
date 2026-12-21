@@ -79,7 +79,6 @@ export class AccountsController {
       throw new Refusal(403, 'invalid_credentials');
     }
     await refund();
-    const locale = session.access?.locale ?? 'fr';
-    await this.backend.sendMail({ kind: 'password_changed', email: session.email, locale });
+    await this.backend.sendMail({ kind: 'password_changed', email: session.email, locale: session.locale });
   }
 }

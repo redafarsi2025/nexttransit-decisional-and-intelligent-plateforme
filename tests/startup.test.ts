@@ -27,6 +27,7 @@ const settings = {
   DATABASE_URL_WORKER: 'postgresql://127.0.0.1:1/absente',
   VALKEY_URL: 'redis://127.0.0.1:1',
   WEB_ORIGIN: 'http://127.0.0.1:3100',
+  SECOND_FACTOR_KEY: randomBytes(32).toString('base64url'),
 };
 
 /** Lance un programme Node et attend le texte qui annonce qu'il est prêt. */
@@ -77,6 +78,7 @@ describe('réglages', () => {
     ['apps/api', 'DATABASE_URL_AUTH'],
     ['apps/api', 'VALKEY_URL'],
     ['apps/api', 'WEB_ORIGIN'],
+    ['apps/api', 'SECOND_FACTOR_KEY'],
     ['apps/workers', 'DATABASE_URL_WORKER'],
     ['apps/workers', 'DATABASE_URL_AUTH'],
     ['apps/workers', 'VALKEY_URL'],
@@ -85,6 +87,11 @@ describe('réglages', () => {
     const env = { ...settings, API_PORT: String(await freePort()), [name]: '' };
     await expect(start(folder, ['dist/main.js'], env, 'prêt')).rejects.toThrow(`${name} est absente`);
   });
+});
+
+it("l'API refuse de démarrer avec une clé du second facteur mal formée", async () => {
+  const env = { ...settings, API_PORT: String(await freePort()), SECOND_FACTOR_KEY: randomBytes(16).toString('base64url') };
+  await expect(start('apps/api', ['dist/main.js'], env, 'prêt')).rejects.toThrow('SECOND_FACTOR_KEY');
 });
 
 describe('site', () => {

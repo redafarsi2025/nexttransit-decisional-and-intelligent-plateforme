@@ -8,6 +8,7 @@ import { Limits } from '../../apps/api/dist/limits.js';
 import type { MailServices } from '../../apps/workers/dist/mail-job.js';
 import type { MailMessage, MailSender } from '../../apps/workers/dist/mail-sender.js';
 import { startWorker } from '../../apps/workers/dist/worker.js';
+import { fromBase32, hotp, stepAt } from '../../modules/identity/dist/second-factor.js';
 import { imageOf } from '../../tools/database.ts';
 import { startProductDatabase } from './database.ts';
 
@@ -15,6 +16,10 @@ export const webOrigin = 'http://127.0.0.1:3100';
 export const newEmail = () => `${randomUUID()}@essai.invalid`;
 export const newSecret = () => randomBytes(12).toString('hex');
 /** Une adresse IP réservée aux essais (RFC 2544), pour que les limites d'un essai ne touchent pas les autres. */
+/** Une clé de chiffrement des seconds facteurs, propre à chaque produit lancé. */
+export const newSecondFactorKey = () => randomBytes(32).toString('base64url');
+/** Le code TOTP d'un secret en base32, pour la période courante décalée de `offset`. */
+export const codeFor = (secret: string, offset = 0) => hotp(fromBase32(secret) ?? Buffer.alloc(0), stepAt(Date.now()) + offset);
 export const newNetwork = () => `198.18.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
 
 export async function startValkey() {
@@ -81,6 +86,7 @@ export async function startProduct(sender?: MailSender) {
     authDatabaseUrl: database.urlOf('nt_auth'),
     valkeyUrl: valkey.url,
     webOrigin,
+    secondFactorKey: newSecondFactorKey(),
   });
   const routes: { method: string; url: string }[] = [];
   app
@@ -135,13 +141,42 @@ export async function startProduct(sender?: MailSender) {
     };
   }
 
-  async function logIn(email: string, password: string, ip?: string): Promise<string> {
+  const cookieOf = (headers: Record<string, unknown>) => String(headers['set-cookie']).split(';')[0] ?? '';
+  /** Codes de secours des comptes créés par `signUp`, pour les connexions qui demandent le second facteur. */
+  const spareCodes = new Map<string, string[]>();
+
+  /** Connexion par mot de passe. Avec un second facteur actif, `code` donne le code demandé ensuite. */
+  async function logIn(email: string, password: string, ip?: string, code?: () => string): Promise<string> {
     const { status, headers } = await send('POST', '/session/open', {
       body: { email, password },
       ...(ip !== undefined && { ip }),
     });
+    const spare = spareCodes.get(email);
+    if (status === 202 && (code ?? spare)) {
+      const verified = await send('POST', '/session/second-factor', {
+        cookie: cookieOf(headers),
+        ...(ip !== undefined && { ip }),
+        body: { code: code ? code() : spare?.pop() },
+      });
+      if (verified.status !== 204) throw new Error(`Code refusé : ${String(verified.status)}`);
+      return cookieOf(verified.headers);
+    }
     if (status !== 204) throw new Error(`Connexion refusée : ${String(status)}`);
-    return String(headers['set-cookie']).split(';')[0] ?? '';
+    return cookieOf(headers);
+  }
+
+  /** Active le second facteur de la session ; rend la clé, les codes de secours et le nouveau cookie. */
+  async function enableSecondFactor(cookie: string, password: string) {
+    const setup = await send('POST', '/me/second-factor/setup', { cookie });
+    if (setup.status !== 201) throw new Error(`Activation refusée : ${String(setup.status)}`);
+    const { secret } = setup.json() as { secret: string };
+    const confirmed = await send('POST', '/me/second-factor/confirm', {
+      cookie,
+      body: { password, code: codeFor(secret) },
+    });
+    if (confirmed.status !== 201) throw new Error(`Confirmation refusée : ${String(confirmed.status)}`);
+    const { recoveryCodes } = confirmed.json() as { recoveryCodes: string[] };
+    return { secret, recoveryCodes, cookie: cookieOf(confirmed.headers) };
   }
 
   const organization = {
@@ -158,7 +193,11 @@ export async function startProduct(sender?: MailSender) {
     const body = { token, account: { displayName: 'Personne fictive', password }, organization };
     const { status } = await send('POST', '/signup/complete', { body });
     if (status !== 201) throw new Error(`Inscription refusée : ${String(status)}`);
-    return { email, password, cookie: await logIn(email, password) };
+    // L'administrateur est privilégié : sans second facteur, il n'entre pas chez son client.
+    const { secret, recoveryCodes, cookie } = await enableSecondFactor(await logIn(email, password), password);
+    spareCodes.set(email, [...recoveryCodes]);
+    await mailbox.take(email); // « second facteur activé »
+    return { email, password, cookie, secret, recoveryCodes };
   }
 
   /** Un collègue invité par `admin`, entré et connecté. */
@@ -196,6 +235,7 @@ export async function startProduct(sender?: MailSender) {
     organization,
     send,
     logIn,
+    enableSecondFactor,
     signUp,
     colleague,
     stopWorker,

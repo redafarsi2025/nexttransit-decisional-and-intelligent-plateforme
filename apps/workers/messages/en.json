@@ -18,5 +18,13 @@
   "invitation": {
     "subject": "You are invited to join a company on NextTransit",
     "body": "Hello,\n\nYou are invited to join this company on NextTransit: {tenant}\n\nTo accept, open this link:\n{link}\n\nIt is valid for {days} days and works only once. If you do not know this company, ignore this message."
+  },
+  "second_factor_enabled": {
+    "subject": "Two-factor authentication turned on for your NextTransit account",
+    "body": "Hello,\n\nTwo-factor authentication has just been turned on for your account, and your other sessions have been signed out. Keep your recovery codes in a safe place.\n\nIf this wasn't you, choose a new password right away and tell your company administrator:\n{link}"
+  },
+  "second_factor_removed": {
+    "subject": "Two-factor authentication turned off for your NextTransit account",
+    "body": "Hello,\n\nTwo-factor authentication has just been turned off for your account, and your other sessions have been signed out.\n\nIf this wasn't you, choose a new password right away and tell your company administrator:\n{link}"
   }
 }

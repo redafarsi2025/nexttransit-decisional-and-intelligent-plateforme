@@ -1,7 +1,7 @@
 // Les connexions de l'API : deux rôles de la base, Valkey et la file des e-mails.
 import { mailQueueName, type MailJob } from '@nexttransit/contracts';
 import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
-import { mailDelivery, type Actor, type Session } from '@nexttransit/identity';
+import { mailDelivery, secondFactorKey, type Actor, type SecondFactorKey, type Session } from '@nexttransit/identity';
 import type { OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -12,15 +12,24 @@ const report = (service: string) => (error: Error) => {
   console.error(`${service} : ${error.message}`);
 };
 
+/** Le client actif, ou le refus qui dit à l'écran quoi faire : activer le second facteur, ou choisir un client. */
+export function accessOf({ access, secondFactor }: Session): NonNullable<Session['access']> {
+  if (access) return access;
+  throw new Refusal(403, secondFactor.required ? 'second_factor_required' : 'no_active_tenant');
+}
+
 export class Backend implements OnApplicationShutdown {
   readonly webOrigin: string;
   readonly api: Database;
   readonly auth: Database;
   readonly valkey: Redis;
+  readonly secondFactorKey: SecondFactorKey;
   readonly #mail: Queue<MailJob>;
 
   constructor(config: ApiConfig) {
     this.webOrigin = config.webOrigin;
+    // Lue avant toute connexion : une clé absente ou mal formée arrête le démarrage.
+    this.secondFactorKey = secondFactorKey(config.secondFactorKey);
     const options = { maxConnections: 10, onError: report('Base') };
     this.api = openDatabase(config.appDatabaseUrl, options);
     this.auth = openDatabase(config.authDatabaseUrl, options);
@@ -52,10 +61,10 @@ export class Backend implements OnApplicationShutdown {
 
   /** Le client vient de la session relue en base, jamais de la requête. */
   async inActiveTenant<T>(
-    { access }: Session,
+    session: Session,
     work: (transaction: TenantTransaction, actor: Actor) => Promise<T>,
   ): Promise<T> {
-    if (!access) throw new Refusal(403, 'no_active_tenant');
+    const access = accessOf(session);
     // L'acteur part aussi dans le contexte de la transaction : journal d'audit et carnet.
     return withTenant(this.api, access.tenantId, (transaction) => work(transaction, access.actor), access.actor);
   }

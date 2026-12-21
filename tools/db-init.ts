@@ -45,6 +45,10 @@ const present = parseEnv(readFileSync(envFile, 'utf8'));
 for (const [name, value] of Object.entries(localSettings)) {
   if (present[name] === undefined) appendFileSync(envFile, `${name}=${value}\n`);
 }
+// Ajoutée à un .env plus ancien que le second facteur. Changer cette clé rend illisibles les facteurs existants.
+if (present['SECOND_FACTOR_KEY'] === undefined) {
+  appendFileSync(envFile, `SECOND_FACTOR_KEY=${randomBytes(32).toString('base64url')}\n`);
+}
 process.loadEnvFile(envFile);
 
 const required = (name: string): string => {

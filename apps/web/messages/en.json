@@ -1,7 +1,9 @@
 {
   "Home": {
     "title": "NextTransit Decisional and Intelligent Plateforme",
-    "languages": "Languages"
+    "languages": "Languages",
+    "login": "Sign in",
+    "signup": "Create an account"
   },
   "Import": {
     "kind": {
@@ -87,5 +89,117 @@
   "NotFound": {
     "title": "Page not found",
     "back": "Back to home"
+  },
+  "Auth": {
+    "languages": "Languages",
+    "fields": {
+      "email": "Email address",
+      "password": "Your password",
+      "newPassword": "New password",
+      "currentPassword": "Current password",
+      "displayName": "Your name",
+      "code": "Code",
+      "companyName": "Company name",
+      "country": "Country",
+      "timezone": "Time zone",
+      "currency": "Currency",
+      "choose": "Choose…"
+    },
+    "passwordHint": "{min} to {max} characters. An easy-to-remember phrase works well.",
+    "working": "Sending…",
+    "login": {
+      "title": "Sign in",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?",
+      "noAccount": "No account yet? Create one",
+      "codeTitle": "Two-factor authentication",
+      "codeHelp": "Enter the 6-digit code from your authenticator app, or a recovery code.",
+      "codeSubmit": "Verify code",
+      "restart": "Start signing in again"
+    },
+    "signup": {
+      "title": "Create an account",
+      "intro": "Enter your email address. You will receive a link to create your account and your company.",
+      "submit": "Send me the link",
+      "sent": "If this address can have an account, an email is on its way. Open the link it contains.",
+      "completeTitle": "Your account and your company",
+      "person": "You",
+      "organization": "Your company",
+      "completeSubmit": "Create my account",
+      "done": "Your account has been created.",
+      "goLogin": "Sign in"
+    },
+    "recovery": {
+      "title": "Forgot your password",
+      "intro": "Enter your account's email address. You will receive a link to choose a new password.",
+      "submit": "Send me the link",
+      "sent": "If an account exists for this address, an email is on its way.",
+      "completeTitle": "Choose a new password",
+      "completeSubmit": "Save password",
+      "done": "Your password has been changed and all your sessions have been signed out. Your two-factor authentication stays on.",
+      "goLogin": "Sign in"
+    },
+    "invitation": {
+      "title": "Invitation",
+      "intro": "You have been invited to join a company on NextTransit.",
+      "accept": "Accept the invitation",
+      "missing": "This invitation link is incomplete. Open the link from the email again.",
+      "needAccount": "Create your account to accept the invitation.",
+      "createAndAccept": "Create my account and accept",
+      "needLogin": "This address already has an account. Sign in to accept the invitation.",
+      "accepted": "Invitation accepted.",
+      "goAccount": "Open my account",
+      "goLogin": "Sign in",
+      "logout": "Sign out"
+    },
+    "account": {
+      "title": "My account",
+      "signedInAs": "Signed in as {name} ({email})",
+      "company": "Active company: {name}",
+      "noCompany": "No active company.",
+      "logout": "Sign out",
+      "logoutAll": "Sign out everywhere",
+      "loading": "Loading…",
+      "factor": {
+        "title": "Two-factor authentication",
+        "off": "Two-factor authentication is off.",
+        "on": "Two-factor authentication is on.",
+        "required": "Your role requires two-factor authentication. Turn it on to access your company.",
+        "start": "Turn on two-factor authentication",
+        "stepApp": "1. Add this key to your authenticator app:",
+        "openApp": "Open in the app",
+        "stepConfirm": "2. Enter your password and the code shown by the app.",
+        "confirm": "Turn on",
+        "codesTitle": "Your recovery codes",
+        "codesHelp": "Each code works once, if you lose your phone. Write them down now: they will not be shown again.",
+        "codesDone": "I have saved my codes",
+        "remove": "Turn off two-factor authentication",
+        "removeHelp": "Enter your password and a code from the app or a recovery code.",
+        "removeSubmit": "Turn off"
+      }
+    },
+    "errors": {
+      "invalid_request": "Check the form fields.",
+      "rule_violated": "This value is not accepted.",
+      "invalid_token": "This link is no longer valid. Ask for a new one.",
+      "invalid_credentials": "Incorrect address, password or code.",
+      "unauthenticated": "Your session has ended. Sign in again.",
+      "access_denied": "You do not have access to this action.",
+      "no_active_tenant": "No active company.",
+      "second_factor_required": "Turn on two-factor authentication to access your company.",
+      "second_factor_enabled": "Two-factor authentication is already on.",
+      "invalid_code": "Incorrect or already used code.",
+      "account_required": "Create your account to continue.",
+      "login_required": "Sign in with this address to continue.",
+      "wrong_account": "This invitation is for another address. Sign out, then open the link again.",
+      "already_member": "You are already a member of this company.",
+      "origin_refused": "Request refused. Reload the page.",
+      "json_required": "Request refused. Reload the page.",
+      "too_many_requests": "Too many attempts. Try again in a few minutes.",
+      "unavailable": "Service temporarily unavailable. Try again in a moment.",
+      "not_found": "Not found.",
+      "internal": "Something went wrong. Try again.",
+      "network": "Cannot reach the server. Check your connection."
+    }
   }
 }
