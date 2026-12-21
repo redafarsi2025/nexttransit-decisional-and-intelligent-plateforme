@@ -320,7 +320,7 @@ describe('toutes les routes', () => {
           cause: 'BREAKDOWN',
           startedAt: '2026-12-03T08:00',
           plannedEndAt: null,
-          note: null,
+          note: 'Panne',
         }),
       'POST /downtimes/:id/end': () => attempt(`/downtimes/${downtimeId}/end`, { endedAt: '2026-12-04T08:00', note: null }),
       'POST /import/batches': () =>

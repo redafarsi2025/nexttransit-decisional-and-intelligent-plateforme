@@ -314,6 +314,7 @@ describe('aucune fuite entre deux clients', () => {
         asset_id: (await make.asset(tenant as TenantId)).id,
         cause: 'BREAKDOWN',
         started_at: new Date(Date.now() - 3_600_000),
+        note: 'Panne',
         declared_by: await newMember(tenant),
       }),
       foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },

@@ -163,7 +163,7 @@
       "CRITICAL": "● Critical",
       "HIGH": "▲ High",
       "MEDIUM": "◆ Medium",
-      "LOW": "○ Low"
+      "LOW": "○ Information"
     },
     "status": {
       "REPORTED": "Reported",
@@ -205,8 +205,8 @@
       "descriptionHint": "What you saw, heard or measured. 2,000 characters at most.",
       "observedAt": "Found on",
       "timeHint": "Client local time ({timeZone}).",
-      "immobilize": "Take the asset out of service from this time",
-      "immobilizeHint": "If the asset must not be used before repair. Only the workshop manager returns it to service.",
+      "immobilize": "Take the asset out of service now",
+      "immobilizeHint": "If the asset must not be used before repair. The downtime starts when this report is sent, not at the time found.",
       "submit": "Report",
       "reported": "Defect reported.",
       "reportedImmobilized": "Defect reported; the asset is out of service.",
@@ -222,7 +222,6 @@
       "reasonHint": "Required to lower the severity.",
       "triageSubmit": "Save triage",
       "triaged": "Triage saved.",
-      "reject": "Reject",
       "rejectReason": "Rejection reason",
       "rejectSubmit": "Reject the defect",
       "rejectedDone": "Defect rejected.",
@@ -235,11 +234,13 @@
       "planned": "Planned",
       "unplanned": "Unplanned",
       "overrunHint": "ASSUMPTION (O-03): a planned stop that runs past its planned end counts as unplanned from that time.",
+      "overran": "Planned end exceeded: unplanned beyond it (ASSUMPTION O-03).",
       "declare": "Declare a downtime",
       "cause": "Cause",
       "startedAt": "Start",
       "plannedEndAt": "Planned end",
       "note": "Reason",
+      "noteHint": "Required: why the asset is stopped.",
       "optionalHint": "Optional.",
       "declareSubmit": "Declare",
       "declared": "Downtime declared.",
@@ -250,7 +251,6 @@
       "ended": "Asset returned to service.",
       "history": "Downtime history",
       "none": "No downtime recorded.",
-      "kind": "Type",
       "finish": "End",
       "ongoing": "Ongoing"
     }

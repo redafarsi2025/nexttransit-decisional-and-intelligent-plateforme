@@ -144,7 +144,7 @@ DECLARE
   reason text;
 BEGIN
   IF kind = 'SUPPORT' THEN
-    RAISE EXCEPTION 'Un accès support n''écrit pas' USING ERRCODE = 'check_violation', CONSTRAINT = 'defect_actor';
+    RAISE EXCEPTION 'Un accès support n''écrit pas' USING ERRCODE = 'check_violation', CONSTRAINT = 'defect_support';
   END IF;
   IF TG_OP = 'INSERT' THEN
     IF NEW.severity <> NEW.reported_severity OR NEW.status <> 'REPORTED' OR NEW.triaged_by IS NOT NULL
@@ -229,7 +229,9 @@ CREATE TABLE maintenance.downtime_event (
   CONSTRAINT downtime_event_planned_order_check CHECK (planned_end_at > started_at),
   CONSTRAINT downtime_event_end_order_check CHECK (ended_at >= started_at),
   CONSTRAINT downtime_event_ended_check CHECK ((ended_at IS NULL) = (ended_by IS NULL)),
-  CONSTRAINT downtime_event_end_note_closed CHECK (end_note IS NULL OR ended_at IS NOT NULL)
+  CONSTRAINT downtime_event_end_note_closed CHECK (end_note IS NULL OR ended_at IS NOT NULL),
+  -- §11.6 : une déclaration manuelle porte son motif ; celle qui naît d'une anomalie a l'anomalie pour motif.
+  CONSTRAINT downtime_event_reason CHECK (defect_id IS NOT NULL OR note IS NOT NULL)
 );
 -- Une seule période ouverte par actif (partie 5, règle 3).
 CREATE UNIQUE INDEX downtime_event_open_key ON maintenance.downtime_event (tenant_id, asset_id) WHERE ended_at IS NULL;
@@ -256,7 +258,7 @@ DECLARE
 BEGIN
   IF kind = 'SUPPORT' THEN
     RAISE EXCEPTION 'Un accès support n''écrit pas'
-      USING ERRCODE = 'check_violation', CONSTRAINT = 'downtime_event_actor';
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'downtime_event_support';
   END IF;
   IF TG_OP = 'INSERT' THEN
     IF NEW.ended_at IS NOT NULL OR NEW.ended_by IS NOT NULL OR NEW.end_note IS NOT NULL THEN

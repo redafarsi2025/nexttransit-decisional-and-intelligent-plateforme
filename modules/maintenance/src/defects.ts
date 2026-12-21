@@ -69,7 +69,9 @@ export async function reportDefect(transaction: TenantTransaction, caller: Calle
         transaction,
         caller,
         target,
-        { cause: 'BREAKDOWN', startedAt: observedAt, plannedEndAt: null, defectId: row.id },
+        // La panne commence quand l'actif est déclaré indisponible (ARB-38), pas à l'heure constatée : un actif vu
+        // défaillant le matin et immobilisé le soir a servi entre-temps.
+        { cause: 'BREAKDOWN', startedAt: row.reported_at, plannedEndAt: null, defectId: row.id },
         correlationId,
       )
     : null;
@@ -96,6 +98,12 @@ async function forChange(transaction: TenantTransaction, caller: Caller, defectI
   if (!(await caller.can('defect.triage', target.site))) throw new AccessDenied();
   if (found.status !== 'REPORTED' && found.status !== 'TRIAGED') refuse('maintenance.defect_closed');
   return { ...found, target };
+}
+
+/** L'heure du tri, toujours posée par la base ; une heure absente n'est jamais remplacée par une autre. */
+function triagedAt(at: Date | null): Date {
+  if (at === null) throw new Error('maintenance.defect.triaged_at absent après un tri');
+  return at;
 }
 
 export interface Triage {
@@ -130,7 +138,7 @@ export async function triageDefect(transaction: TenantTransaction, caller: Calle
     aggregateId: triage.defectId,
     aggregateVersion: row.version,
     payload: { assetId: defect.target.id, fromSeverity: defect.severity, toSeverity: triage.severity },
-    occurredAt: row.triaged_at ?? new Date(),
+    occurredAt: triagedAt(row.triaged_at),
     actor: caller.userId,
     target: defect.target,
     channel: caller.channel,
@@ -162,7 +170,7 @@ export async function rejectDefect(
     aggregateId: defectId,
     aggregateVersion: row.version,
     payload: { assetId: defect.target.id, severity: defect.severity },
-    occurredAt: row.triaged_at ?? new Date(),
+    occurredAt: triagedAt(row.triaged_at),
     actor: caller.userId,
     target: defect.target,
     channel: caller.channel,

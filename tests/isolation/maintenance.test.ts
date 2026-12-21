@@ -188,7 +188,7 @@ const asAppMember = (tenant: TenantId, member: MembershipId, sql: string, values
   );
 
 describe('signalement sans télématique', () => {
-  it('un opérateur signale une anomalie critique et immobilise l’actif depuis l’heure où il l’a vue', async () => {
+  it('un opérateur signale une anomalie critique vue plus tôt et immobilise l’actif dès sa déclaration', async () => {
     const org = await organization();
     const assetId = await assetOf(org);
     const operator = await memberWith(org, 'OPERATOR', org.site);
@@ -214,7 +214,9 @@ describe('signalement sans télématique', () => {
     expect((await defects(org, org.admin, assetId))[0]?.reportedByMe).toBe(false);
     const [downtime] = await downtimes(org, operator, assetId);
     expect(downtime).toMatchObject({ id: downtimeId, cause: 'BREAKDOWN', planned: false, defectId, endedAt: null });
-    expect(downtime?.startedAt.getTime()).toBe(observedAt.getTime());
+    // La panne commence à la déclaration (ARB-38), pas à l'heure constatée.
+    expect(downtime?.startedAt.getTime()).toBeGreaterThan(observedAt.getTime());
+    expect(downtime?.startedAt.getTime()).toBeGreaterThanOrEqual(Date.now() - 60_000);
     expect(await outbox(org.tenant, 'DefectReported')).toBe(1);
     expect(await outbox(org.tenant, 'DowntimeStarted')).toBe(1);
   });
@@ -362,7 +364,7 @@ describe('immobilisation et remise en service', () => {
     const declare = (cause: 'BREAKDOWN' | 'LEGAL_INSPECTION', plannedEndAt: Date | null) =>
       refusal(() =>
         as(org, org.admin, (transaction, caller) =>
-          declareDowntime(transaction, caller, { assetId, cause, startedAt: hoursAgo(1), plannedEndAt }),
+          declareDowntime(transaction, caller, { assetId, cause, startedAt: hoursAgo(1), plannedEndAt, note: 'Contrôle' }),
         ),
       );
     expect(await declare('LEGAL_INSPECTION', null)).toBe('maintenance.planned_end_required');
@@ -372,8 +374,8 @@ describe('immobilisation et remise en service', () => {
       await asAppMember(
         org.tenant,
         org.admin.id,
-        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, declared_by)
-         VALUES ($1, $2, 'WORKSHOP_SLOT', now() - interval '1 hour', $3)`,
+        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, note, declared_by)
+         VALUES ($1, $2, 'WORKSHOP_SLOT', now() - interval '1 hour', 'Vidange', $3)`,
         [org.tenant, assetId, org.admin.id],
       ),
     ).toBe('23514 downtime_event_planned_end_check');
@@ -385,8 +387,8 @@ describe('immobilisation et remise en service', () => {
     const assetId = await assetOf(org);
     const insert = (client: pg.Client, hours: number) =>
       client.query(
-        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, declared_by)
-         VALUES ($1, $2, 'BREAKDOWN', now() - make_interval(hours => $3), $4)`,
+        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, note, declared_by)
+         VALUES ($1, $2, 'BREAKDOWN', now() - make_interval(hours => $3), 'Panne', $4)`,
         [org.tenant, assetId, hours, org.admin.id],
       );
     const second = await race(
@@ -422,8 +424,8 @@ describe('immobilisation et remise en service', () => {
       await asAppMember(
         org.tenant,
         org.admin.id,
-        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, declared_by)
-         VALUES ($1, $2, 'BREAKDOWN', now(), $3)`,
+        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, note, declared_by)
+         VALUES ($1, $2, 'BREAKDOWN', now(), 'Panne', $3)`,
         [org.tenant, assetId, org.admin.id],
       ),
     ).toBe('23514 downtime_event_asset_retired');
@@ -452,13 +454,14 @@ describe('droits et isolation', () => {
             cause: 'WORKSHOP_SLOT',
             startedAt: hoursAgo(1),
             plannedEndAt: hoursAgo(-1),
+            note: 'Vidange',
           }),
         ),
       );
     expect(await plan(operator)).toBe('refusé');
     expect(await plan(technician)).toBe('refusé');
     const downtime = await as(org, technician, (transaction, caller) =>
-      declareDowntime(transaction, caller, { assetId: here, cause: 'BREAKDOWN', startedAt: hoursAgo(1), plannedEndAt: null }),
+      declareDowntime(transaction, caller, { assetId: here, cause: 'BREAKDOWN', startedAt: hoursAgo(1), plannedEndAt: null, note: 'Panne' }),
     );
     expect(await refusal(() => end(org, technician, downtime, new Date()))).toBe('refusé');
     expect(await refusal(() => end(org, fleet, downtime, new Date()))).toBe('refusé');
@@ -488,7 +491,7 @@ describe('droits et isolation', () => {
     expect(
       await refusal(() =>
         as(intruder, intruder.admin, (transaction, caller) =>
-          declareDowntime(transaction, caller, { assetId, cause: 'BREAKDOWN', startedAt: hoursAgo(1), plannedEndAt: null }),
+          declareDowntime(transaction, caller, { assetId, cause: 'BREAKDOWN', startedAt: hoursAgo(1), plannedEndAt: null, note: 'Intrus' }),
         ),
       ),
     ).toBe('refusé');
@@ -542,6 +545,98 @@ describe('droits et isolation', () => {
         );
       }),
     );
-    expect(asSupport).toBe('23514 defect_actor');
+    expect(asSupport).toBe('23514 defect_support');
+  });
+});
+
+describe('règles tenues par la base, en SQL direct', () => {
+  /** Une requête de nt_app avec l'acteur `kind`, comme le pose withTenant. */
+  const asApp = (tenant: TenantId, kind: 'MEMBER' | 'SUPPORT', actor: string, sql: string, values: unknown[] = []) =>
+    refusal(() =>
+      inTenant(app, tenant, async () => {
+        await app.query("SELECT set_config('app.actor_kind', $1, true), set_config('app.actor_id', $2, true)", [kind, actor]);
+        return app.query(sql, values);
+      }),
+    );
+  const newDowntime = `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, note, defect_id, declared_by)
+                       VALUES ($1, $2, 'BREAKDOWN', $3, $4, NULL, $5)`;
+
+  it('une déclaration manuelle porte son motif (§11.6)', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const declare = (note: string | null) =>
+      refusal(() =>
+        as(org, org.admin, (transaction, caller) =>
+          declareDowntime(transaction, caller, { assetId, cause: 'BREAKDOWN', startedAt: hoursAgo(1), plannedEndAt: null, note }),
+        ),
+      );
+    expect(await declare(null)).toBe('maintenance.reason_required');
+    expect(await declare('  ')).toBe('maintenance.reason_required');
+    expect(await asAppMember(org.tenant, org.admin.id, newDowntime, [org.tenant, assetId, hoursAgo(1), null, org.admin.id])).toBe(
+      '23514 downtime_event_reason',
+    );
+    expect(await declare('Moteur ne démarre pas')).toBe('accepté');
+  });
+
+  it('heure future, état forcé à la création, période close figée', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const future = new Date(Date.now() + 3_600_000);
+    const member = (sql: string, values: unknown[]) => asAppMember(org.tenant, org.admin.id, sql, values);
+    const newDefect = `INSERT INTO maintenance.defect
+                         (tenant_id, asset_id, reported_severity, severity, description, observed_at, reported_by)
+                       VALUES ($1, $2, 'HIGH', $3, 'x', $4, $5)`;
+    expect(await member(newDefect, [org.tenant, assetId, 'HIGH', future, org.admin.id])).toBe('23514 defect_future');
+    // Une anomalie naît signalée, avec la gravité déclarée.
+    expect(await member(newDefect, [org.tenant, assetId, 'LOW', hoursAgo(1), org.admin.id])).toBe('23514 defect_new');
+    expect(await member(newDowntime, [org.tenant, assetId, future, 'Panne', org.admin.id])).toBe('23514 downtime_event_future');
+    // Une période ne naît pas close : sa fin passe par la remise en service.
+    expect(
+      await member(
+        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, note, declared_by)
+         SELECT $1, $2, 'BREAKDOWN', now() - interval '2 hours', 'Panne', $3`,
+        [org.tenant, assetId, org.admin.id],
+      ),
+    ).toBe('accepté');
+    const [open] = await downtimes(org, org.admin, assetId);
+    const id = open?.id ?? '';
+    const close = `UPDATE maintenance.downtime_event SET ended_at = $2, ended_by = $3, end_note = $4 WHERE id = $1`;
+    expect(await member(close, [id, future, org.admin.id, null])).toBe('23514 downtime_event_future');
+    expect(await member(close, [id, null, null, 'x'])).toBe('23514 downtime_event_end_required');
+    expect(await member(close, [id, hoursAgo(1), org.admin.id, null])).toBe('accepté');
+    // Une période close ne se rouvre ni ne se déplace : FL-02 en dépend.
+    expect(await member(close, [id, hoursAgo(1.5), org.admin.id, null])).toBe('23514 downtime_event_closed');
+    expect(await member(close, [id, hoursAgo(1), org.admin.id, 'réécrit'])).toBe('23514 downtime_event_closed');
+    expect(
+      await member(
+        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, note, declared_by, ended_at, ended_by)
+         VALUES ($1, $2, 'BREAKDOWN', now() - interval '30 minutes', 'Panne', $3, now(), $3)`,
+        [org.tenant, assetId, org.admin.id],
+      ),
+    ).toBe('42501');
+  });
+
+  it('un accès support n’écrit ni anomalie ni immobilisation, ni à la création ni au changement', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const { defectId, downtimeId } = await report(org, org.admin, defectOf(assetId, { immobilize: true }));
+    const support = await make.support(org.tenant, org.admin.id, null);
+    const asSupport = (sql: string, values: unknown[]) => asApp(org.tenant, 'SUPPORT', support.actor.userId, sql, values);
+    // L'auteur nommé est l'acteur lui-même : seul le refus du support peut répondre.
+    const actor = support.actor.userId;
+    expect(
+      await asSupport(
+        `INSERT INTO maintenance.defect (tenant_id, asset_id, reported_severity, severity, description, observed_at, reported_by)
+         VALUES ($1, $2, 'LOW', 'LOW', 'x', now(), $3)`,
+        [org.tenant, assetId, actor],
+      ),
+    ).toBe('23514 defect_support');
+    expect(
+      await asSupport("UPDATE maintenance.defect SET status = 'TRIAGED', triaged_by = $2 WHERE id = $1", [defectId, actor]),
+    ).toBe('23514 defect_support');
+    expect(await asSupport(newDowntime, [org.tenant, assetId, hoursAgo(1), 'Panne', actor])).toBe('23514 downtime_event_support');
+    expect(
+      await asSupport('UPDATE maintenance.downtime_event SET ended_at = now(), ended_by = $2 WHERE id = $1', [downtimeId, actor]),
+    ).toBe('23514 downtime_event_support');
   });
 });

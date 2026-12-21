@@ -42,6 +42,13 @@ function useSubmit() {
   return { busy, refusal, done, send };
 }
 
+/** Un arrêt planifié dont la fin, ou l'instant présent s'il dure, dépasse la fin prévue (O-03, HYPOTHÈSE). */
+function overran(one: Downtime): boolean {
+  if (!one.planned || one.plannedEndAt === null) return false;
+  const end = one.endedAt === null ? Date.now() : Date.parse(one.endedAt);
+  return end > Date.parse(one.plannedEndAt);
+}
+
 function TimeField({
   id,
   label,
@@ -228,6 +235,7 @@ function DowntimePanel({
                   <td>
                     {m(`cause.${one.cause}`)}
                     <p className="hint">{t(one.planned ? 'planned' : 'unplanned')}</p>
+                    {overran(one) && <p className="reason">{t('overran')}</p>}
                   </td>
                   <td>
                     <Instant value={one.startedAt} timeZone={active.timeZone} />
@@ -302,9 +310,10 @@ function DeclareForm({ assetId, active, onChanged }: { assetId: string; active: 
           <p className="hint">{t('overrunHint')}</p>
         </>
       )}
-      <Labeled id="downtime-note" label={t('note')} hint={t('optionalHint')}>
+      <Labeled id="downtime-note" label={t('note')} hint={t('noteHint')}>
         <input
           id="downtime-note"
+          required
           maxLength={500}
           aria-describedby="downtime-note-hint"
           value={note}

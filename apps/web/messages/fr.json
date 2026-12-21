@@ -163,7 +163,7 @@
       "CRITICAL": "● Critique",
       "HIGH": "▲ Haute",
       "MEDIUM": "◆ Moyenne",
-      "LOW": "○ Faible"
+      "LOW": "○ Information"
     },
     "status": {
       "REPORTED": "Signalée",
@@ -205,8 +205,8 @@
       "descriptionHint": "Ce que vous avez vu, entendu ou mesuré. 2 000 caractères au plus.",
       "observedAt": "Constatée le",
       "timeHint": "Heure locale du client ({timeZone}).",
-      "immobilize": "Immobiliser l'actif depuis cette heure",
-      "immobilizeHint": "Si l'actif ne doit plus servir avant réparation. Seul le chef d'atelier le remet en service.",
+      "immobilize": "Immobiliser l'actif dès maintenant",
+      "immobilizeHint": "Si l'actif ne doit plus servir avant réparation. L'immobilisation commence à l'envoi de ce signalement, pas à l'heure constatée.",
       "submit": "Signaler",
       "reported": "Anomalie signalée.",
       "reportedImmobilized": "Anomalie signalée ; l'actif est immobilisé.",
@@ -222,7 +222,6 @@
       "reasonHint": "Obligatoire pour baisser la gravité.",
       "triageSubmit": "Enregistrer le tri",
       "triaged": "Tri enregistré.",
-      "reject": "Rejeter",
       "rejectReason": "Motif du rejet",
       "rejectSubmit": "Rejeter l'anomalie",
       "rejectedDone": "Anomalie rejetée.",
@@ -235,11 +234,13 @@
       "planned": "Planifiée",
       "unplanned": "Non planifiée",
       "overrunHint": "HYPOTHÈSE (O-03) : un arrêt planifié qui dépasse sa fin prévue compte comme non planifié à partir de cette heure.",
+      "overran": "Fin prévue dépassée : non planifiée au-delà (HYPOTHÈSE O-03).",
       "declare": "Déclarer une immobilisation",
       "cause": "Cause",
       "startedAt": "Début",
       "plannedEndAt": "Fin prévue",
       "note": "Motif",
+      "noteHint": "Obligatoire : pourquoi l'actif est arrêté.",
       "optionalHint": "Facultatif.",
       "declareSubmit": "Déclarer",
       "declared": "Immobilisation déclarée.",
@@ -250,7 +251,6 @@
       "ended": "Actif remis en service.",
       "history": "Historique des immobilisations",
       "none": "Aucune immobilisation enregistrée.",
-      "kind": "Type",
       "finish": "Fin",
       "ongoing": "En cours"
     }

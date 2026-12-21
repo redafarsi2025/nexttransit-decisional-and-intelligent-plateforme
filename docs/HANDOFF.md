@@ -70,6 +70,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - L'API demande `IMPORT_MAX_BYTES` et `IMPORT_MAX_ROWS` (entiers positifs) ; `pnpm db:init` les écrit dans `.env`.
 - Écrans du parc : un nom de clé de message ne contient jamais de point (`reading.KM` devient `reading` → `KM`) ; un code calculé se lit par `useDynamic` (`apps/web/src/components/fleet/common.tsx`).
 - Lire « là où la personne a le droit » : `visibleNodes` ne rend que des lieux existants. Pour un catalogue de tout le client (classes, sources), accepter aussi `can(permission, null)`.
+- Écrans : une nouvelle section de messages lue dans le navigateur doit être ajoutée à `app-shell.tsx`, sinon tout s'affiche « Texte indisponible » (essai dans `tests/maintenance-messages.test.ts`).
 - Module `maintenance` (2.3) : une permission ne commence jamais par `maintenance.` (lue comme une table). Un motif de tri passe par `triage_reason`, que la base range dans l'historique puis remet à NULL ; l'historique (`defect_transition`) ne s'écrit que par le déclencheur. Un nom de contrainte posé à la main ne doit pas reprendre le nom automatique d'une contrainte de colonne (`<table>_<colonne>_check`) : la migration échoue.
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 

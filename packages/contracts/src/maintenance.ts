@@ -39,7 +39,8 @@ export const downtimeRequest = z.strictObject({
   startedAt: localDateTime,
   /** Obligatoire pour un arrêt planifié, absent pour une panne. */
   plannedEndAt: localDateTime.nullable(),
-  note: optionalTextLine(500),
+  /** Le motif de la déclaration (§11.6). */
+  note: textLine(500),
 });
 export const downtimeEndRequest = z.strictObject({ endedAt: localDateTime, note: optionalTextLine(500) });
 

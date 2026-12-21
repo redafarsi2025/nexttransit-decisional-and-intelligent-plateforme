@@ -13,6 +13,7 @@ const startRefusals = {
   downtime_event_open: 'maintenance.downtime_open',
   downtime_event_open_key: 'maintenance.downtime_open',
   downtime_event_overlap: 'maintenance.downtime_overlap',
+  downtime_event_reason: 'maintenance.reason_required',
   downtime_event_asset_retired: 'maintenance.asset_retired',
   downtime_event_future: 'maintenance.date_future',
   downtime_event_planned_order_check: 'maintenance.planned_end_before_start',
@@ -44,6 +45,9 @@ export async function openDowntime(
     if (downtime.plannedEndAt.getTime() <= startedAt.getTime()) refuse('maintenance.planned_end_before_start');
   }
   if (target.lifecycle === 'RETIRED') refuse('maintenance.asset_retired');
+  // §11.6 : une déclaration manuelle porte son motif ; celle qui naît d'une anomalie a l'anomalie pour motif.
+  const note = reason(downtime.note);
+  if (downtime.defectId === null && note === null) refuse('maintenance.reason_required');
   const row = await translated(
     () =>
       transaction
@@ -55,7 +59,7 @@ export async function openDowntime(
           started_at: startedAt,
           planned_end_at: downtime.plannedEndAt,
           defect_id: downtime.defectId,
-          note: reason(downtime.note),
+          note,
           declared_by: caller.membershipId,
         })
         .returning(['id', 'planned', 'started_at', 'planned_end_at', 'version'])
@@ -186,6 +190,7 @@ export async function listDowntimes(
     .where('d.asset_id', '=', assetId)
     .where('e.org_node_id', 'in', reader.visibleNodes('asset.read'))
     .orderBy('d.started_at', 'desc')
+    .orderBy('d.id', 'desc')
     .limit(limit)
     .execute();
   return rows.map((row) => ({
