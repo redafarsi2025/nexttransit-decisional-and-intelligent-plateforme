@@ -19,6 +19,9 @@ import {
   recordsResponse,
   reportedDefectResponse,
   sourcesResponse,
+  workOrderCreatedResponse,
+  workOrderResponse,
+  workOrdersResponse,
 } from '@nexttransit/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { MembershipId, TenantId, UserId } from '@nexttransit/domain';
@@ -582,6 +585,81 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
     expect(list[0]).toMatchObject({ defectId: reported.defectId, note: null });
     expect(Date.parse(list[0]?.startedAt ?? '')).toBeGreaterThanOrEqual(before - 1000);
     expect(list[2]).toMatchObject({ startedAt: '2026-12-10T06:30:00.000Z', note: 'Moteur ne démarre pas', endNote: 'Démarreur changé' });
+  });
+
+  it("de l'anomalie à la remise en service signée par l'API : le technicien travaille, le chef d'atelier signe", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const operator = await product.colleague(admin, 'OPERATOR', fleet.site);
+    const technician = await product.colleague(admin, 'TECHNICIAN', fleet.site);
+    const chief = await product.colleague(admin, 'WORKSHOP_MANAGER', fleet.site);
+    const reported = reportedDefectResponse.parse(
+      await call(product, operator.cookie, 'POST', `/assets/${fleet.assetId}/defects`, {
+        severity: 'HIGH',
+        description: 'Frein arrière qui grince',
+        observedAt: '2026-12-10T07:30',
+        immobilize: true,
+      }),
+    );
+    await call(product, chief.cookie, 'POST', `/defects/${reported.defectId}/triage`, { severity: 'HIGH', reason: null });
+    const orders = `/assets/${fleet.assetId}/work-orders`;
+    expect(errorOf(await send(operator.cookie, 'POST', orders, { kind: 'CORRECTIVE', description: 'x', defectIds: [] }))).toBe(
+      '403 access_denied',
+    );
+    const created = workOrderCreatedResponse.parse(
+      await call(product, technician.cookie, 'POST', orders, {
+        kind: 'CORRECTIVE',
+        description: 'Changer les plaquettes arrière',
+        defectIds: [reported.defectId],
+      }),
+    );
+    expect(created.number).toBe(1);
+    const order = `/work-orders/${created.workOrderId}`;
+    const to = (cookie: string, status: string, reason: string | null = null) =>
+      send(cookie, 'POST', `${order}/status`, { to: status, reason });
+    expect(errorOf(await to(technician.cookie, 'APPROVED'))).toBe('403 access_denied');
+    expect((await to(chief.cookie, 'APPROVED')).status).toBe(204);
+    expect((await to(technician.cookie, 'IN_PROGRESS')).status).toBe(204);
+    expect(errorOf(await to(technician.cookie, 'TO_VERIFY'))).toBe('422 rule_violated maintenance.work_order_incomplete');
+    // Pendant l'ordre ouvert, l'immobilisation ne se termine pas directement.
+    expect(
+      errorOf(await send(chief.cookie, 'POST', `/downtimes/${String(reported.downtimeId)}/end`, { endedAt: '2026-12-11T08:00', note: null })),
+    ).toBe('422 rule_violated maintenance.downtime_work_order_open');
+    const labour = { startedAt: '2026-12-11T08:00', endedAt: '2026-12-11T10:30' };
+    expect(errorOf(await send(technician.cookie, 'POST', `${order}/labour`, { ...labour, endedAt: '2026-12-11T07:00' }))).toBe(
+      '422 rule_violated maintenance.end_before_start',
+    );
+    expect((await send(technician.cookie, 'POST', `${order}/labour`, labour)).status).toBe(204);
+    expect(
+      errorOf(await send(technician.cookie, 'POST', `${order}/parts`, { designation: 'Plaquettes', quantity: '1,5', supplier: null })),
+    ).toBe('400 invalid_request quantity');
+    expect(
+      (await send(technician.cookie, 'POST', `${order}/parts`, { designation: 'Plaquettes', quantity: '4', supplier: '' })).status,
+    ).toBe(204);
+    expect(
+      (await send(technician.cookie, 'POST', `${order}/findings`, { cause: 'Plaquettes usées', confidence: 'CONFIRMED' })).status,
+    ).toBe(204);
+    expect((await to(technician.cookie, 'TO_VERIFY')).status).toBe(204);
+    expect(errorOf(await send(technician.cookie, 'POST', `${order}/release`, { exceptionReason: null, note: null }))).toBe(
+      '403 access_denied',
+    );
+    expect((await send(chief.cookie, 'POST', `${order}/release`, { exceptionReason: null, note: 'Essai routier fait' })).status).toBe(
+      204,
+    );
+    const detail = workOrderResponse.parse(await call(product, operator.cookie, 'GET', order));
+    expect(detail).toMatchObject({
+      number: 1,
+      status: 'CLOSED',
+      missing: [],
+      workedByMe: false,
+      labour: [{ startedAt: '2026-12-11T07:00:00.000Z', endedAt: '2026-12-11T09:30:00.000Z', byMe: false }],
+      parts: [{ designation: 'Plaquettes', quantity: '4.000', supplier: null }],
+      defects: [{ id: reported.defectId, status: 'RESOLVED' }],
+      release: { byMe: false, exceptionReason: null, note: 'Essai routier fait' },
+    });
+    expect(workOrdersResponse.parse(await call(product, operator.cookie, 'GET', orders)).items).toHaveLength(1);
+    const [downtime] = downtimesResponse.parse(await call(product, operator.cookie, 'GET', `/assets/${fleet.assetId}/downtimes`)).items;
+    expect(downtime?.endedAt).toBe(detail.release?.signedAt);
   });
 
   it("un membre d'un autre site du même client ne voit ni ne signale", async () => {

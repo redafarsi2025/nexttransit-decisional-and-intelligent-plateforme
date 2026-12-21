@@ -14,6 +14,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useLoad, type Active } from './common';
+import { WorkOrdersPanel } from './work-orders';
 
 type Defect = DefectsResponse['items'][number];
 type Downtime = DowntimesResponse['items'][number];
@@ -21,7 +22,7 @@ type Downtime = DowntimesResponse['items'][number];
 const rank: Record<DefectSeverityCode, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
 
 /** Envoie un formulaire une fois, garde le refus et dit quand c'est fait. */
-function useSubmit() {
+export function useSubmit() {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Answer<unknown> | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -49,7 +50,7 @@ function overran(one: Downtime): boolean {
   return end > Date.parse(one.plannedEndAt);
 }
 
-function TimeField({
+export function TimeField({
   id,
   label,
   active,
@@ -86,7 +87,7 @@ function TimeField({
   );
 }
 
-function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
+export function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
   const fleet = useTranslations('Fleet');
   return (
     <div className="actions">
@@ -97,7 +98,7 @@ function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
   );
 }
 
-function Done({ text }: { text: string | null }) {
+export function Done({ text }: { text: string | null }) {
   return text === null ? null : (
     <p className="success" role="status">
       {text}
@@ -127,6 +128,7 @@ export function AssetMaintenance({
     await Promise.all([defects.reload(), downtimes.reload(), onChanged?.()]);
   };
   return (
+    <>
     <div className="grid-2 align-start">
       <DowntimePanel
         assetId={assetId}
@@ -147,10 +149,12 @@ export function AssetMaintenance({
         onChanged={reload}
       />
     </div>
+    <WorkOrdersPanel assetId={assetId} active={active} retired={retired} defects={defects.data.items} onChanged={reload} />
+    </>
   );
 }
 
-function SeverityBadge({ severity }: { severity: DefectSeverityCode }) {
+export function SeverityBadge({ severity }: { severity: DefectSeverityCode }) {
   const t = useTranslations('Maintenance');
   return <span className={`badge severity-${severity.toLowerCase()}`}>{t(`severity.${severity}`)}</span>;
 }

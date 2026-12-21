@@ -124,6 +124,14 @@ export async function endDowntime(transaction: TenantTransaction, caller: Caller
   const target = await targetOf(transaction, found.asset_id);
   if (!(await caller.can('downtime.release', target.site))) throw new AccessDenied();
   if (found.ended_at !== null) refuse('maintenance.downtime_closed');
+  // Un ordre de travail ouvert sur l'actif : la fin viendra de sa remise en service signée (M-10).
+  const openOrder = await transaction
+    .selectFrom('maintenance.work_order')
+    .select('id')
+    .where('asset_id', '=', target.id)
+    .where('status', 'not in', ['CLOSED', 'CANCELLED'])
+    .executeTakeFirst();
+  if (openOrder) refuse('maintenance.downtime_work_order_open');
   const endedAt = pastInstant(end.endedAt);
   if (endedAt.getTime() < found.started_at.getTime()) refuse('maintenance.end_before_start');
   const row = await translated(

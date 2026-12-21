@@ -1,5 +1,15 @@
-// Chaque code que les anomalies et immobilisations peuvent rendre ou montrer a son texte dans les trois langues.
-import { defectSeverities, defectStatuses, downtimeCauses } from '@nexttransit/contracts';
+// Chaque code que les anomalies, immobilisations et ordres de travail peuvent rendre ou montrer a son texte dans les
+// trois langues.
+import {
+  causalConfidences,
+  closureElements,
+  defectSeverities,
+  defectStatuses,
+  downtimeCauses,
+  workOrderKinds,
+  workOrderMoves,
+  workOrderStatuses,
+} from '@nexttransit/contracts';
 import { maintenanceRefusals } from '@nexttransit/maintenance';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +25,11 @@ describe('textes des anomalies et immobilisations', () => {
     severity: [...defectSeverities],
     status: [...defectStatuses],
     cause: [...downtimeCauses],
+    woStatus: [...workOrderStatuses],
+    woKind: [...workOrderKinds],
+    move: [...workOrderMoves],
+    confidence: [...causalConfidences],
+    element: [...closureElements],
     refusal: maintenanceRefusals.map((code) => code.replace(/^maintenance\./, '')),
   };
 
