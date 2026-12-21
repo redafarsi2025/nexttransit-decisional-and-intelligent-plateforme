@@ -39,7 +39,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Envoi d'e-mails (accord du 20/12/2026) | `nodemailer` | 10.6.8 | MIT-0 |
 | Stockage S3 | `@aws-sdk/client-s3` | 3.1194.0 | Apache-2.0 |
 | Hors ligne | `idb` | 8.0.4 | ISC |
-| QR code du second facteur, dessiné dans le navigateur (proposé le 21/12/2026, accord de Redha par la revue de la PR) | `uqr` | 0.1.3 | MIT |
+| QR code du second facteur, dessiné dans le navigateur (proposé le 21/12/2026, en attente de l'accord écrit de Redha) | `uqr` | 0.1.3 | MIT |
 | Journaux | `pino` | 10.4.0 | MIT |
 | Traces | `@opentelemetry/sdk-node` | 0.303.0 | Apache-2.0 |
 | Tests | `vitest`, `fast-check`, `testcontainers` | 5.1.2, 5.0.1, 12.2.3 | MIT |
