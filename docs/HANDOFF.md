@@ -14,7 +14,7 @@
 | 1.4 Trois langues dans toute l'interface | Fusionnée dans `main` (demande 8) ; fiche `docs/missions/1.4-langues.md` |
 | 2.1 Actifs et compteurs (tranche verticale) | Fusionnée dans `main` (demande 9) ; fiche `docs/missions/2.1-actifs-et-compteurs.md` |
 | 2.2 Routes et écrans du parc, des relevés et de l'import | Fusionnée dans `main` (demande 11) ; fiche `docs/missions/2.2-ecrans-du-parc.md` |
-| 2.3 Anomalies et immobilisations | Branche `claude/project-thread-shwcyr`, fiche `docs/missions/2.3-anomalies-et-immobilisations.md` : **en attente de l'accord du porteur**. Suite : 2.4 ordre de travail et remise en service signée |
+| 2.3 Anomalies et immobilisations | Branche `claude/project-thread-shwcyr`, PR 14, fiche `docs/missions/2.3-anomalies-et-immobilisations.md` : décisions confirmées par Akram et Redha le 21/12/2026 ; **fusion en attente du porteur**. Suite : 2.4 ordre de travail et remise en service signée |
 
 ## Ce qu'apporte la 1.3b
 
