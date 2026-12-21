@@ -1,21 +1,38 @@
-// Anomalies et immobilisations d'un actif (§11.6, §21). Les règles sont dans modules/maintenance et dans la base.
+// Anomalies, immobilisations et ordres de travail d'un actif (§11.6, §21). Les règles sont dans modules/maintenance
+// et dans la base.
 import { readAsset } from '@nexttransit/assets';
 import {
   defectRequest,
   downtimeEndRequest,
   downtimeRequest,
+  findingRequest,
+  labourRequest,
+  noPartsRequest,
+  partRequest,
   rejectionRequest,
+  releaseRequest,
   triageRequest,
+  workOrderMoveRequest,
+  workOrderRequest,
 } from '@nexttransit/contracts';
 import { tenantLocalTime, type TenantTransaction } from '@nexttransit/database';
-import type { AssetId, DefectId, DowntimeEventId } from '@nexttransit/domain';
+import type { AssetId, DefectId, DowntimeEventId, WorkOrderId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
 import {
+  addFinding,
+  addPart,
   declareDowntime,
+  declareNoParts,
   endDowntime,
   listDefects,
   listDowntimes,
+  listWorkOrders,
+  moveWorkOrder,
+  proposeWorkOrder,
+  readWorkOrder,
+  recordLabour,
   rejectDefect,
+  releaseWorkOrder,
   reportDefect,
   triageDefect,
 } from '@nexttransit/maintenance';
@@ -139,6 +156,135 @@ export class MaintenanceController {
       endDowntime(transaction, writers(transaction, actor, session).maintenance, {
         downtimeId: id as DowntimeEventId,
         endedAt: await instantOf(transaction, body.endedAt, 'endedAt'),
+        note: body.note,
+      }),
+    );
+  }
+
+  @Get('assets/:id/work-orders')
+  async workOrders(@CurrentSession() session: Session, @Param('id', uuid) id: string) {
+    const rows = await this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const reader = readers(transaction, actor);
+      await readAsset(transaction, reader.assets, id as AssetId);
+      return listWorkOrders(transaction, reader.maintenance, id as AssetId, { limit: pageSize + 1 });
+    });
+    return page(rows);
+  }
+
+  @Post('assets/:id/work-orders')
+  propose(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(workOrderRequest)) body: z.infer<typeof workOrderRequest>,
+  ) {
+    return this.backend.inActiveTenant(session, (transaction, actor) =>
+      proposeWorkOrder(transaction, writers(transaction, actor, session).maintenance, {
+        assetId: id as AssetId,
+        kind: body.kind,
+        description: body.description,
+        defectIds: body.defectIds,
+      }),
+    );
+  }
+
+  @Get('work-orders/:id')
+  workOrder(@CurrentSession() session: Session, @Param('id', uuid) id: string) {
+    return this.backend.inActiveTenant(session, (transaction, actor) =>
+      readWorkOrder(transaction, readers(transaction, actor).maintenance, id as WorkOrderId),
+    );
+  }
+
+  @Post('work-orders/:id/status')
+  @HttpCode(204)
+  async move(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(workOrderMoveRequest)) body: z.infer<typeof workOrderMoveRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      moveWorkOrder(transaction, writers(transaction, actor, session).maintenance, {
+        workOrderId: id as WorkOrderId,
+        to: body.to,
+        reason: body.reason,
+      }),
+    );
+  }
+
+  @Post('work-orders/:id/labour')
+  @HttpCode(204)
+  async labour(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(labourRequest)) body: z.infer<typeof labourRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, async (transaction, actor) =>
+      recordLabour(transaction, writers(transaction, actor, session).maintenance, {
+        workOrderId: id as WorkOrderId,
+        startedAt: await instantOf(transaction, body.startedAt, 'startedAt'),
+        endedAt: await instantOf(transaction, body.endedAt, 'endedAt'),
+      }),
+    );
+  }
+
+  @Post('work-orders/:id/parts')
+  @HttpCode(204)
+  async part(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(partRequest)) body: z.infer<typeof partRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      addPart(transaction, writers(transaction, actor, session).maintenance, {
+        workOrderId: id as WorkOrderId,
+        designation: body.designation,
+        quantity: body.quantity,
+        supplier: body.supplier,
+      }),
+    );
+  }
+
+  @Post('work-orders/:id/no-parts')
+  @HttpCode(204)
+  async noParts(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(noPartsRequest)) body: z.infer<typeof noPartsRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      declareNoParts(transaction, writers(transaction, actor, session).maintenance, {
+        workOrderId: id as WorkOrderId,
+        reason: body.reason,
+      }),
+    );
+  }
+
+  @Post('work-orders/:id/findings')
+  @HttpCode(204)
+  async finding(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(findingRequest)) body: z.infer<typeof findingRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      addFinding(transaction, writers(transaction, actor, session).maintenance, {
+        workOrderId: id as WorkOrderId,
+        cause: body.cause,
+        confidence: body.confidence,
+      }),
+    );
+  }
+
+  @Post('work-orders/:id/release')
+  @HttpCode(204)
+  async release(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(releaseRequest)) body: z.infer<typeof releaseRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      releaseWorkOrder(transaction, writers(transaction, actor, session).maintenance, {
+        workOrderId: id as WorkOrderId,
+        exceptionReason: body.exceptionReason,
         note: body.note,
       }),
     );

@@ -15,11 +15,11 @@
   },
   "reads": {
     "assets.asset": {
-      "maintenance": "Une anomalie et une immobilisation visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
+      "maintenance": "Une anomalie, une immobilisation et un ordre de travail visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
     },
     "org.operational_entity": {
       "assets": "Un actif est une entité opérationnelle rattachée à un site : le registre lit son nœud pour la portée, sans l'écrire. L'entité est créée par packages/database (createOperationalEntity), commune à tous les modules",
-      "maintenance": "Le site d'un actif décide qui peut voir et déclarer ses anomalies et immobilisations : lecture seule de son nœud"
+      "maintenance": "Le site d'un actif décide qui peut voir et déclarer ses anomalies, immobilisations et ordres de travail : lecture seule de son nœud"
     },
     "org.org_node": {
       "assets": "Un relevé importé vise un actif du site ou de l'entité juridique du lot, et un actif se crée sur un site : modules/assets remonte l'arbre et lit le type du nœud, sans l'écrire",

@@ -59,6 +59,41 @@ describe('aucune fuite entre deux clients', () => {
     );
   };
 
+  /** Un ordre de travail du client, amené sans acteur jusqu'à l'état demandé, par sa propre connexion. */
+  const stages = ['PROPOSED', 'APPROVED', 'IN_PROGRESS', 'TO_VERIFY'] as const;
+  const workOrderIn = async (tenant: string, stage: (typeof stages)[number]) => {
+    const asset = (await make.asset(tenant as TenantId)).id;
+    const author = await newMember(tenant);
+    return inTenant(maker, tenant, async () => {
+      const id = await insert(maker, 'maintenance.work_order', {
+        tenant_id: tenant,
+        asset_id: asset,
+        kind: 'CORRECTIVE',
+        description: 'Ordre fictif',
+        proposed_by: author,
+      });
+      const to = (status: string) =>
+        maker.query('UPDATE maintenance.work_order SET status = $2, status_by = $3 WHERE id = $1', [id, status, author]);
+      if (stages.indexOf(stage) >= 1) await to('APPROVED');
+      if (stages.indexOf(stage) >= 2) await to('IN_PROGRESS');
+      if (stage === 'TO_VERIFY') {
+        const entry = { tenant_id: tenant, work_order_id: id, recorded_by: author };
+        await insert(maker, 'maintenance.labour_entry', {
+          ...entry,
+          started_at: new Date(Date.now() - 7_200_000),
+          ended_at: new Date(Date.now() - 3_600_000),
+        });
+        await insert(maker, 'maintenance.repair_finding', { ...entry, cause: 'Cause fictive', causal_confidence: 'POSSIBLE' });
+        await maker.query("UPDATE maintenance.work_order SET no_parts_reason = 'Aucune', no_parts_by = $2 WHERE id = $1", [
+          id,
+          author,
+        ]);
+        await to('TO_VERIFY');
+      }
+      return id;
+    });
+  };
+
   interface TableCase {
     table: string;
     /** Ce que nt_app peut faire ; nt_worker lit seulement, sauf mention contraire. */
@@ -319,6 +354,64 @@ describe('aucune fuite entre deux clients', () => {
       }),
       foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
     },
+    {
+      table: 'maintenance.work_order',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'status',
+      row: async (tenant) => ({
+        asset_id: (await make.asset(tenant as TenantId)).id,
+        kind: 'CORRECTIVE',
+        description: 'Ordre fictif',
+        proposed_by: await newMember(tenant),
+      }),
+      foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
+    },
+    {
+      table: 'maintenance.labour_entry',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'started_at',
+      row: async (tenant) => ({
+        work_order_id: await workOrderIn(tenant, 'IN_PROGRESS'),
+        started_at: new Date(Date.now() - 7_200_000),
+        ended_at: new Date(Date.now() - 3_600_000),
+        recorded_by: await newMember(tenant),
+      }),
+      foreign: { column: 'work_order_id', target: (tenant) => workOrderIn(tenant, 'IN_PROGRESS') },
+    },
+    {
+      table: 'maintenance.part_requirement',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'designation',
+      row: async (tenant) => ({
+        work_order_id: await workOrderIn(tenant, 'APPROVED'),
+        designation: 'Pièce fictive',
+        quantity: '1',
+        recorded_by: await newMember(tenant),
+      }),
+      foreign: { column: 'work_order_id', target: (tenant) => workOrderIn(tenant, 'APPROVED') },
+    },
+    {
+      table: 'maintenance.repair_finding',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'cause',
+      row: async (tenant) => ({
+        work_order_id: await workOrderIn(tenant, 'IN_PROGRESS'),
+        cause: 'Cause fictive',
+        causal_confidence: 'UNKNOWN',
+        recorded_by: await newMember(tenant),
+      }),
+      foreign: { column: 'work_order_id', target: (tenant) => workOrderIn(tenant, 'IN_PROGRESS') },
+    },
+    {
+      table: 'maintenance.technical_release',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'note',
+      row: async (tenant) => ({
+        work_order_id: await workOrderIn(tenant, 'TO_VERIFY'),
+        signed_by: await newMember(tenant),
+      }),
+      foreign: { column: 'work_order_id', target: (tenant) => workOrderIn(tenant, 'TO_VERIFY') },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
@@ -376,6 +469,11 @@ describe('aucune fuite entre deux clients', () => {
     ['assets.meter_reading', 'created_by'],
     ['maintenance.defect', 'reported_by'],
     ['maintenance.downtime_event', 'declared_by'],
+    ['maintenance.work_order', 'proposed_by'],
+    ['maintenance.labour_entry', 'recorded_by'],
+    ['maintenance.part_requirement', 'recorded_by'],
+    ['maintenance.repair_finding', 'recorded_by'],
+    ['maintenance.technical_release', 'signed_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
@@ -423,6 +521,70 @@ describe('aucune fuite entre deux clients', () => {
       });
       expect(found).toEqual([]);
     });
+  });
+
+  // L'historique d'un ordre s'écrit seulement par ses déclencheurs : une ligne naît de sa création.
+  describe.each(['nt_app', 'nt_worker'] as const)('maintenance.work_order_transition, %s', (role) => {
+    it('aucune fuite', async () => {
+      const tenants = [await make.tenant(), await make.tenant()] as const;
+      const client = await database.connect(role);
+      const found = await tenantLeaks(owner, client, tenants, {
+        table: 'maintenance.work_order_transition',
+        operations: role === 'nt_app' ? ['SELECT', 'INSERT'] : ['SELECT'],
+        updatable: 'reason',
+        insert: async (writer, tenant) => {
+          const id = await insert(writer, 'maintenance.work_order', {
+            tenant_id: tenant,
+            asset_id: (await make.asset(tenant as TenantId)).id,
+            kind: 'PREVENTIVE',
+            description: 'Ordre fictif',
+            proposed_by: await newMember(tenant),
+          });
+          const found = await writer.query<{ id: string }>(
+            'SELECT id FROM maintenance.work_order_transition WHERE work_order_id = $1',
+            [id],
+          );
+          return found.rows[0]?.id ?? '';
+        },
+      });
+      expect(found).toEqual([]);
+    });
+  });
+
+  it("une anomalie se rattache à un ordre de son client et du même actif", async () => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const defectOf = async (tenant: TenantId, asset?: string) => {
+      const row: Row = { tenant_id: tenant, ...(await cases.find((one) => one.table === 'maintenance.defect')?.row(tenant)) };
+      if (asset) row['asset_id'] = asset;
+      const id = await inTenant(owner, tenant, () => insert(owner, 'maintenance.defect', row));
+      await inTenant(owner, tenant, () =>
+        owner.query("UPDATE maintenance.defect SET status = 'TRIAGED', triaged_by = $2 WHERE id = $1", [id, row['reported_by']]),
+      );
+      return { id, asset: row['asset_id'] as string };
+    };
+    const orderOn = async (tenant: TenantId, asset: string) =>
+      inTenant(owner, tenant, async () =>
+        insert(owner, 'maintenance.work_order', {
+          tenant_id: tenant,
+          asset_id: asset,
+          kind: 'CORRECTIVE',
+          description: 'Ordre fictif',
+          proposed_by: (await make.member(tenant)).id,
+        }),
+      );
+    const mine = await defectOf(a);
+    const theirs = await orderOn(b, (await make.asset(b)).id);
+    const otherAsset = await orderOn(a, (await make.asset(a)).id);
+    const sameAsset = await orderOn(a, mine.asset);
+    const link = (order: string) =>
+      verdict(() =>
+        inTenant(owner, a, () =>
+          owner.query("UPDATE maintenance.defect SET status = 'LINKED', work_order_id = $2 WHERE id = $1", [mine.id, order]),
+        ),
+      );
+    expect(await link(theirs)).toContain('23503');
+    expect(await link(otherAsset)).toContain('23503');
+    expect(await link(sameAsset)).toBe('accepté');
   });
 
   it.each([

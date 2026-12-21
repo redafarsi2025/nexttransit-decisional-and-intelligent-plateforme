@@ -8,7 +8,11 @@ export type MaintenancePermission =
   | 'defect.triage'
   | 'downtime.declare'
   | 'downtime.plan'
-  | 'downtime.release';
+  | 'downtime.release'
+  | 'work_order.propose'
+  | 'work_order.manage'
+  | 'work_order.execute'
+  | 'work_order.release';
 
 export interface Reader {
   /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */
@@ -42,6 +46,18 @@ export const maintenanceRefusals = [
   'maintenance.planned_end_forbidden',
   'maintenance.planned_end_before_start',
   'maintenance.end_before_start',
+  'maintenance.downtime_work_order_open',
+  'maintenance.text_invalid',
+  'maintenance.quantity_invalid',
+  'maintenance.defect_not_triaged',
+  'maintenance.work_order_closed',
+  'maintenance.work_order_transition',
+  'maintenance.work_order_incomplete',
+  'maintenance.work_order_not_open',
+  'maintenance.parts_exist',
+  'maintenance.no_parts_declared',
+  'maintenance.own_work',
+  'maintenance.needless_exception',
 ] as const;
 export type MaintenanceRefusal = (typeof maintenanceRefusals)[number];
 

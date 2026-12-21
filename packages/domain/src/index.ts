@@ -21,6 +21,7 @@ export type AssetMeterId = Id<'AssetMeterId'>;
 export type MeterReadingId = Id<'MeterReadingId'>;
 export type DefectId = Id<'DefectId'>;
 export type DowntimeEventId = Id<'DowntimeEventId'>;
+export type WorkOrderId = Id<'WorkOrderId'>;
 
 /**
  * Forme canonique d'un code saisi ou importé (identifiant interne, immatriculation, châssis) : espaces de bord

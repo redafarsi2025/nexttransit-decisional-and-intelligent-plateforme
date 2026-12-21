@@ -110,8 +110,8 @@ export interface DowntimeEnd {
 }
 
 /**
- * Remet l'actif en service (O-03 : par le chef d'atelier, HYPOTHÈSE). La remise en service signée par une autre
- * personne que le technicien viendra avec l'ordre de travail (mission 2.4).
+ * Remet l'actif en service (O-03 : par le chef d'atelier, HYPOTHÈSE), quand aucun ordre de travail n'y est ouvert.
+ * Sinon, l'immobilisation se termine par la remise en service signée de l'ordre (M-10, mission 2.4).
  */
 export async function endDowntime(transaction: TenantTransaction, caller: Caller, end: DowntimeEnd): Promise<void> {
   const found = await transaction
@@ -138,6 +138,7 @@ export async function endDowntime(transaction: TenantTransaction, caller: Caller
       downtime_event_closed: 'maintenance.downtime_closed',
       downtime_event_future: 'maintenance.date_future',
       downtime_event_end_order_check: 'maintenance.end_before_start',
+      downtime_event_work_order_open: 'maintenance.downtime_work_order_open',
     },
   );
   await recordMaintenanceEvent(transaction, {

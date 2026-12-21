@@ -331,7 +331,7 @@
         "nt_app": [
           "SELECT",
           "INSERT (tenant_id, asset_id, reported_severity, severity, system_code, description, observed_at, reported_by)",
-          "UPDATE (severity, status, triaged_by, rejection_reason, triage_reason)"
+          "UPDATE (severity, status, triaged_by, rejection_reason, triage_reason, work_order_id)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -354,6 +354,52 @@
           "INSERT (tenant_id, asset_id, cause, started_at, planned_end_at, defect_id, note, declared_by)",
           "UPDATE (ended_at, ended_by, end_note)"
         ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.work_order": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, kind, description, proposed_by)",
+          "UPDATE (status, status_by, status_reason, no_parts_reason, no_parts_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.work_order_transition": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, from_status, to_status, actor_id, reason)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.labour_entry": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, started_at, ended_at, recorded_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.part_requirement": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, designation, quantity, supplier, recorded_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.repair_finding": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, cause, causal_confidence, recorded_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.technical_release": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, signed_by, exception_reason, note)"],
         "nt_worker": ["SELECT"]
       }
     },

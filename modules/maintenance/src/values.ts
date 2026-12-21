@@ -25,3 +25,10 @@ export function pastInstant(at: Date): Date {
   if (at.getTime() > Date.now()) refuse('maintenance.date_future');
   return at;
 }
+
+/** Un texte court sur une ligne (désignation, fournisseur) : jamais vide, sans caractère de contrôle. */
+export function textLine(text: string, max: number): string {
+  const value = text.trim().replace(/\s+/g, ' ');
+  if (value === '' || value.length > max || /\p{Cc}/u.test(value)) refuse('maintenance.text_invalid');
+  return value;
+}

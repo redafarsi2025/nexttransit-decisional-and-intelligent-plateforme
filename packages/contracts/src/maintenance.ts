@@ -1,6 +1,6 @@
 // Ce que l'API accepte et rend pour les anomalies et les immobilisations (§11.6, §21, annexe D « Anomalie »).
 // Les règles métier restent dans modules/maintenance : un contrat vérifie la forme, le module refuse par un code.
-import type { AssetId, DefectId, DowntimeEventId } from '@nexttransit/domain';
+import type { AssetId, DefectId, DowntimeEventId, WorkOrderId } from '@nexttransit/domain';
 import { z } from 'zod';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
 
@@ -9,7 +9,7 @@ const instant = z.iso.datetime({ offset: true });
 
 /** Gravités du §14.11 : agir aujourd'hui, cette semaine, à la prochaine routine, aucune action. */
 export const defectSeverities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
-/** Annexe D (PROPOSÉ). `LINKED` et `RESOLVED` viennent avec l'ordre de travail (mission 2.4). */
+/** Annexe D (PROPOSÉ) : `LINKED` et `RESOLVED` suivent l'ordre de travail (mission 2.4). */
 export const defectStatuses = ['REPORTED', 'TRIAGED', 'LINKED', 'RESOLVED', 'REJECTED'] as const;
 /** §11.6 : une panne n'est pas planifiée ; un créneau d'atelier ou un contrôle légal réservé l'est. */
 export const downtimeCauses = ['BREAKDOWN', 'WORKSHOP_SLOT', 'LEGAL_INSPECTION'] as const;
@@ -65,6 +65,8 @@ export const defectsResponse = z.strictObject({
       /** La personne connectée l'a signalée : elle n'en baisse pas la gravité. */
       reportedByMe: z.boolean(),
       rejectionReason: z.string().nullable(),
+      /** L'ordre de travail qui la traite ; `null` tant qu'elle n'est rattachée à aucun. */
+      workOrderId: id<WorkOrderId>().nullable(),
       /** Changements de gravité et d'état, du plus ancien au plus récent. */
       history: z.array(
         z.strictObject({
@@ -99,6 +101,112 @@ export const downtimesResponse = z.strictObject({
   truncated: z.boolean(),
 });
 
+// ————— Ordre de travail (mission 2.4 ; §21, annexe D, M-07, M-10) —————
+
+export const workOrderKinds = ['CORRECTIVE', 'PREVENTIVE'] as const;
+/** Annexe D : Proposé → Approuvé → En attente de pièces → En cours → À vérifier → Clos ; Annulé avec motif. */
+export const workOrderStatuses = [
+  'PROPOSED',
+  'APPROVED',
+  'WAITING_PARTS',
+  'IN_PROGRESS',
+  'TO_VERIFY',
+  'CLOSED',
+  'CANCELLED',
+] as const;
+/** États qu'une personne demande ; « Clos » ne s'obtient que par la remise en service signée. */
+export const workOrderMoves = ['APPROVED', 'WAITING_PARTS', 'IN_PROGRESS', 'TO_VERIFY', 'CANCELLED'] as const;
+/** Confiance dans la cause d'un constat (ARB-53). */
+export const causalConfidences = ['UNKNOWN', 'POSSIBLE', 'SUPPORTED', 'CONFIRMED'] as const;
+/** Éléments exigés pour proposer la fin et clore (M-07). La photo après réparation attend le stockage des fichiers. */
+export const closureElements = ['LABOUR', 'PARTS', 'FINDING'] as const;
+
+/** Décimale exacte en texte, avec un point, strictement positive : jamais un nombre à virgule flottante. */
+const quantity = z
+  .string()
+  .regex(/^\d{1,9}(\.\d{1,3})?$/)
+  .refine((value) => /[1-9]/.test(value));
+
+export const workOrderRequest = z.strictObject({
+  kind: z.enum(workOrderKinds),
+  /** Le travail demandé ; il ne change plus une fois l'ordre proposé. */
+  description,
+  /** Anomalies triées du même actif que l'ordre traite ; aucune pour un ordre proposé seul. */
+  defectIds: z
+    .array(id<DefectId>())
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length),
+});
+export const workOrderMoveRequest = z.strictObject({
+  to: z.enum(workOrderMoves),
+  /** Obligatoire pour annuler et pour renvoyer en cours après une vérification. */
+  reason: optionalTextLine(500),
+});
+export const labourRequest = z.strictObject({ startedAt: localDateTime, endedAt: localDateTime });
+export const partRequest = z.strictObject({
+  designation: textLine(200),
+  quantity,
+  supplier: optionalTextLine(200),
+});
+export const noPartsRequest = z.strictObject({ reason: textLine(500) });
+export const findingRequest = z.strictObject({ cause: description, confidence: z.enum(causalConfidences) });
+export const releaseRequest = z.strictObject({
+  /** Obligatoire seulement si la personne qui signe a saisi du temps sur l'ordre (§30.9). */
+  exceptionReason: optionalTextLine(500),
+  note: optionalTextLine(500),
+});
+
+export const workOrderCreatedResponse = z.strictObject({ workOrderId: id<WorkOrderId>(), number: z.int().positive() });
+
+const workOrderStatus = z.enum(workOrderStatuses);
+const workOrderSummary = z.strictObject({
+  id: id<WorkOrderId>(),
+  number: z.int().positive(),
+  assetId: id<AssetId>(),
+  kind: z.enum(workOrderKinds),
+  description: z.string(),
+  status: workOrderStatus,
+  proposedAt: instant,
+  closedAt: instant.nullable(),
+});
+export const workOrdersResponse = z.strictObject({ items: z.array(workOrderSummary), truncated: z.boolean() });
+export const workOrderResponse = z.strictObject({
+  ...workOrderSummary.shape,
+  assetCode: z.string(),
+  /** La personne connectée l'a proposé. */
+  proposedByMe: z.boolean(),
+  noPartsReason: z.string().nullable(),
+  defects: z.array(
+    z.strictObject({ id: id<DefectId>(), severity, status: z.enum(defectStatuses), description: z.string() }),
+  ),
+  history: z.array(
+    z.strictObject({
+      fromStatus: workOrderStatus.nullable(),
+      toStatus: workOrderStatus,
+      at: instant,
+      reason: z.string().nullable(),
+      byMe: z.boolean(),
+    }),
+  ),
+  labour: z.array(z.strictObject({ startedAt: instant, endedAt: instant, byMe: z.boolean() })),
+  parts: z.array(
+    z.strictObject({ designation: z.string(), quantity: z.string(), supplier: z.string().nullable(), at: instant }),
+  ),
+  findings: z.array(z.strictObject({ cause: z.string(), confidence: z.enum(causalConfidences), at: instant })),
+  /** Ce qui manque encore pour proposer la fin et clore. */
+  missing: z.array(z.enum(closureElements)),
+  /** La personne connectée a saisi du temps : elle ne signe qu'avec un motif d'exception. */
+  workedByMe: z.boolean(),
+  release: z
+    .strictObject({
+      signedAt: instant,
+      byMe: z.boolean(),
+      exceptionReason: z.string().nullable(),
+      note: z.string().nullable(),
+    })
+    .nullable(),
+});
+
 export type DefectSeverityCode = (typeof defectSeverities)[number];
 export type DefectStatusCode = (typeof defectStatuses)[number];
 export type DowntimeCauseCode = (typeof downtimeCauses)[number];
@@ -106,3 +214,11 @@ export type DefectsResponse = z.infer<typeof defectsResponse>;
 export type DowntimesResponse = z.infer<typeof downtimesResponse>;
 export type ReportedDefectResponse = z.infer<typeof reportedDefectResponse>;
 export type DowntimeResponse = z.infer<typeof downtimeResponse>;
+export type WorkOrderKindCode = (typeof workOrderKinds)[number];
+export type WorkOrderStatusCode = (typeof workOrderStatuses)[number];
+export type WorkOrderMoveCode = (typeof workOrderMoves)[number];
+export type CausalConfidenceCode = (typeof causalConfidences)[number];
+export type ClosureElementCode = (typeof closureElements)[number];
+export type WorkOrdersResponse = z.infer<typeof workOrdersResponse>;
+export type WorkOrderResponse = z.infer<typeof workOrderResponse>;
+export type WorkOrderCreatedResponse = z.infer<typeof workOrderCreatedResponse>;

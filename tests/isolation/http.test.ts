@@ -217,11 +217,21 @@ describe('toutes les routes', () => {
       `/assets/${fleet.assetId}/defects`,
       { severity: 'CRITICAL', description: 'Frein qui grince', observedAt: '2026-12-02T08:00', immobilize: true },
     );
+    // Un ordre en cours chez la victime : l'intrus tente chaque geste avec son identifiant.
+    const { workOrderId } = await call<{ workOrderId: string }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/work-orders`, {
+      kind: 'CORRECTIVE',
+      description: 'Changer les plaquettes',
+      defectIds: [],
+    });
+    await call(product, victim.cookie, 'POST', `/work-orders/${workOrderId}/status`, { to: 'APPROVED', reason: null });
+    await call(product, victim.cookie, 'POST', `/work-orders/${workOrderId}/status`, { to: 'IN_PROGRESS', reason: null });
     const fleetBefore = async () => [
       await call(product, victim.cookie, 'GET', '/assets'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/readings`),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/defects`),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/downtimes`),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/work-orders`),
+      await call(product, victim.cookie, 'GET', `/work-orders/${workOrderId}`),
       await call(product, victim.cookie, 'GET', '/asset-classes'),
       await call(product, victim.cookie, 'GET', '/places?for=asset.read'),
       await call(product, victim.cookie, 'GET', '/import/sources'),
@@ -239,6 +249,7 @@ describe('toutes les routes', () => {
       tenantId,
       defectId,
       downtimeId,
+      workOrderId,
       ...Object.values(entity),
       ...Object.values(ids),
     ];
@@ -323,6 +334,20 @@ describe('toutes les routes', () => {
           note: 'Panne',
         }),
       'POST /downtimes/:id/end': () => attempt(`/downtimes/${downtimeId}/end`, { endedAt: '2026-12-04T08:00', note: null }),
+      'GET /assets/:id/work-orders': () => peek(`/assets/${fleet.assetId}/work-orders`),
+      'GET /work-orders/:id': () => peek(`/work-orders/${workOrderId}`),
+      'POST /assets/:id/work-orders': () =>
+        attempt(`/assets/${fleet.assetId}/work-orders`, { kind: 'CORRECTIVE', description: 'Intrus', defectIds: [defectId] }),
+      'POST /work-orders/:id/status': () => attempt(`/work-orders/${workOrderId}/status`, { to: 'CANCELLED', reason: 'Intrus' }),
+      'POST /work-orders/:id/labour': () =>
+        attempt(`/work-orders/${workOrderId}/labour`, { startedAt: '2026-12-03T08:00', endedAt: '2026-12-03T09:00' }),
+      'POST /work-orders/:id/parts': () =>
+        attempt(`/work-orders/${workOrderId}/parts`, { designation: 'Intrus', quantity: '1', supplier: null }),
+      'POST /work-orders/:id/no-parts': () => attempt(`/work-orders/${workOrderId}/no-parts`, { reason: 'Intrus' }),
+      'POST /work-orders/:id/findings': () =>
+        attempt(`/work-orders/${workOrderId}/findings`, { cause: 'Intrus', confidence: 'UNKNOWN' }),
+      'POST /work-orders/:id/release': () =>
+        attempt(`/work-orders/${workOrderId}/release`, { exceptionReason: null, note: 'Intrus' }),
       'POST /import/batches': () =>
         attempt('/import/batches', {
           sourceId: fleet.sourceId,
@@ -372,7 +397,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(40);
+    expect(writes).toHaveLength(47);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {
