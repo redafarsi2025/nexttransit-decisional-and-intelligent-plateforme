@@ -201,5 +201,36 @@
       "internal": "Une erreur est survenue. Réessayez.",
       "network": "Connexion au serveur impossible. Vérifiez votre réseau."
     }
+  },
+  "Showcase": {
+    "brand": "NextTransit",
+    "productLine": "Decisional and Intelligent Plateforme",
+    "eyebrow": "Intelligence opérationnelle et décisionnelle",
+    "headline": "Des données de terrain aux décisions mesurées",
+    "lead": "Suivez votre parc, planifiez la maintenance et décidez sur des preuves, avec ou sans télématique.",
+    "pillarsLabel": "Ce que fait la plateforme",
+    "pillars": {
+      "assets": {
+        "title": "Parc et compteurs",
+        "text": "Véhicules, engins et équipements, suivis en kilomètres et en heures moteur."
+      },
+      "maintenance": {
+        "title": "Préventif et ordres de travail",
+        "text": "Échéances, anomalies remontées du terrain, réparations et remise en service."
+      },
+      "decision": {
+        "title": "Décisions tracées",
+        "text": "Chaque décision repose sur des preuves, des règles versionnées et un responsable nommé."
+      }
+    },
+    "sectorsLabel": "Conçue pour",
+    "sectors": {
+      "transport": "Transport",
+      "logistics": "Logistique",
+      "construction": "BTPH"
+    },
+    "telematics": "Fonctionne avec ou sans boîtier GPS, y compris en saisie hors ligne.",
+    "loginIntro": "Accédez à l'espace de votre organisation.",
+    "help": "Un problème d'accès ? Adressez-vous à l'administrateur de votre organisation."
   }
 }

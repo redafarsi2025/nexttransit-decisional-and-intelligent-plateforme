@@ -201,5 +201,36 @@
       "internal": "Something went wrong. Try again.",
       "network": "Cannot reach the server. Check your connection."
     }
+  },
+  "Showcase": {
+    "brand": "NextTransit",
+    "productLine": "Decisional and Intelligent Plateforme",
+    "eyebrow": "Operational and decision intelligence",
+    "headline": "From field data to measured decisions",
+    "lead": "Track your fleet, plan maintenance and decide on evidence, with or without telematics.",
+    "pillarsLabel": "What the platform does",
+    "pillars": {
+      "assets": {
+        "title": "Fleet and meters",
+        "text": "Vehicles, machines and equipment, tracked in kilometres and engine hours."
+      },
+      "maintenance": {
+        "title": "Preventive maintenance and work orders",
+        "text": "Due dates, defects reported from the field, repairs and return to service."
+      },
+      "decision": {
+        "title": "Traceable decisions",
+        "text": "Every decision rests on evidence, versioned rules and a named owner."
+      }
+    },
+    "sectorsLabel": "Built for",
+    "sectors": {
+      "transport": "Transport",
+      "logistics": "Logistics",
+      "construction": "Construction and public works"
+    },
+    "telematics": "Works with or without GPS trackers, including offline data entry.",
+    "loginIntro": "Access your organisation's workspace.",
+    "help": "Trouble signing in? Contact your organisation's administrator."
   }
 }
