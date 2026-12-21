@@ -17,7 +17,10 @@ import {
   sourcesResponse,
 } from '@nexttransit/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { MembershipId, TenantId, UserId } from '@nexttransit/domain';
 import { call, csv, fleetOf } from './fleet.ts';
+import { fixture } from './fixture.ts';
+import { inTenant } from './two-tenants.ts';
 import { importLimits, startProduct, type Product } from './product.ts';
 
 let product: Product;
@@ -193,6 +196,120 @@ describe('registre et relevés saisis', () => {
     expect(errorOf(await send(technician.cookie, 'GET', `/import/batches/${fleet.batchId}`))).toBe('403 access_denied');
     expect(readingsResponse.parse(await call(product, auditor.cookie, 'GET', `/assets/${fleet.assetId}/readings`)).items).toHaveLength(2);
     expect(batchesResponse.parse(await call(product, auditor.cookie, 'GET', '/import/batches'))).toHaveLength(1);
+  });
+
+  it("au changement d'heure, une heure sautée ou vécue deux fois est refusée, jamais déplacée en silence", async () => {
+    const { cookie } = await product.signUp({ timezone: 'Europe/Paris' });
+    const fleet = await fleetOf(product, cookie);
+    const url = `/assets/${fleet.assetId}/readings`;
+    // 29/03/2026 : à Paris, 02:00 passe à 03:00. 25/10/2026 : 02:00 à 03:00 se vit deux fois.
+    for (const readAt of ['2026-03-29T02:30', '2026-10-25T02:30']) {
+      expect(errorOf(await send(cookie, 'POST', url, { kind: 'HOURS', value: '10', readAt })), readAt).toBe(
+        '400 invalid_request readAt',
+      );
+    }
+    await call(product, cookie, 'POST', url, { kind: 'HOURS', value: '10', readAt: '2026-03-29T03:30' });
+    const readings = readingsResponse.parse(await call(product, cookie, 'GET', url));
+    expect(readings.items.filter(({ kind }) => kind === 'HOURS').map(({ readAt }) => readAt)).toEqual([
+      '2026-03-29T01:30:00.000Z',
+    ]);
+  });
+
+  it("un membre borné à un site ne voit ni ne touche un autre site du même client", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const { nodeId: other } = await call<{ nodeId: string }>(product, admin.cookie, 'POST', '/organization/sites', {
+      parentId: fleet.entity.nodeId,
+      code: `AUTRE-${randomUUID().slice(0, 8)}`,
+      name: 'Autre dépôt fictif',
+    });
+    const mine = await call<{ assetId: string }>(product, admin.cookie, 'POST', '/assets', newAsset({ ...fleet, site: other }));
+    const manager = await product.colleague(admin, 'FLEET_MANAGER', other);
+
+    const register = assetsResponse.parse(await call(product, manager.cookie, 'GET', '/assets'));
+    expect(register.items.map(({ id }) => id)).toEqual([mine.assetId]);
+    const places = placesResponse.parse(await call(product, manager.cookie, 'GET', '/places?for=asset.manage'));
+    expect(places.map(({ id }) => id)).toEqual([other]);
+    expect(batchesResponse.parse(await call(product, manager.cookie, 'GET', '/import/batches'))).toEqual([]);
+
+    const reading = { kind: 'KM', value: '5000', readAt: '2026-12-02T09:00' };
+    const attempts: [method: 'GET' | 'POST', url: string, body?: unknown][] = [
+      ['GET', `/assets/${fleet.assetId}`],
+      ['GET', `/assets/${fleet.assetId}/readings`],
+      ['POST', `/assets/${fleet.assetId}/readings`, reading],
+      ['POST', `/assets/${fleet.assetId}/activate`, {}],
+      ['POST', '/assets', newAsset(fleet)],
+      ['POST', '/organization/sites', { parentId: fleet.entity.nodeId, code: 'X', name: 'X' }],
+      ['GET', `/import/batches/${fleet.batchId}`],
+      ['GET', `/import/batches/${fleet.batchId}/records`],
+      ['POST', `/import/batches/${fleet.batchId}/reject`, { reason: 'Non' }],
+      ['POST', `/import/records/${fleet.recordId}/exclude`, { reason: 'Non' }],
+      [
+        'POST',
+        '/import/batches',
+        {
+          sourceId: fleet.sourceId,
+          kind: 'METER_READING',
+          legalEntityId: fleet.entity.legalEntityId,
+          siteNodeId: fleet.site,
+          fileName: 'releves.csv',
+          content: csv(['actif;date;km', `${fleet.internalCode};03/12/2026 08:00;1200`]),
+        },
+      ],
+    ];
+    for (const [method, url, body] of attempts) {
+      expect(errorOf(await send(manager.cookie, method, url, body)), `${method} ${url}`).toBe('403 access_denied');
+    }
+    // Rien n'a bougé dans le site d'à côté.
+    const untouched = readingsResponse.parse(await call(product, admin.cookie, 'GET', `/assets/${fleet.assetId}/readings`));
+    expect(untouched.items).toHaveLength(1);
+    expect(assetSummary.parse(await call(product, admin.cookie, 'GET', `/assets/${fleet.assetId}`)).lifecycle).toBe('DRAFT');
+  });
+
+  it("un accès support n'ouvre ni le parc ni l'import, et n'y écrit nulle part", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const helper = await product.signUp();
+    const tenantId = meResponse.parse((await send(admin.cookie, 'GET', '/me')).json()).active?.tenantId ?? '';
+    const owner = await product.database.connect('nt_owner');
+    try {
+      const { rows: [author] } = await inTenant(owner, tenantId, () =>
+        owner.query<{ id: MembershipId }>(`SELECT id FROM iam.tenant_membership WHERE tenant_id = $1`, [tenantId]),
+      );
+      const { rows: [person] } = await owner.query<{ id: UserId }>(`SELECT id FROM iam.user_identity WHERE email = $1`, [
+        helper.email,
+      ]);
+      if (!author || !person) throw new Error('Membre ou personne absente');
+      await fixture(owner).support(tenantId as TenantId, author.id, null, { userId: person.id });
+    } finally {
+      await owner.end();
+    }
+    expect((await send(helper.cookie, 'POST', '/me/tenant', { tenantId })).status).toBe(204);
+    expect(meResponse.parse((await send(helper.cookie, 'GET', '/me')).json()).active?.tenantId).toBe(tenantId);
+
+    // Le rôle SUPPORT n'a que `organization.read` : le parc et l'import lui restent fermés, en lecture aussi.
+    expect(assetsResponse.parse(await call(product, helper.cookie, 'GET', '/assets')).items).toEqual([]);
+    expect(batchesResponse.parse(await call(product, helper.cookie, 'GET', '/import/batches'))).toEqual([]);
+    for (const url of [`/assets/${fleet.assetId}`, `/assets/${fleet.assetId}/readings`, '/asset-classes', '/import/sources']) {
+      expect(errorOf(await send(helper.cookie, 'GET', url)), url).toBe('403 access_denied');
+    }
+
+    const writes: [url: string, body: unknown][] = [
+      ['/organization/legal-entities', { code: 'X', name: 'X' }],
+      ['/organization/sites', { parentId: fleet.entity.nodeId, code: 'X', name: 'X' }],
+      ['/asset-classes', { code: 'X', name: 'X', meters: [], requiredIdentifiers: [] }],
+      [`/asset-classes/${fleet.classId}/daily-maximum`, { kind: 'KM', maxDailyUsage: null }],
+      ['/assets', newAsset(fleet)],
+      [`/assets/${fleet.assetId}/activate`, {}],
+      [`/assets/${fleet.assetId}/readings`, { kind: 'KM', value: '5000', readAt: '2026-12-02T09:00' }],
+      ['/import/sources', { name: 'X', sourceLevel: 'N0' }],
+      [`/import/batches/${fleet.batchId}/reject`, { reason: 'Non' }],
+      [`/import/records/${fleet.recordId}/exclude`, { reason: 'Non' }],
+    ];
+    for (const [url, body] of writes) {
+      expect(errorOf(await send(helper.cookie, 'POST', url, body)), url).toBe('403 access_denied');
+    }
+    expect(readingsResponse.parse(await call(product, admin.cookie, 'GET', `/assets/${fleet.assetId}/readings`)).items).toHaveLength(1);
   });
 
   it('le maximum quotidien se règle et se retire ; il vaut pour les relevés suivants', async () => {

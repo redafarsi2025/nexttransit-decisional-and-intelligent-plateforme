@@ -304,7 +304,9 @@ function ReadingForm({
         <p className={result.quality === 'VALID' ? 'success' : 'warning'} role="status">
           {result.quality === 'VALID'
             ? t('recorded')
-            : t('quarantined', { reason: assets(`quarantineReason.${result.qualityReason ?? 'DECREASE'}`) })}
+            : result.qualityReason === null
+              ? t('quarantinedPlain')
+              : t('quarantined', { reason: assets(`quarantineReason.${result.qualityReason}`) })}
         </p>
       )}
       <div className="actions">

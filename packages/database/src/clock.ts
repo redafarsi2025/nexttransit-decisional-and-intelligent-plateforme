@@ -10,7 +10,8 @@ export async function tenantTimeZone(transaction: TenantTransaction): Promise<st
 
 /**
  * Une heure locale du client (« 2026-12-21T08:30 » ou « …:45 », sans décalage) en instant UTC, par le fuseau du
- * client tenu en base. `null` : la date ou l'heure n'existe pas (31 février, 25 h). Jamais le fuseau du serveur.
+ * client tenu en base. `null` : la date ou l'heure n'existe pas (31 février, 25 h, heure sautée au printemps) ou désigne deux instants
+ * (heure vécue deux fois à l'automne). Jamais le fuseau du serveur.
  */
 export async function tenantLocalTime(transaction: TenantTransaction, local: string): Promise<Date | null> {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(local);
@@ -32,7 +33,19 @@ export async function tenantLocalTime(transaction: TenantTransaction, local: str
     check.getUTCMinutes() === minute &&
     check.getUTCSeconds() === second;
   if (!same) return null;
-  const { rows } = await sql<{ at: Date }>`
-    SELECT (${local}::timestamp AT TIME ZONE t.timezone) AS at FROM iam.tenant t`.execute(transaction);
-  return rows[0]?.at ?? null;
+  // Au changement d'heure, PostgreSQL ne refuse rien : une heure sautée devient une autre heure, une heure vécue
+  // deux fois devient l'une des deux, en silence. L'instant doit redonner l'heure saisie, et elle seule.
+  const { rows } = await sql<{ at: Date; exact: boolean; twice: boolean }>`
+    SELECT x.at,
+      (x.at AT TIME ZONE x.zone) = x.local AS exact,
+      EXISTS (
+        SELECT FROM unnest(ARRAY['-2 hours', '-1 hour', '-30 minutes', '30 minutes', '1 hour', '2 hours']::interval[]) d
+        WHERE ((x.at + d) AT TIME ZONE x.zone) = x.local
+      ) AS twice
+    FROM (
+      SELECT ${local}::timestamp AS local, t.timezone AS zone, (${local}::timestamp AT TIME ZONE t.timezone) AS at
+      FROM iam.tenant t
+    ) x`.execute(transaction);
+  const row = rows[0];
+  return row?.exact === true && !row.twice ? row.at : null;
 }

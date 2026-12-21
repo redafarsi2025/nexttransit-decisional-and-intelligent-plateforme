@@ -190,11 +190,11 @@ export async function startProduct(sender?: MailSender) {
     currency: 'DZD',
   };
   /** Inscription complète par l'API et l'e-mail reçu, puis connexion. */
-  async function signUp() {
+  async function signUp(more: { timezone?: string } = {}) {
     const [email, password] = [newEmail(), newSecret()];
     await send('POST', '/signup/request', { body: { email } });
     const token = tokenIn((await mailbox.take(email)).text);
-    const body = { token, account: { displayName: 'Personne fictive', password }, organization };
+    const body = { token, account: { displayName: 'Personne fictive', password }, organization: { ...organization, ...more } };
     const { status } = await send('POST', '/signup/complete', { body });
     if (status !== 201) throw new Error(`Inscription refusée : ${String(status)}`);
     // L'administrateur est privilégié : sans second facteur, il n'entre pas chez son client.
@@ -204,10 +204,11 @@ export async function startProduct(sender?: MailSender) {
     return { email, password, cookie, secret, recoveryCodes };
   }
 
-  /** Un collègue invité par `admin`, entré et connecté. */
-  async function colleague(admin: { cookie: string }, role: string) {
+  /** Un collègue invité par `admin`, entré et connecté ; `nodeId` borne son rôle à un lieu. */
+  async function colleague(admin: { cookie: string }, role: string, nodeId: string | null = null) {
     const [email, password] = [newEmail(), newSecret()];
-    await send('POST', '/invitations', { cookie: admin.cookie, body: { email, role, nodeId: null } });
+    const invited = await send('POST', '/invitations', { cookie: admin.cookie, body: { email, role, nodeId } });
+    if (invited.status >= 300) throw new Error(`Invitation non créée : ${String(invited.status)}`);
     const token = tokenIn((await mailbox.take(email)).text);
     const body = { token, account: { displayName: 'Collègue', password } };
     const { status } = await send('POST', '/invitations/accept', { body });

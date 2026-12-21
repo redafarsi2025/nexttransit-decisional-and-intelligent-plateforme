@@ -347,7 +347,8 @@ function Records({
                   <td>
                     <ul className="cells">
                       {batch.headers.map((header, index) => (
-                        <li key={header}>
+                        // Deux colonnes peuvent porter le même en-tête : la position les distingue.
+                        <li key={`${String(index)}-${header}`}>
                           <span className="muted">{header}</span> <bdi>{record.raw[index] ?? ''}</bdi>
                         </li>
                       ))}

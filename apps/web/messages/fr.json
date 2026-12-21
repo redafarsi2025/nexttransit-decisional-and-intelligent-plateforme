@@ -249,6 +249,7 @@
       "readAtHint": "Heure du fuseau {timeZone}.",
       "recorded": "Relevé enregistré.",
       "quarantined": "Relevé enregistré et gardé en quarantaine : {reason}. Il ne compte pas tant qu'il n'est pas revu.",
+      "quarantinedPlain": "Relevé enregistré et gardé en quarantaine. Il ne compte pas tant qu'il n'est pas revu.",
       "submit": "Enregistrer le relevé"
     },
     "settings": {

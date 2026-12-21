@@ -249,6 +249,7 @@
       "readAtHint": "Time in the {timeZone} time zone.",
       "recorded": "Reading recorded.",
       "quarantined": "Reading recorded and kept in quarantine: {reason}. It does not count until it is reviewed.",
+      "quarantinedPlain": "Reading saved and held in quarantine. It does not count until it is reviewed.",
       "submit": "Record the reading"
     },
     "settings": {
