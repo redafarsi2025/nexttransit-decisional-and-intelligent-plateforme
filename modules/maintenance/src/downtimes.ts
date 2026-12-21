@@ -110,8 +110,8 @@ export interface DowntimeEnd {
 }
 
 /**
- * Remet l'actif en service (O-03 : par le chef d'atelier, HYPOTHÈSE). La remise en service signée par une autre
- * personne que le technicien viendra avec l'ordre de travail (mission 2.4).
+ * Remet l'actif en service (O-03 : par le chef d'atelier, HYPOTHÈSE), quand aucun ordre de travail n'y est ouvert.
+ * Sinon, l'immobilisation se termine par la remise en service signée de l'ordre (M-10, mission 2.4).
  */
 export async function endDowntime(transaction: TenantTransaction, caller: Caller, end: DowntimeEnd): Promise<void> {
   const found = await transaction
@@ -124,6 +124,14 @@ export async function endDowntime(transaction: TenantTransaction, caller: Caller
   const target = await targetOf(transaction, found.asset_id);
   if (!(await caller.can('downtime.release', target.site))) throw new AccessDenied();
   if (found.ended_at !== null) refuse('maintenance.downtime_closed');
+  // Un ordre de travail ouvert sur l'actif : la fin viendra de sa remise en service signée (M-10).
+  const openOrder = await transaction
+    .selectFrom('maintenance.work_order')
+    .select('id')
+    .where('asset_id', '=', target.id)
+    .where('status', 'not in', ['CLOSED', 'CANCELLED'])
+    .executeTakeFirst();
+  if (openOrder) refuse('maintenance.downtime_work_order_open');
   const endedAt = pastInstant(end.endedAt);
   if (endedAt.getTime() < found.started_at.getTime()) refuse('maintenance.end_before_start');
   const row = await translated(
@@ -138,6 +146,7 @@ export async function endDowntime(transaction: TenantTransaction, caller: Caller
       downtime_event_closed: 'maintenance.downtime_closed',
       downtime_event_future: 'maintenance.date_future',
       downtime_event_end_order_check: 'maintenance.end_before_start',
+      downtime_event_work_order_open: 'maintenance.downtime_work_order_open',
     },
   );
   await recordMaintenanceEvent(transaction, {

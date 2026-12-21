@@ -4,3 +4,15 @@ export { listDefects, rejectDefect, reportDefect, triageDefect } from './defects
 export type { DefectChange, DefectSummary, NewDefect, ReportedDefect, Triage } from './defects.js';
 export { declareDowntime, endDowntime, listDowntimes } from './downtimes.js';
 export type { DowntimeEnd, DowntimeSummary, NewDowntime } from './downtimes.js';
+export {
+  addFinding,
+  addPart,
+  declareNoParts,
+  listWorkOrders,
+  moveWorkOrder,
+  proposeWorkOrder,
+  readWorkOrder,
+  recordLabour,
+  releaseWorkOrder,
+} from './work-orders.js';
+export type { ClosureElement, NewWorkOrder, WorkOrderDetail, WorkOrderMove, WorkOrderSummary } from './work-orders.js';

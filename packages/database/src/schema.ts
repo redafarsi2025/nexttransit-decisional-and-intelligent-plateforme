@@ -17,6 +17,7 @@ import type {
   SourceSystemId,
   TenantId,
   UserId,
+  WorkOrderId,
 } from '@nexttransit/domain';
 import type { ColumnType, Generated } from 'kysely';
 
@@ -49,6 +50,20 @@ export const defectStatuses = ['REPORTED', 'TRIAGED', 'LINKED', 'RESOLVED', 'REJ
 export type DefectStatus = (typeof defectStatuses)[number];
 export const downtimeCauses = ['BREAKDOWN', 'WORKSHOP_SLOT', 'LEGAL_INSPECTION'] as const;
 export type DowntimeCause = (typeof downtimeCauses)[number];
+export const workOrderKinds = ['CORRECTIVE', 'PREVENTIVE'] as const;
+export type WorkOrderKind = (typeof workOrderKinds)[number];
+export const workOrderStatuses = [
+  'PROPOSED',
+  'APPROVED',
+  'WAITING_PARTS',
+  'IN_PROGRESS',
+  'TO_VERIFY',
+  'CLOSED',
+  'CANCELLED',
+] as const;
+export type WorkOrderStatus = (typeof workOrderStatuses)[number];
+export const causalConfidences = ['UNKNOWN', 'POSSIBLE', 'SUPPORTED', 'CONFIRMED'] as const;
+export type CausalConfidence = (typeof causalConfidences)[number];
 
 /** Posée par la base à l'insertion, puis fixe. */
 type Fixed<T> = ColumnType<T, never, never>;
@@ -255,6 +270,8 @@ export interface Schema {
     rejection_reason: ColumnType<string | null, never, string | null>;
     /** Motif du changement en cours : la base le range dans l'historique et la remet à NULL. */
     triage_reason: ColumnType<null, never, string | null>;
+    /** L'ordre de travail auquel l'anomalie est rattachée ; posé par le module, rendu au tri par la base. */
+    work_order_id: ColumnType<WorkOrderId | null, never, WorkOrderId | null>;
     created_at: Fixed<Date>;
     version: ByDatabase<number>;
   };
@@ -286,6 +303,77 @@ export interface Schema {
     end_note: ColumnType<string | null, never, string | null>;
     created_at: Fixed<Date>;
     version: ByDatabase<number>;
+  };
+  'maintenance.work_order': {
+    id: Fixed<WorkOrderId>;
+    tenant_id: Once<TenantId>;
+    /** Posé par la base : numéro suivant du client. */
+    number: ByDatabase<number>;
+    asset_id: Once<AssetId>;
+    kind: Once<WorkOrderKind>;
+    description: Once<string>;
+    status: ColumnType<WorkOrderStatus, never, WorkOrderStatus>;
+    proposed_by: Once<MembershipId>;
+    proposed_at: Fixed<Date>;
+    /** Posé par la base à la création (celui qui propose), puis par chaque changement d'état. */
+    status_by: ColumnType<MembershipId, never, MembershipId>;
+    /** Motif du changement en cours : la base le range dans l'historique et la remet à NULL. */
+    status_reason: ColumnType<null, never, string | null>;
+    no_parts_reason: ColumnType<string | null, never, string>;
+    no_parts_by: ColumnType<MembershipId | null, never, MembershipId>;
+    closed_at: ByDatabase<Date | null>;
+    created_at: Fixed<Date>;
+    version: ByDatabase<number>;
+  };
+  'maintenance.work_order_transition': {
+    id: Fixed<string>;
+    tenant_id: Fixed<TenantId>;
+    work_order_id: Fixed<WorkOrderId>;
+    from_status: Fixed<WorkOrderStatus | null>;
+    to_status: Fixed<WorkOrderStatus>;
+    actor_id: Fixed<MembershipId>;
+    at: Fixed<Date>;
+    reason: Fixed<string | null>;
+  };
+  'maintenance.labour_entry': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    work_order_id: Once<WorkOrderId>;
+    started_at: Once<Date>;
+    ended_at: Once<Date>;
+    recorded_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+  };
+  'maintenance.part_requirement': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    work_order_id: Once<WorkOrderId>;
+    designation: Once<string>;
+    /** Décimale exacte, lue en texte. */
+    quantity: Once<string>;
+    supplier: Once<string | null>;
+    supply: Fixed<'MANUAL'>;
+    recorded_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+  };
+  'maintenance.repair_finding': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    work_order_id: Once<WorkOrderId>;
+    cause: Once<string>;
+    causal_confidence: Once<CausalConfidence>;
+    recorded_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+  };
+  'maintenance.technical_release': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    work_order_id: Once<WorkOrderId>;
+    signed_by: Once<MembershipId>;
+    /** Posée par la base : l'heure de la signature. */
+    signed_at: Fixed<Date>;
+    exception_reason: Once<string | null>;
+    note: Once<string | null>;
   };
   'privacy.processing_activity_log': {
     id: Fixed<string>;

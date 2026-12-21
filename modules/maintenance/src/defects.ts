@@ -2,7 +2,7 @@
 // rejetées avec motif. Le déclarant ne baisse jamais la gravité ; une baisse ou un rejet se justifie toujours.
 // Ces règles sont tenues par la base ; le module refuse d'abord avec un code clair.
 import { activeTenant, type DefectSeverity, type DefectStatus, type TenantTransaction } from '@nexttransit/database';
-import { AccessDenied, type AssetId, type DefectId, type DowntimeEventId } from '@nexttransit/domain';
+import { AccessDenied, type AssetId, type DefectId, type DowntimeEventId, type WorkOrderId } from '@nexttransit/domain';
 import { randomUUID } from 'node:crypto';
 import { refuse, translated, type Caller, type Reader } from './caller.js';
 import { openDowntime } from './downtimes.js';
@@ -198,6 +198,7 @@ export interface DefectSummary {
   reportedAt: Date;
   reportedByMe: boolean;
   rejectionReason: string | null;
+  workOrderId: WorkOrderId | null;
   history: DefectChange[];
 }
 
@@ -215,7 +216,7 @@ export async function listDefects(
       join.onRef('e.tenant_id', '=', 'a.tenant_id').onRef('e.id', '=', 'a.entity_id'),
     )
     .select(['d.id', 'd.asset_id', 'd.severity', 'd.reported_severity', 'd.status', 'd.description'])
-    .select(['d.observed_at', 'd.reported_at', 'd.reported_by', 'd.rejection_reason'])
+    .select(['d.observed_at', 'd.reported_at', 'd.reported_by', 'd.rejection_reason', 'd.work_order_id'])
     .where('d.asset_id', '=', assetId)
     .where('e.org_node_id', 'in', reader.visibleNodes('asset.read'))
     .orderBy('d.reported_at', 'desc')
@@ -244,6 +245,7 @@ export async function listDefects(
     reportedAt: row.reported_at,
     reportedByMe: row.reported_by === reader.self,
     rejectionReason: row.rejection_reason,
+    workOrderId: row.work_order_id,
     history: changes
       .filter(({ defect_id }) => defect_id === row.id)
       .map((change) => ({

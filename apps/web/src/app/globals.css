@@ -243,6 +243,13 @@ tr.quarantined td { background: #fffbeb; }
 .badge.severity-high { background: #fff7ed; border-color: #fed7aa; color: #7c2d12; }
 .badge.severity-medium { background: #fffbeb; border-color: #fde68a; color: #78350f; }
 .badge.defect-rejected { text-decoration: line-through; }
+.badge.work-order-in-progress, .badge.work-order-to-verify { background: var(--accent-wash); border-color: #b9d6da; color: var(--accent); }
+.badge.work-order-waiting-parts { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.badge.work-order-closed { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+.badge.work-order-cancelled { text-decoration: line-through; }
+.closure { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.closure .present { color: #14532d; }
+.closure .absent { color: var(--danger); }
 
 /* Fiche d'un actif */
 .facts { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: 0.5rem 1rem; margin: 0; }

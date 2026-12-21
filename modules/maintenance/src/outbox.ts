@@ -5,8 +5,21 @@ import type { UserId } from '@nexttransit/domain';
 import type { Target } from './places.js';
 
 export interface MaintenanceEvent {
-  type: 'DefectReported' | 'DefectTriaged' | 'DefectRejected' | 'DowntimeStarted' | 'DowntimeEnded';
-  aggregateType: 'defect' | 'downtime_event';
+  type:
+    | 'DefectReported'
+    | 'DefectTriaged'
+    | 'DefectRejected'
+    | 'DowntimeStarted'
+    | 'DowntimeEnded'
+    | 'WorkOrderProposed'
+    | 'WorkOrderApproved'
+    | 'WorkStarted'
+    | 'WorkPaused'
+    | 'WorkSubmittedForVerification'
+    | 'WorkOrderCancelled'
+    | 'WorkOrderClosed'
+    | 'VehicleReleased';
+  aggregateType: 'defect' | 'downtime_event' | 'work_order';
   aggregateId: string;
   aggregateVersion: number;
   payload: NewEvent['payload'];

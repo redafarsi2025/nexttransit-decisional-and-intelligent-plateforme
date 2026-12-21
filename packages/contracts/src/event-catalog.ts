@@ -136,6 +136,27 @@ export const eventPayloads = {
   DowntimeEnded: {
     1: z.strictObject({ assetId: uuid, planned: z.boolean(), startedAt: utc, endedAt: utc }),
   },
+  // Mission 2.4 : contenus des événements de l'ordre de travail (types CONFIRMÉS de l'annexe C, contenus PROPOSÉS,
+  // à accepter par Redha). `from` dit d'où vient l'ordre : WorkStarted depuis TO_VERIFY est une vérification échouée.
+  WorkOrderProposed: {
+    1: z.strictObject({ assetId: uuid, number: z.int().positive(), kind: code, defectIds: z.array(uuid) }),
+  },
+  WorkOrderApproved: {
+    1: z.strictObject({ assetId: uuid }),
+  },
+  WorkStarted: {
+    1: z.strictObject({ assetId: uuid, from: code }),
+  },
+  WorkPaused: {
+    /** Pause pour attendre des pièces : la durée est déduite de FL-14 (ARB-41). */
+    1: z.strictObject({ assetId: uuid, from: code }),
+  },
+  WorkSubmittedForVerification: {
+    1: z.strictObject({ assetId: uuid }),
+  },
+  WorkOrderCancelled: {
+    1: z.strictObject({ assetId: uuid, from: code }),
+  },
   WorkOrderClosed: {
     1: z.strictObject({ assetId: uuid, closedAt: utc }),
   },

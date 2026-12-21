@@ -9,11 +9,13 @@ import {
   type DowntimeCauseCode,
   type DowntimesResponse,
   type ReportedDefectResponse,
+  type WorkOrdersResponse,
 } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useLoad, type Active } from './common';
+import { WorkOrdersPanel } from './work-orders';
 
 type Defect = DefectsResponse['items'][number];
 type Downtime = DowntimesResponse['items'][number];
@@ -21,7 +23,7 @@ type Downtime = DowntimesResponse['items'][number];
 const rank: Record<DefectSeverityCode, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
 
 /** Envoie un formulaire une fois, garde le refus et dit quand c'est fait. */
-function useSubmit() {
+export function useSubmit() {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Answer<unknown> | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -49,7 +51,7 @@ function overran(one: Downtime): boolean {
   return end > Date.parse(one.plannedEndAt);
 }
 
-function TimeField({
+export function TimeField({
   id,
   label,
   active,
@@ -86,7 +88,7 @@ function TimeField({
   );
 }
 
-function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
+export function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
   const fleet = useTranslations('Fleet');
   return (
     <div className="actions">
@@ -97,7 +99,7 @@ function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
   );
 }
 
-function Done({ text }: { text: string | null }) {
+export function Done({ text }: { text: string | null }) {
   return text === null ? null : (
     <p className="success" role="status">
       {text}
@@ -118,15 +120,19 @@ export function AssetMaintenance({
 }) {
   const defects = useLoad<DefectsResponse>(`/assets/${assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(`/assets/${assetId}/downtimes`);
-  const problem = defects.failure ?? downtimes.failure;
+  const orders = useLoad<WorkOrdersResponse>(`/assets/${assetId}/work-orders`);
+  const problem = defects.failure ?? downtimes.failure ?? orders.failure;
   if (problem) return <Failed failure={problem} />;
-  if (!defects.data || !downtimes.data) return <Loading />;
+  if (!defects.data || !downtimes.data || !orders.data) return <Loading />;
+  // Un ordre de travail ouvert : la remise en service passe par sa signature (M-10), pas par la fin directe.
+  const orderOpen = orders.data.items.some(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED');
   const can = (permission: string) => active.permissions.includes(permission);
   const open = downtimes.data.items.find(({ endedAt }) => endedAt === null) ?? null;
   const reload = async () => {
-    await Promise.all([defects.reload(), downtimes.reload(), onChanged?.()]);
+    await Promise.all([defects.reload(), downtimes.reload(), orders.reload(), onChanged?.()]);
   };
   return (
+    <>
     <div className="grid-2 align-start">
       <DowntimePanel
         assetId={assetId}
@@ -135,6 +141,7 @@ export function AssetMaintenance({
         history={downtimes.data}
         canDeclare={!retired && (can('downtime.declare') || can('downtime.plan'))}
         canRelease={can('downtime.release')}
+        orderOpen={orderOpen}
         onChanged={reload}
       />
       <DefectsPanel
@@ -147,10 +154,19 @@ export function AssetMaintenance({
         onChanged={reload}
       />
     </div>
+    <WorkOrdersPanel
+      active={active}
+      retired={retired}
+      assetId={assetId}
+      list={orders.data}
+      defects={defects.data.items}
+      onChanged={reload}
+    />
+    </>
   );
 }
 
-function SeverityBadge({ severity }: { severity: DefectSeverityCode }) {
+export function SeverityBadge({ severity }: { severity: DefectSeverityCode }) {
   const t = useTranslations('Maintenance');
   return <span className={`badge severity-${severity.toLowerCase()}`}>{t(`severity.${severity}`)}</span>;
 }
@@ -164,6 +180,7 @@ function DowntimePanel({
   history,
   canDeclare,
   canRelease,
+  orderOpen,
   onChanged,
 }: {
   assetId: string;
@@ -172,6 +189,7 @@ function DowntimePanel({
   history: DowntimesResponse;
   canDeclare: boolean;
   canRelease: boolean;
+  orderOpen: boolean;
   onChanged: () => Promise<void>;
 }) {
   const t = useTranslations('Maintenance.downtime');
@@ -211,7 +229,8 @@ function DowntimePanel({
             )}
           </dl>
           {open.planned && <p className="hint">{t('overrunHint')}</p>}
-          {canRelease && <EndForm downtime={open} active={active} onChanged={onChanged} />}
+          {orderOpen && <p className="hint">{t('workOrderOpen')}</p>}
+          {canRelease && !orderOpen && <EndForm downtime={open} active={active} onChanged={onChanged} />}
         </div>
       )}
       {open === null && canDeclare && <DeclareForm assetId={assetId} active={active} onChanged={onChanged} />}

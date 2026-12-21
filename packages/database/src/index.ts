@@ -23,6 +23,7 @@ export type { NewOperationalEntity } from './entities.js';
 export {
   assetLifecycles,
   batchStatuses,
+  causalConfidences,
   defectSeverities,
   defectStatuses,
   downtimeCauses,
@@ -34,10 +35,13 @@ export {
   readingQualities,
   recordStatuses,
   sourceLevels,
+  workOrderKinds,
+  workOrderStatuses,
 } from './schema.js';
 export type {
   AssetLifecycle,
   BatchStatus,
+  CausalConfidence,
   DefectSeverity,
   DefectStatus,
   DowntimeCause,
@@ -53,6 +57,8 @@ export type {
   Schema,
   SourceLevel,
   TenantStatus,
+  WorkOrderKind,
+  WorkOrderStatus,
 } from './schema.js';
 // Pour écrire une requête. Elle s'exécute seulement avec la transaction reçue de withTenant.
 export { sql } from 'kysely';

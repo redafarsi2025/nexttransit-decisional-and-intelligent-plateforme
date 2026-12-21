@@ -21,6 +21,10 @@ export const permissions = [
   'downtime.declare',
   'downtime.plan',
   'downtime.release',
+  'work_order.propose',
+  'work_order.manage',
+  'work_order.execute',
+  'work_order.release',
 ] as const;
 export type Permission = (typeof permissions)[number];
 
