@@ -39,3 +39,6 @@ a { color: var(--accent); }
 .languages a[aria-current='true'] { font-weight: 700; text-decoration: none; color: var(--ink); }
 .secret code, .codes code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 1.05rem; letter-spacing: 0.05em; }
 .codes { columns: 2; padding-inline-start: 1.25rem; }
+h3 { font-size: 1rem; margin-block: 1.25rem 0.5rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.choices button[aria-pressed='true'] { background: var(--accent); color: #fff; }

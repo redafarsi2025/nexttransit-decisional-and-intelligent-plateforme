@@ -1,6 +1,6 @@
 # Passation
 
-État au 20/12/2026, 21 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 21/12/2026, 7 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
@@ -10,8 +10,8 @@
 | 1.3 Connexion, partie serveur | Fusionnée dans `main` (demande 3) |
 | 1.5 Journaux (audit, carnet 18-07, événements) et 1.7 Contrats | Fusionnée dans `main` (demande 6) ; fiche `docs/missions/1.5-1.7-journal-et-contrats.md`. Contrats **à accepter par Redha** |
 | 1.6 Import CSV | Fusionnée dans `main` (demande 4) ; fiche `docs/missions/1.6-import.md`. Pièces jointes et XLSX reportés (écart n° 8 du dossier du Gate 0) |
-| 1.3b Second facteur et écrans d'authentification | Demande de fusion 5, branche `claude/project-thread-zv411k`, fiche `docs/missions/1.3b-second-facteur.md` : contrôlée, corrigée, **en attente de l'accord du porteur** |
-| 1.4 Trois langues dans toute l'interface | À faire après la 1.3b |
+| 1.3b Second facteur et écrans d'authentification | Fusionnée dans `main` (demande 5) ; fiche `docs/missions/1.3b-second-facteur.md` |
+| 1.4 Trois langues dans toute l'interface | Branche `claude/project-thread-rdul5o`, fiche `docs/missions/1.4-langues.md` : **en attente de l'accord du porteur**. Contrats **à accepter par Redha** |
 
 ## Ce qu'apporte la 1.3b
 
@@ -45,6 +45,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Une dépendance ou une image absente de `docs/gate-0/05-dependances.md` demande l'accord du porteur. Accordés : Nodemailer et Mailpit, le 20/12/2026.
 - **Accord du porteur obligatoire** pour fusionner dans `main`, déployer, supprimer, payer, envoyer un vrai message. Un contrôle vert ne le remplace pas.
 - Une seule session écrit dans une branche à la fois.
+- Aucun texte visible en dur dans `apps/web/src` : `pnpm verify` le refuse. Une langue se lit par `GET /me` (`locale`, `defaultLocale`, `personalLocale`) ; un message à une personne part dans `coalesce(m.locale, t.default_locale)`.
 
 ## Pièges
 

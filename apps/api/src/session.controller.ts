@@ -1,5 +1,13 @@
 import { loginRequest, type loginResponse, tenantChoice } from '@nexttransit/contracts';
-import { authorize, endSession, listMemberships, login, switchTenant, type Session } from '@nexttransit/identity';
+import {
+  authorize,
+  endSession,
+  listMemberships,
+  login,
+  readLanguageSettings,
+  switchTenant,
+  type Session,
+} from '@nexttransit/identity';
 import { Body, Controller, Get, HttpCode, Inject, Ip, Post, Res } from '@nestjs/common';
 import type { z } from 'zod';
 import {
@@ -67,13 +75,14 @@ export class SessionController {
       locale,
       secondFactor,
       tenants: await listMemberships(this.backend.auth, userId),
-      active: access && {
-        tenantId: access.tenantId,
-        locale: access.locale,
-        permissions: await this.backend.inActiveTenant(session, (transaction, actor) =>
-          authorize(transaction, actor).somewhere(),
-        ),
-      },
+      active:
+        access &&
+        (await this.backend.inActiveTenant(session, async (transaction, actor) => ({
+          tenantId: access.tenantId,
+          locale: access.locale,
+          ...(await readLanguageSettings(transaction, actor)),
+          permissions: await authorize(transaction, actor).somewhere(),
+        }))),
     };
   }
 

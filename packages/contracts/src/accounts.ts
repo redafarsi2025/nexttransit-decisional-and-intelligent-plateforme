@@ -42,6 +42,10 @@ export const loginRequest = z.strictObject({ email: emailAddress, password: z.st
 export const recoveryCompletion = z.strictObject({ token, password, locale });
 export const passwordChange = z.strictObject({ current: z.string().max(128), next: password });
 export const tenantChoice = z.strictObject({ tenantId: id<TenantId>() });
+/** Langue de la personne chez le client actif ; `null` : suivre celle du client. Toujours écrite. */
+export const personalLocaleChoice = z.strictObject({ locale: z.enum(locales).nullable() });
+/** Langue par défaut du client actif, réglée par son administrateur. */
+export const defaultLocaleChoice = z.strictObject({ locale: z.enum(locales) });
 
 /** Réponse de `POST /session/open` quand un second facteur est attendu (statut 202). Sinon : 204, sans corps. */
 export const loginResponse = z.strictObject({ next: z.literal('second_factor') });
@@ -91,7 +95,11 @@ export const meResponse = z.strictObject({
   active: z
     .strictObject({
       tenantId: id<TenantId>(),
+      /** Langue affichée : `personalLocale`, sinon `defaultLocale`. */
       locale: z.enum(locales),
+      defaultLocale: z.enum(locales),
+      /** `null` : la personne suit la langue du client. Toujours `null` pour un accès support. */
+      personalLocale: z.enum(locales).nullable(),
       /** Ce que la personne peut faire quelque part chez ce client. Le serveur décide à chaque demande. */
       permissions: z.array(z.string()),
     })

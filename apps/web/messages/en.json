@@ -160,6 +160,18 @@
       "logout": "Sign out",
       "logoutAll": "Sign out everywhere",
       "loading": "Loading…",
+      "language": {
+        "title": "Language",
+        "followCompany": "Company language ({language})",
+        "help": "Your choice applies to this company only. It changes the display only: values, units and dates stay the same.",
+        "company": {
+          "title": "Company default language",
+          "label": "Default language",
+          "help": "It applies to members who have not chosen their language, to invitations and to emails. The language each member chose does not change.",
+          "submit": "Save",
+          "saved": "The company default language is saved."
+        }
+      },
       "factor": {
         "title": "Two-factor authentication",
         "off": "Two-factor authentication is off.",
@@ -201,5 +213,8 @@
       "internal": "Something went wrong. Try again.",
       "network": "Cannot reach the server. Check your connection."
     }
+  },
+  "Fallback": {
+    "missing": "Text unavailable."
   }
 }

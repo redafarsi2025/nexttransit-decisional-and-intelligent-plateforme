@@ -160,6 +160,18 @@
       "logout": "Se déconnecter",
       "logoutAll": "Se déconnecter partout",
       "loading": "Chargement…",
+      "language": {
+        "title": "Langue",
+        "followCompany": "Langue de l'entreprise ({language})",
+        "help": "Votre choix vaut pour cette entreprise seulement. Il ne change que l'affichage : les valeurs, unités et dates restent les mêmes.",
+        "company": {
+          "title": "Langue par défaut de l'entreprise",
+          "label": "Langue par défaut",
+          "help": "Elle s'applique aux membres qui n'ont pas choisi leur langue, aux invitations et aux e-mails. La langue choisie par chaque membre ne change pas.",
+          "submit": "Enregistrer",
+          "saved": "La langue par défaut de l'entreprise est enregistrée."
+        }
+      },
       "factor": {
         "title": "Second facteur",
         "off": "Le second facteur n'est pas activé.",
@@ -201,5 +213,8 @@
       "internal": "Une erreur est survenue. Réessayez.",
       "network": "Connexion au serveur impossible. Vérifiez votre réseau."
     }
+  },
+  "Fallback": {
+    "missing": "Texte indisponible."
   }
 }

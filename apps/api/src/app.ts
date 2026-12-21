@@ -8,6 +8,7 @@ import { Backend } from './backend.js';
 import type { ApiConfig } from './config.js';
 import { ErrorsFilter } from './errors.filter.js';
 import { HealthController } from './health.controller.js';
+import { LanguagesController } from './languages.controller.js';
 import { Limits } from './limits.js';
 import { MembersController } from './members.controller.js';
 import { SecondFactorController } from './second-factor.controller.js';
@@ -18,7 +19,7 @@ class AppModule {
   static with(backend: Backend): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AccountsController, SessionController, SecondFactorController, MembersController],
+      controllers: [HealthController, AccountsController, SessionController, SecondFactorController, MembersController, LanguagesController],
       providers: [
         { provide: Backend, useValue: backend },
         { provide: Limits, useValue: new Limits(backend.valkey) },
