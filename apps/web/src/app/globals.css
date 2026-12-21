@@ -94,6 +94,7 @@ a:hover { color: var(--accent-hover); }
 .notice { border-inline-start: 4px solid var(--danger); padding-inline-start: 0.75rem; margin: 0; }
 .secret code, .codes code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 1.05rem; letter-spacing: 0.05em; }
 .codes { columns: 2; padding-inline-start: 1.25rem; }
+.qr { display: block; inline-size: min(100%, 16rem); block-size: auto; border: 1px solid var(--line); border-radius: 4px; }
 h3 { font-size: 1rem; margin-block: 1.25rem 0.5rem; }
 .choices { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0 0 0.5rem; padding: 0; }
 .choices button[aria-pressed='true'] { background: var(--accent); color: #fff; }
