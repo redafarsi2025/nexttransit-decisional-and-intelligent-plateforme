@@ -4,7 +4,7 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 
 | Scénario du §33.4 | État | Essai, ou livraison qui l'apportera |
 |---|---|---|
-| Lecture croisée sur les tables critiques | Couvert pour les 13 tables d'un client qui existent, et pour chaque route | `tables.test.ts`, « aucune fuite entre deux clients », avec `nt_app` et `nt_worker` ; `http.test.ts`, « la session d'un autre client n'atteint rien » |
+| Lecture croisée sur les tables critiques | Couvert pour les 15 tables d'un client qui existent, les 7 des journaux, et pour chaque route | `tables.test.ts` et `journal.test.ts`, « aucune fuite entre deux clients », avec `nt_app` et `nt_worker` ; `http.test.ts`, « la session d'un autre client n'atteint rien » |
 | Écriture, modification et suppression croisées | Couvert pour les mêmes tables, clés étrangères comprises | `tables.test.ts` ; `authorization.test.ts`, « clients croisés » |
 | Export CSV et JSON | **Non couvert : aucun export n'existe** | Première livraison avec un export ; export d'un client à l'étape 5 |
 | Accès aux fichiers | Couvert pour les fichiers importés, gardés dans la base avec leur lot. **Pièces jointes non couvertes : aucun stockage de fichiers** (ADR-009) | `import.test.ts`, « droits et isolation » : un autre client ne lit ni ne touche un lot, même avec son identifiant ; le même fichier chez deux clients reste séparé ; pièces jointes avec la mission qui tranchera ADR-009 |
@@ -15,7 +15,8 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Falsification de `tenant_id` | Couvert dans la base, les tâches et les routes : en-tête, paramètre et corps | `authorization.test.ts`, « client falsifié » ; `jobs.test.ts` ; `http.test.ts`, « client actif » |
 | Accès par un rôle privilégié non autorisé | Couvert pour les rôles de la base et ceux du client | `authorization.test.ts`, « rôles de la base » et « élévation » ; `accounts.test.ts`, « invitation » et « droits de la base » ; `catalog.test.ts` |
 | Accès support expiré ou révoqué | Couvert | `authorization.test.ts`, « accès support » |
-| Accès support visible dans un journal | **Non couvert : le journal n'existe pas** | Étape 1, livraison 5 (journal des événements) |
+| Accès support visible dans un journal | Couvert : l'accès et chaque action faite avec lui sont dans le journal d'audit du client | `journal.test.ts`, « inscrit chaque changement d’une donnée sensible avec son acteur » |
+| Journaux et événements d'un client | Couvert pour les 7 tables, avec `nt_app` et `nt_worker` ; tâche d'événement altérée vers un autre client | `journal.test.ts`, « journaux » ; `events.test.ts`, « lettre morte » |
 
 ## Les règles et l'endroit où elles sont tenues
 
@@ -41,6 +42,12 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Une demande d'inscription ou de récupération répond pareil que l'adresse ait un compte ou non ; une connexion fait le calcul d'Argon2 même pour une adresse inconnue | `apps/api/src/accounts.controller.ts` ; le worker seul le découvre ; `modules/identity/src/accounts.ts` |
 | Un jeton n'est ni dans la file, ni dans un journal : le worker le crée au moment de l'envoi | `apps/workers/src/mail-job.ts` |
 | Aucune boucle dans l'arbre | Le type du parent est vérifié par la clé étrangère de `org.org_node` |
+| Toute modification d'une table sensible d'un client est inscrite, avec son acteur, sans les secrets | Déclencheur `ops.audit_row` (fonction de `nt_definer`) ; acteur posé par `withTenant`, vérifié par `ops.current_actor` (membre de ce client, ou accès support valide) |
+| Seul `withTenant` pose le client et l'acteur de la transaction | Contrôle « Propriétaires » : `set_config`, `app.tenant_id` et `app.actor_*` refusés dans `modules/` et `apps/` |
+| La consultation des membres et des invitations est inscrite au carnet (S-04) | `recordProcessing`, appelée par `modules/identity/src/members.ts` et `invitations.ts` |
+| Journaux, carnet, journal des événements et réceptions : ni modification, ni suppression | Déclencheurs `append_only` ; aucun droit de l'application |
+| Un événement n'existe qu'avec sa commande ; numéros sans trou ; chaîne vérifiable | `events.chain_event` (différé) ; `events.chain_faults` |
+| Un événement n'a qu'un effet par consommateur, même livré deux fois | `events.consumer_receipt`, dans la transaction de l'effet (`apps/workers/src/events.ts`) |
 
 ## Limites connues
 
@@ -51,6 +58,13 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 - **Les limites de tentatives comptent l'adresse IP vue par l'API.** Derrière un serveur intermédiaire, toutes les personnes auraient la même : à régler avant la mise en ligne, en nommant ce serveur.
 - **Les droits de l'import se vérifient sans le verrou du client** (décision du 21/12/2026, à confirmer par Redha) : relus à chaque étape, dans la transaction ; un droit retiré pendant une étape déjà commencée (dépôt, contrôle, publication) ne l'arrête pas, il compte dès l'étape suivante. Le verrou du client mettrait tous les imports d'un client en file.
 - **Les lignes expirées** (sessions, jetons, invitations) ne sont pas encore effacées.
+- **Journal d'audit :** l'adresse IP n'est pas encore transmise (colonne vide) ; il couvre les tables des clients, pas les connexions (journal de sécurité à part, §30.6) ; sans chaîne d'empreintes ni rétention fixée. Il garde les données personnelles d'avant et d'après sans fin : la rétention et l'effacement (droit à l'oubli) sont à décider. Un superutilisateur, ou `nt_owner` qui possède les tables, peut désactiver un déclencheur.
+- **L'acteur vérifié** est un membre de ce client (quel que soit son statut) ou un accès support valide : la base ne sait pas si le code a bien vérifié la session. Elle refuse un acteur d'un autre client, inventé ou à l'accès expiré. L'acceptation d'une invitation est inscrite comme `PLATFORM` (la personne n'est pas encore membre).
+- **Carnet :** seules les consultations de membres et d'invitations sont inscrites ; les écritures sont dans le journal d'audit (question pour Akram).
+- **Chaîne des événements :** vérifiable par `events.chain_faults`, mais sans point de contrôle hors de la base : un superutilisateur qui réécrit tout le journal et son compteur passerait.
+- **Événement d'un client suspendu entre la publication et la livraison :** après le dernier essai, une lettre morte par consommateur qui l'attendait. Aucun outil ne republie encore une lettre morte (à faire avec l'exploitation).
+- **Tâche bloquée dans Valkey** (worker arrêté pendant une livraison, au-delà des reprises de BullMQ) : l'événement reste publié sans livraison ni lettre morte. Aucune tâche périodique ne lance encore `events.chain_faults` ni ne compare l'outbox aux réceptions.
+- **Le carnet** ne reçoit pas les communications (envoi d'e-mails) : seules les consultations y sont.
 - **Valkey coupé juste après l'écriture** (fin de récupération, changement de mot de passe) : le changement est fait, mais l'e-mail qui prévient est perdu et la réponse est 503.
 - **Sans limite par adresse seule**, une attaque depuis beaucoup de réseaux peut essayer plus de mots de passe sur un même compte (10 par réseau et par quart d'heure). Le second facteur (1.3b) la rend inutile pour les rôles privilégiés.
 - **Durée de réponse** : seul l'écart grossier est vérifié (même calcul d'Argon2 pour une adresse connue ou inconnue), pas une mesure fine.

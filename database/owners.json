@@ -1,0 +1,27 @@
+{
+  "comment": "Module propriétaire de chaque schéma, ou d'une table si elle s'écarte de son schéma (S-01). « socle » : écrit seulement par packages/database et les applications, jamais nommé par un module.",
+  "schemas": {
+    "iam": "identity",
+    "org": "organization",
+    "ingest": "ingestion",
+    "events": "socle",
+    "privacy": "socle",
+    "ops": "socle"
+  },
+  "tables": {},
+  "reads": {
+    "org.org_node": {
+      "identity": "La portée d'un rôle descend l'arbre : modules/identity/src/authorization.ts le lit, sans l'écrire. À remplacer par une vue de organization si Redha le demande",
+      "ingestion": "Un site de dépôt doit appartenir à l'entité juridique choisie : modules/ingestion/src/batches.ts remonte l'arbre, sans l'écrire"
+    },
+    "org.legal_entity": {
+      "ingestion": "Un lot est rattaché à une entité juridique, dont le nœud décide qui peut le voir et le gérer : lecture seule"
+    },
+    "iam.tenant_membership": {
+      "ingestion": "Le responsable d'une source doit être un membre actif du client : lecture seule de son statut"
+    },
+    "iam.tenant": {
+      "ingestion": "Les dates d'un fichier se lisent dans le fuseau du client : lecture seule de timezone"
+    }
+  }
+}

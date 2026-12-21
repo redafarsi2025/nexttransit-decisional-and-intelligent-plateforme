@@ -13,6 +13,8 @@ let database: ProductDatabase;
 let owner: pg.Client;
 let app: pg.Client;
 let make: ReturnType<typeof fixture>;
+/** Prépare des entités pendant qu'une transaction de `owner` est ouverte. */
+let maker: pg.Client;
 
 beforeAll(async () => {
   database = await startProductDatabase();
@@ -20,6 +22,7 @@ beforeAll(async () => {
   app = await database.connect('nt_app');
   // Sa propre connexion : un essai prépare des lignes pendant qu'une transaction de `owner` est ouverte.
   make = fixture(await database.connect('nt_owner'));
+  maker = await database.connect('nt_owner');
 });
 afterAll(async () => {
   await (database as ProductDatabase | undefined)?.stop();
@@ -44,6 +47,17 @@ const asApp = (tenant: TenantId, sql: string, values: unknown[]) =>
 describe('aucune fuite entre deux clients', () => {
   const newNode = (tenant: string) => make.node(tenant as TenantId, 'LEGAL_ENTITY').then(({ id }) => id);
   const newMember = (tenant: string) => make.member(tenant as TenantId).then(({ id }) => id);
+  const newEntity = async (tenant: string) => {
+    const node = await newNode(tenant);
+    return inTenant(maker, tenant, () =>
+      insert(maker, 'org.operational_entity', {
+        tenant_id: tenant,
+        entity_type: 'VEHICLE',
+        org_node_id: node,
+        label: 'Entité fictive',
+      }),
+    );
+  };
 
   interface TableCase {
     table: string;
@@ -105,6 +119,22 @@ describe('aucune fuite entre deux clients', () => {
         expires_at: inOneHour(),
       }),
       foreign: { column: 'org_node_id', target: newNode, more: { scope: 'NODE' } },
+    },
+    {
+      table: 'org.operational_entity',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({ entity_type: 'VEHICLE', org_node_id: await newNode(tenant), label: 'Entité' }),
+      foreign: { column: 'org_node_id', target: newNode },
+    },
+    {
+      table: 'org.entity_relation',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({
+        from_id: await newEntity(tenant),
+        to_id: await newEntity(tenant),
+        relation_type: 'CARRIES',
+      }),
+      foreign: { column: 'to_id', target: newEntity },
     },
     {
       table: 'iam.invitation',
@@ -246,6 +276,8 @@ describe('aucune fuite entre deux clients', () => {
     ['iam.role_assignment', 'membership_id'],
     ['iam.support_access_grant', 'granted_by'],
     ['iam.invitation', 'created_by'],
+    ['org.operational_entity', 'created_by'],
+    ['org.entity_relation', 'created_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
@@ -487,5 +519,63 @@ describe('dernier administrateur', () => {
     const strict = await database.connect('nt_app');
     await strict.query("SET default_transaction_isolation = 'repeatable read'");
     await expect(inTenant(strict, tenant, () => strict.query(end, [first]))).rejects.toThrow('read committed');
+  });
+});
+
+describe('entités opérationnelles', () => {
+  const entity = async (tenant: TenantId) => {
+    const node = await make.node(tenant, 'LEGAL_ENTITY');
+    const add = `INSERT INTO org.operational_entity (tenant_id, entity_type, org_node_id, label)
+      VALUES ($1, 'VEHICLE', $2, 'Entité') RETURNING id`;
+    const { rows } = await inTenant(app, tenant, () => app.query<{ id: string }>(add, [tenant, node.id]));
+    return rows[0]?.id ?? '';
+  };
+  const relate = (tenant: TenantId, from: string, to: string) =>
+    asApp(
+      tenant,
+      `INSERT INTO org.entity_relation (tenant_id, from_id, to_id, relation_type) VALUES ($1, $2, $3, 'CARRIES')`,
+      [tenant, from, to],
+    );
+
+  it('une entité a un type codé et un seul rattachement, un nœud de son client', async () => {
+    const [tenant, other] = [await make.tenant(), await make.tenant()];
+    const add = (type: string, node: string | null) =>
+      asApp(
+        tenant,
+        `INSERT INTO org.operational_entity (tenant_id, entity_type, org_node_id, label) VALUES ($1, $2, $3, 'E')`,
+        [tenant, type, node],
+      );
+    const node = (await make.node(tenant, 'LEGAL_ENTITY')).id;
+    expect(await add('vehicule', node)).toContain('23514');
+    expect(await add('VEHICLE', null)).toContain('23502');
+    expect(await add('VEHICLE', (await make.node(other, 'LEGAL_ENTITY')).id)).toContain('23503');
+    expect(await add('VEHICLE', node)).toBe('accepté');
+  });
+
+  it('une relation relie deux entités distinctes, une fois tant qu’elle est ouverte', async () => {
+    const tenant = await make.tenant();
+    const [a, b] = [await entity(tenant), await entity(tenant)];
+    expect(await relate(tenant, a, a)).toBe('23514 entity_relation_distinct_check');
+    expect(await relate(tenant, a, b)).toBe('accepté');
+    expect(await relate(tenant, a, b)).toBe('23505 entity_relation_open_key');
+  });
+
+  it("une relation refuse une entité d'un autre client, à l'une ou l'autre extrémité", async () => {
+    const [tenant, other] = [await make.tenant(), await make.tenant()];
+    const [mine, theirs] = [await entity(tenant), await entity(other)];
+    expect(await relate(tenant, theirs, mine)).toBe('23503 entity_relation_from_fkey');
+    expect(await relate(tenant, mine, theirs)).toBe('23503 entity_relation_to_fkey');
+  });
+
+  it('une relation terminée ne se rouvre pas et sa fin ne change plus ; une fin saisie en retard est permise', async () => {
+    const tenant = await make.tenant();
+    const [a, b] = [await entity(tenant), await entity(tenant)];
+    await relate(tenant, a, b);
+    const end = (value: string) =>
+      asApp(tenant, `UPDATE org.entity_relation SET valid_to = ${value} WHERE from_id = $1`, [a]);
+    expect(await end("valid_from - interval '1 second'")).toBe('23514 entity_relation_check');
+    expect(await end('valid_from')).toBe('accepté');
+    expect(await end('NULL')).toBe('23514 entity_relation_only_ends');
+    expect(await end("now() + interval '1 day'")).toBe('23514 entity_relation_only_ends');
   });
 });

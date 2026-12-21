@@ -1,5 +1,22 @@
-export { activeTenant, callAuthFunction, lockTenant, openDatabase, withTenant } from './tenant.js';
-export type { AcceptanceOutcome, AuthFunctions, Database, TenantTransaction, TokenPurpose } from './tenant.js';
+export {
+  activeTenant,
+  callAuthFunction,
+  callWorkerFunction,
+  lockTenant,
+  openDatabase,
+  withTenant,
+} from './tenant.js';
+export type {
+  AcceptanceOutcome,
+  AuthFunctions,
+  Database,
+  TenantTransaction,
+  TokenPurpose,
+  TransactionActor,
+  WorkerFunctions,
+} from './tenant.js';
+export { readEvent, recordEvent, recordProcessing } from './journal.js';
+export type { EventConsumer, ProcessingEntry, ProcessingOperation } from './journal.js';
 export { batchStatuses, importKinds, orgNodeTypes, recordStatuses, sourceLevels } from './schema.js';
 export type {
   BatchStatus,

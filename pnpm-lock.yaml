@@ -201,6 +201,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@nexttransit/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@nexttransit/domain':
         specifier: workspace:*
         version: link:../domain

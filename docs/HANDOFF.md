@@ -9,7 +9,8 @@
 | 1.1 Structure, 1.2 Organisations et rôles | Fusionnées dans `main` (demandes 1 et 2) |
 | 1.3 Connexion, partie serveur | Demande de fusion 3, branche `claude/project-thread-oyzqp0` (reprend `etape-1/connexion`) : contrôlée, corrigée, **en attente de l'accord du porteur** |
 | 1.3b Second facteur et écrans en trois langues | À faire. Fiche à écrire |
-| 1.4 Langues ; 1.5 Journal des événements avec 1.7 Contrats gelés | À faire, une fiche et une demande de fusion chacune |
+| 1.5 Journaux (audit, carnet 18-07, événements) et 1.7 Contrats | Demande de fusion 6, branche `claude/project-thread-dxausr` ; fiche `docs/missions/1.5-1.7-journal-et-contrats.md`. Contrats **à accepter par Redha** |
+| 1.4 Langues | À faire, une fiche et une demande de fusion |
 | 1.6 Import CSV | Branche `claude/project-thread-r8itil`, fiche `docs/missions/1.6-import.md`. Pièces jointes et XLSX reportés (écart n° 8 du dossier du Gate 0) |
 
 ## Ce qui reste de la 1.3
@@ -49,6 +50,9 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Politiques : `NULLIF(current_setting('app.tenant_id', true), '')::uuid`, sinon une connexion réutilisée échoue.
 - Prendre `lockTenant` **avant** de vérifier un droit, pour toute écriture d'accès ou d'organisation. L'oublier a été le défaut important de la 1.2.
 - Toute table, vue, fonction ou droit se déclare dans `database/isolation.json`, avec un essai à deux clients.
+- Toute table d'un client porte le déclencheur `audit_row` (recette dans `database/README.md`), ou une raison dans `tests/isolation/journal.test.ts`. Son schéma a un propriétaire dans `database/owners.json`.
+- Le client et l'acteur d'une transaction se posent seulement par `withTenant` : `set_config` et `app.*` sont refusés dans `modules/` et `apps/`. La base refuse un acteur qui n'est ni membre du client ni un accès support valide.
+- Un module écrit ses événements par `recordEvent` et la consultation de données personnelles par `recordProcessing` (`packages/database`). Un nouveau contenu d'événement : `pnpm build && pnpm events:lock` ; une version verrouillée ne change plus.
 - Une migration déjà dans `main` ne change plus. Après une retouche permise : `pnpm db:seal`.
 - Aucune table partitionnée pour l'instant : incompatible avec `UNIQUE (tenant_id, id)`.
 - Une permission de lecture finit par `.read` ; elle ouvre aussi les sites fermés, qui se lisent mais ne se modifient plus.
