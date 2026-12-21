@@ -3,6 +3,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
+import { get } from 'node:http';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
@@ -122,6 +123,30 @@ describe('site', () => {
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toMatch(/\/fr$/);
   });
+
+  /** Demande une page sous une autre adresse : node:http laisse choisir l'en-tête Host. */
+  const visit = (path: string, host: string) =>
+    new Promise<{ status: number | undefined; location: string | undefined }>((resolve, reject) => {
+      get(`${url}${path}`, { headers: { host } }, (response) => {
+        response.resume();
+        resolve({ status: response.statusCode, location: response.headers.location });
+      }).once('error', reject);
+    });
+
+  it.each(['/', '/fr', '/ar/signup?a=1&b=%C3%A9'])(
+    'localhost%s mène à la même page sur 127.0.0.1, seule adresse que l’API accepte',
+    async (path) => {
+      const answer = await visit(path, 'localhost:3100');
+      expect(answer).toEqual({ status: 307, location: `http://127.0.0.1:3100${path}` });
+    },
+  );
+
+  it.each(['127.0.0.1:3100', 'localhost:3100.exemple.dz', 'app.exemple.dz'])(
+    'l’adresse %s n’est pas redirigée',
+    async (host) => {
+      expect(await visit('/fr', host)).toEqual({ status: 200, location: undefined });
+    },
+  );
 
   it('une adresse inconnue donne une page 404 traduite', async () => {
     const response = await fetch(`${url}/ar/inconnue`);
