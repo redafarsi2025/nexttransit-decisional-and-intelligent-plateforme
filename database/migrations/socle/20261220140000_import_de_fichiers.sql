@@ -95,6 +95,8 @@ CREATE TABLE ingest.ingestion_batch (
   decided_at timestamptz,
   decided_by uuid,
   rejection_reason text CHECK (btrim(rejection_reason) <> ''),
+  -- Nombre de lignes ambre que l'auteur de la publication a vues et acceptées (§9.9, « décision requise »).
+  accepted_warnings integer CHECK (accepted_warnings >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid NOT NULL,
   version integer NOT NULL DEFAULT 1 CHECK (version > 0),
@@ -105,6 +107,7 @@ CREATE TABLE ingest.ingestion_batch (
   CONSTRAINT ingestion_batch_decided_by_check
     CHECK ((status IN ('PUBLISHED', 'REJECTED')) = (decided_by IS NOT NULL)),
   CONSTRAINT ingestion_batch_rejection_check CHECK ((status = 'REJECTED') = (rejection_reason IS NOT NULL)),
+  CONSTRAINT ingestion_batch_accepted_check CHECK ((status = 'PUBLISHED') = (accepted_warnings IS NOT NULL)),
   CONSTRAINT ingestion_batch_source_fkey FOREIGN KEY (tenant_id, source_id)
     REFERENCES ingest.source_system (tenant_id, id),
   CONSTRAINT ingestion_batch_legal_entity_fkey FOREIGN KEY (tenant_id, legal_entity_id)
@@ -125,13 +128,14 @@ CREATE POLICY tenant_isolation ON ingest.ingestion_batch
 GRANT SELECT,
   INSERT (tenant_id, source_id, kind, legal_entity_id, site_node_id, file_name, file_hash, original,
     delimiter, headers, row_count, created_by),
-  UPDATE (mapping_version, status, decided_by, rejection_reason, version)
+  UPDATE (mapping_version, status, decided_by, rejection_reason, accepted_warnings, version)
   ON ingest.ingestion_batch TO nt_app;
 GRANT SELECT ON ingest.ingestion_batch TO nt_worker;
 
 -- Chemin de l'annexe D, tenu par la base : Déposé → Correspondance → Contrôlé → Publié, rejet possible avant la
 -- publication, retour à la correspondance après un contrôle. Un lot publié ou rejeté ne change plus, et un lot n'est
--- publié que lorsque chaque ligne est publiée, en double ou exclue. La date de décision vient de la base.
+-- publié que lorsque chaque ligne est publiée, en double ou exclue, et que ses lignes ambre sont toutes acceptées.
+-- La date de décision vient de la base.
 CREATE FUNCTION ingest.guard_batch() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   IF OLD.status IN ('PUBLISHED', 'REJECTED') THEN
@@ -151,6 +155,15 @@ BEGIN
       AND r.status IN ('RECEIVED', 'VALID', 'WARNING', 'INVALID')
   ) THEN
     RAISE EXCEPTION 'Lignes non traitées' USING ERRCODE = 'check_violation', CONSTRAINT = 'ingestion_batch_unfinished';
+  END IF;
+  -- Chaque ligne ambre publiée ou reconnue en double a été acceptée par l'auteur de la publication.
+  IF NEW.status = 'PUBLISHED' AND NEW.accepted_warnings IS DISTINCT FROM (
+    SELECT count(*) FROM ingest.source_record r
+    WHERE r.tenant_id = NEW.tenant_id AND r.batch_id = NEW.id AND r.status IN ('PUBLISHED', 'DUPLICATE')
+      AND r.issues @> '[{"severity": "AMBER"}]'
+  ) THEN
+    RAISE EXCEPTION 'Lignes ambre non acceptées'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'ingestion_batch_warnings';
   END IF;
   NEW.decided_at := CASE WHEN NEW.status IN ('PUBLISHED', 'REJECTED') THEN statement_timestamp() END;
   RETURN NEW;

@@ -469,18 +469,23 @@ export async function excludeRecord(
 
 export type Publication =
   | { outcome: 'PUBLISHED'; published: SourceRecordId[]; counts: RecordCounts }
-  | { outcome: 'BLOCKED'; counts: RecordCounts };
+  | { outcome: 'BLOCKED'; counts: RecordCounts }
+  | { outcome: 'NEEDS_ACCEPTANCE'; counts: RecordCounts };
 
 /**
  * Publie le lot. Le contrôle est refait juste avant, sous le verrou de la source : deux lots qui portent les mêmes
- * lignes, publiés au même moment, ne les publient qu'une fois. Tant qu'une ligne non exclue est rouge, rien n'est
- * publié : le lot reste contrôlé, avec le résultat du nouveau contrôle (`BLOCKED`).
+ * lignes, publiés au même moment, ne les publient qu'une fois. Rien n'est publié, et le lot reste contrôlé avec le
+ * résultat du nouveau contrôle :
+ * - tant qu'une ligne non exclue est rouge (`BLOCKED`) ;
+ * - si le nombre de lignes ambre n'est pas celui que la personne a vu et accepté (`NEEDS_ACCEPTANCE`) : une ligne
+ *   ambre demande une décision (§9.9), et la publication l'enregistre, avec son auteur et sa date.
  * Les identifiants rendus sont ceux des lignes publiées, pour la suite du parcours (actifs, relevés, événements).
  */
 export async function publishBatch(
   transaction: TenantTransaction,
   caller: Caller,
   batchId: IngestionBatchId,
+  { acceptedWarnings }: { acceptedWarnings: number },
 ): Promise<Publication> {
   const batch = await batchFor(transaction, caller, 'import.manage', batchId, true);
   requireOpen(batch, ['CHECKED']);
@@ -488,6 +493,10 @@ export async function publishBatch(
   const checked = await runCheck(transaction, batch);
   if (checked.some(({ status }) => status === 'INVALID')) {
     return { outcome: 'BLOCKED', counts: await countRecords(transaction, batchId) };
+  }
+  const warnings = checked.filter(({ status }) => status === 'WARNING').length;
+  if (warnings !== acceptedWarnings) {
+    return { outcome: 'NEEDS_ACCEPTANCE', counts: await countRecords(transaction, batchId) };
   }
   const records = await transaction
     .selectFrom('ingest.source_record')
@@ -533,7 +542,12 @@ export async function publishBatch(
   }
   await transaction
     .updateTable('ingest.ingestion_batch')
-    .set({ status: 'PUBLISHED', decided_by: caller.membershipId, version: sql`version + 1` })
+    .set({
+      status: 'PUBLISHED',
+      decided_by: caller.membershipId,
+      accepted_warnings: warnings,
+      version: sql`version + 1`,
+    })
     .where('id', '=', batchId)
     .execute();
   return { outcome: 'PUBLISHED', published, counts: await countRecords(transaction, batchId) };
@@ -578,6 +592,8 @@ export interface BatchSummary {
   decidedAt: Date | null;
   decidedBy: MembershipId | null;
   rejectionReason: string | null;
+  /** Lignes ambre acceptées à la publication ; `null` avant. */
+  acceptedWarnings: number | null;
 }
 
 const summaryColumns = [
@@ -594,6 +610,7 @@ const summaryColumns = [
   'b.decided_at as decidedAt',
   'b.decided_by as decidedBy',
   'b.rejection_reason as rejectionReason',
+  'b.accepted_warnings as acceptedWarnings',
 ] as const;
 
 /** `visible` est le filtre du module identity : `authorize(…).visibleNodes('import.read')`. */

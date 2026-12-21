@@ -150,6 +150,7 @@ export interface Schema {
     decided_at: ByDatabase<Date | null>;
     decided_by: ColumnType<MembershipId | null, never, MembershipId>;
     rejection_reason: ColumnType<string | null, never, string>;
+    accepted_warnings: ColumnType<number | null, never, number>;
     created_by: Once<MembershipId>;
   };
   'ingest.source_record': TenantTable<SourceRecordId> & {

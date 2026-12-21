@@ -133,8 +133,9 @@ async function prepared(org: Organization, bytes: Uint8Array, member = org.admin
   });
 }
 
-const publish = (org: Organization, batchId: IngestionBatchId, member = org.admin) =>
-  as(org.tenant, member, (transaction, caller) => publishBatch(transaction, caller, batchId));
+/** Publie en acceptant `acceptedWarnings` lignes ambre : le nombre que la personne a vu au dernier contrôle. */
+const publish = (org: Organization, batchId: IngestionBatchId, member = org.admin, acceptedWarnings = 0) =>
+  as(org.tenant, member, (transaction, caller) => publishBatch(transaction, caller, batchId, { acceptedWarnings }));
 
 async function refusal(work: () => Promise<unknown>): Promise<string> {
   try {
@@ -171,7 +172,9 @@ describe('500 lignes importées deux fois sans doublon', () => {
     expect(second.batchId).not.toBe(first.batchId);
     expect(second.proposedMapping).toEqual({ ...mapping, fields: Object.fromEntries(Object.entries(mapping.fields).sort()) });
     expect(second.counts).toMatchObject({ WARNING: 500, VALID: 0 });
-    const again = await publish(org, second.batchId);
+    // 500 lignes ambre (« déjà publiée ») : rien ne part tant que la personne ne les a pas acceptées.
+    expect(await publish(org, second.batchId)).toMatchObject({ outcome: 'NEEDS_ACCEPTANCE', counts: { WARNING: 500 } });
+    const again = await publish(org, second.batchId, org.admin, 500);
     expect(again).toMatchObject({ outcome: 'PUBLISHED', published: [], counts: { PUBLISHED: 0, DUPLICATE: 500 } });
     expect(await ledgerSize(org.tenant)).toBe(500);
 
@@ -182,7 +185,8 @@ describe('500 lignes importées deux fois sans doublon', () => {
     expect(a.fileHash).toBe(b.fileHash);
     expect(a.mappingVersion).toBe(1);
     expect(b.mappingVersion).toBe(1); // même correspondance : même version, pas de copie
-    expect(a).toMatchObject({ status: 'PUBLISHED', createdBy: org.admin, decidedBy: org.admin });
+    expect(a).toMatchObject({ status: 'PUBLISHED', createdBy: org.admin, decidedBy: org.admin, acceptedWarnings: 0 });
+    expect(b).toMatchObject({ acceptedWarnings: 500 });
     expect(a.decidedAt).toBeInstanceOf(Date);
     const [row] = await as(org.tenant, org.admin, (transaction, caller) =>
       listRecords(transaction, caller, first.batchId, { limit: 1 }),
@@ -204,13 +208,15 @@ describe('500 lignes importées deux fois sans doublon', () => {
       observer,
       (hold) =>
         as(org.tenant, org.admin, async (transaction, caller) => {
-          results.push(await publishBatch(transaction, caller, one.batchId));
+          results.push(await publishBatch(transaction, caller, one.batchId, { acceptedWarnings: 0 }));
           await hold();
         }),
       () => publish(org, two.batchId),
     );
     expect(results[0]).toMatchObject({ outcome: 'PUBLISHED', counts: { PUBLISHED: 500 } });
-    expect(second).toMatchObject({ outcome: 'PUBLISHED', counts: { PUBLISHED: 0, DUPLICATE: 500 } });
+    // Le second voit les lignes du premier : elles deviennent ambre, à accepter, et ne sont jamais publiées deux fois.
+    expect(second).toMatchObject({ outcome: 'NEEDS_ACCEPTANCE', counts: { WARNING: 500 } });
+    expect(await publish(org, two.batchId, org.admin, 500)).toMatchObject({ counts: { PUBLISHED: 0, DUPLICATE: 500 } });
     expect(await ledgerSize(org.tenant)).toBe(500);
   });
 
@@ -223,7 +229,7 @@ describe('500 lignes importées deux fois sans doublon', () => {
       observer,
       (hold) =>
         as(org.tenant, org.admin, async (transaction, caller) => {
-          await publishBatch(transaction, caller, one.batchId);
+          await publishBatch(transaction, caller, one.batchId, { acceptedWarnings: 0 });
           await hold();
         }),
       () => publish(org, two.batchId),
@@ -273,6 +279,21 @@ describe('contrôle, exclusion et publication', () => {
     expect(excluded[0]?.excludedAt).toBeInstanceOf(Date);
   });
 
+  it('une ligne ambre se publie seulement quand la personne a accepté exactement ce qu’elle a vu', async () => {
+    const org = await organization();
+    const batch = await prepared(org, csv('CAM-1;19/12/2026;1200;', 'CAM-1;19/12/2026;1200;', 'CAM-2;19/12/2026;5;'));
+    expect(batch.counts).toMatchObject({ VALID: 2, WARNING: 1 }); // doublon dans le fichier
+    expect(await publish(org, batch.batchId, org.admin, 0)).toMatchObject({ outcome: 'NEEDS_ACCEPTANCE' });
+    expect(await publish(org, batch.batchId, org.admin, 2)).toMatchObject({ outcome: 'NEEDS_ACCEPTANCE' });
+    expect(await ledgerSize(org.tenant)).toBe(0);
+    expect(await publish(org, batch.batchId, org.admin, 1)).toMatchObject({
+      outcome: 'PUBLISHED',
+      counts: { PUBLISHED: 2, DUPLICATE: 1 },
+    });
+    const summary = await as(org.tenant, org.admin, (t, c) => readBatch(t, c, batch.batchId));
+    expect(summary).toMatchObject({ acceptedWarnings: 1, decidedBy: org.admin });
+  });
+
   it("un réimport qui contredit une valeur publiée est bloqué : une correction n'est pas un réimport", async () => {
     const org = await organization();
     await publish(org, (await prepared(org, csv('CAM-1;19/12/2026;1200;'))).batchId);
@@ -315,11 +336,11 @@ describe('contrôle, exclusion et publication', () => {
       refusal(() => as(org.tenant, org.admin, work));
     expect(await step((t, c) => checkBatch(t, c, batchId))).toBe('import.batch_received');
     expect(await step((t, c) => mapColumns(t, c, batchId, mapping))).toBe('accepté');
-    expect(await step((t, c) => publishBatch(t, c, batchId))).toBe('import.batch_mapped');
+    expect(await step((t, c) => publishBatch(t, c, batchId, { acceptedWarnings: 0 }))).toBe('import.batch_mapped');
     expect(await step((t, c) => rejectBatch(t, c, batchId, ' '))).toBe('import.reason_required');
     expect(await step((t, c) => rejectBatch(t, c, batchId, 'Mauvais fichier'))).toBe('accepté');
     expect(await step((t, c) => mapColumns(t, c, batchId, mapping))).toBe('import.batch_rejected');
-    expect(await step((t, c) => publishBatch(t, c, batchId))).toBe('import.batch_rejected');
+    expect(await step((t, c) => publishBatch(t, c, batchId, { acceptedWarnings: 0 }))).toBe('import.batch_rejected');
     expect(await step((t, c) => readBatch(t, c, batchId))).toBe('accepté');
   });
 
@@ -357,7 +378,7 @@ describe('droits et isolation', () => {
       ['lister les lignes', (t, c) => listRecords(t, c, batch.batchId, { limit: 10 })],
       ['faire la correspondance', (t, c) => mapColumns(t, c, batch.batchId, mapping)],
       ['contrôler', (t, c) => checkBatch(t, c, batch.batchId)],
-      ['publier', (t, c) => publishBatch(t, c, batch.batchId)],
+      ['publier', (t, c) => publishBatch(t, c, batch.batchId, { acceptedWarnings: 0 })],
       ['rejeter', (t, c) => rejectBatch(t, c, batch.batchId, 'non')],
       ['exclure une ligne', (t, c) => excludeRecord(t, c, recordId, 'non')],
       ['déposer dans sa source', (t, c) => depositFile(t, c, { ...fileOf(org, csv('X;19/12/2026;1;')), legalEntityId: other.entity.id }, limits)],
@@ -482,7 +503,13 @@ describe('règles tenues par la base', () => {
     );
     // Toutes les lignes traitées : il manque encore l'auteur de la décision.
     await as(org.tenant, org.admin, (transaction, caller) => excludeRecord(transaction, caller, recordId as SourceRecordId, 'Essai'));
-    expect(await asApp(org.tenant, "UPDATE ingest.ingestion_batch SET status = 'PUBLISHED' WHERE id = $1", [id])).toBe(
+    expect(await asApp(org.tenant, "UPDATE ingest.ingestion_batch SET status = 'PUBLISHED', decided_by = $2 WHERE id = $1", [id, org.admin])).toBe(
+      '23514 ingestion_batch_warnings',
+    );
+    expect(await asApp(org.tenant, "UPDATE ingest.ingestion_batch SET status = 'PUBLISHED', decided_by = $2, accepted_warnings = 3 WHERE id = $1", [id, org.admin])).toBe(
+      '23514 ingestion_batch_warnings',
+    );
+    expect(await asApp(org.tenant, "UPDATE ingest.ingestion_batch SET status = 'PUBLISHED', accepted_warnings = 0 WHERE id = $1", [id])).toBe(
       '23514 ingestion_batch_decided_by_check',
     );
   });
