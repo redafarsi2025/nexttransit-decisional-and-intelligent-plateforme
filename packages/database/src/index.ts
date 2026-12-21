@@ -17,13 +17,31 @@ export type {
 } from './tenant.js';
 export { readEvent, recordEvent, recordProcessing } from './journal.js';
 export type { EventConsumer, ProcessingEntry, ProcessingOperation } from './journal.js';
-export { batchStatuses, importKinds, orgNodeTypes, recordStatuses, sourceLevels } from './schema.js';
+export { createOperationalEntity } from './entities.js';
+export type { NewOperationalEntity } from './entities.js';
+export {
+  assetLifecycles,
+  batchStatuses,
+  identifierKinds,
+  importKinds,
+  meterKinds,
+  orgNodeTypes,
+  quarantineReasons,
+  readingQualities,
+  recordStatuses,
+  sourceLevels,
+} from './schema.js';
 export type {
+  AssetLifecycle,
   BatchStatus,
+  IdentifierKind,
   ImportKind,
   Locale,
   MembershipStatus,
+  MeterKind,
   OrgNodeType,
+  QuarantineReason,
+  ReadingQuality,
   RecordStatus,
   Schema,
   SourceLevel,

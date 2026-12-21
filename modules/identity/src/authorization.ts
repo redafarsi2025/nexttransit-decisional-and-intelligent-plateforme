@@ -13,6 +13,9 @@ export const permissions = [
   'support.grant',
   'import.read',
   'import.manage',
+  'asset.read',
+  'asset.manage',
+  'meter.record',
 ] as const;
 export type Permission = (typeof permissions)[number];
 

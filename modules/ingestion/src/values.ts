@@ -1,5 +1,6 @@
 // Lecture d'une cellule : nombre décimal exact (jamais un nombre flottant), date, instant, code.
 // Le sens d'un séparateur ou d'un ordre de date n'est jamais deviné : il vient de la correspondance choisie.
+import { normalizeCode } from '@nexttransit/domain';
 
 export type DecimalSeparator = ',' | '.';
 export type DateOrder = 'DMY' | 'MDY' | 'YMD';
@@ -128,5 +129,5 @@ export function readInstant(text: string, order: DateOrder, timeZone: string): D
   return new Date(wall - zoneOffset(first, timeZone));
 }
 
-/** Code : espaces de bord retirés, espaces intérieurs réduits à un, en majuscules. */
-export const readCode = (text: string) => text.trim().replace(/\s+/g, ' ').toLocaleUpperCase('und');
+/** Code : espaces de bord retirés, espaces intérieurs réduits à un, en majuscules (forme commune à tous les modules). */
+export const readCode = normalizeCode;

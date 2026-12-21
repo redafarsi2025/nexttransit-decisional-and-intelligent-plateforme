@@ -1,6 +1,7 @@
 // Contrôle des lignes (§9.8 et §9.9) : chaque erreur est rattachée à sa ligne et à son champ, par un code stable.
 // Rouge bloque la publication ; ambre demande une décision et laisse publier.
 import { createHash } from 'node:crypto';
+import { registryIssueCodes } from '@nexttransit/contracts';
 import type { ImportKind } from '@nexttransit/database';
 import { RuleViolation } from '@nexttransit/domain';
 import type { CsvRow } from './csv.js';
@@ -44,6 +45,8 @@ export const issueCodes = [
   'ALREADY_IMPORTED_PARTLY',
   'CONFLICT_WITH_IMPORTED',
   'DUPLICATE_IDENTIFIER',
+  // Trouvés par le registre qui reçoit les lignes (packages/contracts, ImportRegistry).
+  ...registryIssueCodes,
 ] as const;
 export type IssueCode = (typeof issueCodes)[number];
 export type Severity = 'RED' | 'AMBER';
@@ -135,7 +138,7 @@ function readField(
   }
 }
 
-const statusOf = (issues: Issue[]): CheckedStatus =>
+export const statusOf = (issues: Issue[]): CheckedStatus =>
   issues.some(({ severity }) => severity === 'RED')
     ? 'INVALID'
     : issues.length > 0

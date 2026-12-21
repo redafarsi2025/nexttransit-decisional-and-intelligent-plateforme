@@ -2,9 +2,13 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { MembershipStatus, OrgNodeType, TenantStatus } from '@nexttransit/database';
 import type {
+  AssetClassId,
+  AssetId,
+  AssetMeterId,
   IngestionBatchId,
   LegalEntityId,
   MembershipId,
+  OperationalEntityId,
   OrgNodeId,
   SourceRecordId,
   SourceSystemId,
@@ -212,5 +216,64 @@ export function fixture(owner: pg.Client) {
     return { id, sourceId, key };
   };
 
-  return { user, tenant, member, node, role, support, add, legalEntity, source, batch, checkedRecord };
+  /** Site d'une entité juridique neuve. */
+  const site = async (tenantId: TenantId) => {
+    const entity = await legalEntity(tenantId);
+    return (await node(tenantId, 'SITE', { id: entity.nodeId, type: 'LEGAL_ENTITY' })).id;
+  };
+
+  /** Classe d'actif au code neuf, avec ces compteurs, sans limite quotidienne. */
+  const assetClass = async (tenantId: TenantId, kinds: string[] = ['KM']) => {
+    const id = await add<AssetClassId>(tenantId, 'assets.asset_class', {
+      code: `C${randomUUID().replaceAll('-', '').toUpperCase()}`,
+      name: 'Classe fictive',
+    });
+    for (const kind of kinds) await add(tenantId, 'assets.asset_class_meter', { class_id: id, kind });
+    return id;
+  };
+
+  /** Entité opérationnelle d'un actif, dans un site neuf. */
+  const assetEntity = async (tenantId: TenantId) =>
+    add<OperationalEntityId>(tenantId, 'org.operational_entity', {
+      entity_type: 'ASSET',
+      org_node_id: await site(tenantId),
+      label: 'Actif fictif',
+    });
+
+  /** Actif d'une classe neuve à compteur kilométrique. */
+  const asset = async (tenantId: TenantId) => {
+    const classId = await assetClass(tenantId);
+    const id = await add<AssetId>(tenantId, 'assets.asset', {
+      entity_id: await assetEntity(tenantId),
+      class_id: classId,
+      internal_code: randomUUID(),
+    });
+    return { id, classId };
+  };
+
+  /** Compteur kilométrique d'un actif neuf. */
+  const assetMeter = async (tenantId: TenantId) => {
+    const { id: assetId, classId } = await asset(tenantId);
+    const id = await add<AssetMeterId>(tenantId, 'assets.asset_meter', { asset_id: assetId, class_id: classId, kind: 'KM' });
+    return { id, assetId };
+  };
+
+  return {
+    user,
+    tenant,
+    member,
+    node,
+    role,
+    support,
+    add,
+    legalEntity,
+    source,
+    batch,
+    checkedRecord,
+    site,
+    assetClass,
+    assetEntity,
+    asset,
+    assetMeter,
+  };
 }

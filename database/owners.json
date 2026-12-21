@@ -6,15 +6,23 @@
     "ingest": "ingestion",
     "events": "socle",
     "privacy": "socle",
-    "ops": "socle"
+    "ops": "socle",
+    "assets": "assets"
   },
-  "tables": {},
+  "tables": {
+    "org.operational_entity": "socle"
+  },
   "reads": {
+    "org.operational_entity": {
+      "assets": "Un actif est une entité opérationnelle rattachée à un site : le registre lit son nœud pour la portée, sans l'écrire. L'entité est créée par packages/database (createOperationalEntity), commune à tous les modules"
+    },
     "org.org_node": {
+      "assets": "Un relevé importé vise un actif du site ou de l'entité juridique du lot, et un actif se crée sur un site : modules/assets remonte l'arbre et lit le type du nœud, sans l'écrire",
       "identity": "La portée d'un rôle descend l'arbre : modules/identity/src/authorization.ts le lit, sans l'écrire. À remplacer par une vue de organization si Redha le demande",
       "ingestion": "Un site de dépôt doit appartenir à l'entité juridique choisie : modules/ingestion/src/batches.ts remonte l'arbre, sans l'écrire"
     },
     "org.legal_entity": {
+      "assets": "Le nœud de l'entité juridique d'un lot borne les actifs qu'il peut viser : lecture seule",
       "ingestion": "Un lot est rattaché à une entité juridique, dont le nœud décide qui peut le voir et le gérer : lecture seule"
     },
     "iam.tenant_membership": {
