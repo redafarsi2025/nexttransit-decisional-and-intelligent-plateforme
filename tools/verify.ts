@@ -28,9 +28,14 @@ process.env['NEXT_TELEMETRY_DISABLED'] = '1';
 process.env['TURBO_TELEMETRY_DISABLED'] = '1';
 
 /** Lance une commande fixe du projet ; rend une faute si elle échoue. */
-function run(command: string): string[] {
-  const { status } = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit' });
+function run(command: string, env: Record<string, string> = {}): string[] {
+  const { status } = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit', env: { ...process.env, ...env } });
   return status === 0 ? [] : [`« ${command} » a échoué (code ${String(status)})`];
+}
+
+/** Les options Node déjà posées, plus un tas de 4 Go pour ESLint. */
+function lintNodeOptions(): string {
+  return [process.env['NODE_OPTIONS'] ?? '', '--max-old-space-size=4096'].join(' ').trim();
 }
 
 function nodeFaults(): string[] {
@@ -70,7 +75,9 @@ const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
   ['Node', nodeFaults],
   ['Construction', () => run('pnpm exec turbo run build --concurrency=2')],
   ['Types', () => [...run('pnpm exec turbo run typecheck --concurrency=2'), ...run('pnpm exec tsc')]],
-  ['Style de code', () => run('pnpm exec eslint . --max-warnings=0')],
+  // ESLint avec types charge un programme TypeScript par projet : au-delà de 2 Go dès la 2.3, la limite de tas
+  // par défaut d'une machine de 7 Go (CI) le fait tomber. 4 Go suffisent ; le contrôle reste le même.
+  ['Style de code', () => run('pnpm exec eslint . --max-warnings=0', { NODE_OPTIONS: lintNodeOptions() })],
   ['Frontières', () => boundaryFaults(root)],
   ['Propriétaires', () => ownershipFaults(readOwnershipInputs(root))],
   [
