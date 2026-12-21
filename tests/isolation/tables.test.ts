@@ -292,6 +292,33 @@ describe('aucune fuite entre deux clients', () => {
       }),
       foreign: { column: 'asset_meter_id', target: (tenant) => make.assetMeter(tenant as TenantId).then(({ id }) => id) },
     },
+    {
+      table: 'maintenance.defect',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'severity',
+      row: async (tenant) => ({
+        asset_id: (await make.asset(tenant as TenantId)).id,
+        reported_severity: 'HIGH',
+        severity: 'HIGH',
+        description: 'Anomalie fictive',
+        observed_at: new Date(Date.now() - 3_600_000),
+        reported_by: await newMember(tenant),
+      }),
+      foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
+    },
+    {
+      table: 'maintenance.downtime_event',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'end_note',
+      row: async (tenant) => ({
+        asset_id: (await make.asset(tenant as TenantId)).id,
+        cause: 'BREAKDOWN',
+        started_at: new Date(Date.now() - 3_600_000),
+        note: 'Panne',
+        declared_by: await newMember(tenant),
+      }),
+      foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
@@ -347,6 +374,8 @@ describe('aucune fuite entre deux clients', () => {
     ['org.entity_relation', 'created_by'],
     ['assets.asset', 'created_by'],
     ['assets.meter_reading', 'created_by'],
+    ['maintenance.defect', 'reported_by'],
+    ['maintenance.downtime_event', 'declared_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
@@ -356,6 +385,84 @@ describe('aucune fuite entre deux clients', () => {
     };
     expect(await attempt((await make.member(a)).id)).toBe('accepté');
     expect(await attempt((await make.member(b)).id)).toContain('23503');
+  });
+
+  // L'historique du tri s'écrit seulement par le déclencheur de maintenance.defect : une ligne naît d'un tri.
+  describe.each(['nt_app', 'nt_worker'] as const)('maintenance.defect_transition, %s', (role) => {
+    const triaged = async (client: pg.Client, tenant: string) => {
+      const asset = (await make.asset(tenant as TenantId)).id;
+      const defect = await insert(client, 'maintenance.defect', {
+        tenant_id: tenant,
+        asset_id: asset,
+        reported_severity: 'LOW',
+        severity: 'LOW',
+        description: 'Anomalie fictive',
+        observed_at: new Date(Date.now() - 3_600_000),
+        reported_by: await newMember(tenant),
+      });
+      const { rows } = await client.query<{ id: string }>(
+        `WITH changed AS (
+           UPDATE maintenance.defect SET severity = 'HIGH', status = 'TRIAGED', triaged_by = $2 WHERE id = $1 RETURNING id)
+         SELECT 1 FROM changed`,
+        [defect, await newMember(tenant)],
+      );
+      if (rows.length !== 1) throw new Error('Tri refusé');
+      const found = await client.query<{ id: string }>('SELECT id FROM maintenance.defect_transition WHERE defect_id = $1', [
+        defect,
+      ]);
+      return found.rows[0]?.id ?? '';
+    };
+    it('aucune fuite', async () => {
+      const tenants = [await make.tenant(), await make.tenant()] as const;
+      const client = await database.connect(role);
+      const found = await tenantLeaks(owner, client, tenants, {
+        table: 'maintenance.defect_transition',
+        operations: role === 'nt_app' ? ['SELECT', 'INSERT'] : ['SELECT'],
+        updatable: 'reason',
+        insert: triaged,
+      });
+      expect(found).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['maintenance.defect', 'triaged_by', "UPDATE maintenance.defect SET status = 'TRIAGED', triaged_by = $2 WHERE id = $1"],
+    ['maintenance.downtime_event', 'ended_by', 'UPDATE maintenance.downtime_event SET ended_at = now(), ended_by = $2 WHERE id = $1'],
+  ])("la clé %s.%s ne vise pas l'autre client", async (table, _column, update) => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const row = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
+    const attempt = async (target: MembershipId) => {
+      const id = await inTenant(owner, a, async () => insert(owner, table, await row()));
+      return verdict(() => inTenant(owner, a, () => owner.query(update, [id, target])));
+    };
+    expect(await attempt((await make.member(a)).id)).toBe('accepté');
+    expect(await attempt((await make.member(b)).id)).toContain('23503');
+  });
+
+  it("une immobilisation vise une anomalie de son client et du même actif", async () => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const defectOf = async (tenant: TenantId) => {
+      const row: Row = { tenant_id: tenant, ...(await cases.find((one) => one.table === 'maintenance.defect')?.row(tenant)) };
+      const id = await inTenant(owner, tenant, () => insert(owner, 'maintenance.defect', row));
+      return { id, asset: row['asset_id'] as string };
+    };
+    const [mine, theirs, sameTenantOtherAsset] = [await defectOf(a), await defectOf(b), await defectOf(a)];
+    const declare = (asset: string, defect: string) =>
+      verdict(() =>
+        inTenant(owner, a, async () =>
+          insert(owner, 'maintenance.downtime_event', {
+            tenant_id: a,
+            asset_id: asset,
+            cause: 'BREAKDOWN',
+            started_at: new Date(Date.now() - 60_000),
+            defect_id: defect,
+            declared_by: (await make.member(a)).id,
+          }),
+        ),
+      );
+    expect(await declare(mine.asset, theirs.id)).toContain('23503');
+    expect(await declare(mine.asset, sameTenantOtherAsset.id)).toContain('23503');
+    expect(await declare(mine.asset, mine.id)).toBe('accepté');
   });
 });
 

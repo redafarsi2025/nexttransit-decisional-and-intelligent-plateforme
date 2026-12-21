@@ -19,6 +19,7 @@
     "@nexttransit/domain": "workspace:*",
     "@nexttransit/identity": "workspace:*",
     "@nexttransit/ingestion": "workspace:*",
+    "@nexttransit/maintenance": "workspace:*",
     "@nexttransit/organization": "workspace:*",
     "bullmq": "6.9.0",
     "ioredis": "6.2.0",

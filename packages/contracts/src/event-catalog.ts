@@ -57,6 +57,11 @@ export const eventCatalog = {
   VehicleReleased: confirmed('maintenance'),
   RepeatFailureDetected: confirmed('maintenance'),
   TechnicalHoldRaised: confirmed('maintenance'),
+  // Mission 2.3 : le tri et l'immobilisation n'ont pas d'événement dans l'annexe C. PROPOSÉS, à accepter par Redha.
+  DefectTriaged: proposed('maintenance'),
+  DefectRejected: proposed('maintenance'),
+  DowntimeStarted: proposed('maintenance'),
+  DowntimeEnded: proposed('maintenance'),
   AlertRaised: proposed('decision'),
   AlertClosed: proposed('decision'),
   DecisionCaseOpened: proposed('decision'),
@@ -110,6 +115,26 @@ export const eventPayloads = {
       systemCode: code.nullable(),
       reportedAt: utc,
     }),
+  },
+  DefectTriaged: {
+    1: z.strictObject({ assetId: uuid, fromSeverity: code, toSeverity: code }),
+  },
+  DefectRejected: {
+    1: z.strictObject({ assetId: uuid, severity: code }),
+  },
+  DowntimeStarted: {
+    1: z.strictObject({
+      assetId: uuid,
+      cause: code,
+      planned: z.boolean(),
+      startedAt: utc,
+      /** Fin prévue d'un arrêt planifié ; au-delà, l'arrêt compte comme non planifié (O-03, HYPOTHÈSE). */
+      plannedEndAt: utc.nullable(),
+      defectId: uuid.nullable(),
+    }),
+  },
+  DowntimeEnded: {
+    1: z.strictObject({ assetId: uuid, planned: z.boolean(), startedAt: utc, endedAt: utc }),
   },
   WorkOrderClosed: {
     1: z.strictObject({ assetId: uuid, closedAt: utc }),

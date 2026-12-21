@@ -23,6 +23,9 @@ export type { NewOperationalEntity } from './entities.js';
 export {
   assetLifecycles,
   batchStatuses,
+  defectSeverities,
+  defectStatuses,
+  downtimeCauses,
   identifierKinds,
   importKinds,
   meterKinds,
@@ -35,6 +38,9 @@ export {
 export type {
   AssetLifecycle,
   BatchStatus,
+  DefectSeverity,
+  DefectStatus,
+  DowntimeCause,
   IdentifierKind,
   ImportKind,
   Locale,

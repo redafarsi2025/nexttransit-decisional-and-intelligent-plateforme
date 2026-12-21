@@ -13,7 +13,8 @@
 | 1.3b Second facteur et écrans d'authentification | Fusionnée dans `main` (demande 5) ; fiche `docs/missions/1.3b-second-facteur.md` |
 | 1.4 Trois langues dans toute l'interface | Fusionnée dans `main` (demande 8) ; fiche `docs/missions/1.4-langues.md` |
 | 2.1 Actifs et compteurs (tranche verticale) | Fusionnée dans `main` (demande 9) ; fiche `docs/missions/2.1-actifs-et-compteurs.md` |
-| 2.2 Routes et écrans du parc, des relevés et de l'import | Branche `claude/project-thread-ud5dec`, fiche `docs/missions/2.2-ecrans-du-parc.md` : **en attente de l'accord du porteur**. Suite : 2.3 anomalie et immobilisation |
+| 2.2 Routes et écrans du parc, des relevés et de l'import | Fusionnée dans `main` (demande 11) ; fiche `docs/missions/2.2-ecrans-du-parc.md` |
+| 2.3 Anomalies et immobilisations | Branche `claude/project-thread-shwcyr`, PR 14, fiche `docs/missions/2.3-anomalies-et-immobilisations.md` : décisions confirmées par Akram et Redha le 21/12/2026 ; **fusion en attente du porteur**. Suite : 2.4 ordre de travail et remise en service signée |
 
 ## Ce qu'apporte la 1.3b
 
@@ -69,6 +70,8 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - L'API demande `IMPORT_MAX_BYTES` et `IMPORT_MAX_ROWS` (entiers positifs) ; `pnpm db:init` les écrit dans `.env`.
 - Écrans du parc : un nom de clé de message ne contient jamais de point (`reading.KM` devient `reading` → `KM`) ; un code calculé se lit par `useDynamic` (`apps/web/src/components/fleet/common.tsx`).
 - Lire « là où la personne a le droit » : `visibleNodes` ne rend que des lieux existants. Pour un catalogue de tout le client (classes, sources), accepter aussi `can(permission, null)`.
+- Écrans : une nouvelle section de messages lue dans le navigateur doit être ajoutée à `app-shell.tsx`, sinon tout s'affiche « Texte indisponible » (essai dans `tests/maintenance-messages.test.ts`).
+- Module `maintenance` (2.3) : une permission ne commence jamais par `maintenance.` (lue comme une table). Un motif de tri passe par `triage_reason`, que la base range dans l'historique puis remet à NULL ; l'historique (`defect_transition`) ne s'écrit que par le déclencheur. Un nom de contrainte posé à la main ne doit pas reprendre le nom automatique d'une contrainte de colonne (`<table>_<colonne>_check`) : la migration échoue.
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 
 ## Questions ouvertes
