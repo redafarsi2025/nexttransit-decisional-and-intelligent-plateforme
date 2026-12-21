@@ -1,16 +1,18 @@
 'use client';
 // Mon compte : qui est connecté, l'entreprise active, le second facteur et la déconnexion.
 import type { MeResponse, RecoveryCodesResponse, SecondFactorSetupResponse } from '@nexttransit/contracts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from '../i18n/navigation';
 import { get, post } from '../lib/api';
 import type { Failure } from '../lib/api';
+import { AccountLanguages } from './account-languages';
 import { Field, Problem, Submit, useSubmit } from './form';
 
 export function AccountPanel() {
   const t = useTranslations('Auth.account');
   const router = useRouter();
+  const page = useLocale();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   // Seule une session absente renvoie à la connexion ; une panne du réseau ou de l'API s'affiche.
@@ -26,7 +28,13 @@ export function AccountPanel() {
     void load();
   }, [load]);
 
-  if (!me) return failure ? <Problem error={failure} /> : <p role="status">{t('loading')}</p>;
+  // Une fois connecté, la page suit la langue du compte, pas celle de l'adresse (§31.3).
+  const elsewhere = me !== null && me.locale !== page;
+  useEffect(() => {
+    if (me && elsewhere) router.replace('/account', { locale: me.locale });
+  }, [me, elsewhere, router]);
+
+  if (!me || elsewhere) return failure ? <Problem error={failure} /> : <p role="status">{t('loading')}</p>;
   const company = me.tenants.find(({ tenantId }) => tenantId === me.active?.tenantId);
   const leave = (everywhere: boolean) => () => {
     void post(everywhere ? '/session/close-all' : '/session/close').then(() => {
@@ -40,6 +48,8 @@ export function AccountPanel() {
       </p>
       {/* Sans second facteur, l'entreprise reste fermée : l'encadré du second facteur le dit. */}
       {!me.secondFactor.required && <p>{company ? t('company', { name: company.tenantName }) : t('noCompany')}</p>}
+      {/* Un accès support n'a pas d'appartenance : ni langue à lui chez le client, ni droit sur la sienne. */}
+      {me.active && company && <AccountLanguages active={me.active} onChange={load} />}
       <SecondFactor me={me} onChange={load} />
       <div className="actions">
         <button type="button" className="secondary" onClick={leave(false)}>

@@ -11,6 +11,7 @@ import {
   type TestReport,
 } from './checks/disabled-tests.ts';
 import { repositoryFiles } from './checks/files.ts';
+import { repositoryHardcodedTextFaults } from './checks/hardcoded-text.ts';
 import { ownershipFaults, readOwnershipInputs } from './checks/ownership.ts';
 import {
   currentFingerprints,
@@ -72,7 +73,13 @@ const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
   ['Style de code', () => run('pnpm exec eslint . --max-warnings=0')],
   ['Frontières', () => boundaryFaults(root)],
   ['Propriétaires', () => ownershipFaults(readOwnershipInputs(root))],
-  ['Traductions', () => messageFolders.flatMap((folder) => translationFaults(readMessages(root, folder)))],
+  [
+    'Traductions',
+    () => [
+      ...messageFolders.flatMap((folder) => translationFaults(readMessages(root, folder))),
+      ...repositoryHardcodedTextFaults(root, repositoryFiles(root)),
+    ],
+  ],
   [
     'Migrations',
     () => [

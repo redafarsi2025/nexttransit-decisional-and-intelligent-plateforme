@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { boundaryFaults } from '../tools/checks/boundaries.ts';
 import { dependencyFaults, type DependencyInputs } from '../tools/checks/dependencies.ts';
 import { disabledTestFaults, isTestFile, unreportedTestFaults } from '../tools/checks/disabled-tests.ts';
+import { repositoryFiles } from '../tools/checks/files.ts';
+import { hardcodedTextFaults, repositoryHardcodedTextFaults } from '../tools/checks/hardcoded-text.ts';
 import { migrationFaults, strayMigrationFaults } from '../tools/checks/migrations.ts';
 import { ownershipFaults, readOwnershipInputs } from '../tools/checks/ownership.ts';
 import { secretFaults } from '../tools/checks/secrets.ts';
@@ -261,6 +263,43 @@ describe('traductions', () => {
     expect(icuParameters("{n, plural, other {{nom} a # actifs}} le {d, date, short} '{texte}' l''eau")).toEqual(
       ['d:date', 'n:plural', 'nom'],
     );
+  });
+});
+
+describe('textes écrits en dur (§31.3)', () => {
+  const faults = (source: string) => hardcodedTextFaults('apps/web/src/components/essai.tsx', source);
+
+  it.each([
+    ['un texte entre deux balises', '<p>Bonjour</p>'],
+    ['un texte arabe', '<p>مرحبا</p>'],
+    ['une chaîne entre accolades', "<p>{'Envoyer'}</p>"],
+    ['un gabarit sans variable', '<p>{`Envoyer`}</p>'],
+    ['un libellé pour lecteur d’écran', '<nav aria-label="Langues" />'],
+    ['un titre entre accolades', "<abbr title={'Kilomètres'} />"],
+    ['une indication de saisie', '<input placeholder="Votre nom" />'],
+    ['une condition', "<p>{ok ? t('oui') : 'Non'}</p>"],
+    ['un « et » logique', "<p>{ok && 'Enregistré'}</p>"],
+    ['une valeur de repli', "<p>{nom ?? 'Inconnu'}</p>"],
+    ['un gabarit avec variable', '<p>{`Bonjour ${nom}`}</p>'],
+    ['une chaîne entre parenthèses, avec as', "<p>{('Texte' as string)}</p>"],
+    ['un libellé conditionnel', "<nav aria-label={ok ? t('a') : 'Langues'} />"],
+  ])('refuse %s', (_case, element) => {
+    expect(faults(`export const X = () => ${element};`)).toHaveLength(1);
+  });
+
+  it('accepte les textes traduits, la ponctuation, les codes et les attributs techniques', () => {
+    const source = `export const X = ({ t, code, ok, n, list }) => (
+      <div className="stack" dir="ltr" lang="ar">
+        <h1>{t('title')}</h1>
+        <p>{code} · ({t('hint')}) : 12 {ok ? t('oui') : t('non')} {code + ' · ' + n} {list.join(', ')}</p>
+        <input type="email" autoComplete="email" aria-label={t('email')} />
+      </div>
+    );`;
+    expect(faults(source)).toEqual([]);
+  });
+
+  it('le dépôt n’en contient aucun', () => {
+    expect(repositoryHardcodedTextFaults(root, repositoryFiles(root))).toEqual([]);
   });
 });
 

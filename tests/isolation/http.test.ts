@@ -218,6 +218,13 @@ describe('toutes les routes', () => {
       expect(errorOf(await product.send('POST', url, { cookie: intruder.cookie, body })), url).toBe(refused);
     };
     const nothingToReach = () => Promise.resolve();
+    const languageOf = async (url: string) => {
+      const forged = await product.send('POST', url, { cookie: intruder.cookie, body: { locale: 'ar', tenantId } });
+      expect(errorOf(forged), url).toBe('400 invalid_request');
+      expect((await product.send('POST', url, { cookie: intruder.cookie, body: { locale: 'ar' } })).status).toBe(204);
+      expect((await me(victim.cookie)).active).toMatchObject({ locale: 'fr', defaultLocale: 'fr' });
+      expect((await me(guest.cookie)).active).toMatchObject({ locale: 'fr', personalLocale: null });
+    };
     const attacks: Record<string, () => Promise<void>> = {
       'GET /me': () => own('/me'),
       'GET /members': () => own('/members'),
@@ -228,6 +235,9 @@ describe('toutes les routes', () => {
         attempt(`/members/${id}/roles`, { role: 'TENANT_ADMIN', nodeId: null, validTo: null }),
       'POST /role-assignments/:id/end': () => attempt(`/role-assignments/${String(roles[0]?.assignmentId)}/end`),
       'POST /invitations/:id/cancel': () => attempt(`/invitations/${invitationId}/cancel`),
+      // La langue se règle chez le client de la session : un client écrit dans le corps est refusé.
+      'POST /me/locale': () => languageOf('/me/locale'),
+      'POST /tenant/default-locale': () => languageOf('/tenant/default-locale'),
       // Elles n'acceptent aucun identifiant : la session seule dit qui est visé.
       'POST /invitations': nothingToReach,
       'POST /me/password': nothingToReach,
@@ -258,7 +268,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(19);
+    expect(writes).toHaveLength(21);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

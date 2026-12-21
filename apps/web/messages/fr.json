@@ -176,6 +176,18 @@
         "remove": "Retirer le second facteur",
         "removeHelp": "Saisissez votre mot de passe et un code de l'application ou un code de secours.",
         "removeSubmit": "Retirer"
+      },
+      "language": {
+        "title": "Langue",
+        "followCompany": "Langue de l'entreprise ({language})",
+        "help": "Votre choix vaut pour cette entreprise seulement. Il ne change que l'affichage : les valeurs, unités et dates restent les mêmes.",
+        "company": {
+          "title": "Langue par défaut de l'entreprise",
+          "label": "Langue par défaut",
+          "help": "Elle s'applique aux membres qui n'ont pas choisi leur langue, aux invitations et aux e-mails. La langue choisie par chaque membre ne change pas.",
+          "submit": "Enregistrer",
+          "saved": "La langue par défaut de l'entreprise est enregistrée."
+        }
       }
     },
     "errors": {
@@ -232,5 +244,8 @@
     "telematics": "Fonctionne avec ou sans boîtier GPS, y compris en saisie hors ligne.",
     "loginIntro": "Accédez à l'espace de votre organisation.",
     "help": "Un problème d'accès ? Adressez-vous à l'administrateur de votre organisation."
+  },
+  "Fallback": {
+    "missing": "Texte indisponible."
   }
 }
