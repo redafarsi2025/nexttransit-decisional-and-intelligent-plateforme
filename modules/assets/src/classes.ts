@@ -73,6 +73,9 @@ export async function setDailyMaximum(
 ): Promise<void> {
   if (!(await caller.can('asset.manage', null))) throw new AccessDenied();
   const value = dailyMaximum(maxDailyUsage);
+  // Une classe d'un autre client, ou inexistante : la même réponse qu'un refus de droit.
+  const found = await transaction.selectFrom('assets.asset_class').select('id').where('id', '=', classId).executeTakeFirst();
+  if (!found) throw new AccessDenied();
   const changed = await transaction
     .updateTable('assets.asset_class_meter')
     .set({ max_daily_usage: value })

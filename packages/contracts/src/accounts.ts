@@ -100,6 +100,8 @@ export const meResponse = z.strictObject({
       defaultLocale: z.enum(locales),
       /** `null` : la personne suit la langue du client. Toujours `null` pour un accès support. */
       personalLocale: z.enum(locales).nullable(),
+      /** Fuseau du client (IANA) : toute date s'affiche dans ce fuseau, et une heure saisie s'y lit. */
+      timeZone: z.string(),
       /** Ce que la personne peut faire quelque part chez ce client. Le serveur décide à chaque demande. */
       permissions: z.array(z.string()),
     })

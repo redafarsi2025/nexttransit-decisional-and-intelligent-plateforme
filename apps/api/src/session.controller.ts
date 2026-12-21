@@ -1,4 +1,5 @@
 import { loginRequest, type loginResponse, tenantChoice } from '@nexttransit/contracts';
+import { tenantTimeZone } from '@nexttransit/database';
 import {
   authorize,
   endSession,
@@ -81,6 +82,7 @@ export class SessionController {
           tenantId: access.tenantId,
           locale: access.locale,
           ...(await readLanguageSettings(transaction, actor)),
+          timeZone: await tenantTimeZone(transaction),
           permissions: await authorize(transaction, actor).somewhere(),
         }))),
     };

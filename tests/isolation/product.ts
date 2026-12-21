@@ -79,6 +79,9 @@ export interface Sent {
   ip?: string;
 }
 
+/** Limites d'un fichier importé pour les essais : petites, pour essayer le refus sans gros fichier. */
+export const importLimits = { maxBytes: 64 * 1024, maxRows: 500 };
+
 export async function startProduct(sender?: MailSender) {
   const [database, valkey] = await Promise.all([startProductDatabase(), startValkey()]);
   const app = await createApp({
@@ -87,6 +90,7 @@ export async function startProduct(sender?: MailSender) {
     valkeyUrl: valkey.url,
     webOrigin,
     secondFactorKey: newSecondFactorKey(),
+    importLimits,
   });
   const routes: { method: string; url: string }[] = [];
   app

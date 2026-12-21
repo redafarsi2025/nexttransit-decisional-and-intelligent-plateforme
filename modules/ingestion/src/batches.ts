@@ -115,6 +115,25 @@ export async function createSource(
   return id;
 }
 
+export interface SourceSummary {
+  id: SourceSystemId;
+  name: string;
+  sourceLevel: SourceLevel;
+  ownerId: MembershipId;
+}
+
+/** Sources du client, pour choisir où déposer. Il faut lire des imports quelque part chez le client. */
+export async function listSources(transaction: TenantTransaction, visible: Expression<OrgNodeId>): Promise<SourceSummary[]> {
+  const { rows } = await sql<{ allowed: boolean }>`SELECT EXISTS ${visible} AS allowed`.execute(transaction);
+  if (rows[0]?.allowed !== true) throw new AccessDenied();
+  return transaction
+    .selectFrom('ingest.source_system')
+    .select(['id', 'name', 'source_level as sourceLevel', 'owner_id as ownerId'])
+    .orderBy('name')
+    .orderBy('id')
+    .execute();
+}
+
 // ————— Lots —————
 
 interface BatchRow {
@@ -653,7 +672,9 @@ export async function rejectBatch(
   reason: string,
 ): Promise<void> {
   const batch = await batchFor(transaction, caller, 'import.manage', batchId, true);
-  requireOpen(batch);
+  // La base exige une correspondance pour tout lot sorti de « Déposé » (ingestion_batch_mapped_check) : un lot
+  // seulement déposé se rejette après l'association de ses colonnes. Sans elle, il reste déposé et n'est rien publié.
+  requireOpen(batch, ['MAPPED', 'CHECKED']);
   if (reason.trim() === '') refuse('import.reason_required');
   await transaction
     .updateTable('ingest.ingestion_batch')
@@ -740,6 +761,27 @@ export async function readBatch(
     headers: batch.headers,
     counts: await countRecords(transaction, batchId),
   };
+}
+
+/**
+ * Correspondance du lot ; avant la première, la dernière de la source pour cette nature, proposée à la personne.
+ * `null` : aucune encore.
+ */
+export async function readMapping(
+  transaction: TenantTransaction,
+  caller: Reader,
+  batchId: IngestionBatchId,
+): Promise<Mapping | null> {
+  const batch = await batchFor(transaction, caller, 'import.read', batchId);
+  if (batch.mapping_version === null) return (await latestMapping(transaction, batch.source_id, batch.kind))?.mapping ?? null;
+  const found = await transaction
+    .selectFrom('ingest.column_mapping')
+    .select('mapping')
+    .where('source_id', '=', batch.source_id)
+    .where('kind', '=', batch.kind)
+    .where('version', '=', batch.mapping_version)
+    .executeTakeFirstOrThrow();
+  return found.mapping as Mapping;
 }
 
 export interface RecordSummary {

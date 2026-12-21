@@ -17,6 +17,7 @@ export type {
 } from './tenant.js';
 export { readEvent, recordEvent, recordProcessing } from './journal.js';
 export type { EventConsumer, ProcessingEntry, ProcessingOperation } from './journal.js';
+export { tenantLocalTime, tenantTimeZone } from './clock.js';
 export { createOperationalEntity } from './entities.js';
 export type { NewOperationalEntity } from './entities.js';
 export {
