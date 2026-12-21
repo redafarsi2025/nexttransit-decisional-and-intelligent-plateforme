@@ -56,5 +56,6 @@ export async function changeDefaultLocale(transaction: TenantTransaction, actor:
   await transaction
     .updateTable('iam.tenant')
     .set({ default_locale: locale, version: sql`version + 1` })
+    .where('default_locale', '<>', locale)
     .execute();
 }

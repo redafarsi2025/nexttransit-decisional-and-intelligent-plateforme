@@ -25,7 +25,11 @@ export function AccountLanguages({ active, onChange }: { active: Active; onChang
     run(
       () => post('/me/locale', { locale: choice }),
       (answer) => {
-        if (answer.ok) show(choice ?? active.defaultLocale);
+        if (answer.ok) {
+          // Même langue qu'affichée : l'adresse ne change pas, seul l'état relu met le bon bouton enfoncé.
+          void onChange();
+          show(choice ?? active.defaultLocale);
+        }
         return undefined;
       },
     );

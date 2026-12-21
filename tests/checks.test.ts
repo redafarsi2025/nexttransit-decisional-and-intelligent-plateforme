@@ -277,15 +277,21 @@ describe('textes écrits en dur (§31.3)', () => {
     ['un libellé pour lecteur d’écran', '<nav aria-label="Langues" />'],
     ['un titre entre accolades', "<abbr title={'Kilomètres'} />"],
     ['une indication de saisie', '<input placeholder="Votre nom" />'],
+    ['une condition', "<p>{ok ? t('oui') : 'Non'}</p>"],
+    ['un « et » logique', "<p>{ok && 'Enregistré'}</p>"],
+    ['une valeur de repli', "<p>{nom ?? 'Inconnu'}</p>"],
+    ['un gabarit avec variable', '<p>{`Bonjour ${nom}`}</p>'],
+    ['une chaîne entre parenthèses, avec as', "<p>{('Texte' as string)}</p>"],
+    ['un libellé conditionnel', "<nav aria-label={ok ? t('a') : 'Langues'} />"],
   ])('refuse %s', (_case, element) => {
     expect(faults(`export const X = () => ${element};`)).toHaveLength(1);
   });
 
   it('accepte les textes traduits, la ponctuation, les codes et les attributs techniques', () => {
-    const source = `export const X = ({ t, code }) => (
+    const source = `export const X = ({ t, code, ok, n, list }) => (
       <div className="stack" dir="ltr" lang="ar">
         <h1>{t('title')}</h1>
-        <p>{code} · ({t('hint')}) : 12</p>
+        <p>{code} · ({t('hint')}) : 12 {ok ? t('oui') : t('non')} {code + ' · ' + n} {list.join(', ')}</p>
         <input type="email" autoComplete="email" aria-label={t('email')} />
       </div>
     );`;

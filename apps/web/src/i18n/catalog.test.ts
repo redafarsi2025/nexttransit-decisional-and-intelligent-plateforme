@@ -20,8 +20,11 @@ describe('repli sur le français', () => {
 
   it('remplace une valeur d’une autre forme que le français', () => {
     const missing: string[] = [];
-    const broken = { Auth: 'texte', Home: { title: { nested: 'x' } } } as never;
+    const broken = { Auth: 'texte', Home: { title: { nested: 'x' } } };
     expect(completeWithFrench(broken, french, (key) => missing.push(key))).toEqual(french);
+    expect(missing).toEqual(['Auth', 'Home.title']);
+    missing.length = 0;
+    expect(completeWithFrench({ Auth: null, Home: { title: null } }, french, (key) => missing.push(key))).toEqual(french);
     expect(missing).toEqual(['Auth', 'Home.title']);
   });
 });

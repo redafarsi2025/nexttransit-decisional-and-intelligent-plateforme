@@ -48,7 +48,8 @@ export function AccountPanel() {
       </p>
       {/* Sans second facteur, l'entreprise reste fermée : l'encadré du second facteur le dit. */}
       {!me.secondFactor.required && <p>{company ? t('company', { name: company.tenantName }) : t('noCompany')}</p>}
-      {me.active && <AccountLanguages active={me.active} onChange={load} />}
+      {/* Un accès support n'a pas d'appartenance : ni langue à lui chez le client, ni droit sur la sienne. */}
+      {me.active && company && <AccountLanguages active={me.active} onChange={load} />}
       <SecondFactor me={me} onChange={load} />
       <div className="actions">
         <button type="button" className="secondary" onClick={leave(false)}>

@@ -8,7 +8,8 @@ export type Catalog = { [key: string]: string | Catalog };
  * à `onMissing`. Une clé inconnue du français est retirée : le français est la référence des clés.
  */
 export function completeWithFrench(
-  messages: Catalog,
+  /** Lu d'un fichier JSON : sa forme n'est pas garantie. */
+  messages: { [key: string]: unknown },
   french: Catalog,
   onMissing: (key: string) => void,
   prefix = '',
@@ -21,8 +22,8 @@ export function completeWithFrench(
       const usable = typeof value === 'string' && value.trim() !== '';
       if (!usable) onMissing(path);
       complete[key] = usable ? value : reference;
-    } else if (typeof value === 'object') {
-      complete[key] = completeWithFrench(value, reference, onMissing, `${path}.`);
+    } else if (typeof value === 'object' && value !== null) {
+      complete[key] = completeWithFrench(value as { [key: string]: unknown }, reference, onMissing, `${path}.`);
     } else {
       onMissing(path);
       complete[key] = reference;

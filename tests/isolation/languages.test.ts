@@ -176,6 +176,19 @@ describe('règles du module, sous la sécurité au niveau des lignes', () => {
     });
   });
 
+  it("un administrateur limité à un nœud ne change pas la langue de tout le client", async () => {
+    const tenant = await make.tenant();
+    const region = await make.node(tenant, 'LEGAL_ENTITY');
+    const local = await make.member(tenant);
+    await make.role(tenant, local.id, 'TENANT_ADMIN', region.id);
+    const attempt = withTenant(api, tenant, (transaction) => changeDefaultLocale(transaction, local.actor, 'ar'), local.actor);
+    await expect(attempt).rejects.toThrow(AccessDenied);
+    expect(
+      (await withTenant(api, tenant, (transaction) => readLanguageSettings(transaction, local.actor), local.actor))
+        .defaultLocale,
+    ).toBe('fr');
+  });
+
   it("le changement de la langue du client est au journal d'audit, avec son auteur ; un membre suspendu ne choisit rien", async () => {
     const [tenant, other] = [await make.tenant(), await make.tenant()];
     const admin = await make.member(tenant);
@@ -183,8 +196,10 @@ describe('règles du module, sous la sécurité au niveau des lignes', () => {
     const suspended = await make.member(tenant, { status: 'SUSPENDED' });
 
     await withTenant(api, tenant, (transaction) => changeDefaultLocale(transaction, admin.actor, 'en'), admin.actor);
+    // La même valeur une seconde fois : rien ne change, rien n'est ajouté au journal.
+    await withTenant(api, tenant, (transaction) => changeDefaultLocale(transaction, admin.actor, 'en'), admin.actor);
     await expect(
-      withTenant(api, tenant, (transaction) => choosePersonalLocale(transaction, suspended.actor, 'ar'), admin.actor),
+      withTenant(api, tenant, (transaction) => choosePersonalLocale(transaction, suspended.actor, 'ar'), suspended.actor),
     ).rejects.toThrow(AccessDenied);
 
     const read = async (id: TenantId, query: string) => (await inTenant(owner, id, () => owner.query<Record<string, unknown>>(query))).rows;
