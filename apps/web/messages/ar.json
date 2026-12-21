@@ -264,7 +264,8 @@
       "history": "سجل التوقفات",
       "none": "لا يوجد أي توقف مسجَّل.",
       "finish": "النهاية",
-      "ongoing": "جارٍ"
+      "ongoing": "جارٍ",
+      "workOrderOpen": "يوجد أمر عمل مفتوح: تتم إعادة التشغيل بتوقيعه."
     },
     "woStatus": {
       "PROPOSED": "مقترح",
@@ -375,13 +376,15 @@
       "releaseSubmit": "توقيع إعادة التشغيل",
       "releaseDone": "تم توقيع إعادة التشغيل؛ أُغلق الأمر.",
       "signedAt": "تاريخ التوقيع",
-      "signedByMe": "وقّعتها أنت",
-      "signedByOther": "وقّعها شخص آخر",
-      "exception": "استثناء: {reason}",
+      "signedByMe": "أنت",
+      "signedByOther": "شخص آخر",
       "failTitle": "فشل التحقق",
       "failReason": "ما الخلل",
       "failSubmit": "الإعادة إلى قيد التنفيذ",
-      "failed": "أُعيد الأمر إلى قيد التنفيذ."
+      "failed": "أُعيد الأمر إلى قيد التنفيذ.",
+      "confidenceIs": "الثقة في السبب: {confidence}",
+      "signer": "الموقّع",
+      "period": "<from></from> ← <to></to>"
     }
   },
   "Fleet": {

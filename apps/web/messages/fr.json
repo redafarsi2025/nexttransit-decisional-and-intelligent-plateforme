@@ -264,7 +264,8 @@
       "history": "Historique des immobilisations",
       "none": "Aucune immobilisation enregistrée.",
       "finish": "Fin",
-      "ongoing": "En cours"
+      "ongoing": "En cours",
+      "workOrderOpen": "Un ordre de travail est ouvert : la remise en service se fera par sa signature."
     },
     "woStatus": {
       "PROPOSED": "Proposé",
@@ -375,13 +376,15 @@
       "releaseSubmit": "Signer la remise en service",
       "releaseDone": "Remise en service signée ; l'ordre est clos.",
       "signedAt": "Signée le",
-      "signedByMe": "Signée par vous",
-      "signedByOther": "Signée par une autre personne",
-      "exception": "Exception : {reason}",
+      "signedByMe": "Vous",
+      "signedByOther": "Une autre personne",
       "failTitle": "Vérification échouée",
       "failReason": "Ce qui ne va pas",
       "failSubmit": "Renvoyer en cours",
-      "failed": "Ordre renvoyé en cours."
+      "failed": "Ordre renvoyé en cours.",
+      "confidenceIs": "Confiance dans la cause : {confidence}",
+      "signer": "Signataire",
+      "period": "<from></from> → <to></to>"
     }
   },
   "Fleet": {

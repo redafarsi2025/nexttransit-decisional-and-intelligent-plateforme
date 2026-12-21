@@ -264,7 +264,8 @@
       "history": "Downtime history",
       "none": "No downtime recorded.",
       "finish": "End",
-      "ongoing": "Ongoing"
+      "ongoing": "Ongoing",
+      "workOrderOpen": "A work order is open: the asset returns to service when that order is signed off."
     },
     "woStatus": {
       "PROPOSED": "Proposed",
@@ -375,13 +376,15 @@
       "releaseSubmit": "Sign the return to service",
       "releaseDone": "Return to service signed; the order is closed.",
       "signedAt": "Signed on",
-      "signedByMe": "Signed by you",
-      "signedByOther": "Signed by another person",
-      "exception": "Exception: {reason}",
+      "signedByMe": "You",
+      "signedByOther": "Another person",
       "failTitle": "Verification failed",
       "failReason": "What is wrong",
       "failSubmit": "Send back to in progress",
-      "failed": "Order sent back to in progress."
+      "failed": "Order sent back to in progress.",
+      "confidenceIs": "Confidence in the cause: {confidence}",
+      "signer": "Signed by",
+      "period": "<from></from> → <to></to>"
     }
   },
   "Fleet": {

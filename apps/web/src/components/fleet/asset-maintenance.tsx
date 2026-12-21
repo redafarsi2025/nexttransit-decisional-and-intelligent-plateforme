@@ -9,6 +9,7 @@ import {
   type DowntimeCauseCode,
   type DowntimesResponse,
   type ReportedDefectResponse,
+  type WorkOrdersResponse,
 } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
@@ -119,13 +120,16 @@ export function AssetMaintenance({
 }) {
   const defects = useLoad<DefectsResponse>(`/assets/${assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(`/assets/${assetId}/downtimes`);
-  const problem = defects.failure ?? downtimes.failure;
+  const orders = useLoad<WorkOrdersResponse>(`/assets/${assetId}/work-orders`);
+  const problem = defects.failure ?? downtimes.failure ?? orders.failure;
   if (problem) return <Failed failure={problem} />;
-  if (!defects.data || !downtimes.data) return <Loading />;
+  if (!defects.data || !downtimes.data || !orders.data) return <Loading />;
+  // Un ordre de travail ouvert : la remise en service passe par sa signature (M-10), pas par la fin directe.
+  const orderOpen = orders.data.items.some(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED');
   const can = (permission: string) => active.permissions.includes(permission);
   const open = downtimes.data.items.find(({ endedAt }) => endedAt === null) ?? null;
   const reload = async () => {
-    await Promise.all([defects.reload(), downtimes.reload(), onChanged?.()]);
+    await Promise.all([defects.reload(), downtimes.reload(), orders.reload(), onChanged?.()]);
   };
   return (
     <>
@@ -137,6 +141,7 @@ export function AssetMaintenance({
         history={downtimes.data}
         canDeclare={!retired && (can('downtime.declare') || can('downtime.plan'))}
         canRelease={can('downtime.release')}
+        orderOpen={orderOpen}
         onChanged={reload}
       />
       <DefectsPanel
@@ -149,7 +154,14 @@ export function AssetMaintenance({
         onChanged={reload}
       />
     </div>
-    <WorkOrdersPanel assetId={assetId} active={active} retired={retired} defects={defects.data.items} onChanged={reload} />
+    <WorkOrdersPanel
+      active={active}
+      retired={retired}
+      assetId={assetId}
+      list={orders.data}
+      defects={defects.data.items}
+      onChanged={reload}
+    />
     </>
   );
 }
@@ -168,6 +180,7 @@ function DowntimePanel({
   history,
   canDeclare,
   canRelease,
+  orderOpen,
   onChanged,
 }: {
   assetId: string;
@@ -176,6 +189,7 @@ function DowntimePanel({
   history: DowntimesResponse;
   canDeclare: boolean;
   canRelease: boolean;
+  orderOpen: boolean;
   onChanged: () => Promise<void>;
 }) {
   const t = useTranslations('Maintenance.downtime');
@@ -215,7 +229,8 @@ function DowntimePanel({
             )}
           </dl>
           {open.planned && <p className="hint">{t('overrunHint')}</p>}
-          {canRelease && <EndForm downtime={open} active={active} onChanged={onChanged} />}
+          {orderOpen && <p className="hint">{t('workOrderOpen')}</p>}
+          {canRelease && !orderOpen && <EndForm downtime={open} active={active} onChanged={onChanged} />}
         </div>
       )}
       {open === null && canDeclare && <DeclareForm assetId={assetId} active={active} onChanged={onChanged} />}

@@ -34,28 +34,24 @@ export function WorkOrdersPanel({
   assetId,
   active,
   retired,
+  list,
   defects,
   onChanged,
 }: {
   assetId: string;
   active: Active;
   retired: boolean;
+  list: WorkOrdersResponse;
   defects: Defect[];
   onChanged: () => Promise<void>;
 }) {
   const t = useTranslations('Maintenance.workOrders');
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
-  const list = useLoad<WorkOrdersResponse>(`/assets/${assetId}/work-orders`);
-  if (list.failure) return <Failed failure={list.failure} />;
-  if (!list.data) return <Loading />;
-  const reload = async () => {
-    await Promise.all([list.reload(), onChanged()]);
-  };
   return (
     <section className="panel" aria-labelledby="work-orders-title">
       <h2 id="work-orders-title">{t('title')}</h2>
-      {list.data.items.length === 0 ? (
+      {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
       ) : (
         <div className="table-wrap">
@@ -69,7 +65,7 @@ export function WorkOrdersPanel({
               </tr>
             </thead>
             <tbody>
-              {list.data.items.map((order) => (
+              {list.items.map((order) => (
                 <tr key={order.id}>
                   <td>
                     <Link href={`/work-orders/${order.id}`}>{t('number', { number: order.number })}</Link>
@@ -90,12 +86,12 @@ export function WorkOrdersPanel({
           </table>
         </div>
       )}
-      {list.data.truncated && <p className="hint">{fleet('truncated', { count: list.data.items.length })}</p>}
+      {list.truncated && <p className="hint">{fleet('truncated', { count: list.items.length })}</p>}
       {!retired && active.permissions.includes('work_order.propose') && (
         <ProposeForm
           assetId={assetId}
           triaged={defects.filter(({ status }) => status === 'TRIAGED')}
-          onChanged={reload}
+          onChanged={onChanged}
         />
       )}
     </section>
@@ -187,6 +183,11 @@ function movesFor(status: WorkOrderStatusCode, can: (permission: string) => bool
     IN_PROGRESS: [['TO_VERIFY', execute], ['WAITING_PARTS', execute], ['CANCELLED', manage]],
   };
   return (offered[status] ?? []).filter(([, allowed]) => allowed).map(([move]) => move);
+}
+
+/** Une décimale exacte sans ses zéros de fin (« 4.000 » devient « 4 ») : la valeur reste la même. */
+function exact(value: string): string {
+  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
 }
 
 function minutesBetween(start: string, end: string): { hours: number; minutes: number } {
@@ -306,7 +307,8 @@ function MoveForms({ order, can, onChanged }: { order: Detail; can: (permission:
   const moves = movesFor(order.status, can);
   const [reason, setReason] = useState('');
   const { busy, refusal, done, send } = useSubmit();
-  if (moves.length === 0) return null;
+  // Sans chemin à proposer, le formulaire reste le temps de dire que le dernier changement est fait.
+  if (moves.length === 0 && done === null) return null;
   const go = (to: WorkOrderMoveCode) => {
     send(`/work-orders/${order.id}/status`, { to, reason }, async () => {
       setReason('');
@@ -316,12 +318,12 @@ function MoveForms({ order, can, onChanged }: { order: Detail; can: (permission:
   };
   return (
     <form
-      aria-labelledby="move-title"
+      aria-label={t('actions')}
       onSubmit={(event) => {
         event.preventDefault();
       }}
     >
-      <h3 id="move-title">{t('actions')}</h3>
+      {moves.length > 0 && <h3 id="move-title">{t('actions')}</h3>}
       {moves.includes('CANCELLED') && (
         <Labeled id="move-reason" label={t('reason')} hint={t('reasonHint')}>
           <input
@@ -367,7 +369,10 @@ function LabourPanel({ order, active, canRecord, onChanged }: { order: Detail; a
         <ul className="history">
           {order.labour.map((entry) => (
             <li key={entry.startedAt + entry.endedAt}>
-              <Instant value={entry.startedAt} timeZone={active.timeZone} /> → <Instant value={entry.endedAt} timeZone={active.timeZone} />
+              {t.rich('period', {
+                from: () => <Instant value={entry.startedAt} timeZone={active.timeZone} />,
+                to: () => <Instant value={entry.endedAt} timeZone={active.timeZone} />,
+              })}
               {' · '}
               {t('duration', minutesBetween(entry.startedAt, entry.endedAt))}
               {entry.byMe && <> · {t('mine')}</>}
@@ -447,7 +452,7 @@ function PartsPanel({
                   <td>
                     <bdi>{one.designation}</bdi>
                   </td>
-                  <td dir="ltr">{one.quantity}</td>
+                  <td dir="ltr">{exact(one.quantity)}</td>
                   <td>{one.supplier === null ? '—' : <bdi>{one.supplier}</bdi>}</td>
                 </tr>
               ))}
@@ -544,7 +549,8 @@ function FindingsPanel({ order, active, canRecord, onChanged }: { order: Detail;
                 <bdi>{one.cause}</bdi>
               </p>
               <p className="hint">
-                {t('confidence')} : {m(`confidence.${one.confidence}`)} · <Instant value={one.at} timeZone={active.timeZone} />
+                {t('confidenceIs', { confidence: m(`confidence.${one.confidence}`) })} ·{' '}
+                <Instant value={one.at} timeZone={active.timeZone} />
               </p>
             </li>
           ))}
@@ -613,15 +619,24 @@ function ReleasePanel({ order, active, canRelease, onChanged }: { order: Detail;
         <dd>
           <Instant value={order.release.signedAt} timeZone={active.timeZone} />
         </dd>
-        <dt>{t(order.release.byMe ? 'signedByMe' : 'signedByOther')}</dt>
-        <dd>
-          {order.release.exceptionReason !== null && (
-            <p className="reason">
-              <bdi>{t('exception', { reason: order.release.exceptionReason })}</bdi>
-            </p>
-          )}
-          {order.release.note !== null && <bdi>{order.release.note}</bdi>}
-        </dd>
+        <dt>{t('signer')}</dt>
+        <dd>{t(order.release.byMe ? 'signedByMe' : 'signedByOther')}</dd>
+        {order.release.exceptionReason !== null && (
+          <>
+            <dt>{t('exceptionReason')}</dt>
+            <dd className="reason">
+              <bdi>{order.release.exceptionReason}</bdi>
+            </dd>
+          </>
+        )}
+        {order.release.note !== null && (
+          <>
+            <dt>{t('note')}</dt>
+            <dd>
+              <bdi>{order.release.note}</bdi>
+            </dd>
+          </>
+        )}
       </dl>
     );
   } else if (order.status === 'TO_VERIFY' && canRelease) {
