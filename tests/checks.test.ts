@@ -8,6 +8,7 @@ import { boundaryFaults } from '../tools/checks/boundaries.ts';
 import { dependencyFaults, type DependencyInputs } from '../tools/checks/dependencies.ts';
 import { disabledTestFaults, isTestFile, unreportedTestFaults } from '../tools/checks/disabled-tests.ts';
 import { migrationFaults, strayMigrationFaults } from '../tools/checks/migrations.ts';
+import { ownershipFaults, readOwnershipInputs } from '../tools/checks/ownership.ts';
 import { secretFaults } from '../tools/checks/secrets.ts';
 import { icuParameters, translationFaults } from '../tools/checks/translations.ts';
 import { composeFile, foreignProjectFaults } from '../tools/compose.ts';
@@ -172,6 +173,47 @@ describe('frontières', () => {
     expect(faults.filter((fault) => fault.endsWith('domaine-seul'))).toHaveLength(2);
     const ofMaintenance = faults.filter((fault) => /^modules.+base-par-son-paquet$/.test(fault));
     expect(ofMaintenance).toHaveLength(2); // pg et kysely
+  });
+});
+
+describe('propriété des tables (S-01)', () => {
+  const owners = {
+    schemas: { iam: 'identity', org: 'organization', events: 'socle', public: 'socle' },
+    tables: { 'org.special': 'identity' },
+    reads: { 'org.node': { identity: 'lit l’arbre' }, 'org.other': { identity: ' ' } },
+  };
+  const objects = ['iam.member', 'org.node', 'org.special', 'org.other', 'events.outbox', 'public.schema_migrations'];
+  const source = (file: string, text: string) => ({ file, text });
+
+  it('refuse une table sans propriétaire, et un module qui nomme la table d’un autre', () => {
+    const faults = ownershipFaults({
+      owners,
+      objects: [...objects, 'assets.asset'],
+      sources: [
+        source('modules/identity/src/a.ts', "selectFrom('iam.member'); selectFrom('org.special'); FROM org.node"),
+        source('modules/organization/src/b.ts', "insertInto('org.node'); selectFrom('iam.member')"),
+        source('modules/organization/src/c.ts', "insertInto('events.outbox')"),
+        source('modules/identity/src/d.ts', 'FROM org.other'),
+        source('modules/identity/src/f.ts', "deleteFrom('org.node')"),
+        source('modules/identity/src/g.ts', 'UPDATE org.node SET x = 1'),
+        source('apps/api/src/h.ts', "sql`select set_config('app.actor_id', ${id}, true)`"),
+        source('packages/database/src/e.ts', "insertInto('events.outbox')"),
+      ],
+    });
+    expect(faults.sort()).toEqual([
+      'apps/api/src/h.ts : le contexte de transaction se pose seulement par withTenant',
+      'assets.asset : aucun propriétaire',
+      'modules/identity/src/d.ts : org.other appartient à organization, pas à identity',
+      'modules/identity/src/f.ts : org.node est permise en lecture seulement à identity',
+      'modules/identity/src/g.ts : org.node est permise en lecture seulement à identity',
+      'modules/organization/src/b.ts : iam.member appartient à identity, pas à organization',
+      'modules/organization/src/c.ts : events.outbox appartient à socle, pas à organization',
+      'org.other : lecture par identity sans raison',
+    ]);
+  });
+
+  it('le dépôt respecte ses propriétaires', () => {
+    expect(ownershipFaults(readOwnershipInputs(root))).toEqual([]);
   });
 });
 

@@ -1,6 +1,8 @@
-import { mailQueueName } from '@nexttransit/contracts';
-import { Worker as QueueWorker } from 'bullmq';
+import { eventQueueName, eventRelayQueueName, mailQueueName } from '@nexttransit/contracts';
+import type { EventConsumer } from '@nexttransit/database';
+import { Queue, Worker as QueueWorker } from 'bullmq';
 import { Redis } from 'ioredis';
+import { deliverEvent, eventDelivery, relayEvents } from './events.js';
 import { runMailJob, type MailServices } from './mail-job.js';
 
 export interface Worker {
@@ -8,7 +10,12 @@ export interface Worker {
 }
 
 /** Se connecte à Valkey et échoue tout de suite si le service est absent ou refuse le mot de passe. */
-export async function startWorker(valkeyUrl: string, services: MailServices): Promise<Worker> {
+export interface WorkerServices extends MailServices {
+  /** Consommateurs d'événements des modules. Aucun avant l'étape 2. */
+  consumers?: readonly EventConsumer[];
+}
+
+export async function startWorker(valkeyUrl: string, services: WorkerServices): Promise<Worker> {
   const connection = new Redis(valkeyUrl, {
     lazyConnect: true,
     connectionName: 'nexttransit-workers',
@@ -37,9 +44,39 @@ export async function startWorker(valkeyUrl: string, services: MailServices): Pr
   mail.on('failed', (job, error) => {
     console.error(`E-mail « ${job?.name ?? 'inconnu'} », essai ${String(job?.attemptsMade)} : ${error.message}`);
   });
+  const eventServices = { jobs: services.jobs, consumers: services.consumers ?? [] };
+  const events = new Queue(eventQueueName, { connection });
+  const delivery = new QueueWorker(
+    eventQueueName,
+    (job) =>
+      deliverEvent(eventServices, {
+        data: job.data,
+        attemptsMade: job.attemptsMade,
+        attempts: job.opts.attempts ?? 1,
+      }),
+    { connection, concurrency: 5 },
+  );
+  const relay = new Queue(eventRelayQueueName, { connection });
+  await relay.upsertJobScheduler('relay', { every: eventDelivery.relayEveryMs });
+  const relayWorker = new QueueWorker(eventRelayQueueName, () => relayEvents(eventServices, events), {
+    connection,
+    concurrency: 1,
+  });
+  for (const [name, worker] of [
+    ['Livraison des événements', delivery],
+    ['Publication des événements', relayWorker],
+  ] as const) {
+    worker.on('error', (error) => {
+      console.error(`${name} : ${error.message}`);
+    });
+    worker.on('failed', (job, error) => {
+      console.error(`${name}, essai ${String(job?.attemptsMade)} : ${error.message}`);
+    });
+  }
   return {
     stop: async () => {
-      await mail.close();
+      await Promise.all([mail.close(), delivery.close(), relayWorker.close()]);
+      await Promise.all([events.close(), relay.close()]);
       await connection.quit();
     },
   };

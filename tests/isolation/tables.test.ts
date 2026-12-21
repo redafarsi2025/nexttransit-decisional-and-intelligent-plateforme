@@ -1,5 +1,5 @@
 // Chaque table d'un client, à deux clients ; puis les règles que la base tient seule.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { OrgNodeType } from '@nexttransit/database';
 import type { MembershipId, OrgNodeId, TenantId } from '@nexttransit/domain';
 import pg from 'pg';
@@ -13,6 +13,8 @@ let database: ProductDatabase;
 let owner: pg.Client;
 let app: pg.Client;
 let make: ReturnType<typeof fixture>;
+/** Prépare des entités pendant qu'une transaction de `owner` est ouverte. */
+let maker: pg.Client;
 
 beforeAll(async () => {
   database = await startProductDatabase();
@@ -20,6 +22,7 @@ beforeAll(async () => {
   app = await database.connect('nt_app');
   // Sa propre connexion : un essai prépare des lignes pendant qu'une transaction de `owner` est ouverte.
   make = fixture(await database.connect('nt_owner'));
+  maker = await database.connect('nt_owner');
 });
 afterAll(async () => {
   await (database as ProductDatabase | undefined)?.stop();
@@ -44,6 +47,17 @@ const asApp = (tenant: TenantId, sql: string, values: unknown[]) =>
 describe('aucune fuite entre deux clients', () => {
   const newNode = (tenant: string) => make.node(tenant as TenantId, 'LEGAL_ENTITY').then(({ id }) => id);
   const newMember = (tenant: string) => make.member(tenant as TenantId).then(({ id }) => id);
+  const newEntity = async (tenant: string) => {
+    const node = await newNode(tenant);
+    return inTenant(maker, tenant, () =>
+      insert(maker, 'org.operational_entity', {
+        tenant_id: tenant,
+        entity_type: 'VEHICLE',
+        org_node_id: node,
+        label: 'Entité fictive',
+      }),
+    );
+  };
 
   interface TableCase {
     table: string;
@@ -52,6 +66,10 @@ describe('aucune fuite entre deux clients', () => {
     workerOperations?: Operation[];
     /** Une ligne valable pour ce client, sans `tenant_id`. */
     row: (tenant: string) => Promise<Row>;
+    /** Insère une ligne qui vise `parent`, quand la ligne de `row` ne suffit pas. */
+    child?: (client: pg.Client, tenant: string, parent: string) => Promise<unknown>;
+    /** Une colonne à essayer de modifier ; `version` par défaut. */
+    updatable?: string;
     /** La colonne qui vise une autre table d'un client, et comment créer sa cible. */
     foreign: { column: string; target: (tenant: string) => Promise<string>; more?: Row };
   }
@@ -103,6 +121,22 @@ describe('aucune fuite entre deux clients', () => {
       foreign: { column: 'org_node_id', target: newNode, more: { scope: 'NODE' } },
     },
     {
+      table: 'org.operational_entity',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({ entity_type: 'VEHICLE', org_node_id: await newNode(tenant), label: 'Entité' }),
+      foreign: { column: 'org_node_id', target: newNode },
+    },
+    {
+      table: 'org.entity_relation',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({
+        from_id: await newEntity(tenant),
+        to_id: await newEntity(tenant),
+        relation_type: 'CARRIES',
+      }),
+      foreign: { column: 'to_id', target: newEntity },
+    },
+    {
       table: 'iam.invitation',
       operations: ['SELECT', 'INSERT', 'UPDATE'],
       workerOperations: ['SELECT', 'UPDATE'],
@@ -115,6 +149,82 @@ describe('aucune fuite entre deux clients', () => {
       }),
       foreign: { column: 'org_node_id', target: newNode, more: { scope: 'NODE' } },
     },
+    {
+      table: 'ingest.source_system',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({
+        name: randomUUID(),
+        kind: 'FILE',
+        source_level: 'N1',
+        owner_id: await newMember(tenant),
+      }),
+      foreign: { column: 'owner_id', target: newMember },
+    },
+    {
+      table: 'ingest.column_mapping',
+      operations: ['SELECT', 'INSERT'],
+      row: async (tenant) => ({
+        source_id: await make.source(tenant as TenantId),
+        kind: 'METER_READING',
+        version: 1,
+        mapping: '{}',
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'source_id', target: (tenant) => make.source(tenant as TenantId) },
+    },
+    {
+      table: 'ingest.ingestion_batch',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => {
+        const author = await newMember(tenant);
+        return {
+          source_id: await make.source(tenant as TenantId, author),
+          kind: 'ASSET_REGISTER',
+          legal_entity_id: (await make.legalEntity(tenant as TenantId)).id,
+          file_name: 'parc.csv',
+          file_hash: randomBytes(32),
+          original: Buffer.from('code\nA\n'),
+          delimiter: ';',
+          headers: '["code"]',
+          row_count: 1,
+          created_by: author,
+        };
+      },
+      foreign: {
+        column: 'legal_entity_id',
+        target: (tenant) => make.legalEntity(tenant as TenantId).then(({ id }) => id),
+      },
+    },
+    {
+      table: 'ingest.source_record',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({ batch_id: (await make.batch(tenant as TenantId)).id, row_number: 2, raw: '["A"]' }),
+      foreign: { column: 'batch_id', target: (tenant) => make.batch(tenant as TenantId).then(({ id }) => id) },
+    },
+    {
+      table: 'ingest.idempotency_ledger',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'key',
+      row: async (tenant) => {
+        const { id, sourceId, key } = await make.checkedRecord(tenant as TenantId);
+        return { source_id: sourceId, key, result_ref: id };
+      },
+      foreign: { column: 'result_ref', target: (tenant) => make.checkedRecord(tenant as TenantId).then(({ id }) => id) },
+      // La cible vient avec sa source et sa clé ; celle d'un autre client est invisible : la clé étrangère refuse.
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ source_id: string; idempotency_key: Buffer }>(
+          `SELECT b.source_id, r.idempotency_key FROM ingest.source_record r
+           JOIN ingest.ingestion_batch b ON b.tenant_id = r.tenant_id AND b.id = r.batch_id WHERE r.id = $1`,
+          [parent],
+        );
+        return insert(client, 'ingest.idempotency_ledger', {
+          tenant_id: tenant,
+          source_id: rows[0]?.source_id ?? (await make.source(tenant as TenantId)),
+          key: rows[0]?.idempotency_key ?? randomBytes(32),
+          result_ref: parent,
+        });
+      },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
@@ -125,23 +235,24 @@ describe('aucune fuite entre deux clients', () => {
     ) => {
       const operations = role === 'nt_app' ? subject.operations : workerOperations;
       const client = await database.connect(role);
-      return tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: 'version' });
+      return tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: subject.updatable ?? 'version' });
     };
 
-    it.each(cases)('$table', async ({ table, operations, workerOperations, row, foreign }) => {
+    it.each(cases)('$table', async ({ table, operations, workerOperations, updatable, row, foreign, child }) => {
       const tenants = [await make.tenant(), await make.tenant()] as const;
       const found = await leaks(tenants, {
         table,
         operations,
+        ...(updatable && { updatable }),
         insert: async (client, tenant) => insert(client, table, { tenant_id: tenant, ...(await row(tenant)) }),
         insertParent: (_client, tenant) => foreign.target(tenant),
-        insertChild: async (client, tenant, parent) =>
+        insertChild: child ?? (async (client, tenant, parent) =>
           insert(client, table, {
             tenant_id: tenant,
             ...(await row(tenant)),
             ...foreign.more,
             [foreign.column]: parent,
-          }),
+          })),
       }, workerOperations);
       expect(found).toEqual([]);
     });
@@ -165,6 +276,8 @@ describe('aucune fuite entre deux clients', () => {
     ['iam.role_assignment', 'membership_id'],
     ['iam.support_access_grant', 'granted_by'],
     ['iam.invitation', 'created_by'],
+    ['org.operational_entity', 'created_by'],
+    ['org.entity_relation', 'created_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
@@ -406,5 +519,63 @@ describe('dernier administrateur', () => {
     const strict = await database.connect('nt_app');
     await strict.query("SET default_transaction_isolation = 'repeatable read'");
     await expect(inTenant(strict, tenant, () => strict.query(end, [first]))).rejects.toThrow('read committed');
+  });
+});
+
+describe('entités opérationnelles', () => {
+  const entity = async (tenant: TenantId) => {
+    const node = await make.node(tenant, 'LEGAL_ENTITY');
+    const add = `INSERT INTO org.operational_entity (tenant_id, entity_type, org_node_id, label)
+      VALUES ($1, 'VEHICLE', $2, 'Entité') RETURNING id`;
+    const { rows } = await inTenant(app, tenant, () => app.query<{ id: string }>(add, [tenant, node.id]));
+    return rows[0]?.id ?? '';
+  };
+  const relate = (tenant: TenantId, from: string, to: string) =>
+    asApp(
+      tenant,
+      `INSERT INTO org.entity_relation (tenant_id, from_id, to_id, relation_type) VALUES ($1, $2, $3, 'CARRIES')`,
+      [tenant, from, to],
+    );
+
+  it('une entité a un type codé et un seul rattachement, un nœud de son client', async () => {
+    const [tenant, other] = [await make.tenant(), await make.tenant()];
+    const add = (type: string, node: string | null) =>
+      asApp(
+        tenant,
+        `INSERT INTO org.operational_entity (tenant_id, entity_type, org_node_id, label) VALUES ($1, $2, $3, 'E')`,
+        [tenant, type, node],
+      );
+    const node = (await make.node(tenant, 'LEGAL_ENTITY')).id;
+    expect(await add('vehicule', node)).toContain('23514');
+    expect(await add('VEHICLE', null)).toContain('23502');
+    expect(await add('VEHICLE', (await make.node(other, 'LEGAL_ENTITY')).id)).toContain('23503');
+    expect(await add('VEHICLE', node)).toBe('accepté');
+  });
+
+  it('une relation relie deux entités distinctes, une fois tant qu’elle est ouverte', async () => {
+    const tenant = await make.tenant();
+    const [a, b] = [await entity(tenant), await entity(tenant)];
+    expect(await relate(tenant, a, a)).toBe('23514 entity_relation_distinct_check');
+    expect(await relate(tenant, a, b)).toBe('accepté');
+    expect(await relate(tenant, a, b)).toBe('23505 entity_relation_open_key');
+  });
+
+  it("une relation refuse une entité d'un autre client, à l'une ou l'autre extrémité", async () => {
+    const [tenant, other] = [await make.tenant(), await make.tenant()];
+    const [mine, theirs] = [await entity(tenant), await entity(other)];
+    expect(await relate(tenant, theirs, mine)).toBe('23503 entity_relation_from_fkey');
+    expect(await relate(tenant, mine, theirs)).toBe('23503 entity_relation_to_fkey');
+  });
+
+  it('une relation terminée ne se rouvre pas et sa fin ne change plus ; une fin saisie en retard est permise', async () => {
+    const tenant = await make.tenant();
+    const [a, b] = [await entity(tenant), await entity(tenant)];
+    await relate(tenant, a, b);
+    const end = (value: string) =>
+      asApp(tenant, `UPDATE org.entity_relation SET valid_to = ${value} WHERE from_id = $1`, [a]);
+    expect(await end("valid_from - interval '1 second'")).toBe('23514 entity_relation_check');
+    expect(await end('valid_from')).toBe('accepté');
+    expect(await end('NULL')).toBe('23514 entity_relation_only_ends');
+    expect(await end("now() + interval '1 day'")).toBe('23514 entity_relation_only_ends');
   });
 });

@@ -3,6 +3,7 @@ import {
   activeTenant,
   callAuthFunction,
   lockTenant,
+  recordProcessing,
   sql,
   withTenant,
   type AcceptanceOutcome,
@@ -91,7 +92,7 @@ export async function listInvitations(
   actor: Actor,
 ): Promise<InvitationSummary[]> {
   if (!(await authorize(transaction, actor).can('member.read', null))) throw new AccessDenied();
-  return transaction
+  const invitations = await transaction
     .selectFrom('iam.invitation')
     .select(['id', 'email', 'role_code as role', 'org_node_id as nodeId'])
     .select(['created_by as invitedBy', 'expires_at as expiresAt'])
@@ -99,6 +100,14 @@ export async function listInvitations(
     .where('cancelled_at', 'is', null)
     .orderBy('created_at')
     .execute();
+  // L'adresse de chaque invité : consultation inscrite au carnet (loi 18-07, art. 41 bis 3 ; S-04).
+  await recordProcessing(transaction, {
+    operation: 'READ',
+    purpose: 'member_administration',
+    subjectType: 'invitation',
+    subjectIds: invitations.map(({ id }) => id),
+  });
+  return invitations;
 }
 
 /** Annuler retire un accès promis : mêmes droits que pour révoquer un membre qui aurait ce rôle. */

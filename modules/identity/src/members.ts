@@ -1,4 +1,4 @@
-import type { MembershipStatus, TenantTransaction } from '@nexttransit/database';
+import { recordProcessing, type MembershipStatus, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type MembershipId, type OrgNodeId } from '@nexttransit/domain';
 import { isOpen } from './administration.js';
 import { authorize, type Actor } from './authorization.js';
@@ -21,6 +21,13 @@ export async function listMembers(transaction: TenantTransaction, actor: Actor):
     .orderBy('display_name')
     .orderBy('membership_id')
     .execute();
+  // Nom et adresse de chacun : consultation inscrite au carnet (loi 18-07, art. 41 bis 3 ; S-04).
+  await recordProcessing(transaction, {
+    operation: 'READ',
+    purpose: 'member_administration',
+    subjectType: 'membership',
+    subjectIds: members.map(({ id }) => id),
+  });
   const roles = await transaction
     .selectFrom('iam.role_assignment')
     .select(['id', 'membership_id', 'role_code', 'org_node_id', 'valid_from', 'valid_to'])

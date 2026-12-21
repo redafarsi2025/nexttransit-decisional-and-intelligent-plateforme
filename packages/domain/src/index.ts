@@ -13,6 +13,7 @@ export type EventId = Id<'EventId'>;
 export type WorkflowId = Id<'WorkflowId'>;
 export type SourceRecordId = Id<'SourceRecordId'>;
 export type IngestionBatchId = Id<'IngestionBatchId'>;
+export type SourceSystemId = Id<'SourceSystemId'>;
 export type EvidenceId = Id<'EvidenceId'>;
 
 /** Rôles qu'un client peut donner (§31.5). SUPPORT n'en est pas : il passe par un accès temporaire. */

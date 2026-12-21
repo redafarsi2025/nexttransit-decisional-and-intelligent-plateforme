@@ -28,6 +28,11 @@ export function openDatabase(
   const pool = new pg.Pool({ connectionString: url, max: options.maxConnections });
   // Sans cet abonnement, la coupure d'une connexion au repos arrêterait le processus.
   pool.on('error', options.onError);
+  // Pendant une transaction, la connexion n'a plus l'abonnement du pool : une coupure à ce moment arrêtait aussi
+  // le processus. La requête en cours échoue de son côté ; ici, la coupure est seulement signalée.
+  pool.on('connect', (client) => {
+    client.on('error', options.onError);
+  });
   const kysely = new Kysely<Schema>({ dialect: new PostgresDialect({ pool }) });
   const database: Database = { close: () => kysely.destroy() };
   connections.set(database, kysely);
@@ -58,11 +63,21 @@ function withoutData(error: unknown): unknown {
 /**
  * Exécute `work` pour un client, dans une transaction. Le client vient de l'accès vérifié ou de la tâche
  * vérifiée, jamais d'une requête. Le contexte s'éteint avec la transaction : la connexion revient nue.
+ * L'acteur vient de la même vérification.
  */
+/**
+ * Qui agit, pour le journal d'audit et le carnet : une appartenance, ou une personne du support par son
+ * accès temporaire. Sans acteur, la base inscrit PLATFORM (tâche, fonction de connexion).
+ */
+export type TransactionActor =
+  | { kind: 'MEMBER'; membershipId: MembershipId }
+  | { kind: 'SUPPORT'; userId: UserId };
+
 export async function withTenant<T>(
   database: Database,
   tenantId: TenantId,
   work: (transaction: TenantTransaction) => Promise<T>,
+  actor?: TransactionActor,
 ): Promise<T> {
   const transaction = connectionsOf(database)
     .transaction()
@@ -71,6 +86,11 @@ export async function withTenant<T>(
   try {
     return await transaction.execute(async (open) => {
       await sql`SELECT set_config('app.tenant_id', ${tenantId}, true)`.execute(open);
+      if (actor) {
+        const actorId = actor.kind === 'MEMBER' ? actor.membershipId : actor.userId;
+        await sql`SELECT set_config('app.actor_kind', ${actor.kind}, true),
+          set_config('app.actor_id', ${actorId}, true)`.execute(open);
+      }
       return work(open);
     });
   } catch (error) {
@@ -213,6 +233,24 @@ export async function callAuthFunction<Name extends keyof AuthFunctions>(
   ...parameters: AuthFunctions[Name]['parameters']
 ): Promise<AuthFunctions[Name]['row'][]> {
   const call = sql<AuthFunctions[Name]['row']>`SELECT * FROM ${sql.table(name)}(${sql.join(parameters)})`;
+  try {
+    return (await call.execute(connectionsOf(database))).rows;
+  } catch (error) {
+    throw withoutData(error);
+  }
+}
+
+/** Fonctions étroites de nt_worker, pour trouver le travail en attente sans lire un client. */
+export interface WorkerFunctions {
+  'events.tenants_with_pending_events': { parameters: []; row: { tenant_id: TenantId } };
+}
+
+export async function callWorkerFunction<Name extends keyof WorkerFunctions>(
+  database: Database,
+  name: Name,
+  ...parameters: WorkerFunctions[Name]['parameters']
+): Promise<WorkerFunctions[Name]['row'][]> {
+  const call = sql<WorkerFunctions[Name]['row']>`SELECT * FROM ${sql.table(name)}(${sql.join(parameters)})`;
   try {
     return (await call.execute(connectionsOf(database))).rows;
   } catch (error) {

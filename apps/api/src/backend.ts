@@ -65,7 +65,8 @@ export class Backend implements OnApplicationShutdown {
     work: (transaction: TenantTransaction, actor: Actor) => Promise<T>,
   ): Promise<T> {
     const access = accessOf(session);
-    return withTenant(this.api, access.tenantId, (transaction) => work(transaction, access.actor));
+    // L'acteur part aussi dans le contexte de la transaction : journal d'audit et carnet.
+    return withTenant(this.api, access.tenantId, (transaction) => work(transaction, access.actor), access.actor);
   }
 
   async onApplicationShutdown(): Promise<void> {

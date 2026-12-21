@@ -6,5 +6,10 @@
   "database/migrations/socle/20261220110300_fonctions_de_connexion.sql": "95226a68562d70cded6505ca9a16c6a1b1d1046975b084b30620cd5935812061",
   "database/migrations/socle/20261220120000_comptes_et_invitations.sql": "bd29d960ab42b827e1c6ff6b6d98c32f6c4ad73d121e5d0935148a88fde2127a",
   "database/migrations/socle/20261220120100_fonctions_de_compte.sql": "605c3209bc07e97fb6af7e4da296fc01455e30e6d37575d927071c009e6534ee",
-  "database/migrations/socle/20261220130000_second_facteur.sql": "f30ec351fe99da7a0ae523b6b9025ea2aa9e103842486ea88903fb5c7c53cb80"
+  "database/migrations/socle/20261220135000_journal_d_audit.sql": "c593a8df75e659367c217a5bdcd3e9d5947a5c616b45ff03ac1c9671c9f37af5",
+  "database/migrations/socle/20261220135100_journal_des_evenements.sql": "91187ab3da7e8894b15bc9cf4e6193c48c81289662b8a5fbc032f5eb2b49aea5",
+  "database/migrations/socle/20261220135200_entites_operationnelles.sql": "85962c6f4790432e02e4c13f47df1b9d5f825b74519f168835019daa473d7550",
+  "database/migrations/socle/20261220140000_import_de_fichiers.sql": "b8b1d63eb203632091488f5ffcf1f8bf17340bf9b148bc0e15734b6972a87c5f",
+  "database/migrations/socle/20261221050000_journal_d_audit_de_l_import.sql": "4bba412a907d4e4fc11376301cf24dcb1a0395b994f0c274b852a47a8f24131b",
+  "database/migrations/socle/20261221060000_second_facteur.sql": "f30ec351fe99da7a0ae523b6b9025ea2aa9e103842486ea88903fb5c7c53cb80"
 }

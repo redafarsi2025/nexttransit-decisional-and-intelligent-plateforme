@@ -1,0 +1,178 @@
+// Catalogue des événements entre modules (document maître, annexe C et §33.7).
+// Un type appartient à un seul module, le seul qui le publie. Chaque version de contenu est figée : une
+// modification cassante devient une nouvelle version, et packages/contracts/events.lock.json le vérifie.
+// Statuts : CONFIRMED vient des sources de l'annexe C ; PROPOSED attend l'accord de Redha.
+import type { MembershipId } from '@nexttransit/domain';
+import { z } from 'zod';
+import { newEventBase } from './event-envelope.js';
+
+/** Modules du §32.7 et de docs/agents.md, §4 (liste à confirmer par Redha). */
+export const moduleNames = [
+  'identity',
+  'organization',
+  'ingestion',
+  'events',
+  'assets',
+  'maintenance',
+  'decision',
+  'kpi',
+  'reports',
+  'sync',
+] as const;
+export type ModuleName = (typeof moduleNames)[number];
+
+interface CatalogEntry {
+  module: ModuleName;
+  status: 'CONFIRMED' | 'PROPOSED';
+}
+const confirmed = (module: ModuleName): CatalogEntry => ({ module, status: 'CONFIRMED' });
+const proposed = (module: ModuleName): CatalogEntry => ({ module, status: 'PROPOSED' });
+
+/** Lot V1 de l'annexe C, et les événements partagés qu'elle demande d'ajouter au socle. */
+export const eventCatalog = {
+  AssetCreated: confirmed('assets'),
+  AssetImported: confirmed('assets'),
+  AssetIdentityChanged: confirmed('assets'),
+  AssetAssigned: confirmed('assets'),
+  AssetTransferred: confirmed('assets'),
+  AssetDocumentAdded: confirmed('assets'),
+  AssetDocumentExpiring: confirmed('assets'),
+  AssetLifecycleChanged: confirmed('assets'),
+  AssetStateProjectionUpdated: confirmed('assets'),
+  MeterReadingRecorded: confirmed('assets'),
+  AssetDisposed: confirmed('assets'),
+  DefectReported: confirmed('maintenance'),
+  InspectionCompleted: confirmed('maintenance'),
+  MaintenanceDue: confirmed('maintenance'),
+  WorkOrderProposed: confirmed('maintenance'),
+  WorkOrderApproved: confirmed('maintenance'),
+  PartsReservationRequested: confirmed('maintenance'),
+  PartsShortageRaised: confirmed('maintenance'),
+  WorkStarted: confirmed('maintenance'),
+  WorkPaused: confirmed('maintenance'),
+  WorkSubmittedForVerification: confirmed('maintenance'),
+  WorkOrderClosed: confirmed('maintenance'),
+  WorkOrderCancelled: confirmed('maintenance'),
+  // Concerne tout actif. L'annexe C propose « AssetReleased » avant le premier code : question ouverte.
+  VehicleReleased: confirmed('maintenance'),
+  RepeatFailureDetected: confirmed('maintenance'),
+  TechnicalHoldRaised: confirmed('maintenance'),
+  AlertRaised: proposed('decision'),
+  AlertClosed: proposed('decision'),
+  DecisionCaseOpened: proposed('decision'),
+  DecisionApproved: confirmed('decision'),
+  ActionValidated: confirmed('decision'),
+  OutcomeRecorded: confirmed('decision'),
+} as const satisfies Record<string, CatalogEntry>;
+export type EventType = keyof typeof eventCatalog;
+
+const uuid = z.uuid();
+const membership = z.uuid() as unknown as z.ZodType<MembershipId, string>;
+const utc = z.iso.datetime();
+/** Code stable en majuscules ; son libellé vient d'un référentiel traduit. */
+const code = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
+/** Décimale exacte, en texte : jamais un nombre flottant. */
+const decimal = z.string().regex(/^-?\d{1,18}(\.\d{1,6})?$/);
+
+// Contenus PROPOSÉS pour la première tranche (étape 2), tirés des colonnes de
+// docs/gate-0/01-schema-noyau.md, partie 3.2. L'objet lui-même est `aggregate_id` dans l'enveloppe ;
+// la provenance (lot, ligne, niveau, preuves, qualité) aussi. Le contenu ne porte que des identifiants et des
+// codes : aucun nom de personne, aucun texte libre.
+const assetRegistered = z.strictObject({
+  entityId: uuid,
+  classId: uuid,
+  internalCode: z.string().trim().min(1),
+  lifecycle: code,
+});
+
+/** Contenus par type, puis par version. Une version publiée ne change plus. */
+export const eventPayloads = {
+  AssetCreated: { 1: assetRegistered },
+  AssetImported: { 1: assetRegistered },
+  MeterReadingRecorded: {
+    1: z.strictObject({
+      assetId: uuid,
+      assetMeterId: uuid,
+      value: decimal,
+      unitCode: code,
+      readAt: utc,
+      /** Le relevé que celui-ci corrige ; une correction est un nouveau relevé. */
+      correctsId: uuid.nullable(),
+    }),
+  },
+  DefectReported: {
+    1: z.strictObject({
+      assetId: uuid,
+      severity: code,
+      systemCode: code.nullable(),
+      reportedAt: utc,
+    }),
+  },
+  WorkOrderClosed: {
+    1: z.strictObject({ assetId: uuid, closedAt: utc }),
+  },
+  VehicleReleased: {
+    1: z.strictObject({
+      assetId: uuid,
+      workOrderId: uuid,
+      signedBy: membership,
+      signedAt: utc,
+      /** Signataire égal au technicien : motif obligatoire, sinon `false`. */
+      withException: z.boolean(),
+    }),
+  },
+  DecisionCaseOpened: {
+    1: z.strictObject({ ownerMembershipId: membership, dueAt: utc.nullable() }),
+  },
+  DecisionApproved: {
+    1: z.strictObject({
+      caseId: uuid,
+      decidedBy: membership,
+      reviewOn: z.iso.date().nullable(),
+      /** Empreinte SHA-256 des entrées, en hexadécimal (E-14). */
+      inputsHash: z.string().regex(/^[0-9a-f]{64}$/),
+    }),
+  },
+} as const satisfies Partial<Record<EventType, Record<number, z.ZodType>>>;
+
+/** Le schéma d'un contenu, ou `undefined` si cette version n'existe pas. */
+export function payloadSchema(type: string, version: number): z.ZodType | undefined {
+  const versions = (eventPayloads as Partial<Record<string, Record<number, z.ZodType>>>)[type];
+  return versions?.[version];
+}
+
+/** Un événement qu'un module peut écrire : type connu, publié par son module, contenu de sa version. */
+export const newEventSchema = newEventBase.superRefine((event, context) => {
+  const entry = (eventCatalog as Partial<Record<string, CatalogEntry>>)[event.event_type];
+  if (!entry) {
+    context.addIssue({ code: 'custom', path: ['event_type'], message: 'type absent du catalogue' });
+    return;
+  }
+  if (entry.module !== event.source_module) {
+    context.addIssue({ code: 'custom', path: ['source_module'], message: `publié par ${entry.module}` });
+  }
+  const schema = payloadSchema(event.event_type, event.schema_version);
+  if (!schema) {
+    context.addIssue({ code: 'custom', path: ['schema_version'], message: 'version sans contenu défini' });
+    return;
+  }
+  const payload = schema.safeParse(event.payload);
+  if (!payload.success) {
+    for (const issue of payload.error.issues) {
+      context.addIssue({ code: 'custom', path: ['payload', ...issue.path], message: issue.message });
+    }
+  }
+});
+export type NewEvent = z.input<typeof newEventSchema>;
+
+/** Le schéma JSON de chaque version de contenu, clé « Type@version » : ce que le verrou compare. */
+export function payloadJsonSchemas(): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(eventPayloads).flatMap(([type, versions]) =>
+      Object.entries(versions as Record<string, z.ZodType>).map(([version, schema]) => [
+        `${type}@${version}`,
+        z.toJSONSchema(schema),
+      ]),
+    ),
+  );
+}

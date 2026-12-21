@@ -231,6 +231,7 @@ Les cinq corrections sont faites dans l'édition 6.
 |---|---|---|---|
 | 6 | Tables partitionnées par date | PostgreSQL interdit `UNIQUE (tenant_id, id)` sur une table partitionnée par date, et cette contrainte protège les clés entre tables d'un client. Aucune table n'est donc partitionnée dans le premier lot. À revoir avec un volume mesuré, avant la télématique (G4) | Choix technique réversible, à confirmer par Redha |
 | 7 | Nœud d'organisation terminé | Un dépôt, un chantier ou toute autre partie fermée de l'organisation reste lisible par ceux qui y ont un droit de lecture, et ne se modifie plus | Demandé par le porteur dans le fil du projet le 20/12/2026 |
+| 8 | Schéma du noyau, `ingest.ingestion_batch.file_id` ; §9.7 | L'original d'un fichier importé est gardé dans le lot lui-même (`original`, immuable, avec son empreinte), et non dans `evidence.file_object`, tant que le stockage des fichiers (ADR-009) et l'antivirus ne sont pas choisis. Il sera déplacé par une migration quand ils le seront. Seul le CSV est lu ; XLSX attend le choix d'un lecteur (partie 4 de `05-dependances.md`) | Choix technique réversible de la mission 1.6, à confirmer par Redha |
 
 ---
 

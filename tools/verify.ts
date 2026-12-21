@@ -11,6 +11,7 @@ import {
   type TestReport,
 } from './checks/disabled-tests.ts';
 import { repositoryFiles } from './checks/files.ts';
+import { ownershipFaults, readOwnershipInputs } from './checks/ownership.ts';
 import {
   currentFingerprints,
   migrationFaults,
@@ -70,6 +71,7 @@ const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
   ['Types', () => [...run('pnpm exec turbo run typecheck --concurrency=2'), ...run('pnpm exec tsc')]],
   ['Style de code', () => run('pnpm exec eslint . --max-warnings=0')],
   ['Frontières', () => boundaryFaults(root)],
+  ['Propriétaires', () => ownershipFaults(readOwnershipInputs(root))],
   ['Traductions', () => messageFolders.flatMap((folder) => translationFaults(readMessages(root, folder)))],
   [
     'Migrations',

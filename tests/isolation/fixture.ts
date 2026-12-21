@@ -1,7 +1,16 @@
 // Données fictives écrites par nt_owner, pour les essais d'organisation et de droits.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { MembershipStatus, OrgNodeType, TenantStatus } from '@nexttransit/database';
-import type { MembershipId, OrgNodeId, TenantId, UserId } from '@nexttransit/domain';
+import type {
+  IngestionBatchId,
+  LegalEntityId,
+  MembershipId,
+  OrgNodeId,
+  SourceRecordId,
+  SourceSystemId,
+  TenantId,
+  UserId,
+} from '@nexttransit/domain';
 import type pg from 'pg';
 import { inTenant } from './two-tenants.ts';
 
@@ -32,6 +41,22 @@ export const insertTenant = (client: pg.Client, id: string, more: Record<string,
     currency: 'DZD',
     ...more,
   });
+
+/** Une ligne d'outbox valable pour la base. Le contenu n'est vérifié que par packages/contracts. */
+export const outboxRow = (): Record<string, unknown> => ({
+  event_type: 'MeterReadingRecorded',
+  schema_version: 1,
+  idempotency_key: randomUUID(),
+  occurred_at: new Date(),
+  source_module: 'assets',
+  aggregate_type: 'meter_reading',
+  aggregate_id: randomUUID(),
+  aggregate_version: 1,
+  system_actor: 'essai',
+  source_channel: 'job',
+  correlation_id: randomUUID(),
+  payload: {},
+});
 
 /** Début et fin, en heures par rapport à maintenant ; négatif dans le passé. */
 interface Period {
@@ -127,5 +152,65 @@ export function fixture(owner: pg.Client) {
     return { id, userId: person, actor: { kind: 'SUPPORT', userId: person } as const };
   };
 
-  return { user, tenant, member, node, role, support };
+  /** Entité juridique : son nœud et sa fiche. */
+  const legalEntity = async (tenantId: TenantId) => {
+    const { id: nodeId } = await node(tenantId, 'LEGAL_ENTITY');
+    const id = await add<LegalEntityId>(tenantId, 'org.legal_entity', { org_node_id: nodeId });
+    return { id, nodeId };
+  };
+
+  /** Source de fichiers, dont un membre répond. */
+  const source = async (tenantId: TenantId, ownerId?: MembershipId) =>
+    add<SourceSystemId>(tenantId, 'ingest.source_system', {
+      name: randomUUID(),
+      kind: 'FILE',
+      source_level: 'N0',
+      owner_id: ownerId ?? (await member(tenantId)).id,
+    });
+
+  /** Lot déposé, vide, d'une source neuve. */
+  const batch = async (tenantId: TenantId) => {
+    const author = (await member(tenantId)).id;
+    const sourceId = await source(tenantId, author);
+    const id = await add<IngestionBatchId>(tenantId, 'ingest.ingestion_batch', {
+      source_id: sourceId,
+      kind: 'METER_READING',
+      legal_entity_id: (await legalEntity(tenantId)).id,
+      file_name: 'releves.csv',
+      file_hash: randomBytes(32),
+      original: Buffer.from('a\n1\n'),
+      delimiter: ',',
+      headers: '["a"]',
+      row_count: 1,
+      created_by: author,
+    });
+    return { id, sourceId, author };
+  };
+
+  /** Ligne valide d'un lot contrôlé, prête à être publiée : sa source et sa clé d'idempotence. */
+  const checkedRecord = async (tenantId: TenantId) => {
+    const { id: batchId, sourceId, author } = await batch(tenantId);
+    const key = randomBytes(32);
+    const id = await add<SourceRecordId>(tenantId, 'ingest.source_record', {
+      batch_id: batchId,
+      row_number: 2,
+      raw: '["1"]',
+    });
+    await inTenant(owner, tenantId, async () => {
+      await owner.query(
+        `INSERT INTO ingest.column_mapping (tenant_id, source_id, kind, version, mapping, created_by)
+         VALUES ($1, $2, 'METER_READING', 1, '{}', $3)`,
+        [tenantId, sourceId, author],
+      );
+      await owner.query(
+        `UPDATE ingest.source_record SET status = 'VALID', normalized = '{}', idempotency_key = $2 WHERE id = $1`,
+        [id, key],
+      );
+      await owner.query(`UPDATE ingest.ingestion_batch SET mapping_version = 1, status = 'MAPPED' WHERE id = $1`, [batchId]);
+      await owner.query(`UPDATE ingest.ingestion_batch SET status = 'CHECKED' WHERE id = $1`, [batchId]);
+    });
+    return { id, sourceId, key };
+  };
+
+  return { user, tenant, member, node, role, support, add, legalEntity, source, batch, checkedRecord };
 }

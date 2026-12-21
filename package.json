@@ -19,7 +19,8 @@
     "verify": "node tools/verify.ts",
     "db:init": "node tools/db-init.ts",
     "db:migrate": "node tools/db-migrate.ts",
-    "db:seal": "node tools/db-seal.ts"
+    "db:seal": "node tools/db-seal.ts",
+    "events:lock": "node tools/events-lock.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -27,6 +28,7 @@
     "@nexttransit/database": "workspace:*",
     "@nexttransit/domain": "workspace:*",
     "@nexttransit/identity": "workspace:*",
+    "@nexttransit/ingestion": "workspace:*",
     "@nexttransit/organization": "workspace:*",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
