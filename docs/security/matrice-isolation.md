@@ -4,10 +4,10 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 
 | Scénario du §33.4 | État | Essai, ou livraison qui l'apportera |
 |---|---|---|
-| Lecture croisée sur les tables critiques | Couvert pour les 8 tables d'un client qui existent, et pour chaque route | `tables.test.ts`, « aucune fuite entre deux clients », avec `nt_app` et `nt_worker` ; `http.test.ts`, « la session d'un autre client n'atteint rien » |
+| Lecture croisée sur les tables critiques | Couvert pour les 13 tables d'un client qui existent, et pour chaque route | `tables.test.ts`, « aucune fuite entre deux clients », avec `nt_app` et `nt_worker` ; `http.test.ts`, « la session d'un autre client n'atteint rien » |
 | Écriture, modification et suppression croisées | Couvert pour les mêmes tables, clés étrangères comprises | `tables.test.ts` ; `authorization.test.ts`, « clients croisés » |
 | Export CSV et JSON | **Non couvert : aucun export n'existe** | Première livraison avec un export ; export d'un client à l'étape 5 |
-| Accès aux fichiers | **Non couvert : aucun fichier n'est stocké** | Étape 1, livraison 6 (import et pièces jointes) |
+| Accès aux fichiers | Couvert pour les fichiers importés, gardés dans la base avec leur lot. **Pièces jointes non couvertes : aucun stockage de fichiers** (ADR-009) | `import.test.ts`, « droits et isolation » : un autre client ne lit ni ne touche un lot, même avec son identifiant ; le même fichier chez deux clients reste séparé ; pièces jointes avec la mission qui tranchera ADR-009 |
 | Recherche, index, cache et clés | **Non couvert : ni recherche, ni cache.** Valkey ne garde que des compteurs de tentatives et la file des e-mails | Livraison qui ajoute le premier |
 | Tâches de A vers B | Couvert | `jobs.test.ts`, avec BullMQ et Valkey réels |
 | Réutilisation d'une connexion entre clients | Couvert | `jobs.test.ts`, une seule connexion pour toutes les tâches ; `tenantLeaks`, « lecture après une transaction terminée » |
@@ -28,6 +28,8 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Un droit se vérifie après le verrou du client : retiré au même moment, il ne sert plus | `lockTenant`, appelé par `administration.ts` et `modules/organization/src/nodes.ts` |
 | Un client garde un administrateur actif, sans échéance, sur tout le client | Déclencheurs `iam.keep_tenant_admin` |
 | Une attribution terminée, un accès révoqué ou une invitation annulée ou acceptée ne se rouvre pas | Déclencheurs `iam.refuse_change` |
+| Un lot d'import se lit avec `import.read` et se modifie avec `import.manage`, sur son site ou, sans site, sur son entité juridique ; le registre des sources demande le droit sur tout le client | `modules/ingestion/src/batches.ts` |
+| Une ligne n'est publiée qu'une fois par source, même par deux lots publiés au même moment ; un lot publié ou rejeté, une ligne publiée, exclue ou en double ne changent plus ; l'original et les cellules lues ne se modifient pas | `UNIQUE (tenant_id, source_id, key)` de `ingest.idempotency_ledger`, verrou de la source dans `publishBatch`, déclencheurs `ingest.guard_batch` et `ingest.guard_record`, droits par colonne |
 | Un accès support dure 72 heures au plus | Contrainte de `iam.support_access_grant` |
 | Inviter exige les mêmes droits que donner le rôle, sans échéance, à l'envoi puis à l'acceptation, sous le verrou du client | `modules/identity/src/invitations.ts` |
 | Une invitation ne change ni un membre actif, ni un membre suspendu ; un membre révoqué revient sans ses anciens rôles, et ses autres invitations sont annulées | `iam.accept_invitation` |
@@ -47,6 +49,7 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 - **Une identité désactivée** n'entre plus, et ses invitations ne valent plus rien. Elle compte encore comme dernier administrateur : à régler avec l'écran qui désactivera une identité.
 - **Le worker a aussi la connexion `nt_auth`**, pour créer les jetons d'inscription et de récupération au moment de l'envoi. Elle ouvre toutes les fonctions de connexion : un worker compromis lirait toutes les empreintes de mot de passe et pourrait prendre n'importe quel compte, en créant puis en utilisant un jeton de récupération.
 - **Les limites de tentatives comptent l'adresse IP vue par l'API.** Derrière un serveur intermédiaire, toutes les personnes auraient la même : à régler avant la mise en ligne, en nommant ce serveur.
+- **Les droits de l'import se vérifient sans le verrou du client** (décision du 21/12/2026, à confirmer par Redha) : relus à chaque étape, dans la transaction ; un droit retiré pendant une étape déjà commencée (dépôt, contrôle, publication) ne l'arrête pas, il compte dès l'étape suivante. Le verrou du client mettrait tous les imports d'un client en file.
 - **Les lignes expirées** (sessions, jetons, invitations) ne sont pas encore effacées.
 - **Valkey coupé juste après l'écriture** (fin de récupération, changement de mot de passe) : le changement est fait, mais l'e-mail qui prévient est perdu et la réponse est 503.
 - **Sans limite par adresse seule**, une attaque depuis beaucoup de réseaux peut essayer plus de mots de passe sur un même compte (10 par réseau et par quart d'heure). Le second facteur (1.3b) la rend inutile pour les rôles privilégiés.

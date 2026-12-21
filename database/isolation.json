@@ -193,6 +193,53 @@
         ],
         "nt_worker": ["SELECT"]
       }
+    },
+    "ingest.source_system": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, name, kind, source_level, owner_id, expected_every, created_by)",
+          "UPDATE (name, source_level, owner_id, expected_every, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "ingest.column_mapping": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, source_id, kind, version, mapping, created_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "ingest.ingestion_batch": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, source_id, kind, legal_entity_id, site_node_id, file_name, file_hash, original, delimiter, headers, row_count, created_by)",
+          "UPDATE (mapping_version, status, decided_by, rejection_reason, accepted_warnings, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "ingest.source_record": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, batch_id, row_number, raw, issues)",
+          "UPDATE (status, normalized, issues, idempotency_key, excluded_by, exclusion_reason, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "ingest.idempotency_ledger": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, source_id, key, result_ref)"],
+        "nt_worker": ["SELECT"]
+      }
     }
   },
   "views": {

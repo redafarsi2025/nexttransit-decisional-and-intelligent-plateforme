@@ -9,7 +9,8 @@
 | 1.1 Structure, 1.2 Organisations et rôles | Fusionnées dans `main` (demandes 1 et 2) |
 | 1.3 Connexion, partie serveur | Demande de fusion 3, branche `claude/project-thread-oyzqp0` (reprend `etape-1/connexion`) : contrôlée, corrigée, **en attente de l'accord du porteur** |
 | 1.3b Second facteur et écrans en trois langues | À faire. Fiche à écrire |
-| 1.4 Langues ; 1.5 Journal des événements avec 1.7 Contrats gelés ; 1.6 Import CSV et pièces jointes | À faire, une fiche et une demande de fusion chacune |
+| 1.4 Langues ; 1.5 Journal des événements avec 1.7 Contrats gelés | À faire, une fiche et une demande de fusion chacune |
+| 1.6 Import CSV | Branche `claude/project-thread-r8itil`, fiche `docs/missions/1.6-import.md`. Pièces jointes et XLSX reportés (écart n° 8 du dossier du Gate 0) |
 
 ## Ce qui reste de la 1.3
 

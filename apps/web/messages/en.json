@@ -3,6 +3,87 @@
     "title": "NextTransit Decisional and Intelligent Plateforme",
     "languages": "Languages"
   },
+  "Import": {
+    "kind": {
+      "ASSET_REGISTER": "Asset register",
+      "METER_READING": "Meter readings"
+    },
+    "field": {
+      "internal_code": "Internal ID",
+      "class_code": "Class",
+      "registration": "Registration",
+      "chassis": "Chassis number",
+      "serial_number": "Serial number",
+      "make": "Make",
+      "model": "Model",
+      "model_year": "Model year",
+      "commissioned_on": "Commissioning date",
+      "km_value": "Odometer (km)",
+      "hours_value": "Engine hours (h)",
+      "reading_at": "Reading date",
+      "asset_code": "Asset ID",
+      "read_at": "Reading date and time"
+    },
+    "batchStatus": {
+      "RECEIVED": "Uploaded",
+      "MAPPED": "Columns mapped",
+      "CHECKED": "Checked",
+      "PUBLISHED": "Published",
+      "REJECTED": "Rejected"
+    },
+    "recordStatus": {
+      "RECEIVED": "To check",
+      "VALID": "Valid",
+      "WARNING": "Needs a decision",
+      "INVALID": "Blocking",
+      "EXCLUDED": "Excluded",
+      "PUBLISHED": "Published",
+      "DUPLICATE": "Duplicate, not published"
+    },
+    "severity": {
+      "RED": "Blocks publishing",
+      "AMBER": "Decision needed"
+    },
+    "issue": {
+      "COLUMN_COUNT": "This row does not have the same number of columns as the header.",
+      "REQUIRED": "Required field is empty: {field}.",
+      "NOT_A_NUMBER": "Unreadable number: {field}. Check the decimal separator you chose.",
+      "NEGATIVE": "Negative value not allowed: {field}.",
+      "NOT_A_DATE": "Unreadable date: {field}. Check the day, month, year order you chose.",
+      "NOT_A_YEAR": "Four-digit year expected: {field}.",
+      "FUTURE_DATE": "Date in the future: {field}.",
+      "NO_READING": "No reading: enter the odometer or the engine hours.",
+      "DUPLICATE_IN_FILE": "Same as an earlier row of the file: it will be published only once.",
+      "CONFLICT_IN_FILE": "Another row of the file gives different values for the same item.",
+      "ALREADY_IMPORTED": "Already published by an earlier import: it will not be published again.",
+      "CONFLICT_WITH_IMPORTED": "Contradicts a value already published. A correction goes through a correction request, not a new import.",
+      "ALREADY_IMPORTED_PARTLY": "Already published by an earlier import, with other fields filled in: only the published values count.",
+      "DUPLICATE_IDENTIFIER": "This identifier is already used by another asset: {field}. A person must check it; nothing is merged."
+    },
+    "refusal": {
+      "file_too_large": "The file is larger than allowed.",
+      "not_utf8": "The file is not UTF-8 encoded. In Excel, save it as “CSV UTF-8”.",
+      "malformed_csv": "The CSV file is malformed: a quote is not closed or is misplaced.",
+      "no_header": "The first row must contain the column names.",
+      "empty_header": "A column has no name in the first row.",
+      "duplicate_header": "Two columns have the same name.",
+      "no_rows": "The file has no data rows.",
+      "too_many_rows": "The file has more rows than allowed.",
+      "unknown_field": "This field does not exist for this kind of import.",
+      "unknown_header": "This column does not exist in the file.",
+      "header_mapped_twice": "The same column is mapped to two fields.",
+      "required_field_unmapped": "A required field is not mapped to any column.",
+      "owner_inactive": "A source owner must be an active member.",
+      "site_outside_entity": "This site does not belong to the chosen legal entity.",
+      "reason_required": "Enter a reason.",
+      "record_closed": "This row is already published, excluded or recognised as a duplicate.",
+      "batch_received": "Map the file's columns first.",
+      "batch_mapped": "Check the batch first.",
+      "batch_published": "This batch is already published.",
+      "batch_rejected": "This batch is rejected.",
+      "file_name_invalid": "The file name is empty or too long."
+    }
+  },
   "NotFound": {
     "title": "Page not found",
     "back": "Back to home"

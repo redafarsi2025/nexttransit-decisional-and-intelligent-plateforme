@@ -26,6 +26,9 @@ importers:
       '@nexttransit/identity':
         specifier: workspace:*
         version: link:modules/identity
+      '@nexttransit/ingestion':
+        specifier: workspace:*
+        version: link:modules/ingestion
       '@nexttransit/organization':
         specifier: workspace:*
         version: link:modules/organization
@@ -168,6 +171,15 @@ importers:
       '@node-rs/argon2':
         specifier: 2.2.2
         version: 2.2.2
+
+  modules/ingestion:
+    dependencies:
+      '@nexttransit/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@nexttransit/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
 
   modules/organization:
     dependencies:
