@@ -8,6 +8,7 @@ import { get, post } from '../lib/api';
 import type { Failure } from '../lib/api';
 import { AccountLanguages } from './account-languages';
 import { Field, Problem, Submit, useSubmit } from './form';
+import { QrCode } from './qr-code';
 
 export function AccountPanel() {
   const t = useTranslations('Auth.account');
@@ -137,6 +138,8 @@ function SecondFactor({ me, onChange }: { me: MeResponse; onChange: () => Promis
           })}
         >
           <p>{t('stepApp')}</p>
+          <QrCode value={setup.uri} label={t('qrLabel')} />
+          <p>{t('manual')}</p>
           <p className="secret" dir="ltr">
             <code>{setup.secret.match(/.{1,4}/g)?.join(' ')}</code>
           </p>

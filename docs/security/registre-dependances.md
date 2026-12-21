@@ -19,6 +19,7 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 | `ioredis` | 6.2.0 | MIT | github.com/redis/ioredis | Connexion de l'API et du worker à Valkey |
 | `@node-rs/argon2` | 2.2.2 | MIT | github.com/napi-rs/node-rs | Empreinte des mots de passe (Argon2id), par `modules/identity` seulement |
 | `nodemailer` | 10.6.8 | MIT-0 | github.com/nodemailer/nodemailer | Envoi des e-mails par SMTP, par le worker seulement. Accord du 20/12/2026 |
+| `uqr` | 0.1.3 | MIT | github.com/unjs/uqr | QR code du lien `otpauth://` à l'activation du second facteur, calculé dans le navigateur : le secret ne part vers aucun service. Aucune dépendance indirecte. Proposé le 21/12/2026, accord par la revue de la PR |
 
 **Polices (fichiers, pas des paquets) :** IBM Plex Sans et IBM Plex Sans Arabic, graisses 400, 500 et 600, licence SIL OFL 1.1 (`apps/web/src/app/fonts/`, avec `LICENSE-IBM-Plex.txt`). Prévues par `docs/gate-0/05-dependances.md` et reprises de l'ancien dépôt selon la fiche 3.3 du Gate 0. Servies par le site, sans appel externe.
 
