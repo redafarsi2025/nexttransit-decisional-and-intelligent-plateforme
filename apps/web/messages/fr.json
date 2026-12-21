@@ -69,7 +69,8 @@
       "READING_EXISTS": "Ce relevé est déjà au registre avec la même valeur : il ne sera pas écrit de nouveau.",
       "READING_CONFLICT": "Un autre relevé de ce compteur existe au même instant avec une autre valeur : {field}.",
       "METER_DECREASE": "Compteur en baisse par rapport aux relevés valides : le relevé sera gardé en quarantaine.",
-      "METER_JUMP": "Saut au-delà de l'usage quotidien maximal de la classe : le relevé sera gardé en quarantaine."
+      "METER_JUMP": "Saut au-delà de l'usage quotidien maximal de la classe : le relevé sera gardé en quarantaine.",
+      "VALUE_REFUSED": "Valeur refusée par le registre des actifs (longueur, année, date ou nombre hors des limites, ou relevé daté du futur)."
     },
     "refusal": {
       "file_too_large": "Le fichier dépasse la taille permise.",

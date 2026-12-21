@@ -62,6 +62,26 @@ export async function createClass(
   return id;
 }
 
+/**
+ * Règle (ou retire, avec `null`) l'usage quotidien maximal d'un compteur de la classe. Les relevés déjà inscrits
+ * gardent leur qualité ; la règle vaut pour les suivants.
+ */
+export async function setDailyMaximum(
+  transaction: TenantTransaction,
+  caller: Caller,
+  { classId, kind, maxDailyUsage }: { classId: AssetClassId; kind: MeterKind; maxDailyUsage: string | null },
+): Promise<void> {
+  if (!(await caller.can('asset.manage', null))) throw new AccessDenied();
+  const value = dailyMaximum(maxDailyUsage);
+  const changed = await transaction
+    .updateTable('assets.asset_class_meter')
+    .set({ max_daily_usage: value })
+    .where('class_id', '=', classId)
+    .where('kind', '=', kind)
+    .executeTakeFirst();
+  if (changed.numUpdatedRows === 0n) refuse('assets.meter_not_in_class');
+}
+
 export interface ClassSummary {
   id: AssetClassId;
   code: string;

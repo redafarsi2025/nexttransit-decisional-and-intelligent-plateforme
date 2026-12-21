@@ -69,7 +69,8 @@
       "READING_EXISTS": "This reading is already in the register with the same value: it will not be written again.",
       "READING_CONFLICT": "Another reading of this meter exists at the same instant with a different value: {field}.",
       "METER_DECREASE": "The meter goes down compared with valid readings: the reading will be kept in quarantine.",
-      "METER_JUMP": "Jump beyond the class's maximum daily usage: the reading will be kept in quarantine."
+      "METER_JUMP": "Jump beyond the class's maximum daily usage: the reading will be kept in quarantine.",
+      "VALUE_REFUSED": "Value refused by the asset register (length, year, date or number out of range, or a reading dated in the future)."
     },
     "refusal": {
       "file_too_large": "The file is larger than allowed.",

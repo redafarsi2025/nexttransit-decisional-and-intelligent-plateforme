@@ -1,6 +1,6 @@
 export { assetRefusals } from './caller.js';
 export type { AssetPermission, AssetRefusal, Caller, Reader } from './caller.js';
-export { createClass, listClasses } from './classes.js';
+export { createClass, listClasses, setDailyMaximum } from './classes.js';
 export type { ClassSummary, NewClass, NewClassMeter } from './classes.js';
 export { assetImportRegistry } from './import-registry.js';
 export { listReadings, recordReading } from './readings.js';

@@ -233,8 +233,8 @@ describe('aucune fuite entre deux clients', () => {
     },
     {
       table: 'assets.asset_class_meter',
-      operations: ['SELECT', 'INSERT'],
-      updatable: 'kind',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'max_daily_usage',
       row: async (tenant) => ({ class_id: await make.assetClass(tenant as TenantId, []), kind: 'HOURS' }),
       foreign: { column: 'class_id', target: (tenant) => make.assetClass(tenant as TenantId, []) },
     },

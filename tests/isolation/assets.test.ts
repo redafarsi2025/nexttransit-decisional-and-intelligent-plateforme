@@ -10,6 +10,7 @@ import {
   readAsset,
   recordReading,
   registerAsset,
+  setDailyMaximum,
   type Caller as AssetsCaller,
   type NewAsset,
 } from '@nexttransit/assets';
@@ -261,6 +262,21 @@ describe('registre saisi à la main, sans télématique', () => {
     const free = await register(org, newAsset(org, classId, { readings: [{ kind: 'HOURS', value: '100', readAt: daysAgo(3) }] }));
     expect(await read(org, free, '900000', daysAgo(2), org.admin, 'HOURS')).toMatchObject({ quality: 'VALID' });
     expect(await read(org, free, '50', daysAgo(1), org.admin, 'HOURS')).toMatchObject({ qualityReason: 'DECREASE' });
+    // Le client règle le maximum quand il le connaît : il vaut pour les relevés suivants, sans requalifier les anciens.
+    const limit = (kind: MeterKind, maxDailyUsage: string | null, member = org.admin) =>
+      refusal(() => as(org, member, (t, { assets }) => setDailyMaximum(t, assets, { classId, kind, maxDailyUsage })));
+    expect(await limit('HOURS', '24')).toBe('accepté');
+    expect(await read(org, free, '900030', daysAgo(0.5), org.admin, 'HOURS')).toMatchObject({ quality: 'VALID' });
+    expect(await read(org, free, '900100', daysAgo(0.25), org.admin, 'HOURS')).toMatchObject({ qualityReason: 'JUMP' });
+    expect(await limit('CYCLES', '10')).toBe('assets.meter_not_in_class');
+    expect(await limit('HOURS', '0')).toBe('assets.value_invalid');
+    expect(await limit('HOURS', '24', await memberWith(org, 'FLEET_MANAGER', org.site))).toBe('refusé');
+    const classes = await as(org, org.admin, (t, { assets }) => listClasses(t, assets));
+    expect(classes[0]?.meters).toEqual([
+      { kind: 'HOURS', maxDailyUsage: '24' },
+      { kind: 'KM', maxDailyUsage: '1000' },
+    ]);
+    expect(await limit('HOURS', null)).toBe('accepté');
   });
 
   it('refuse ce qui casserait le registre, avec un code clair', async () => {
@@ -477,6 +493,56 @@ describe("import branché sur le registre", () => {
     const { records } = await prepared(org, sourceId, 'METER_READING', lines, { member: importer });
     expect(records[0]?.issues).toEqual([{ code: 'UNKNOWN_ASSET', severity: 'RED', field: 'asset_code' }]);
     expect((await prepared(org, sourceId, 'METER_READING', lines)).records[0]?.issues).toEqual([]);
+    // Contrôler un registre dit ce qui existe déjà au registre du client : il faut pouvoir y créer des actifs.
+    const registerHeader = 'Code;Classe;Immatriculation;Kilométrage;Heures;Date du relevé';
+    expect(await refusal(() => prepared(org, sourceId, 'ASSET_REGISTER', [registerHeader, 'CAM-1;PORTEUR;;;;'], { member: importer }))).toBe(
+      'refusé',
+    );
+  });
+
+  it('une valeur que la saisie refuserait est rouge au contrôle, au lieu de faire échouer la publication', async () => {
+    const org = await organization();
+    await carrier(org);
+    const sourceId = await source(org);
+    const header = 'Code;Classe;Immatriculation;Kilométrage;Heures;Date du relevé';
+    const { records } = await prepared(org, sourceId, 'ASSET_REGISTER', [
+      header,
+      `${'C'.repeat(65)};PORTEUR;;;;`,
+      `CAM-2;PORTEUR;;1234567890123;;${dmy(daysAgo(1))}`,
+    ]);
+    expect(issuesOf(records)).toEqual({
+      2: [{ code: 'VALUE_REFUSED', severity: 'RED', field: 'internal_code' }],
+      3: [{ code: 'VALUE_REFUSED', severity: 'RED', field: 'km_value' }],
+    });
+    const readings = await prepared(org, sourceId, 'METER_READING', ['Code;Date;Km;Heures', `CAM-2;${dmy(daysAgo(1))};1234567890123;`]);
+    expect(readings.records[0]?.issues).toEqual([{ code: 'VALUE_REFUSED', severity: 'RED', field: 'km_value' }]);
+  });
+
+  it('si le registre échoue à la publication, rien n’est publié ni écrit', async () => {
+    const org = await organization();
+    await carrier(org);
+    const sourceId = await source(org);
+    const { batchId } = await prepared(org, sourceId, 'ASSET_REGISTER', [
+      'Code;Classe;Immatriculation;Kilométrage;Heures;Date du relevé',
+      `CAM-1;PORTEUR;111-16;100;;${dmy(daysAgo(1))}`,
+    ]);
+    const failing = await refusal(() =>
+      as(org, org.admin, (transaction, callers) => {
+        const registry = assetImportRegistry(callers.assets);
+        return publishBatch(transaction, callers.import, batchId, { acceptedWarnings: 0 }, {
+          review: registry.review,
+          apply: async (...args) => {
+            await registry.apply(...args);
+            throw new RuleViolation('essai.panne');
+          },
+        });
+      }),
+    );
+    expect(failing).toBe('essai.panne');
+    expect(await as(org, org.admin, (t, { assets }) => listAssets(t, assets, { limit: 10 }))).toEqual([]);
+    expect(await outbox(org.tenant, 'AssetImported')).toBe(0);
+    expect(await publish(org, batchId)).toMatchObject({ outcome: 'PUBLISHED', counts: { PUBLISHED: 1 } });
+    expect(await as(org, org.admin, (t, { assets }) => listAssets(t, assets, { limit: 10 }))).toHaveLength(1);
   });
 });
 
@@ -574,6 +640,12 @@ describe('règles tenues par la base', () => {
     expect(await insertReading('60', new Date(Date.now() + 3_600_000))).toBe('23514 meter_reading_future');
     expect(await insertReading('70', yesterday)).toBe('23505 meter_reading_instant_key');
     expect(await insertReading('70', daysAgo(0.5))).toBe('accepté');
+    // NaN et Infinity passeraient « >= 0 » : la base les refuse.
+    expect(await insertReading('NaN', daysAgo(0.4))).toBe('23514 meter_reading_value_check');
+    expect(await insertReading('Infinity', daysAgo(0.4))).toBe('23514 meter_reading_value_check');
+    expect(
+      await asApp(org.tenant, `UPDATE assets.asset_class_meter SET max_daily_usage = 'NaN'`, []),
+    ).toBe('23514 asset_class_meter_max_daily_usage_check');
     // L'unité est celle du compteur : des heures sur un compteur kilométrique sont refusées.
     expect(
       await asApp(
@@ -596,6 +668,53 @@ describe('règles tenues par la base', () => {
     ]);
     expect(await asApp(org.tenant, 'UPDATE assets.meter_reading SET value = 0 WHERE asset_meter_id = $1', [meter])).toBe('42501');
     expect(await asApp(org.tenant, 'DELETE FROM assets.meter_reading WHERE asset_meter_id = $1', [meter])).toBe('42501');
+  });
+
+  it('un actif sorti ne reçoit plus de relevé, même écrit directement en SQL', async () => {
+    const org = await organization();
+    const { id: meter, assetId } = await make.assetMeter(org.tenant);
+    const insertReading = (value: string, readAt: Date) =>
+      asApp(
+        org.tenant,
+        `INSERT INTO assets.meter_reading (tenant_id, asset_meter_id, unit_code, value, read_at, source_level)
+         VALUES ($1, $2, 'KM', $3, $4, 'N0')`,
+        [org.tenant, meter, value, readAt],
+      );
+    expect(await insertReading('10', daysAgo(3))).toBe('accepté');
+    for (const to of ['ACTIVE', 'RETIRED']) {
+      expect(await asApp(org.tenant, 'UPDATE assets.asset SET lifecycle = $2 WHERE id = $1', [assetId, to])).toBe('accepté');
+    }
+    expect(await insertReading('20', daysAgo(2))).toBe('23514 meter_reading_retired');
+  });
+
+  it('deux relevés du même compteur au même moment passent l’un après l’autre : le second voit le premier', async () => {
+    const org = await organization();
+    const { id: meter } = await make.assetMeter(org.tenant);
+    const first = await database.connect('nt_app');
+    const second = await database.connect('nt_app');
+    const insert = (client: pg.Client, value: string, readAt: Date) =>
+      client.query<{ quality: string; quality_reason: string | null }>(
+        `INSERT INTO assets.meter_reading (tenant_id, asset_meter_id, unit_code, value, read_at, source_level)
+         VALUES ($1, $2, 'KM', $3, $4, 'N0') RETURNING quality, quality_reason`,
+        [org.tenant, meter, value, readAt],
+      );
+    try {
+      for (const client of [first, second]) {
+        await client.query('BEGIN');
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [org.tenant]);
+      }
+      await insert(first, '5000', daysAgo(2));
+      // Le second attend le verrou du compteur, puis juge sa valeur avec le relevé du premier.
+      const waiting = insert(second, '4000', daysAgo(1));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await first.query('COMMIT');
+      const { rows } = await waiting;
+      await second.query('COMMIT');
+      expect(rows[0]).toEqual({ quality: 'QUARANTINED', quality_reason: 'DECREASE' });
+    } finally {
+      await first.end();
+      await second.end();
+    }
   });
 
   it('cycle de vie de l’annexe D, actif sorti figé, actif sur un site seulement, classe du même client', async () => {

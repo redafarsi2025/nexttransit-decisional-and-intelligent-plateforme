@@ -4,6 +4,7 @@ import type { ImportRegistry, RegistryBatch, RegistryIssue, RegistryRow } from '
 import { sql, type IdentifierKind, type MeterKind, type TenantTransaction } from '@nexttransit/database';
 import {
   AccessDenied,
+  RuleViolation,
   type AssetClassId,
   type AssetId,
   type AssetMeterId,
@@ -14,6 +15,7 @@ import type { Caller } from './caller.js';
 import { placeOf } from './places.js';
 import { insertReadings } from './readings.js';
 import { registerAsset } from './register.js';
+import { calendarDate, identifierCode, modelYear, optionalName, reading } from './values.js';
 
 /** Champs d'une ligne d'import et ce qu'ils désignent au registre. */
 const readingFields = [
@@ -31,7 +33,33 @@ const add = (issues: Issues, row: RegistryRow, issue: RegistryIssue) => {
   issues.set(row.recordId, [...(issues.get(row.recordId) ?? []), issue]);
 };
 
+/** Vrai si la règle de saisie refuse la valeur : le contrôle du lot montre la ligne au lieu d'échouer à la publication. */
+const refused = (check: () => unknown) => {
+  try {
+    check();
+    return false;
+  } catch (error) {
+    if (error instanceof RuleViolation) return true;
+    throw error;
+  }
+};
+const refusedReadAt = (text: string | undefined) => {
+  const time = text === undefined ? Number.NaN : new Date(text).getTime();
+  return Number.isNaN(time) || time > Date.now();
+};
+
 // ————— Registre des actifs —————
+
+/** Les règles de la saisie (values.ts), appliquées champ par champ. */
+const registerChecks: readonly (readonly [string, (value: string) => unknown])[] = [
+  ['internal_code', identifierCode],
+  ...identifierFields.map(([field]) => [field, identifierCode] as const),
+  ['make', optionalName],
+  ['model', optionalName],
+  ['model_year', (value: string) => modelYear(Number(value))],
+  ['commissioned_on', calendarDate],
+  ...readingFields.map(([field]) => [field, reading] as const),
+];
 
 async function classesByCode(transaction: TenantTransaction, codes: string[]) {
   if (codes.length === 0) return new Map<string, { id: AssetClassId; kinds: Set<MeterKind> }>();
@@ -52,7 +80,15 @@ async function classesByCode(transaction: TenantTransaction, codes: string[]) {
   return found;
 }
 
-async function reviewRegister(transaction: TenantTransaction, rows: readonly RegistryRow[]): Promise<Issues> {
+async function reviewRegister(
+  transaction: TenantTransaction,
+  caller: Caller,
+  batch: RegistryBatch,
+  rows: readonly RegistryRow[],
+): Promise<Issues> {
+  // Le contrôle dit si un code ou un identifiant est déjà au registre du client : il demande le droit de créer
+  // des actifs dans le site du lot, pas seulement celui d'importer.
+  if (batch.siteNodeId === null || !(await caller.can('asset.manage', batch.siteNodeId))) throw new AccessDenied();
   const issues: Issues = new Map();
   const classes = await classesByCode(transaction, [...new Set(rows.flatMap(({ values }) => values['class_code'] ?? []))]);
   const codes = rows.flatMap(({ values }) => values['internal_code'] ?? []);
@@ -76,6 +112,13 @@ async function reviewRegister(transaction: TenantTransaction, rows: readonly Reg
   }
   for (const row of rows) {
     const { values: line } = row;
+    for (const [field, check] of registerChecks) {
+      const value = line[field];
+      if (value !== undefined && refused(() => check(value))) add(issues, row, { code: 'VALUE_REFUSED', severity: 'RED', field });
+    }
+    if (readingFields.some(([field]) => line[field] !== undefined) && refusedReadAt(line['reading_at'])) {
+      add(issues, row, { code: 'VALUE_REFUSED', severity: 'RED', field: 'reading_at' });
+    }
     const assetClass = classes.get(line['class_code'] ?? '');
     if (!assetClass) add(issues, row, { code: 'UNKNOWN_CLASS', severity: 'RED', field: 'class_code' });
     for (const [field, kind] of readingFields) {
@@ -242,7 +285,18 @@ async function reviewReadings(
 ): Promise<Issues> {
   const issues: Issues = new Map();
   const found = await targets(transaction, caller, batch, [...new Set(rows.flatMap(({ values }) => values['asset_code'] ?? []))]);
-  const candidates = candidatesOf(rows, found, issues);
+  const valid = rows.filter((row) => {
+    const faults = [
+      ...readingFields.flatMap(([field]) => {
+        const value = row.values[field];
+        return value !== undefined && refused(() => reading(value)) ? [field] : [];
+      }),
+      ...(refusedReadAt(row.values['read_at']) ? ['read_at'] : []),
+    ];
+    for (const field of faults) add(issues, row, { code: 'VALUE_REFUSED', severity: 'RED', field });
+    return faults.length === 0;
+  });
+  const candidates = candidatesOf(valid, found, issues);
   const verdicts = await judge(transaction, candidates);
   for (const { index, existing, same, issue } of verdicts) {
     const candidate = candidates[index];
@@ -296,7 +350,9 @@ async function applyReadings(
 export function assetImportRegistry(caller: Caller): ImportRegistry<TenantTransaction> {
   return {
     review: (transaction, batch, rows) =>
-      batch.kind === 'ASSET_REGISTER' ? reviewRegister(transaction, rows) : reviewReadings(transaction, caller, batch, rows),
+      batch.kind === 'ASSET_REGISTER'
+        ? reviewRegister(transaction, caller, batch, rows)
+        : reviewReadings(transaction, caller, batch, rows),
     apply: (transaction, batch, rows) =>
       batch.kind === 'ASSET_REGISTER'
         ? applyRegister(transaction, caller, batch, rows)

@@ -277,7 +277,8 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, class_id, kind, max_daily_usage, created_by)"
+          "INSERT (tenant_id, class_id, kind, max_daily_usage, created_by)",
+          "UPDATE (max_daily_usage)"
         ],
         "nt_worker": ["SELECT"]
       }

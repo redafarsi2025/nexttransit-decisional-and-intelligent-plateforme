@@ -174,8 +174,8 @@ export interface Schema {
     tenant_id: Once<TenantId>;
     class_id: Once<AssetClassId>;
     kind: Once<MeterKind>;
-    /** Décimale exacte, en texte. NULL : aucune limite donnée par le client. */
-    max_daily_usage: Once<string | null>;
+    /** Décimale exacte, en texte. NULL : aucune limite donnée par le client ; il la règle quand il la connaît. */
+    max_daily_usage: ColumnType<string | null, string | null | undefined, string | null>;
     created_at: Fixed<Date>;
     created_by: ColumnType<MembershipId | null, MembershipId | null | undefined, never>;
   };

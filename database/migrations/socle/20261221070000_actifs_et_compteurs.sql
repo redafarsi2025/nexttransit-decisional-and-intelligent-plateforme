@@ -61,7 +61,8 @@ CREATE TABLE assets.asset_class_meter (
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
   class_id uuid NOT NULL,
   kind text NOT NULL CHECK (kind IN ('KM', 'HOURS', 'CYCLES')),
-  max_daily_usage numeric CHECK (max_daily_usage > 0),
+  -- NaN et Infinity sont « plus grands » que tout nombre pour PostgreSQL : bornés explicitement.
+  max_daily_usage numeric CHECK (max_daily_usage > 0 AND max_daily_usage < 'Infinity'),
   created_at timestamptz NOT NULL DEFAULT now(),
   created_by uuid,
   UNIQUE (tenant_id, id),
@@ -76,6 +77,8 @@ CREATE POLICY tenant_isolation ON assets.asset_class_meter
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 GRANT SELECT, INSERT (tenant_id, class_id, kind, max_daily_usage, created_by) ON assets.asset_class_meter TO nt_app;
+-- Le maximum quotidien n'a pas de valeur de départ : le client le règle quand il le connaît (P.2).
+GRANT UPDATE (max_daily_usage) ON assets.asset_class_meter TO nt_app;
 GRANT SELECT ON assets.asset_class_meter TO nt_worker;
 
 -- L'actif « est » une entité opérationnelle (ARB-19), rattachée à un site. Sa classe ne change pas.
@@ -222,7 +225,7 @@ CREATE TABLE assets.meter_reading (
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
   asset_meter_id uuid NOT NULL,
   unit_code text NOT NULL,
-  value numeric NOT NULL CHECK (value >= 0),
+  value numeric NOT NULL CHECK (value >= 0 AND value < 'Infinity'),
   read_at timestamptz NOT NULL,
   source_level text NOT NULL CHECK (source_level IN ('N0', 'N1', 'N2', 'N3')),
   -- Saisie : les deux NULL. Import : la source, et la ligne qui l'a apporté.
@@ -295,9 +298,18 @@ GRANT EXECUTE ON FUNCTION assets.reading_issue(uuid, numeric, timestamptz) TO nt
 CREATE FUNCTION assets.stamp_reading() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   issue text;
+  state text;
 BEGIN
   IF NEW.read_at > statement_timestamp() THEN
     RAISE EXCEPTION 'Relevé futur' USING ERRCODE = 'check_violation', CONSTRAINT = 'meter_reading_future';
+  END IF;
+  -- Un actif réformé ne reçoit plus de relevé ; le verrou partagé attend une réforme en cours.
+  SELECT a.lifecycle INTO state
+  FROM assets.asset_meter m JOIN assets.asset a ON a.tenant_id = m.tenant_id AND a.id = m.asset_id
+  WHERE m.id = NEW.asset_meter_id AND m.tenant_id = NEW.tenant_id
+  FOR SHARE OF a;
+  IF state = 'RETIRED' THEN
+    RAISE EXCEPTION 'Actif réformé' USING ERRCODE = 'check_violation', CONSTRAINT = 'meter_reading_retired';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('assets.meter_reading:' || NEW.asset_meter_id::text, 0));
   issue := assets.reading_issue(NEW.asset_meter_id, NEW.value, NEW.read_at);

@@ -23,6 +23,7 @@ export const registryIssueCodes = [
   'READING_CONFLICT',
   'METER_DECREASE',
   'METER_JUMP',
+  'VALUE_REFUSED',
 ] as const;
 export type RegistryIssueCode = (typeof registryIssueCodes)[number];
 
