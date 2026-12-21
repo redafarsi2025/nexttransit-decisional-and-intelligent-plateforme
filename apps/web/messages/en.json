@@ -160,18 +160,6 @@
       "logout": "Sign out",
       "logoutAll": "Sign out everywhere",
       "loading": "Loading…",
-      "language": {
-        "title": "Language",
-        "followCompany": "Company language ({language})",
-        "help": "Your choice applies to this company only. It changes the display only: values, units and dates stay the same.",
-        "company": {
-          "title": "Company default language",
-          "label": "Default language",
-          "help": "It applies to members who have not chosen their language, to invitations and to emails. The language each member chose does not change.",
-          "submit": "Save",
-          "saved": "The company default language is saved."
-        }
-      },
       "factor": {
         "title": "Two-factor authentication",
         "off": "Two-factor authentication is off.",
@@ -188,6 +176,18 @@
         "remove": "Turn off two-factor authentication",
         "removeHelp": "Enter your password and a code from the app or a recovery code.",
         "removeSubmit": "Turn off"
+      },
+      "language": {
+        "title": "Language",
+        "followCompany": "Company language ({language})",
+        "help": "Your choice applies to this company only. It changes the display only: values, units and dates stay the same.",
+        "company": {
+          "title": "Company default language",
+          "label": "Default language",
+          "help": "It applies to members who have not chosen their language, to invitations and to emails. The language each member chose does not change.",
+          "submit": "Save",
+          "saved": "The company default language is saved."
+        }
       }
     },
     "errors": {
@@ -213,6 +213,37 @@
       "internal": "Something went wrong. Try again.",
       "network": "Cannot reach the server. Check your connection."
     }
+  },
+  "Showcase": {
+    "brand": "NextTransit",
+    "productLine": "Decisional and Intelligent Plateforme",
+    "eyebrow": "Operational and decision intelligence",
+    "headline": "From field data to measured decisions",
+    "lead": "Track your fleet, plan maintenance and decide on evidence, with or without telematics.",
+    "pillarsLabel": "What the platform does",
+    "pillars": {
+      "assets": {
+        "title": "Fleet and meters",
+        "text": "Vehicles, machines and equipment, tracked in kilometres and engine hours."
+      },
+      "maintenance": {
+        "title": "Preventive maintenance and work orders",
+        "text": "Due dates, defects reported from the field, repairs and return to service."
+      },
+      "decision": {
+        "title": "Traceable decisions",
+        "text": "Every decision rests on evidence, versioned rules and a named owner."
+      }
+    },
+    "sectorsLabel": "Built for",
+    "sectors": {
+      "transport": "Transport",
+      "logistics": "Logistics",
+      "construction": "Construction and public works"
+    },
+    "telematics": "Works with or without GPS trackers, including offline data entry.",
+    "loginIntro": "Access your organisation's workspace.",
+    "help": "Trouble signing in? Contact your organisation's administrator."
   },
   "Fallback": {
     "missing": "Text unavailable."

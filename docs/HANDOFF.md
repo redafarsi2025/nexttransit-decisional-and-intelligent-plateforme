@@ -11,7 +11,7 @@
 | 1.5 Journaux (audit, carnet 18-07, événements) et 1.7 Contrats | Fusionnée dans `main` (demande 6) ; fiche `docs/missions/1.5-1.7-journal-et-contrats.md`. Contrats **à accepter par Redha** |
 | 1.6 Import CSV | Fusionnée dans `main` (demande 4) ; fiche `docs/missions/1.6-import.md`. Pièces jointes et XLSX reportés (écart n° 8 du dossier du Gate 0) |
 | 1.3b Second facteur et écrans d'authentification | Fusionnée dans `main` (demande 5) ; fiche `docs/missions/1.3b-second-facteur.md` |
-| 1.4 Trois langues dans toute l'interface | Branche `claude/project-thread-rdul5o`, fiche `docs/missions/1.4-langues.md` : **en attente de l'accord du porteur**. Contrats **à accepter par Redha** |
+| 1.4 Trois langues dans toute l'interface | Branche `claude/project-thread-rdul5o`, fiche `docs/missions/1.4-langues.md` : **en attente de l'accord du porteur**. Questions tranchées à la demande du porteur (fiche, « Décisions prises à la place ») |
 
 ## Ce qu'apporte la 1.3b
 
@@ -66,6 +66,6 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 ## Questions ouvertes
 
 - **Redha (sécurité) :** qui tient la liste de l'équipe de support ? Les durées et limites de la 1.3 conviennent-elles ? Le worker peut-il avoir la connexion `nt_auth` ? Pour la 1.3b : liste des permissions privilégiées, `trustProxy` derrière le relais `/api`, plafond long des codes faux, rotation de `SECOND_FACTOR_KEY`, bibliothèque de QR code (aucune dans la liste des dépendances), voie de secours quand le téléphone et les codes sont perdus (O-16), accord sur les contrats changés.
-- **Akram (métier) :** la correspondance des rôles et permissions convient-elle ? Faut-il plusieurs niveaux de région ? Le nom d'un membre parti reste-t-il visible dans l'historique (proposé : oui) ? Demander la langue de l'entreprise à l'inscription, au lieu du français d'office ?
+- **Akram (métier) :** la correspondance des rôles et permissions convient-elle ? Faut-il plusieurs niveaux de région ? Le nom d'un membre parti reste-t-il visible dans l'historique (proposé : oui) ?
 - **Avant un client réel :** fournisseur d'e-mails, formalités ANPDP et matrice légale, relecteurs arabe et anglais. Voir aussi « Limites connues » dans `docs/security/matrice-isolation.md`.
 - **Choix à soumettre le moment venu :** bibliothèque décimale, antivirus, SeaweedFS (ADR-009).

@@ -3,7 +3,7 @@ import { AccountPanel } from '../../../components/account-panel';
 
 export default function Page() {
   return (
-    <AuthShell heading="account.title" signedIn>
+    <AuthShell heading="account.title">
       <AccountPanel />
     </AuthShell>
   );
