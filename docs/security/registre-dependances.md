@@ -20,6 +20,8 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 | `@node-rs/argon2` | 2.2.2 | MIT | github.com/napi-rs/node-rs | Empreinte des mots de passe (Argon2id), par `modules/identity` seulement |
 | `nodemailer` | 10.6.8 | MIT-0 | github.com/nodemailer/nodemailer | Envoi des e-mails par SMTP, par le worker seulement. Accord du 20/12/2026 |
 
+**Polices (fichiers, pas des paquets) :** IBM Plex Sans et IBM Plex Sans Arabic, graisses 400, 500 et 600, licence SIL OFL 1.1 (`apps/web/src/app/fonts/`, avec `LICENSE-IBM-Plex.txt`). Prévues par `docs/gate-0/05-dependances.md` et reprises de l'ancien dépôt selon la fiche 3.3 du Gate 0. Servies par le site, sans appel externe.
+
 ## Pour construire et contrôler
 
 | Paquet | Version | Licence | Dépôt source | Usage |
