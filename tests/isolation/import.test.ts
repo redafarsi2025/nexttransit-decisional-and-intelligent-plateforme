@@ -338,6 +338,8 @@ describe('contrôle, exclusion et publication', () => {
     const step = <T>(work: (transaction: TenantTransaction, caller: Caller) => Promise<T>) =>
       refusal(() => as(org.tenant, org.admin, work));
     expect(await step((t, c) => checkBatch(t, c, batchId, withoutRegistry))).toBe('import.batch_received');
+    // La base exige une correspondance pour un lot rejeté : le refus est dit avant elle.
+    expect(await step((t, c) => rejectBatch(t, c, batchId, 'Trop tôt'))).toBe('import.batch_received');
     expect(await step((t, c) => mapColumns(t, c, batchId, mapping))).toBe('accepté');
     expect(await step((t, c) => publishBatch(t, c, batchId, { acceptedWarnings: 0 }, withoutRegistry))).toBe('import.batch_mapped');
     expect(await step((t, c) => rejectBatch(t, c, batchId, ' '))).toBe('import.reason_required');

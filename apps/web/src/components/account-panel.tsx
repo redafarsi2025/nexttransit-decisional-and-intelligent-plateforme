@@ -3,7 +3,7 @@
 import type { MeResponse, RecoveryCodesResponse, SecondFactorSetupResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from '../i18n/navigation';
+import { Link, useRouter } from '../i18n/navigation';
 import { get, post } from '../lib/api';
 import type { Failure } from '../lib/api';
 import { AccountLanguages } from './account-languages';
@@ -49,6 +49,11 @@ export function AccountPanel() {
       {/* Sans second facteur, l'entreprise reste fermée : l'encadré du second facteur le dit. */}
       {!me.secondFactor.required && <p>{company ? t('company', { name: company.tenantName }) : t('noCompany')}</p>}
       {/* Un accès support n'a pas d'appartenance : ni langue à lui chez le client, ni droit sur la sienne. */}
+      {me.active && company && (
+        <p>
+          <Link href="/assets">{t('openFleet')}</Link>
+        </p>
+      )}
       {me.active && company && <AccountLanguages active={me.active} onChange={load} />}
       <SecondFactor me={me} onChange={load} />
       <div className="actions">

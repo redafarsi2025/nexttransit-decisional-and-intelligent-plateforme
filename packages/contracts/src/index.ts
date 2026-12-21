@@ -4,3 +4,4 @@ export * from './mail-job.js';
 export * from './event-catalog.js';
 export * from './event-job.js';
 export * from './import-registry.js';
+export * from './fleet.js';

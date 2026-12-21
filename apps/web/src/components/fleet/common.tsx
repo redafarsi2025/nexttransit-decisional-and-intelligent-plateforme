@@ -1,0 +1,204 @@
+'use client';
+// Ce que partagent les écrans du parc : la session et ses droits, les refus traduits, les dates dans le fuseau du
+// client, les valeurs de compteur telles qu'elles sont rangées (décimales exactes, jamais arrondies).
+import type { MeResponse } from '@nexttransit/contracts';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from '../../i18n/navigation';
+import { get, type Answer, type Failure } from '../../lib/api';
+
+export type Active = NonNullable<MeResponse['active']>;
+
+/**
+ * La personne connectée et son client actif. Sans session : la connexion. Sans client actif (second facteur à
+ * activer, aucun client choisi) : « Mon compte ». Une fois connecté, la page suit la langue du compte (§31.3).
+ */
+export function useActive(): { active: Active | null; failure: Failure | null } {
+  const router = useRouter();
+  const pathname = usePathname();
+  const page = useLocale();
+  const [active, setActive] = useState<Active | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  useEffect(() => {
+    void get<MeResponse>('/me').then((answer) => {
+      if (!answer.ok) {
+        if (answer.status === 401) router.replace('/login');
+        else setFailure(answer.error);
+        return;
+      }
+      const me = answer.data;
+      if (!me.active) router.replace('/account');
+      else if (me.active.locale !== page) router.replace(pathname, { locale: me.active.locale });
+      else setActive(me.active);
+    });
+  }, [router, pathname, page]);
+  return { active, failure };
+}
+
+/** Lit une adresse de l'API et la relit sur demande. `null` tant que rien n'est arrivé. */
+export function useLoad<T>(path: string | null): {
+  data: T | null;
+  failure: Failure | null;
+  /** Relit et rend la nouvelle valeur ; `null` si la lecture a échoué. */
+  reload: () => Promise<T | null>;
+} {
+  const [data, setData] = useState<T | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const reload = useCallback(async () => {
+    if (path === null) return null;
+    const answer = await get<T>(path);
+    if (!answer.ok) {
+      setFailure(answer.error);
+      return null;
+    }
+    setData(answer.data);
+    setFailure(null);
+    return answer.data;
+  }, [path]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  return { data, failure, reload };
+}
+
+type Values = Record<string, string | number>;
+type Dynamic = { (key: string, values?: Values): string; has: (key: string) => boolean };
+
+/**
+ * Le texte d'une clé calculée à partir d'un code de l'API (règle, champ, problème de ligne) ; `null` si le
+ * catalogue ne la connaît pas : l'écran montre alors un texte générique, jamais le code.
+ */
+export function useDynamic(namespace: 'Assets' | 'Import' | 'Assets.refusal' | 'Import.refusal' | 'Fleet.refusal') {
+  const t = useTranslations(namespace) as unknown as Dynamic;
+  return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
+}
+
+/** Le texte d'un refus de l'API : la règle du module si elle a un texte, sinon le message du code d'erreur. */
+export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | null; tooLarge?: boolean }) {
+  const errors = useTranslations('Auth.errors');
+  const assets = useDynamic('Assets.refusal');
+  const imports = useDynamic('Import.refusal');
+  const fleet = useDynamic('Fleet.refusal');
+  if (!answer || answer.ok) return null;
+  let text = errors(answer.error);
+  const [module, name] = (answer.rule ?? '').split('.', 2);
+  if (answer.error === 'rule_violated' && name) {
+    const catalog = { assets, import: imports, organization: fleet }[module ?? ''];
+    text = catalog?.(name) ?? text;
+  }
+  // Un corps trop long est coupé par l'API avant tout contrôle : pour un fichier, c'est sa taille.
+  if (tooLarge && answer.status === 413) text = imports('file_too_large') ?? text;
+  return (
+    <p className="problem" role="alert">
+      {text}
+    </p>
+  );
+}
+
+export function Failed({ failure }: { failure: Failure }) {
+  const t = useTranslations('Auth.errors');
+  return (
+    <p className="problem" role="alert">
+      {t(failure)}
+    </p>
+  );
+}
+
+export function Loading() {
+  const t = useTranslations('Fleet');
+  return (
+    <p role="status" className="muted">
+      {t('loading')}
+    </p>
+  );
+}
+
+/** Une date et heure de l'API (UTC), affichée dans le fuseau du client et la langue de la page. */
+export function Instant({ value, timeZone }: { value: string | null; timeZone: string }) {
+  const locale = useLocale();
+  const t = useTranslations('Fleet');
+  if (value === null) return <span className="muted">{t('none')}</span>;
+  const text = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(value));
+  return <time dateTime={value}>{text}</time>;
+}
+
+/** Une date calendaire « AAAA-MM-JJ », sans fuseau : elle ne se décale pas. */
+export function CalendarDate({ value }: { value: string }) {
+  const locale = useLocale();
+  const [year, month, day] = value.split('-').map(Number) as [number, number, number];
+  const text = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  );
+  return <time dateTime={value}>{text}</time>;
+}
+
+/** Valeur de compteur exacte, avec son unité traduite ; de gauche à droite même en arabe. */
+export function MeterValue({ value, unitCode }: { value: string | null; unitCode: string }) {
+  const assets = useDynamic('Assets');
+  const fleet = useTranslations('Fleet');
+  if (value === null) return <span className="muted">{fleet('noReading')}</span>;
+  const unit = assets(`unit.${unitCode}`) ?? unitCode;
+  return (
+    <bdi dir="ltr" className="number">
+      {value}
+      {'\u00a0'}
+      {unit}
+    </bdi>
+  );
+}
+
+/** L'heure locale du client maintenant, au format d'un champ « date et heure » (« 2026-12-21T08:30 »). */
+export function nowIn(timeZone: string): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(new Date())
+      .map(({ type, value }) => [type, value]),
+  ) as Record<string, string>;
+  return `${parts['year'] ?? ''}-${parts['month'] ?? ''}-${parts['day'] ?? ''}T${parts['hour'] ?? ''}:${parts['minute'] ?? ''}`;
+}
+
+/** En-tête d'une page : titre, phrase d'aide et actions. */
+export function PageHead({ title, lead, children }: { title: ReactNode; lead?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1>{title}</h1>
+        {lead && <p className="lead">{lead}</p>}
+      </div>
+      {children && <div className="actions">{children}</div>}
+    </div>
+  );
+}
+
+/** Un champ : libellé visible, aide facultative, et l'entrée elle-même. */
+export function Labeled({
+  id,
+  label,
+  hint,
+  children,
+}: {
+  id: string;
+  label: ReactNode;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children}
+      {hint && (
+        <p className="hint" id={`${id}-hint`}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}

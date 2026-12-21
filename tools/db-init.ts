@@ -22,6 +22,9 @@ const localSettings = {
   WEB_ORIGIN: 'http://127.0.0.1:3100',
   SMTP_URL: 'smtp://127.0.0.1:1026',
   MAIL_FROM: 'ne-pas-repondre@nexttransit.invalid',
+  // Limites techniques d'un fichier importé, pour le poste : HYPOTHÈSE, à fixer par Redha pour la production.
+  IMPORT_MAX_BYTES: '5242880',
+  IMPORT_MAX_ROWS: '10000',
 };
 
 if (existsSync(envFile)) {

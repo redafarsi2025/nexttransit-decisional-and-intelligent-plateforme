@@ -2,7 +2,10 @@
 import { errorCodes, type ErrorCode } from '@nexttransit/contracts';
 
 export type Failure = ErrorCode | 'network';
-export type Answer<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: Failure };
+/** Un refus : son code, et avec `rule_violated` la règle, avec `invalid_request` les champs. Jamais la valeur. */
+export type Answer<T> =
+  | { ok: true; status: number; data: T }
+  | { ok: false; status: number; error: Failure; rule?: string; fields?: string[] };
 
 const known = new Set<string>(errorCodes);
 
@@ -24,8 +27,14 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   const isJson = response.headers.get('content-type')?.includes('application/json') ?? false;
   const data: unknown = isJson ? await response.json().catch(() => null) : null;
   if (response.ok) return { ok: true, status: response.status, data: data as T };
-  const code = (data as { error?: unknown } | null)?.error;
-  return { ok: false, status: response.status, error: typeof code === 'string' && known.has(code) ? (code as ErrorCode) : 'internal' };
+  const { error: code, rule, fields } = (data ?? {}) as { error?: unknown; rule?: unknown; fields?: unknown };
+  return {
+    ok: false,
+    status: response.status,
+    error: typeof code === 'string' && known.has(code) ? (code as ErrorCode) : 'internal',
+    ...(typeof rule === 'string' && { rule }),
+    ...(Array.isArray(fields) && { fields: fields.filter((field): field is string => typeof field === 'string') }),
+  };
 }
 
 export const get = <T>(path: string) => call<T>('GET', path);

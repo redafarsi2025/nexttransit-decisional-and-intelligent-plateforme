@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ErrorsFilter } from '../../apps/api/dist/errors.filter.js';
 import { networkOf, quotas } from '../../apps/api/dist/limits.js';
 import { runMailJob } from '../../apps/workers/dist/mail-job.js';
+import { call, csv, fleetOf } from './fleet.ts';
 import { eventually, newEmail, newNetwork, newSecret, startProduct, tokenIn, webOrigin, type Product } from './product.ts';
 
 let product: Product;
@@ -206,17 +207,35 @@ describe('toutes les routes', () => {
     const target = before[0]?.find((member) => member.email === guest.email);
     const { id, roles } = target as { id: string; roles: { assignmentId: string }[] };
     const tenantId = (await me(victim.cookie)).active?.tenantId;
+    // Un parc chez chacun : l'intrus a ses propres droits d'administrateur, sur son client seulement.
+    const fleet = await fleetOf(product, victim.cookie);
+    await fleetOf(product, intruder.cookie);
+    const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', '/assets'),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/readings`),
+      await call(product, victim.cookie, 'GET', '/asset-classes'),
+      await call(product, victim.cookie, 'GET', '/places?for=asset.read'),
+      await call(product, victim.cookie, 'GET', '/import/sources'),
+      await call(product, victim.cookie, 'GET', '/import/batches'),
+      await call(product, victim.cookie, 'GET', `/import/batches/${fleet.batchId}/records`),
+    ];
+    const fleetState = await fleetBefore();
+    const { entity, ...ids } = fleet;
+    const secrets = [victim.email, guest.email, email, id, invitationId, tenantId, ...Object.values(entity), ...Object.values(ids)];
     const refused = '403 access_denied';
     const own = async (url: string) => {
       const { status, text } = await product.send('GET', url, { cookie: intruder.cookie });
       expect(status).toBe(200);
-      for (const secret of [victim.email, guest.email, email, id, invitationId, tenantId]) {
-        expect(text, url).not.toContain(secret);
-      }
+      for (const secret of secrets) expect(text, url).not.toContain(secret);
     };
     const attempt = async (url: string, body: unknown = {}) => {
       expect(errorOf(await product.send('POST', url, { cookie: intruder.cookie, body })), url).toBe(refused);
     };
+    const peek = async (url: string) => {
+      expect(errorOf(await product.send('GET', url, { cookie: intruder.cookie })), url).toBe(refused);
+    };
+    const reading = { kind: 'KM', value: '2000', readAt: '2026-12-10T08:00' };
+    const mapping = { fields: { asset_code: 'actif', read_at: 'date', km_value: 'km' }, dateOrder: 'DMY', decimalSeparator: ',' };
     const nothingToReach = () => Promise.resolve();
     const languageOf = async (url: string) => {
       const forged = await product.send('POST', url, { cookie: intruder.cookie, body: { locale: 'ar', tenantId } });
@@ -238,7 +257,52 @@ describe('toutes les routes', () => {
       // La langue se règle chez le client de la session : un client écrit dans le corps est refusé.
       'POST /me/locale': () => languageOf('/me/locale'),
       'POST /tenant/default-locale': () => languageOf('/tenant/default-locale'),
+      'GET /places': () => own('/places?for=asset.read'),
+      'GET /asset-classes': () => own('/asset-classes'),
+      'GET /assets': () => own('/assets'),
+      'GET /assets/:id': () => peek(`/assets/${fleet.assetId}`),
+      'GET /assets/:id/readings': () => peek(`/assets/${fleet.assetId}/readings`),
+      'GET /import/sources': () => own('/import/sources'),
+      'GET /import/batches': () => own('/import/batches'),
+      'GET /import/batches/:id': () => peek(`/import/batches/${fleet.batchId}`),
+      'GET /import/batches/:id/records': () => peek(`/import/batches/${fleet.batchId}/records`),
+      'POST /organization/sites': () =>
+        attempt('/organization/sites', { parentId: fleet.entity.nodeId, code: 'INTRUS', name: 'Intrus' }),
+      'POST /asset-classes/:id/daily-maximum': () =>
+        attempt(`/asset-classes/${fleet.classId}/daily-maximum`, { kind: 'KM', maxDailyUsage: '1' }),
+      'POST /assets': () =>
+        attempt('/assets', {
+          siteNodeId: fleet.site,
+          classId: fleet.classId,
+          internalCode: 'INTRUS',
+          identifiers: { REGISTRATION: null, CHASSIS: null, SERIAL_NUMBER: null },
+          make: null,
+          model: null,
+          modelYear: null,
+          commissionedOn: null,
+          readings: [],
+        }),
+      'POST /assets/:id/activate': () => attempt(`/assets/${fleet.assetId}/activate`),
+      'POST /assets/:id/readings': () => attempt(`/assets/${fleet.assetId}/readings`, reading),
+      'POST /import/batches': () =>
+        attempt('/import/batches', {
+          sourceId: fleet.sourceId,
+          kind: 'METER_READING',
+          legalEntityId: fleet.entity.legalEntityId,
+          siteNodeId: fleet.site,
+          fileName: 'intrus.csv',
+          content: csv(['actif;date;km', `${fleet.internalCode};03/12/2026 08:00;1`]),
+        }),
+      'POST /import/batches/:id/mapping': () => attempt(`/import/batches/${fleet.batchId}/mapping`, mapping),
+      'POST /import/batches/:id/check': () => attempt(`/import/batches/${fleet.batchId}/check`),
+      'POST /import/records/:id/exclude': () => attempt(`/import/records/${fleet.recordId}/exclude`, { reason: 'Intrus' }),
+      'POST /import/batches/:id/publish': () =>
+        attempt(`/import/batches/${fleet.batchId}/publish`, { acceptedWarnings: 0 }),
+      'POST /import/batches/:id/reject': () => attempt(`/import/batches/${fleet.batchId}/reject`, { reason: 'Intrus' }),
       // Elles n'acceptent aucun identifiant : la session seule dit qui est visé.
+      'POST /organization/legal-entities': nothingToReach,
+      'POST /asset-classes': nothingToReach,
+      'POST /import/sources': nothingToReach,
       'POST /invitations': nothingToReach,
       'POST /me/password': nothingToReach,
       'POST /me/second-factor/setup': nothingToReach,
@@ -254,6 +318,7 @@ describe('toutes les routes', () => {
     );
     for (const attack of Object.values(attacks)) await attack();
     expect([await members(victim.cookie), await invitations(victim.cookie)]).toEqual(before);
+    expect(await fleetBefore()).toEqual(fleetState);
   });
 
   it('une écriture sans origine, depuis une autre origine ou sans JSON est refusée partout', async () => {
@@ -268,7 +333,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(21);
+    expect(writes).toHaveLength(35);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

@@ -4,13 +4,16 @@ import { NestFactory, Reflector } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AccessGuard } from './access.guard.js';
 import { AccountsController } from './accounts.controller.js';
+import { AssetsController } from './assets.controller.js';
 import { Backend } from './backend.js';
 import type { ApiConfig } from './config.js';
 import { ErrorsFilter } from './errors.filter.js';
 import { HealthController } from './health.controller.js';
+import { depositRoute, ImportsController } from './imports.controller.js';
 import { LanguagesController } from './languages.controller.js';
 import { Limits } from './limits.js';
 import { MembersController } from './members.controller.js';
+import { OrganizationController } from './organization.controller.js';
 import { SecondFactorController } from './second-factor.controller.js';
 import { SessionController } from './session.controller.js';
 
@@ -19,7 +22,17 @@ class AppModule {
   static with(backend: Backend): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AccountsController, SessionController, SecondFactorController, MembersController, LanguagesController],
+      controllers: [
+        HealthController,
+        AccountsController,
+        SessionController,
+        SecondFactorController,
+        MembersController,
+        LanguagesController,
+        OrganizationController,
+        AssetsController,
+        ImportsController,
+      ],
       providers: [
         { provide: Backend, useValue: backend },
         { provide: Limits, useValue: new Limits(backend.valkey) },
@@ -32,6 +45,14 @@ export async function createApp(config: ApiConfig): Promise<NestFastifyApplicati
   const backend = new Backend(config);
   // Aucun formulaire n'envoie plus que quelques champs.
   const adapter = new FastifyAdapter({ bodyLimit: 16 * 1024 });
+  // Sauf le dépôt d'un fichier, en base64 dans du JSON : un tiers de plus que le fichier, et ses autres champs.
+  // Le module refuse ensuite un fichier plus long que la limite (`import.file_too_large`).
+  const depositLimit = Math.ceil(config.importLimits.maxBytes / 3) * 4 + 16 * 1024;
+  adapter.getInstance().addHook('onRoute', (route) => {
+    if ([route.method].flat().includes(depositRoute.method) && route.url === depositRoute.url) {
+      route.bodyLimit = depositLimit;
+    }
+  });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(backend), adapter);
   app.useGlobalGuards(new AccessGuard(app.get(Reflector), backend));
   app.useGlobalFilters(new ErrorsFilter());

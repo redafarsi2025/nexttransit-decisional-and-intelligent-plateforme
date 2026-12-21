@@ -95,6 +95,15 @@ export function translationFaults(messages: Record<Locale, Messages>): string[] 
   const entries = locales.map((locale) => [locale, new Map(flatten(messages[locale]))] as const);
   const keys = new Set(entries.flatMap(([, values]) => [...values.keys()]));
   if (keys.size === 0) faults.push('Aucune traduction trouvée');
+  // next-intl lit un point comme un niveau : une clé « reading.KM » ne se trouve jamais, son texte n'est jamais montré.
+  const dotted = (tree: Messages, prefix = ''): string[] =>
+    Object.entries(tree).flatMap(([key, value]) => [
+      ...(key.includes('.') ? [`${prefix}${key}`] : []),
+      ...(typeof value === 'object' ? dotted(value, `${prefix}${key}.`) : []),
+    ]);
+  for (const locale of locales) {
+    for (const key of dotted(messages[locale])) faults.push(`${key} : point dans le nom d'une clé en ${locale}`);
+  }
 
   for (const key of keys) {
     const parameters = new Map<string, string>();

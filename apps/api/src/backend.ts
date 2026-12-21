@@ -20,6 +20,7 @@ export function accessOf({ access, secondFactor }: Session): NonNullable<Session
 
 export class Backend implements OnApplicationShutdown {
   readonly webOrigin: string;
+  readonly importLimits: ApiConfig['importLimits'];
   readonly api: Database;
   readonly auth: Database;
   readonly valkey: Redis;
@@ -28,6 +29,7 @@ export class Backend implements OnApplicationShutdown {
 
   constructor(config: ApiConfig) {
     this.webOrigin = config.webOrigin;
+    this.importLimits = config.importLimits;
     // Lue avant toute connexion : une clé absente ou mal formée arrête le démarrage.
     this.secondFactorKey = secondFactorKey(config.secondFactorKey);
     const options = { maxConnections: 10, onError: report('Base') };

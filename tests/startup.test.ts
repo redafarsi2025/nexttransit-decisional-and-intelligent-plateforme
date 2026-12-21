@@ -29,6 +29,8 @@ const settings = {
   VALKEY_URL: 'redis://127.0.0.1:1',
   WEB_ORIGIN: 'http://127.0.0.1:3100',
   SECOND_FACTOR_KEY: randomBytes(32).toString('base64url'),
+  IMPORT_MAX_BYTES: '1048576',
+  IMPORT_MAX_ROWS: '1000',
 };
 
 /** Lance un programme Node et attend le texte qui annonce qu'il est prêt. */
@@ -80,6 +82,8 @@ describe('réglages', () => {
     ['apps/api', 'VALKEY_URL'],
     ['apps/api', 'WEB_ORIGIN'],
     ['apps/api', 'SECOND_FACTOR_KEY'],
+    ['apps/api', 'IMPORT_MAX_BYTES'],
+    ['apps/api', 'IMPORT_MAX_ROWS'],
     ['apps/workers', 'DATABASE_URL_WORKER'],
     ['apps/workers', 'DATABASE_URL_AUTH'],
     ['apps/workers', 'VALKEY_URL'],
@@ -93,6 +97,11 @@ describe('réglages', () => {
 it("l'API refuse de démarrer avec une clé du second facteur mal formée", async () => {
   const env = { ...settings, API_PORT: String(await freePort()), SECOND_FACTOR_KEY: randomBytes(16).toString('base64url') };
   await expect(start('apps/api', ['dist/main.js'], env, 'prêt')).rejects.toThrow('SECOND_FACTOR_KEY');
+});
+
+it.each(['0', '-5', '1.5', 'beaucoup'])("l'API refuse de démarrer avec une limite d'import « %s »", async (value) => {
+  const env = { ...settings, API_PORT: String(await freePort()), IMPORT_MAX_ROWS: value };
+  await expect(start('apps/api', ['dist/main.js'], env, 'prêt')).rejects.toThrow('IMPORT_MAX_ROWS doit être un entier positif');
 });
 
 describe('site', () => {

@@ -5,9 +5,11 @@ export {
   excludeRecord,
   listBatches,
   listRecords,
+  listSources,
   mapColumns,
   publishBatch,
   readBatch,
+  readMapping,
   rejectBatch,
   stepRefusals,
 } from './batches.js';
@@ -23,6 +25,7 @@ export type {
   RecordCounts,
   Registry,
   RecordSummary,
+  SourceSummary,
 } from './batches.js';
 export { issueCodes, mappingRefusals } from './check.js';
 export type { Issue, IssueCode, Mapping, Severity } from './check.js';

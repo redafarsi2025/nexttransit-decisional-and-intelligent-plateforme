@@ -7,12 +7,13 @@ export type AssetPermission = 'asset.read' | 'asset.manage' | 'meter.record';
 export interface Reader {
   /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */
   visibleNodes: (permission: AssetPermission) => Expression<OrgNodeId>;
+  /** `node` à `null` : la permission vaut pour tout le client, même avant le premier lieu. */
+  can: (permission: AssetPermission, node: OrgNodeId | null) => Promise<boolean>;
 }
 export interface Caller extends Reader {
   membershipId: MembershipId;
   /** La personne, pour l'acteur des événements (§8.1). */
   userId: UserId;
-  can: (permission: AssetPermission, node: OrgNodeId | null) => Promise<boolean>;
   /** Par où la commande est arrivée. Un import passe par le registre, qui écrit « import ». */
   channel: 'web' | 'mobile' | 'api';
 }
