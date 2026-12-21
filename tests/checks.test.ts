@@ -12,7 +12,7 @@ import { hardcodedTextFaults, repositoryHardcodedTextFaults } from '../tools/che
 import { migrationFaults, strayMigrationFaults } from '../tools/checks/migrations.ts';
 import { ownershipFaults, readOwnershipInputs } from '../tools/checks/ownership.ts';
 import { secretFaults } from '../tools/checks/secrets.ts';
-import { icuParameters, translationFaults } from '../tools/checks/translations.ts';
+import { icuParameters, locales, translationFaults } from '../tools/checks/translations.ts';
 import { composeFile, foreignProjectFaults } from '../tools/compose.ts';
 import { root } from '../tools/database.ts';
 
@@ -242,6 +242,13 @@ describe('traductions', () => {
     const faults = translationFaults({ fr: same, ar, en: same });
     expect(faults).toHaveLength(1);
     expect(faults[0]).toContain(fault);
+  });
+
+  it("refuse un point dans le nom d'une clé, que next-intl ne trouverait jamais", () => {
+    const dotted = { ...same, missing: { 'reading.KM': 'Relevé' } };
+    expect(translationFaults({ fr: dotted, ar: dotted, en: dotted })).toEqual(
+      locales.map((locale) => `missing.reading.KM : point dans le nom d'une clé en ${locale}`),
+    );
   });
 
   it('refuse des branches select différentes, et un select sans « other »', () => {

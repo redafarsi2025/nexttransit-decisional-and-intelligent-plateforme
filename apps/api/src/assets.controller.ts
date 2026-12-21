@@ -28,7 +28,7 @@ const uuid = new Valid(z.uuid());
 export const pageSize = 200;
 
 /** Rend la page et dit s'il en reste : une ligne de plus est lue pour le savoir. */
-function page<T>(rows: T[]): { items: T[]; truncated: boolean } {
+export function page<T>(rows: T[]): { items: T[]; truncated: boolean } {
   return { items: rows.slice(0, pageSize), truncated: rows.length > pageSize };
 }
 

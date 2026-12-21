@@ -123,9 +123,16 @@ export interface SourceSummary {
 }
 
 /** Sources du client, pour choisir où déposer. Il faut lire des imports quelque part chez le client. */
-export async function listSources(transaction: TenantTransaction, visible: Expression<OrgNodeId>): Promise<SourceSummary[]> {
-  const { rows } = await sql<{ allowed: boolean }>`SELECT EXISTS ${visible} AS allowed`.execute(transaction);
-  if (rows[0]?.allowed !== true) throw new AccessDenied();
+export async function listSources(
+  transaction: TenantTransaction,
+  reader: Reader,
+  visible: Expression<OrgNodeId>,
+): Promise<SourceSummary[]> {
+  // Un droit sur tout le client suffit, même avant le premier lieu ; sinon, il faut un lieu permis.
+  if (!(await reader.can('import.read', null))) {
+    const { rows } = await sql<{ allowed: boolean }>`SELECT EXISTS ${visible} AS allowed`.execute(transaction);
+    if (rows[0]?.allowed !== true) throw new AccessDenied();
+  }
   return transaction
     .selectFrom('ingest.source_system')
     .select(['id', 'name', 'source_level as sourceLevel', 'owner_id as ownerId'])

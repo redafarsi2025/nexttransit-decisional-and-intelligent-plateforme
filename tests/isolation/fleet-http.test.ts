@@ -50,6 +50,15 @@ const newAsset = (fleet: { site: string; classId: string }, more: Record<string,
 });
 
 describe('registre et relevés saisis', () => {
+  it("un client neuf, sans aucun lieu, se lit vide : ni classe ni source ni lieu, sans refus", async () => {
+    const { cookie } = await product.signUp();
+    expect(placesResponse.parse(await call(product, cookie, 'GET', '/places?for=asset.read'))).toEqual([]);
+    expect(assetClassesResponse.parse(await call(product, cookie, 'GET', '/asset-classes'))).toEqual([]);
+    expect(sourcesResponse.parse(await call(product, cookie, 'GET', '/import/sources'))).toEqual([]);
+    expect(assetsResponse.parse(await call(product, cookie, 'GET', '/assets')).items).toEqual([]);
+    expect(batchesResponse.parse(await call(product, cookie, 'GET', '/import/batches'))).toEqual([]);
+  });
+
   it("l'administrateur crée lieux, classe et actif ; une heure saisie se lit dans le fuseau du client", async () => {
     const { cookie } = await product.signUp();
     const fleet = await fleetOf(product, cookie);
@@ -242,7 +251,7 @@ describe("centre d'import", () => {
       expect(before.fields.filter(({ required }) => required).map(({ name }) => name)).toEqual(['internal_code', 'class_code']);
       expect((await send(cookie, 'POST', `/import/batches/${batchId}/mapping`, mapping)).status).toBe(204);
       const counts = await call<Record<string, number>>(product, cookie, 'POST', `/import/batches/${batchId}/check`);
-      const records = recordsResponse.parse(await call(product, cookie, 'GET', `/import/batches/${batchId}/records`));
+      const records = recordsResponse.parse(await call(product, cookie, 'GET', `/import/batches/${batchId}/records`)).items;
       const warnings = records.filter(({ status }) => status === 'WARNING').length;
       const published = publicationResponse.parse(
         await call(product, cookie, 'POST', `/import/batches/${batchId}/publish`, { acceptedWarnings: warnings }),
@@ -299,9 +308,9 @@ describe("centre d'import", () => {
     const blocked = publicationResponse.parse(await call(product, cookie, 'POST', `/import/batches/${batchId}/publish`, { acceptedWarnings: 1 }));
     expect(blocked.outcome).toBe('BLOCKED');
 
-    const invalid = recordsResponse.parse(await call(product, cookie, 'GET', `/import/batches/${batchId}/records?status=INVALID`));
+    const invalid = recordsResponse.parse(await call(product, cookie, 'GET', `/import/batches/${batchId}/records?status=INVALID`)).items;
     expect(invalid.map(({ rowNumber, issues }) => [rowNumber, issues])).toEqual([[3, [{ code: 'UNKNOWN_ASSET', severity: 'RED', field: 'asset_code' }]]]);
-    const after = recordsResponse.parse(await call(product, cookie, 'GET', `/import/batches/${batchId}/records?after=3`));
+    const after = recordsResponse.parse(await call(product, cookie, 'GET', `/import/batches/${batchId}/records?after=3`)).items;
     expect(after.map(({ rowNumber }) => rowNumber)).toEqual([4]);
     expect(errorOf(await send(cookie, 'POST', `/import/records/${invalid[0]?.id ?? ''}/exclude`, { reason: ' ' }))).toBe(
       '400 invalid_request reason',

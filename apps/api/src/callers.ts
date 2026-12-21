@@ -16,7 +16,10 @@ function membershipOf(actor: Actor): MembershipId {
 
 export function readers(transaction: TenantTransaction, actor: Actor) {
   const authorization = authorize(transaction, actor);
-  const assets: AssetsReader = { visibleNodes: (permission) => authorization.visibleNodes(permission) };
+  const assets: AssetsReader = {
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+    can: (permission, node) => authorization.can(permission, node),
+  };
   const imports: ImportReader = { can: (permission, node) => authorization.can(permission, node) };
   return { authorization, assets, imports };
 }

@@ -23,7 +23,8 @@ describe('textes du registre des actifs', () => {
     identifierKind: [...identifierKinds],
     quality: [...readingQualities],
     quarantineReason: [...quarantineReasons],
-    missing: ['make', 'model', 'modelYear', 'commissionedOn', ...identifierKinds, ...meterKinds.map((kind) => `reading.${kind}`)],
+    // Un relevé manquant se nomme `reading.KM` : sous next-intl, c'est la clé `KM` du groupe `reading`.
+    missing: ['make', 'model', 'modelYear', 'commissionedOn', ...identifierKinds, 'reading'],
     refusal: assetRefusals.map((code) => code.replace(/^assets\./, '')),
   };
 
@@ -33,6 +34,8 @@ describe('textes du registre des actifs', () => {
       expect(Object.keys(section[group] as Tree).sort(), group).toEqual([...codes].sort());
     }
     expect(Object.keys(section).sort()).toEqual(Object.keys(expected).sort());
+    const readings = (section['missing'] as Tree)['reading'] as Tree;
+    expect(Object.keys(readings).sort()).toEqual([...meterKinds].sort());
   });
 
   it('les refus rendus par le module commencent tous par « assets. »', () => {

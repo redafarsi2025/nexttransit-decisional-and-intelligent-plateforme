@@ -1,6 +1,6 @@
 # Passation
 
-État au 21/12/2026, 9 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 21/12/2026, 12 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
@@ -12,7 +12,8 @@
 | 1.6 Import CSV | Fusionnée dans `main` (demande 4) ; fiche `docs/missions/1.6-import.md`. Pièces jointes et XLSX reportés (écart n° 8 du dossier du Gate 0) |
 | 1.3b Second facteur et écrans d'authentification | Fusionnée dans `main` (demande 5) ; fiche `docs/missions/1.3b-second-facteur.md` |
 | 1.4 Trois langues dans toute l'interface | Fusionnée dans `main` (demande 8) ; fiche `docs/missions/1.4-langues.md` |
-| 2.1 Actifs et compteurs (tranche verticale) | Branche `claude/project-thread-ms6mrt`, fiche `docs/missions/2.1-actifs-et-compteurs.md` : **en attente de l'accord du porteur**. Suite : 2.2 écrans des actifs, puis relevés, préventif, indicateur |
+| 2.1 Actifs et compteurs (tranche verticale) | Fusionnée dans `main` (demande 9) ; fiche `docs/missions/2.1-actifs-et-compteurs.md` |
+| 2.2 Routes et écrans du parc, des relevés et de l'import | Branche `claude/project-thread-ud5dec`, fiche `docs/missions/2.2-ecrans-du-parc.md` : **en attente de l'accord du porteur**. Suite : 2.3 anomalie et immobilisation |
 
 ## Ce qu'apporte la 1.3b
 
@@ -65,6 +66,9 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - `checkBatch` et `publishBatch` demandent un registre (`Registry`, contrat `ImportRegistry`) : le module Actifs fournit `assetImportRegistry(caller)` ; les essais de l'import seul passent un registre vide.
 - Unités de compteur en majuscules (`KM`, `H`, `CYCLE`) : les codes des événements l'exigent ; le libellé affiché vient des messages `Assets.unit`.
 - Un dépôt d'import d'actifs (`ASSET_REGISTER`) exige un site (`import.site_required`).
+- L'API demande `IMPORT_MAX_BYTES` et `IMPORT_MAX_ROWS` (entiers positifs) ; `pnpm db:init` les écrit dans `.env`.
+- Écrans du parc : un nom de clé de message ne contient jamais de point (`reading.KM` devient `reading` → `KM`) ; un code calculé se lit par `useDynamic` (`apps/web/src/components/fleet/common.tsx`).
+- Lire « là où la personne a le droit » : `visibleNodes` ne rend que des lieux existants. Pour un catalogue de tout le client (classes, sources), accepter aussi `can(permission, null)`.
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 
 ## Questions ouvertes

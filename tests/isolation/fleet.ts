@@ -68,6 +68,6 @@ export async function fleetOf(product: Product, cookie: string): Promise<Fleet> 
     fileName: 'releves.csv',
     content: csv(['actif;date;km', `${internalCode};02/12/2026 08:00;1100`]),
   });
-  const [record] = await call<{ id: string }[]>(product, cookie, 'GET', `/import/batches/${batchId}/records`);
+  const { items: [record] } = await call<{ items: { id: string }[] }>(product, cookie, 'GET', `/import/batches/${batchId}/records`);
   return { entity, site, classId, assetId, internalCode, sourceId, batchId, recordId: record?.id ?? '' };
 }

@@ -1,0 +1,317 @@
+'use client';
+// Fiche d'un actif : ce qui est connu et ce qui manque, ses compteurs, la saisie d'un relevé et l'historique des
+// relevés. Un relevé en quarantaine reste visible, marqué, et ne compte pas.
+import type {
+  AssetSummaryResponse,
+  MeterKindCode,
+  ReadingsResponse,
+  RecordedReadingResponse,
+} from '@nexttransit/contracts';
+import { useTranslations } from 'next-intl';
+import { useState, type SyntheticEvent, type ReactNode } from 'react';
+import { Link } from '../../i18n/navigation';
+import { post, type Answer } from '../../lib/api';
+import {
+  CalendarDate,
+  Failed,
+  Instant,
+  Labeled,
+  Loading,
+  MeterValue,
+  nowIn,
+  PageHead,
+  RefusalText,
+  useActive,
+  useLoad,
+  type Active,
+} from './common';
+
+export function AssetDetail({ id }: { id: string }) {
+  const t = useTranslations('Fleet.asset');
+  const fleet = useTranslations('Fleet');
+  const assets = useTranslations('Assets');
+  const { active, failure } = useActive();
+  const asset = useLoad<AssetSummaryResponse>(active ? `/assets/${id}` : null);
+  const readings = useLoad<ReadingsResponse>(active ? `/assets/${id}/readings` : null);
+  const [activation, setActivation] = useState<Answer<unknown> | null>(null);
+  const problem = failure ?? asset.failure ?? readings.failure;
+  if (problem) {
+    return (
+      <div className="stack">
+        <Failed failure={problem} />
+        <p>
+          <Link href="/assets">{t('back')}</Link>
+        </p>
+      </div>
+    );
+  }
+  if (!active || !asset.data || !readings.data) return <Loading />;
+  const data = asset.data;
+  const can = (permission: string) => active.permissions.includes(permission);
+  const reload = async () => {
+    await Promise.all([asset.reload(), readings.reload()]);
+  };
+  const activate = () => {
+    setActivation(null);
+    void post(`/assets/${id}/activate`).then(async (answer) => {
+      if (answer.ok) await reload();
+      else setActivation(answer);
+    });
+  };
+
+  return (
+    <div className="stack">
+      <p>
+        <Link href="/assets">{t('back')}</Link>
+      </p>
+      <PageHead
+        title={<bdi>{data.internalCode}</bdi>}
+        lead={
+          <>
+            <span className={`badge ${data.lifecycle.toLowerCase()}`}>{assets(`lifecycle.${data.lifecycle}`)}</span>{' '}
+            {data.imported && <span className="badge">{t('imported')}</span>}
+          </>
+        }
+      >
+        {data.lifecycle === 'DRAFT' && can('asset.manage') && (
+          <button type="button" onClick={activate}>
+            {t('activate')}
+          </button>
+        )}
+      </PageHead>
+      <RefusalText answer={activation} />
+      {data.lifecycle === 'DRAFT' && <p className="hint">{t('draftHint')}</p>}
+
+      <div className="grid-2 align-start">
+        <section className="panel" aria-labelledby="asset-facts">
+          <h2 id="asset-facts">{t('facts')}</h2>
+          <dl className="facts">
+            <dt>{t('class')}</dt>
+            <dd>
+              <bdi>{data.className}</bdi> <span className="muted">({data.classCode})</span>
+            </dd>
+            <dt>{t('site')}</dt>
+            <dd>
+              <bdi>{data.siteName}</bdi>
+            </dd>
+            {data.identifiers.map(({ kind, value }) => (
+              <Fact key={kind} label={assets(`identifierKind.${kind}`)}>
+                <bdi dir="ltr">{value}</bdi>
+              </Fact>
+            ))}
+            {data.make !== null && <Fact label={assets('missing.make')}><bdi>{data.make}</bdi></Fact>}
+            {data.model !== null && <Fact label={assets('missing.model')}><bdi>{data.model}</bdi></Fact>}
+            {data.modelYear !== null && (
+              <Fact label={assets('missing.modelYear')}>
+                <bdi dir="ltr">{data.modelYear}</bdi>
+              </Fact>
+            )}
+            {data.commissionedOn !== null && (
+              <Fact label={assets('missing.commissionedOn')}>
+                <CalendarDate value={data.commissionedOn} />
+              </Fact>
+            )}
+          </dl>
+          {data.missing.length > 0 && (
+            <div className="missing">
+              <h3>{t('missing')}</h3>
+              <ul>
+                {data.missing.map((field) => (
+                  <li key={field}>{assets(`missing.${field}`)}</li>
+                ))}
+              </ul>
+              <p className="hint">{t('missingHint')}</p>
+            </div>
+          )}
+        </section>
+
+        <section className="panel" aria-labelledby="asset-meters">
+          <h2 id="asset-meters">{t('meters')}</h2>
+          {data.meters.length === 0 ? (
+            <p className="muted">{t('noMeters')}</p>
+          ) : (
+            <ul className="meters">
+              {data.meters.map(({ kind, unitCode, lastValue, lastReadAt }) => (
+                <li key={kind}>
+                  <span className="meter-name">{assets(`meterKind.${kind}`)}</span>
+                  <span className="meter-value">
+                    <MeterValue value={lastValue} unitCode={unitCode} />
+                  </span>
+                  <span className="hint">
+                    <Instant value={lastReadAt} timeZone={active.timeZone} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="hint">{t('lastValidHint')}</p>
+          {can('meter.record') && data.lifecycle !== 'RETIRED' && data.meters.length > 0 && (
+            <ReadingForm
+              assetId={id}
+              active={active}
+              kinds={data.meters.map(({ kind }) => kind)}
+              onRecorded={reload}
+            />
+          )}
+        </section>
+      </div>
+
+      <section aria-labelledby="asset-readings">
+        <h2 id="asset-readings">{t('readings')}</h2>
+        {readings.data.items.length === 0 ? (
+          <p className="muted">{t('noReadings')}</p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t('readAt')}</th>
+                  <th scope="col">{t('meter')}</th>
+                  <th scope="col">{t('value')}</th>
+                  <th scope="col">{t('source')}</th>
+                  <th scope="col">{t('quality')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {readings.data.items.map((reading) => (
+                  <tr key={reading.id} className={reading.quality === 'QUARANTINED' ? 'quarantined' : undefined}>
+                    <td>
+                      <Instant value={reading.readAt} timeZone={active.timeZone} />
+                    </td>
+                    <td>{assets(`meterKind.${reading.kind}`)}</td>
+                    <td className="number-cell">
+                      <MeterValue value={reading.value} unitCode={reading.unitCode} />
+                    </td>
+                    <td>{t(reading.imported ? 'sourceImport' : 'sourceManual', { level: reading.sourceLevel })}</td>
+                    <td>
+                      <span className={`badge ${reading.quality.toLowerCase()}`}>{assets(`quality.${reading.quality}`)}</span>
+                      {reading.qualityReason && (
+                        <span className="reason">{assets(`quarantineReason.${reading.qualityReason}`)}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {readings.data.truncated && <p className="hint">{fleet('truncated', { count: readings.data.items.length })}</p>}
+      </section>
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </>
+  );
+}
+
+function ReadingForm({
+  assetId,
+  active,
+  kinds,
+  onRecorded,
+}: {
+  assetId: string;
+  active: Active;
+  kinds: MeterKindCode[];
+  onRecorded: () => Promise<void>;
+}) {
+  const t = useTranslations('Fleet.reading');
+  const fleet = useTranslations('Fleet');
+  const assets = useTranslations('Assets');
+  const [kind, setKind] = useState<MeterKindCode | ''>(kinds.length === 1 ? (kinds[0] ?? '') : '');
+  const [value, setValue] = useState('');
+  const [readAt, setReadAt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<Answer<unknown> | null>(null);
+  const [result, setResult] = useState<RecordedReadingResponse | null>(null);
+
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setRefusal(null);
+    setResult(null);
+    void post<RecordedReadingResponse>(`/assets/${assetId}/readings`, { kind, value, readAt }).then(async (answer) => {
+      setBusy(false);
+      if (!answer.ok) {
+        setRefusal(answer);
+        return;
+      }
+      setResult(answer.data);
+      setValue('');
+      setReadAt('');
+      await onRecorded();
+    });
+  };
+
+  return (
+    <form onSubmit={submit} aria-labelledby="reading-title">
+      <h3 id="reading-title">{t('title')}</h3>
+      <div className="grid-2">
+        <Labeled id="reading-kind" label={t('meter')}>
+          <select
+            id="reading-kind"
+            required
+            value={kind}
+            onChange={(event) => { setKind(event.target.value as MeterKindCode); }}
+          >
+            <option value="">{fleet('choose')}</option>
+            {kinds.map((one) => (
+              <option key={one} value={one}>
+                {assets(`meterKind.${one}`)}
+              </option>
+            ))}
+          </select>
+        </Labeled>
+        <Labeled id="reading-value" label={t('value')} hint={t('valueHint')}>
+          <input
+            id="reading-value"
+            required
+            inputMode="decimal"
+            pattern="\d{1,12}(\.\d{1,6})?"
+            dir="ltr"
+            autoComplete="off"
+            aria-describedby="reading-value-hint"
+            value={value}
+            onChange={(event) => { setValue(event.target.value); }}
+          />
+        </Labeled>
+      </div>
+      <Labeled id="reading-at" label={t('readAt')} hint={t('readAtHint', { timeZone: active.timeZone })}>
+        <div className="inline">
+          <input
+            id="reading-at"
+            type="datetime-local"
+            required
+            dir="ltr"
+            aria-describedby="reading-at-hint"
+            value={readAt}
+            onChange={(event) => { setReadAt(event.target.value); }}
+          />
+          <button type="button" className="secondary" onClick={() => { setReadAt(nowIn(active.timeZone)); }}>
+            {fleet('now')}
+          </button>
+        </div>
+      </Labeled>
+      <RefusalText answer={refusal} />
+      {result && (
+        <p className={result.quality === 'VALID' ? 'success' : 'warning'} role="status">
+          {result.quality === 'VALID'
+            ? t('recorded')
+            : t('quarantined', { reason: assets(`quarantineReason.${result.qualityReason ?? 'DECREASE'}`) })}
+        </p>
+      )}
+      <div className="actions">
+        <button type="submit" disabled={busy} aria-busy={busy}>
+          {busy ? fleet('working') : t('submit')}
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -251,8 +251,8 @@ export const batchResponse = z.strictObject({
   mapping: mapping.nullable(),
 });
 export const depositResponse = z.strictObject({ batchId: id<IngestionBatchId>(), rowCount: z.number() });
-export const recordsResponse = z.array(
-  z.strictObject({
+export const recordsResponse = z.strictObject({
+  items: z.array(z.strictObject({
     id: id<SourceRecordId>(),
     rowNumber: z.number(),
     raw: z.array(z.string()),
@@ -262,8 +262,9 @@ export const recordsResponse = z.array(
     excludedAt: instant.nullable(),
     excludedBy: id<MembershipId>().nullable(),
     exclusionReason: z.string().nullable(),
-  }),
-);
+  })),
+  truncated: z.boolean(),
+});
 export const publicationResponse = z.strictObject({
   outcome: z.enum(['PUBLISHED', 'BLOCKED', 'NEEDS_ACCEPTANCE']),
   /** Lignes publiées par cette publication ; 0 si elle n'a pas eu lieu. */

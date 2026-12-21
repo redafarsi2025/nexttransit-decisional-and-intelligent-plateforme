@@ -29,7 +29,7 @@ import {
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
-import { pageSize } from './assets.controller.js';
+import { page, pageSize } from './assets.controller.js';
 import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
 import { Valid } from './valid.pipe.js';
@@ -45,9 +45,10 @@ export class ImportsController {
 
   @Get('sources')
   sources(@CurrentSession() session: Session) {
-    return this.backend.inActiveTenant(session, (transaction, actor) =>
-      listSources(transaction, readers(transaction, actor).authorization.visibleNodes('import.read')),
-    );
+    return this.backend.inActiveTenant(session, (transaction, actor) => {
+      const { authorization, imports } = readers(transaction, actor);
+      return listSources(transaction, imports, authorization.visibleNodes('import.read'));
+    });
   }
 
   /** La personne qui crée la source en répond (§9.10). */
@@ -124,18 +125,19 @@ export class ImportsController {
   }
 
   @Get('batches/:id/records')
-  records(
+  async records(
     @CurrentSession() session: Session,
     @Param('id', uuid) id: string,
     @Query(new Valid(recordsQuery)) { status, after }: z.infer<typeof recordsQuery>,
   ) {
-    return this.backend.inActiveTenant(session, (transaction, actor) =>
+    const rows = await this.backend.inActiveTenant(session, (transaction, actor) =>
       listRecords(transaction, readers(transaction, actor).imports, id as IngestionBatchId, {
         ...(status && { statuses: [status] }),
         ...(after !== undefined && { afterRow: after }),
-        limit: pageSize,
+        limit: pageSize + 1,
       }),
     );
+    return page(rows);
   }
 
   @Post('records/:id/exclude')

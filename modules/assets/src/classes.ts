@@ -95,9 +95,12 @@ export interface ClassSummary {
 
 /** Référentiel du client, sans donnée personnelle : lisible par tout membre qui lit des actifs quelque part. */
 export async function listClasses(transaction: TenantTransaction, reader: Reader): Promise<ClassSummary[]> {
-  const { rows } = await sql<{ allowed: boolean }>`
-    SELECT EXISTS ${reader.visibleNodes('asset.read')} AS allowed`.execute(transaction);
-  if (rows[0]?.allowed !== true) throw new AccessDenied();
+  // Les classes valent pour tout le client : un droit sur tout le client suffit, même avant le premier lieu.
+  if (!(await reader.can('asset.read', null))) {
+    const { rows } = await sql<{ allowed: boolean }>`
+      SELECT EXISTS ${reader.visibleNodes('asset.read')} AS allowed`.execute(transaction);
+    if (rows[0]?.allowed !== true) throw new AccessDenied();
+  }
   const classes = await transaction
     .selectFrom('assets.asset_class')
     .select(['id', 'code', 'name', 'required_identifiers'])
