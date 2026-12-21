@@ -12,5 +12,6 @@
   "database/migrations/socle/20261220140000_import_de_fichiers.sql": "b8b1d63eb203632091488f5ffcf1f8bf17340bf9b148bc0e15734b6972a87c5f",
   "database/migrations/socle/20261221050000_journal_d_audit_de_l_import.sql": "4bba412a907d4e4fc11376301cf24dcb1a0395b994f0c274b852a47a8f24131b",
   "database/migrations/socle/20261221060000_second_facteur.sql": "f30ec351fe99da7a0ae523b6b9025ea2aa9e103842486ea88903fb5c7c53cb80",
-  "database/migrations/socle/20261221070000_actifs_et_compteurs.sql": "9f400633e2e2aca18362689135ec630cf034e153ecbbb39d8b60691687337d26"
+  "database/migrations/socle/20261221070000_actifs_et_compteurs.sql": "9f400633e2e2aca18362689135ec630cf034e153ecbbb39d8b60691687337d26",
+  "database/migrations/socle/20261221120000_anomalies_et_immobilisations.sql": "acd9a22b25075c9421129866e5710dbf961275ba7fd17420d3deb0f04b47b24a"
 }

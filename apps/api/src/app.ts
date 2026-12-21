@@ -11,6 +11,7 @@ import { ErrorsFilter } from './errors.filter.js';
 import { HealthController } from './health.controller.js';
 import { depositRoute, ImportsController } from './imports.controller.js';
 import { LanguagesController } from './languages.controller.js';
+import { MaintenanceController } from './maintenance.controller.js';
 import { Limits } from './limits.js';
 import { MembersController } from './members.controller.js';
 import { OrganizationController } from './organization.controller.js';
@@ -32,6 +33,7 @@ class AppModule {
         OrganizationController,
         AssetsController,
         ImportsController,
+        MaintenanceController,
       ],
       providers: [
         { provide: Backend, useValue: backend },

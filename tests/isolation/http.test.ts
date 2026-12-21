@@ -210,9 +210,18 @@ describe('toutes les routes', () => {
     // Un parc chez chacun : l'intrus a ses propres droits d'administrateur, sur son client seulement.
     const fleet = await fleetOf(product, victim.cookie);
     await fleetOf(product, intruder.cookie);
+    const { defectId, downtimeId } = await call<{ defectId: string; downtimeId: string }>(
+      product,
+      victim.cookie,
+      'POST',
+      `/assets/${fleet.assetId}/defects`,
+      { severity: 'CRITICAL', description: 'Frein qui grince', observedAt: '2026-12-02T08:00', immobilize: true },
+    );
     const fleetBefore = async () => [
       await call(product, victim.cookie, 'GET', '/assets'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/readings`),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/defects`),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/downtimes`),
       await call(product, victim.cookie, 'GET', '/asset-classes'),
       await call(product, victim.cookie, 'GET', '/places?for=asset.read'),
       await call(product, victim.cookie, 'GET', '/import/sources'),
@@ -221,7 +230,18 @@ describe('toutes les routes', () => {
     ];
     const fleetState = await fleetBefore();
     const { entity, ...ids } = fleet;
-    const secrets = [victim.email, guest.email, email, id, invitationId, tenantId, ...Object.values(entity), ...Object.values(ids)];
+    const secrets = [
+      victim.email,
+      guest.email,
+      email,
+      id,
+      invitationId,
+      tenantId,
+      defectId,
+      downtimeId,
+      ...Object.values(entity),
+      ...Object.values(ids),
+    ];
     const refused = '403 access_denied';
     const own = async (url: string) => {
       const { status, text } = await product.send('GET', url, { cookie: intruder.cookie });
@@ -284,6 +304,25 @@ describe('toutes les routes', () => {
         }),
       'POST /assets/:id/activate': () => attempt(`/assets/${fleet.assetId}/activate`),
       'POST /assets/:id/readings': () => attempt(`/assets/${fleet.assetId}/readings`, reading),
+      'GET /assets/:id/defects': () => peek(`/assets/${fleet.assetId}/defects`),
+      'GET /assets/:id/downtimes': () => peek(`/assets/${fleet.assetId}/downtimes`),
+      'POST /assets/:id/defects': () =>
+        attempt(`/assets/${fleet.assetId}/defects`, {
+          severity: 'LOW',
+          description: 'Intrus',
+          observedAt: '2026-12-03T08:00',
+          immobilize: false,
+        }),
+      'POST /defects/:id/triage': () => attempt(`/defects/${defectId}/triage`, { severity: 'LOW', reason: 'Intrus' }),
+      'POST /defects/:id/reject': () => attempt(`/defects/${defectId}/reject`, { reason: 'Intrus' }),
+      'POST /assets/:id/downtimes': () =>
+        attempt(`/assets/${fleet.assetId}/downtimes`, {
+          cause: 'BREAKDOWN',
+          startedAt: '2026-12-03T08:00',
+          plannedEndAt: null,
+          note: null,
+        }),
+      'POST /downtimes/:id/end': () => attempt(`/downtimes/${downtimeId}/end`, { endedAt: '2026-12-04T08:00', note: null }),
       'POST /import/batches': () =>
         attempt('/import/batches', {
           sourceId: fleet.sourceId,
@@ -333,7 +372,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(35);
+    expect(writes).toHaveLength(40);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

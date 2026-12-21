@@ -7,6 +7,9 @@ import {
   assetSummary,
   batchesResponse,
   batchResponse,
+  defectsResponse,
+  downtimeResponse,
+  downtimesResponse,
   errorResponse,
   meResponse,
   placesResponse,
@@ -14,6 +17,7 @@ import {
   readingsResponse,
   recordedReadingResponse,
   recordsResponse,
+  reportedDefectResponse,
   sourcesResponse,
 } from '@nexttransit/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -494,5 +498,117 @@ describe("centre d'import", () => {
       content: csv(['code;classe', 'A;B']),
     });
     expect(errorOf(withoutSite)).toBe('422 rule_violated import.site_required');
+  });
+});
+
+describe('anomalies et immobilisations (mission 2.3)', () => {
+  it("un opérateur signale et immobilise ; le chef d'atelier trie avec motif et remet en service", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const operator = await product.colleague(admin, 'OPERATOR', fleet.site);
+    const chief = await product.colleague(admin, 'WORKSHOP_MANAGER', fleet.site);
+    const defects = `/assets/${fleet.assetId}/defects`;
+    const downtimes = `/assets/${fleet.assetId}/downtimes`;
+    const reported = reportedDefectResponse.parse(
+      await call(product, operator.cookie, 'POST', defects, {
+        severity: 'CRITICAL',
+        description: '  Plaquettes de frein usées\nbruit métallique  ',
+        observedAt: '2026-12-10T07:30',
+        immobilize: true,
+      }),
+    );
+    expect(reported.downtimeId).not.toBeNull();
+    // L'opérateur ne trie pas, ne remet pas en service, et ne planifie pas d'arrêt.
+    expect(errorOf(await send(operator.cookie, 'POST', `/defects/${reported.defectId}/triage`, { severity: 'LOW', reason: null }))).toBe(
+      '403 access_denied',
+    );
+    expect(
+      errorOf(await send(operator.cookie, 'POST', `/downtimes/${String(reported.downtimeId)}/end`, { endedAt: '2026-12-11T08:00', note: null })),
+    ).toBe('403 access_denied');
+    expect(
+      errorOf(
+        await send(operator.cookie, 'POST', downtimes, {
+          cause: 'WORKSHOP_SLOT',
+          startedAt: '2026-12-12T08:00',
+          plannedEndAt: '2026-12-12T18:00',
+          note: null,
+        }),
+      ),
+    ).toBe('403 access_denied');
+    // Baisser sans motif est refusé ; avec un motif, l'historique le garde.
+    expect(errorOf(await send(chief.cookie, 'POST', `/defects/${reported.defectId}/triage`, { severity: 'HIGH', reason: '' }))).toBe(
+      '422 rule_violated maintenance.reason_required',
+    );
+    const triaged = await send(chief.cookie, 'POST', `/defects/${reported.defectId}/triage`, {
+      severity: 'HIGH',
+      reason: 'Usure, freinage encore efficace',
+    });
+    expect(triaged.status).toBe(204);
+    const [defect] = defectsResponse.parse(await call(product, operator.cookie, 'GET', defects)).items;
+    expect(defect).toMatchObject({
+      severity: 'HIGH',
+      reportedSeverity: 'CRITICAL',
+      status: 'TRIAGED',
+      description: 'Plaquettes de frein usées\nbruit métallique',
+      reportedByMe: true,
+      observedAt: '2026-12-10T06:30:00.000Z',
+      history: [{ fromSeverity: 'CRITICAL', toSeverity: 'HIGH', reason: 'Usure, freinage encore efficace' }],
+    });
+    // Une heure qui n'existe pas nomme son champ ; une fin avant le début est refusée avec sa règle.
+    const end = `/downtimes/${String(reported.downtimeId)}/end`;
+    expect(errorOf(await send(chief.cookie, 'POST', end, { endedAt: '2026-02-30T08:00', note: null }))).toBe(
+      '400 invalid_request endedAt',
+    );
+    expect(errorOf(await send(chief.cookie, 'POST', end, { endedAt: '2026-12-09T08:00', note: null }))).toBe(
+      '422 rule_violated maintenance.end_before_start',
+    );
+    expect((await send(chief.cookie, 'POST', end, { endedAt: '2026-12-11T16:00', note: 'Plaquettes changées' })).status).toBe(204);
+    const [downtime] = downtimesResponse.parse(await call(product, operator.cookie, 'GET', downtimes)).items;
+    expect(downtime).toMatchObject({
+      id: reported.downtimeId,
+      cause: 'BREAKDOWN',
+      planned: false,
+      startedAt: '2026-12-10T06:30:00.000Z',
+      endedAt: '2026-12-11T15:00:00.000Z',
+      defectId: reported.defectId,
+      endNote: 'Plaquettes changées',
+    });
+    // Un arrêt planifié par le chef d'atelier, avec sa fin prévue.
+    const planned = downtimeResponse.parse(
+      await call(product, chief.cookie, 'POST', downtimes, {
+        cause: 'LEGAL_INSPECTION',
+        startedAt: '2026-12-12T08:00',
+        plannedEndAt: '2026-12-12T12:00',
+        note: null,
+      }),
+    );
+    expect(errorOf(await send(chief.cookie, 'POST', downtimes, {
+      cause: 'BREAKDOWN',
+      startedAt: '2026-12-13T08:00',
+      plannedEndAt: null,
+      note: null,
+    }))).toBe('422 rule_violated maintenance.downtime_open');
+    const list = downtimesResponse.parse(await call(product, admin.cookie, 'GET', downtimes)).items;
+    expect(list.map(({ id, planned: isPlanned }) => [id, isPlanned])).toEqual([
+      [planned.downtimeId, true],
+      [reported.downtimeId, false],
+    ]);
+  });
+
+  it("un membre d'un autre site du même client ne voit ni ne signale", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const { nodeId: elsewhere } = await call<{ nodeId: string }>(product, admin.cookie, 'POST', '/organization/sites', {
+      parentId: fleet.entity.nodeId,
+      code: `AUTRE-${randomUUID().slice(0, 6)}`,
+      name: 'Autre dépôt',
+    });
+    const outsider = await product.colleague(admin, 'OPERATOR', elsewhere);
+    const defects = `/assets/${fleet.assetId}/defects`;
+    const body = { severity: 'LOW', description: 'Rétroviseur fendu', observedAt: '2026-12-10T07:30', immobilize: false };
+    expect(errorOf(await send(outsider.cookie, 'GET', defects))).toBe('403 access_denied');
+    expect(errorOf(await send(outsider.cookie, 'POST', defects, body))).toBe('403 access_denied');
+    expect((await send(admin.cookie, 'POST', defects, body)).status).toBe(201);
+    expect(defectsResponse.parse(await call(product, admin.cookie, 'GET', defects)).items).toHaveLength(1);
   });
 });

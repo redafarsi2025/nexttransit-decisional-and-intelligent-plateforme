@@ -32,6 +32,9 @@ importers:
       '@nexttransit/ingestion':
         specifier: workspace:*
         version: link:modules/ingestion
+      '@nexttransit/maintenance':
+        specifier: workspace:*
+        version: link:modules/maintenance
       '@nexttransit/organization':
         specifier: workspace:*
         version: link:modules/organization
@@ -104,6 +107,9 @@ importers:
       '@nexttransit/ingestion':
         specifier: workspace:*
         version: link:../../modules/ingestion
+      '@nexttransit/maintenance':
+        specifier: workspace:*
+        version: link:../../modules/maintenance
       '@nexttransit/organization':
         specifier: workspace:*
         version: link:../../modules/organization
@@ -203,6 +209,18 @@ importers:
         version: 2.2.2
 
   modules/ingestion:
+    dependencies:
+      '@nexttransit/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@nexttransit/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@nexttransit/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+
+  modules/maintenance:
     dependencies:
       '@nexttransit/contracts':
         specifier: workspace:*

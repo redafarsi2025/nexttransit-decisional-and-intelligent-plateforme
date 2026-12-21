@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent, type ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
 import { post, type Answer } from '../../lib/api';
+import { AssetMaintenance } from './asset-maintenance';
 import {
   CalendarDate,
   Failed,
@@ -155,6 +156,8 @@ export function AssetDetail({ id }: { id: string }) {
           )}
         </section>
       </div>
+
+      <AssetMaintenance assetId={id} active={active} retired={data.lifecycle === 'RETIRED'} />
 
       <section aria-labelledby="asset-readings">
         <h2 id="asset-readings">{t('readings')}</h2>

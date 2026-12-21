@@ -18,6 +18,7 @@
     "packs": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_publisher": ["USAGE"] },
     "ingest": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "assets": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "maintenance": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
@@ -320,6 +321,38 @@
         "nt_app": [
           "SELECT",
           "INSERT (tenant_id, asset_meter_id, unit_code, value, read_at, source_level, source_id, source_record_id, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.defect": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, reported_severity, severity, system_code, description, observed_at, reported_by)",
+          "UPDATE (severity, status, triaged_by, rejection_reason, triage_reason)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.defect_transition": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, defect_id, from_status, to_status, from_severity, to_severity, actor_id, reason)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.downtime_event": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, cause, started_at, planned_end_at, defect_id, note, declared_by)",
+          "UPDATE (ended_at, ended_by, end_note)"
         ],
         "nt_worker": ["SELECT"]
       }

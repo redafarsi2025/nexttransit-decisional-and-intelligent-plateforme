@@ -1,0 +1,250 @@
+// Anomalies (§21, annexe D « Anomalie », M-06) : signalées par une personne, sans télématique, puis triées ou
+// rejetées avec motif. Le déclarant ne baisse jamais la gravité ; une baisse ou un rejet se justifie toujours.
+// Ces règles sont tenues par la base ; le module refuse d'abord avec un code clair.
+import { activeTenant, type DefectSeverity, type DefectStatus, type TenantTransaction } from '@nexttransit/database';
+import { AccessDenied, type AssetId, type DefectId, type DowntimeEventId } from '@nexttransit/domain';
+import { randomUUID } from 'node:crypto';
+import { refuse, translated, type Caller, type Reader } from './caller.js';
+import { openDowntime } from './downtimes.js';
+import { recordMaintenanceEvent } from './outbox.js';
+import { targetOf } from './places.js';
+import { description, pastInstant, reason } from './values.js';
+
+const rank: Record<DefectSeverity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+
+export interface NewDefect {
+  assetId: AssetId;
+  severity: DefectSeverity;
+  description: string;
+  observedAt: Date;
+  /** Déclarer aussi l'actif immobilisé (panne), depuis l'heure où l'anomalie a été vue. */
+  immobilize: boolean;
+}
+
+export interface ReportedDefect {
+  defectId: DefectId;
+  downtimeId: DowntimeEventId | null;
+}
+
+/** Signale une anomalie (`defect.report`) ; avec `immobilize`, déclare la panne (`downtime.declare`). */
+export async function reportDefect(transaction: TenantTransaction, caller: Caller, defect: NewDefect): Promise<ReportedDefect> {
+  const target = await targetOf(transaction, defect.assetId);
+  if (!(await caller.can('defect.report', target.site))) throw new AccessDenied();
+  if (defect.immobilize && !(await caller.can('downtime.declare', target.site))) throw new AccessDenied();
+  if (target.lifecycle === 'RETIRED') refuse('maintenance.asset_retired');
+  const observedAt = pastInstant(defect.observedAt);
+  const row = await translated(
+    () =>
+      transaction
+        .insertInto('maintenance.defect')
+        .values({
+          tenant_id: activeTenant,
+          asset_id: target.id,
+          reported_severity: defect.severity,
+          severity: defect.severity,
+          system_code: null,
+          description: description(defect.description),
+          observed_at: observedAt,
+          reported_by: caller.membershipId,
+        })
+        .returning(['id', 'reported_at', 'version'])
+        .executeTakeFirstOrThrow(),
+    { defect_asset_retired: 'maintenance.asset_retired', defect_future: 'maintenance.date_future' },
+  );
+  const correlationId = randomUUID();
+  await recordMaintenanceEvent(transaction, {
+    type: 'DefectReported',
+    aggregateType: 'defect',
+    aggregateId: row.id,
+    aggregateVersion: row.version,
+    payload: { assetId: target.id, severity: defect.severity, systemCode: null, reportedAt: row.reported_at.toISOString() },
+    occurredAt: observedAt,
+    actor: caller.userId,
+    target,
+    channel: caller.channel,
+    correlationId,
+  });
+  const downtimeId = defect.immobilize
+    ? await openDowntime(
+        transaction,
+        caller,
+        target,
+        { cause: 'BREAKDOWN', startedAt: observedAt, plannedEndAt: null, defectId: row.id },
+        correlationId,
+      )
+    : null;
+  return { defectId: row.id, downtimeId };
+}
+
+const changeRefusals = {
+  defect_closed: 'maintenance.defect_closed',
+  defect_transition: 'maintenance.defect_closed',
+  defect_reporter_lowers: 'maintenance.reporter_lowers',
+  defect_transition_justified: 'maintenance.reason_required',
+} as const;
+
+/** L'anomalie, verrouillée pour le changement, et son actif ; refus d'accès sans `defect.triage` sur son site. */
+async function forChange(transaction: TenantTransaction, caller: Caller, defectId: DefectId) {
+  const found = await transaction
+    .selectFrom('maintenance.defect')
+    .select(['asset_id', 'severity', 'status', 'reported_by'])
+    .where('id', '=', defectId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  if (!found) throw new AccessDenied();
+  const target = await targetOf(transaction, found.asset_id);
+  if (!(await caller.can('defect.triage', target.site))) throw new AccessDenied();
+  if (found.status !== 'REPORTED' && found.status !== 'TRIAGED') refuse('maintenance.defect_closed');
+  return { ...found, target };
+}
+
+export interface Triage {
+  defectId: DefectId;
+  severity: DefectSeverity;
+  /** Obligatoire pour baisser la gravité. */
+  reason?: string | null;
+}
+
+/** Trie une anomalie : confirme ou change sa gravité (`defect.triage`). */
+export async function triageDefect(transaction: TenantTransaction, caller: Caller, triage: Triage): Promise<void> {
+  const defect = await forChange(transaction, caller, triage.defectId);
+  const why = reason(triage.reason);
+  if (defect.status === 'TRIAGED' && defect.severity === triage.severity) refuse('maintenance.nothing_changed');
+  if (rank[triage.severity] < rank[defect.severity]) {
+    if (defect.reported_by === caller.membershipId) refuse('maintenance.reporter_lowers');
+    if (why === null) refuse('maintenance.reason_required');
+  }
+  const row = await translated(
+    () =>
+      transaction
+        .updateTable('maintenance.defect')
+        .set({ severity: triage.severity, status: 'TRIAGED', triaged_by: caller.membershipId, triage_reason: why })
+        .where('id', '=', triage.defectId)
+        .returning(['version', 'triaged_at'])
+        .executeTakeFirstOrThrow(),
+    changeRefusals,
+  );
+  await recordMaintenanceEvent(transaction, {
+    type: 'DefectTriaged',
+    aggregateType: 'defect',
+    aggregateId: triage.defectId,
+    aggregateVersion: row.version,
+    payload: { assetId: defect.target.id, fromSeverity: defect.severity, toSeverity: triage.severity },
+    occurredAt: row.triaged_at ?? new Date(),
+    actor: caller.userId,
+    target: defect.target,
+    channel: caller.channel,
+    correlationId: randomUUID(),
+  });
+}
+
+/** Rejette une anomalie, avec son motif (`defect.triage`). Un rejet est définitif. */
+export async function rejectDefect(
+  transaction: TenantTransaction,
+  caller: Caller,
+  { defectId, reason: text }: { defectId: DefectId; reason: string },
+): Promise<void> {
+  const defect = await forChange(transaction, caller, defectId);
+  const why = reason(text) ?? refuse('maintenance.reason_required');
+  const row = await translated(
+    () =>
+      transaction
+        .updateTable('maintenance.defect')
+        .set({ status: 'REJECTED', triaged_by: caller.membershipId, rejection_reason: why })
+        .where('id', '=', defectId)
+        .returning(['version', 'triaged_at'])
+        .executeTakeFirstOrThrow(),
+    changeRefusals,
+  );
+  await recordMaintenanceEvent(transaction, {
+    type: 'DefectRejected',
+    aggregateType: 'defect',
+    aggregateId: defectId,
+    aggregateVersion: row.version,
+    payload: { assetId: defect.target.id, severity: defect.severity },
+    occurredAt: row.triaged_at ?? new Date(),
+    actor: caller.userId,
+    target: defect.target,
+    channel: caller.channel,
+    correlationId: randomUUID(),
+  });
+}
+
+export interface DefectChange {
+  fromStatus: DefectStatus;
+  toStatus: DefectStatus;
+  fromSeverity: DefectSeverity;
+  toSeverity: DefectSeverity;
+  at: Date;
+  reason: string | null;
+}
+
+export interface DefectSummary {
+  id: DefectId;
+  assetId: AssetId;
+  severity: DefectSeverity;
+  reportedSeverity: DefectSeverity;
+  status: DefectStatus;
+  description: string;
+  observedAt: Date;
+  reportedAt: Date;
+  reportedByMe: boolean;
+  rejectionReason: string | null;
+  history: DefectChange[];
+}
+
+/** Anomalies d'un actif, de la plus récente à la plus ancienne, avec leur historique. Lire l'actif suffit. */
+export async function listDefects(
+  transaction: TenantTransaction,
+  reader: Reader,
+  assetId: AssetId,
+  { limit }: { limit: number },
+): Promise<DefectSummary[]> {
+  const rows = await transaction
+    .selectFrom('maintenance.defect as d')
+    .innerJoin('assets.asset as a', (join) => join.onRef('a.tenant_id', '=', 'd.tenant_id').onRef('a.id', '=', 'd.asset_id'))
+    .innerJoin('org.operational_entity as e', (join) =>
+      join.onRef('e.tenant_id', '=', 'a.tenant_id').onRef('e.id', '=', 'a.entity_id'),
+    )
+    .select(['d.id', 'd.asset_id', 'd.severity', 'd.reported_severity', 'd.status', 'd.description'])
+    .select(['d.observed_at', 'd.reported_at', 'd.reported_by', 'd.rejection_reason'])
+    .where('d.asset_id', '=', assetId)
+    .where('e.org_node_id', 'in', reader.visibleNodes('asset.read'))
+    .orderBy('d.reported_at', 'desc')
+    .orderBy('d.id', 'desc')
+    .limit(limit)
+    .execute();
+  const ids = rows.map(({ id }) => id);
+  const changes =
+    ids.length === 0
+      ? []
+      : await transaction
+          .selectFrom('maintenance.defect_transition')
+          .select(['defect_id', 'from_status', 'to_status', 'from_severity', 'to_severity', 'at', 'reason'])
+          .where('defect_id', 'in', ids)
+          .orderBy('at')
+          .orderBy('id')
+          .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    assetId: row.asset_id,
+    severity: row.severity,
+    reportedSeverity: row.reported_severity,
+    status: row.status,
+    description: row.description,
+    observedAt: row.observed_at,
+    reportedAt: row.reported_at,
+    reportedByMe: row.reported_by === reader.self,
+    rejectionReason: row.rejection_reason,
+    history: changes
+      .filter(({ defect_id }) => defect_id === row.id)
+      .map((change) => ({
+        fromStatus: change.from_status,
+        toStatus: change.to_status,
+        fromSeverity: change.from_severity,
+        toSeverity: change.to_severity,
+        at: change.at,
+        reason: change.reason,
+      })),
+  }));
+}

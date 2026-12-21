@@ -51,6 +51,7 @@ const decimal = z.string().regex(/^\d{1,12}(\.\d{1,6})?$/);
  */
 export const localDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/);
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export { line as textLine, optionalLine as optionalTextLine };
 
 // ————— Organisation —————
 

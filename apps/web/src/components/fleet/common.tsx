@@ -68,7 +68,9 @@ type Dynamic = { (key: string, values?: Values): string; has: (key: string) => b
  * Le texte d'une clé calculée à partir d'un code de l'API (règle, champ, problème de ligne) ; `null` si le
  * catalogue ne la connaît pas : l'écran montre alors un texte générique, jamais le code.
  */
-export function useDynamic(namespace: 'Assets' | 'Import' | 'Assets.refusal' | 'Import.refusal' | 'Fleet.refusal') {
+export function useDynamic(
+  namespace: 'Assets' | 'Import' | 'Assets.refusal' | 'Import.refusal' | 'Fleet.refusal' | 'Maintenance.refusal',
+) {
   const t = useTranslations(namespace) as unknown as Dynamic;
   return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
 }
@@ -79,11 +81,12 @@ export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | nu
   const assets = useDynamic('Assets.refusal');
   const imports = useDynamic('Import.refusal');
   const fleet = useDynamic('Fleet.refusal');
+  const maintenance = useDynamic('Maintenance.refusal');
   if (!answer || answer.ok) return null;
   let text = errors(answer.error);
   const [module, name] = (answer.rule ?? '').split('.', 2);
   if (answer.error === 'rule_violated' && name) {
-    const catalog = { assets, import: imports, organization: fleet }[module ?? ''];
+    const catalog = { assets, import: imports, organization: fleet, maintenance }[module ?? ''];
     text = catalog?.(name) ?? text;
   }
   // Un corps trop long est coupé par l'API avant tout contrôle : pour un fichier, c'est sa taille.

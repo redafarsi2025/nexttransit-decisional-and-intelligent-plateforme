@@ -5,6 +5,7 @@ import type { TenantTransaction } from '@nexttransit/database';
 import type { MembershipId } from '@nexttransit/domain';
 import { authorize, type Actor, type Session } from '@nexttransit/identity';
 import type { Caller as ImportCaller, Reader as ImportReader } from '@nexttransit/ingestion';
+import type { Caller as MaintenanceCaller, Reader as MaintenanceReader } from '@nexttransit/maintenance';
 import type { Caller as OrganizationCaller } from '@nexttransit/organization';
 import { Refusal } from './refusal.js';
 
@@ -21,7 +22,12 @@ export function readers(transaction: TenantTransaction, actor: Actor) {
     can: (permission, node) => authorization.can(permission, node),
   };
   const imports: ImportReader = { can: (permission, node) => authorization.can(permission, node) };
-  return { authorization, assets, imports };
+  const maintenance: MaintenanceReader = {
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+    can: (permission, node) => authorization.can(permission, node),
+    self: actor.kind === 'MEMBER' ? actor.membershipId : null,
+  };
+  return { authorization, assets, imports, maintenance };
 }
 
 export function writers(transaction: TenantTransaction, actor: Actor, session: Session) {
@@ -36,5 +42,13 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
   };
   const imports: ImportCaller = { membershipId, can: (permission, node) => authorization.can(permission, node) };
   const organization: OrganizationCaller = { membershipId, can: (permission, node) => authorization.can(permission, node) };
-  return { assets, imports, organization };
+  const maintenance: MaintenanceCaller = {
+    membershipId,
+    userId: session.userId,
+    channel: 'web',
+    self: membershipId,
+    can: (permission, node) => authorization.can(permission, node),
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+  };
+  return { assets, imports, organization, maintenance };
 }

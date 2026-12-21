@@ -16,6 +16,11 @@ export const permissions = [
   'asset.read',
   'asset.manage',
   'meter.record',
+  'defect.report',
+  'defect.triage',
+  'downtime.declare',
+  'downtime.plan',
+  'downtime.release',
 ] as const;
 export type Permission = (typeof permissions)[number];
 

@@ -4,6 +4,8 @@ import type {
   AssetClassId,
   AssetId,
   AssetMeterId,
+  DefectId,
+  DowntimeEventId,
   EventId,
   IngestionBatchId,
   LegalEntityId,
@@ -41,6 +43,12 @@ export const readingQualities = ['VALID', 'QUARANTINED'] as const;
 export type ReadingQuality = (typeof readingQualities)[number];
 export const quarantineReasons = ['DECREASE', 'JUMP'] as const;
 export type QuarantineReason = (typeof quarantineReasons)[number];
+export const defectSeverities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
+export type DefectSeverity = (typeof defectSeverities)[number];
+export const defectStatuses = ['REPORTED', 'TRIAGED', 'LINKED', 'RESOLVED', 'REJECTED'] as const;
+export type DefectStatus = (typeof defectStatuses)[number];
+export const downtimeCauses = ['BREAKDOWN', 'WORKSHOP_SLOT', 'LEGAL_INSPECTION'] as const;
+export type DowntimeCause = (typeof downtimeCauses)[number];
 
 /** Posée par la base à l'insertion, puis fixe. */
 type Fixed<T> = ColumnType<T, never, never>;
@@ -228,6 +236,56 @@ export interface Schema {
     quality_reason: ByDatabase<QuarantineReason | null>;
     created_at: Fixed<Date>;
     created_by: ColumnType<MembershipId | null, MembershipId | null | undefined, never>;
+  };
+  'maintenance.defect': {
+    id: Fixed<DefectId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    reported_severity: Once<DefectSeverity>;
+    severity: ColumnType<DefectSeverity, DefectSeverity, DefectSeverity>;
+    system_code: Once<string | null>;
+    description: Once<string>;
+    observed_at: Once<Date>;
+    reported_by: Once<MembershipId>;
+    reported_at: Fixed<Date>;
+    status: ColumnType<DefectStatus, never, DefectStatus>;
+    triaged_by: ColumnType<MembershipId | null, never, MembershipId>;
+    /** Posée par la base à chaque tri. */
+    triaged_at: ByDatabase<Date | null>;
+    rejection_reason: ColumnType<string | null, never, string | null>;
+    /** Motif du changement en cours : la base le range dans l'historique et la remet à NULL. */
+    triage_reason: ColumnType<null, never, string | null>;
+    created_at: Fixed<Date>;
+    version: ByDatabase<number>;
+  };
+  'maintenance.defect_transition': {
+    id: Fixed<string>;
+    tenant_id: Fixed<TenantId>;
+    defect_id: Fixed<DefectId>;
+    from_status: Fixed<DefectStatus>;
+    to_status: Fixed<DefectStatus>;
+    from_severity: Fixed<DefectSeverity>;
+    to_severity: Fixed<DefectSeverity>;
+    actor_id: Fixed<MembershipId>;
+    at: Fixed<Date>;
+    reason: Fixed<string | null>;
+  };
+  'maintenance.downtime_event': {
+    id: Fixed<DowntimeEventId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    cause: Once<DowntimeCause>;
+    planned: ByDatabase<boolean>;
+    started_at: Once<Date>;
+    planned_end_at: Once<Date | null>;
+    ended_at: ColumnType<Date | null, never, Date>;
+    defect_id: Once<DefectId | null>;
+    note: Once<string | null>;
+    declared_by: Once<MembershipId>;
+    ended_by: ColumnType<MembershipId | null, never, MembershipId>;
+    end_note: ColumnType<string | null, never, string | null>;
+    created_at: Fixed<Date>;
+    version: ByDatabase<number>;
   };
   'privacy.processing_activity_log': {
     id: Fixed<string>;
