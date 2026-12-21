@@ -1,0 +1,58 @@
+// Contrôle des valeurs reçues d'une saisie. Les mêmes règles que la base, pour refuser avec un code clair.
+import { normalizeCode } from '@nexttransit/domain';
+import { refuse } from './caller.js';
+
+/** Code d'une classe : majuscules, chiffres et soulignés (`PORTEUR`, `ENGIN_TP`). */
+export function classCode(text: string): string {
+  const code = normalizeCode(text);
+  if (!/^[A-Z][A-Z0-9_]*$/.test(code) || code.length > 40) refuse('assets.code_invalid');
+  return code;
+}
+
+/** Identifiant interne, immatriculation, châssis, numéro de série : forme canonique commune à l'import. */
+export function identifierCode(text: string): string {
+  const code = normalizeCode(text);
+  if (code === '' || code.length > 64) refuse('assets.code_invalid');
+  return code;
+}
+
+/** Nom ou libellé donné par le client. Vide : absent. */
+export function optionalName(text: string | null | undefined): string | null {
+  if (text === null || text === undefined) return null;
+  const name = text.trim().replace(/\s+/g, ' ');
+  if (name === '') return null;
+  if (name.length > 120 || /\p{Cc}/u.test(name)) refuse('assets.name_invalid');
+  return name;
+}
+
+export function requiredName(text: string): string {
+  return optionalName(text) ?? refuse('assets.name_invalid');
+}
+
+/** Décimale exacte, positive ou nulle, en texte (« 125000.5 »). Jamais un nombre flottant. */
+export function reading(text: string): string {
+  if (!/^\d{1,12}(\.\d{1,6})?$/.test(text)) refuse('assets.value_invalid');
+  return text;
+}
+
+/** Usage quotidien maximal : décimale strictement positive, ou absent. */
+export function dailyMaximum(text: string | null): string | null {
+  if (text === null) return null;
+  if (!/^\d{1,12}(\.\d{1,6})?$/.test(text) || !/[1-9]/.test(text)) refuse('assets.value_invalid');
+  return text;
+}
+
+export function modelYear(year: number | null | undefined): number | null {
+  if (year === null || year === undefined) return null;
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) refuse('assets.year_invalid');
+  return year;
+}
+
+/** Date calendaire « AAAA-MM-JJ », vérifiée comme date réelle. */
+export function calendarDate(text: string | null | undefined): string | null {
+  if (text === null || text === undefined) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
+  if (!date || date.toISOString().slice(0, 10) !== text) refuse('assets.date_invalid');
+  return text;
+}

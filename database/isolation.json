@@ -17,6 +17,7 @@
     "org": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "packs": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_publisher": ["USAGE"] },
     "ingest": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "assets": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
@@ -258,6 +259,67 @@
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": ["SELECT", "INSERT (tenant_id, source_id, key, result_ref)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.asset_class": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, code, name, required_identifiers, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.asset_class_meter": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, class_id, kind, max_daily_usage, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.asset": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, entity_id, class_id, internal_code, make, model, model_year, commissioned_on, source_record_id, created_by)",
+          "UPDATE (lifecycle, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.asset_identifier": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, kind, value_normalized, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.asset_meter": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, class_id, kind, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.meter_reading": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_meter_id, unit_code, value, read_at, source_level, source_id, source_record_id, created_by)"
+        ],
         "nt_worker": ["SELECT"]
       }
     },

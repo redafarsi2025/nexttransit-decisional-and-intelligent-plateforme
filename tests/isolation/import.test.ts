@@ -27,6 +27,7 @@ import {
   type Caller,
   type Mapping,
   type NewFile,
+  type Registry,
 } from '@nexttransit/ingestion';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,6 +62,8 @@ afterAll(async () => {
 });
 
 const limits = { maxBytes: 1_000_000, maxRows: 1000 };
+/** Le centre d'import seul, sans registre : ce que le registre des actifs ajoute est essayé dans assets.test.ts. */
+const withoutRegistry: Registry = { review: () => Promise.resolve(new Map()), apply: () => Promise.resolve() };
 const header = 'Code engin;Date du relevé;Kilométrage;Heures moteur';
 const mapping: Mapping = {
   fields: { asset_code: 'Code engin', read_at: 'Date du relevé', km_value: 'Kilométrage', hours_value: 'Heures moteur' },
@@ -128,14 +131,14 @@ async function prepared(org: Organization, bytes: Uint8Array, member = org.admin
   return as(org.tenant, member, async (transaction, caller) => {
     const deposit = await depositFile(transaction, caller, fileOf(org, bytes, more), limits);
     await mapColumns(transaction, caller, deposit.batchId, mapping);
-    const counts = await checkBatch(transaction, caller, deposit.batchId);
+    const counts = await checkBatch(transaction, caller, deposit.batchId, withoutRegistry);
     return { ...deposit, counts };
   });
 }
 
 /** Publie en acceptant `acceptedWarnings` lignes ambre : le nombre que la personne a vu au dernier contrôle. */
 const publish = (org: Organization, batchId: IngestionBatchId, member = org.admin, acceptedWarnings = 0) =>
-  as(org.tenant, member, (transaction, caller) => publishBatch(transaction, caller, batchId, { acceptedWarnings }));
+  as(org.tenant, member, (transaction, caller) => publishBatch(transaction, caller, batchId, { acceptedWarnings }, withoutRegistry));
 
 async function refusal(work: () => Promise<unknown>): Promise<string> {
   try {
@@ -208,7 +211,7 @@ describe('500 lignes importées deux fois sans doublon', () => {
       observer,
       (hold) =>
         as(org.tenant, org.admin, async (transaction, caller) => {
-          results.push(await publishBatch(transaction, caller, one.batchId, { acceptedWarnings: 0 }));
+          results.push(await publishBatch(transaction, caller, one.batchId, { acceptedWarnings: 0 }, withoutRegistry));
           await hold();
         }),
       () => publish(org, two.batchId),
@@ -229,7 +232,7 @@ describe('500 lignes importées deux fois sans doublon', () => {
       observer,
       (hold) =>
         as(org.tenant, org.admin, async (transaction, caller) => {
-          await publishBatch(transaction, caller, one.batchId, { acceptedWarnings: 0 });
+          await publishBatch(transaction, caller, one.batchId, { acceptedWarnings: 0 }, withoutRegistry);
           await hold();
         }),
       () => publish(org, two.batchId),
@@ -314,9 +317,9 @@ describe('contrôle, exclusion et publication', () => {
     const register = (target: Organization, line: string) =>
       as(target.tenant, target.admin, async (transaction, caller) => {
         const bytes = new TextEncoder().encode(`Code;Classe;Châssis\n${line}\n`);
-        const { batchId } = await depositFile(transaction, caller, { ...fileOf(target, bytes), kind: 'ASSET_REGISTER' }, limits);
+        const { batchId } = await depositFile(transaction, caller, { ...fileOf(target, bytes), kind: 'ASSET_REGISTER', siteNodeId: target.site }, limits);
         await mapColumns(transaction, caller, batchId, assets);
-        await checkBatch(transaction, caller, batchId);
+        await checkBatch(transaction, caller, batchId, withoutRegistry);
         const [row] = await listRecords(transaction, caller, batchId, { limit: 1 });
         return { batchId, row };
       });
@@ -334,13 +337,13 @@ describe('contrôle, exclusion et publication', () => {
     );
     const step = <T>(work: (transaction: TenantTransaction, caller: Caller) => Promise<T>) =>
       refusal(() => as(org.tenant, org.admin, work));
-    expect(await step((t, c) => checkBatch(t, c, batchId))).toBe('import.batch_received');
+    expect(await step((t, c) => checkBatch(t, c, batchId, withoutRegistry))).toBe('import.batch_received');
     expect(await step((t, c) => mapColumns(t, c, batchId, mapping))).toBe('accepté');
-    expect(await step((t, c) => publishBatch(t, c, batchId, { acceptedWarnings: 0 }))).toBe('import.batch_mapped');
+    expect(await step((t, c) => publishBatch(t, c, batchId, { acceptedWarnings: 0 }, withoutRegistry))).toBe('import.batch_mapped');
     expect(await step((t, c) => rejectBatch(t, c, batchId, ' '))).toBe('import.reason_required');
     expect(await step((t, c) => rejectBatch(t, c, batchId, 'Mauvais fichier'))).toBe('accepté');
     expect(await step((t, c) => mapColumns(t, c, batchId, mapping))).toBe('import.batch_rejected');
-    expect(await step((t, c) => publishBatch(t, c, batchId, { acceptedWarnings: 0 }))).toBe('import.batch_rejected');
+    expect(await step((t, c) => publishBatch(t, c, batchId, { acceptedWarnings: 0 }, withoutRegistry))).toBe('import.batch_rejected');
     expect(await step((t, c) => readBatch(t, c, batchId))).toBe('accepté');
   });
 
@@ -377,8 +380,8 @@ describe('droits et isolation', () => {
       ['lire', (t, c) => readBatch(t, c, batch.batchId)],
       ['lister les lignes', (t, c) => listRecords(t, c, batch.batchId, { limit: 10 })],
       ['faire la correspondance', (t, c) => mapColumns(t, c, batch.batchId, mapping)],
-      ['contrôler', (t, c) => checkBatch(t, c, batch.batchId)],
-      ['publier', (t, c) => publishBatch(t, c, batch.batchId, { acceptedWarnings: 0 })],
+      ['contrôler', (t, c) => checkBatch(t, c, batch.batchId, withoutRegistry)],
+      ['publier', (t, c) => publishBatch(t, c, batch.batchId, { acceptedWarnings: 0 }, withoutRegistry)],
       ['rejeter', (t, c) => rejectBatch(t, c, batch.batchId, 'non')],
       ['exclure une ligne', (t, c) => excludeRecord(t, c, recordId, 'non')],
       ['déposer dans sa source', (t, c) => depositFile(t, c, { ...fileOf(org, csv('X;19/12/2026;1;')), legalEntityId: other.entity.id }, limits)],

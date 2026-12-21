@@ -1,6 +1,7 @@
 // Centre d'import (§9.8) : dépôt → correspondance des colonnes → contrôle → exclusion → publication.
 // Tout passe par la transaction du client reçue de withTenant ; les droits viennent du module identity.
 import { createHash } from 'node:crypto';
+import type { ImportRegistry, RegistryBatch, RegistryRow } from '@nexttransit/contracts';
 import {
   activeTenant,
   sql,
@@ -25,6 +26,7 @@ import {
   checkRows,
   compareRows,
   sameValues,
+  statusOf,
   validateMapping,
   type CheckedRow,
   type Issue,
@@ -39,6 +41,7 @@ export type ImportPermission = 'import.read' | 'import.manage';
 /** Refus d'une étape du centre d'import, par un code stable traduit à l'écran. */
 export const stepRefusals = [
   'import.owner_inactive',
+  'import.site_required',
   'import.site_outside_entity',
   'import.file_name_invalid',
   'import.reason_required',
@@ -60,6 +63,12 @@ export interface Reader {
 export interface Caller extends Reader {
   membershipId: MembershipId;
 }
+
+/**
+ * Le registre qui reçoit les lignes publiées (modules/assets, par l'application). Il contrôle ce que la ligne dit
+ * du parc au moment du contrôle et de la publication, et écrit dans la transaction de la publication.
+ */
+export type Registry = ImportRegistry<TenantTransaction>;
 
 async function demand(caller: Reader, permission: ImportPermission, node: OrgNodeId | null): Promise<void> {
   if (!(await caller.can(permission, node))) throw new AccessDenied();
@@ -115,6 +124,8 @@ interface BatchRow {
   status: BatchStatus;
   headers: string[];
   mapping_version: number | null;
+  legal_entity_id: LegalEntityId;
+  site_node_id: OrgNodeId | null;
   /** Nœud où se lisent les droits : le site s'il est donné, sinon l'entité juridique. */
   node: OrgNodeId;
 }
@@ -139,6 +150,7 @@ async function batchFor(
       join.onRef('le.tenant_id', '=', 'b.tenant_id').onRef('le.id', '=', 'b.legal_entity_id'),
     )
     .select(['b.id', 'b.source_id', 'b.kind', 'b.status', 'b.headers', 'b.mapping_version'])
+    .select(['b.legal_entity_id', 'b.site_node_id'])
     .select(sql<OrgNodeId>`coalesce(b.site_node_id, le.org_node_id)`.as('node'))
     .where('b.id', '=', batchId)
     .executeTakeFirst();
@@ -210,6 +222,8 @@ export async function depositFile(
     .executeTakeFirst();
   if (!entity) throw new AccessDenied();
   await demand(caller, 'import.manage', file.siteNodeId ?? entity.org_node_id);
+  // Un actif se rattache à un site (schéma du noyau, partie 4) : le registre ne se dépose pas sans lui.
+  if (file.kind === 'ASSET_REGISTER' && file.siteNodeId === null) refuse('import.site_required');
   if (file.siteNodeId !== null) {
     // Le site doit appartenir à l'entité juridique, directement ou par une unité.
     const { rows } = await sql<{ inside: boolean }>`
@@ -336,8 +350,59 @@ async function countRecords(transaction: TenantTransaction, batchId: IngestionBa
   return counts;
 }
 
+/** Le lot tel que le registre le reçoit. */
+async function registryBatch(transaction: TenantTransaction, batch: BatchRow): Promise<RegistryBatch> {
+  const source = await transaction
+    .selectFrom('ingest.source_system')
+    .select('source_level')
+    .where('id', '=', batch.source_id)
+    .executeTakeFirstOrThrow();
+  return {
+    kind: batch.kind,
+    batchId: batch.id,
+    sourceId: batch.source_id,
+    sourceLevel: source.source_level,
+    legalEntityId: batch.legal_entity_id,
+    siteNodeId: batch.site_node_id,
+  };
+}
+
+/**
+ * Ajoute ce que le registre trouve aux lignes qui seraient publiées : la première de chaque identité, ni rouge, ni
+ * déjà publiée par la source. Les autres ne lui sont pas montrées, car elles ne lui arriveront pas.
+ */
+async function withRegistry(
+  transaction: TenantTransaction,
+  batch: BatchRow,
+  rows: CheckedRow[],
+  idOf: ReadonlyMap<number, SourceRecordId>,
+  published: Published,
+  registry: Registry,
+): Promise<CheckedRow[]> {
+  const seen = new Set<string>();
+  const fresh: RegistryRow[] = [];
+  for (const row of rows) {
+    const recordId = idOf.get(row.rowNumber);
+    if (row.status === 'INVALID' || !row.key || !row.normalized || !recordId) continue;
+    const hex = row.key.toString('hex');
+    if (published.byKey.has(hex) || seen.has(hex)) continue;
+    seen.add(hex);
+    fresh.push({ recordId, values: row.normalized });
+  }
+  if (fresh.length === 0) return rows;
+  const found = await registry.review(transaction, await registryBatch(transaction, batch), fresh);
+  return rows.map((row) => {
+    const recordId = idOf.get(row.rowNumber);
+    const more = recordId ? found.get(recordId) : undefined;
+    if (!more || more.length === 0) return row;
+    const issues: Issue[] = [...row.issues, ...more];
+    const status = statusOf(issues);
+    return status === 'INVALID' ? { ...row, status, issues, normalized: null, key: null } : { ...row, status, issues };
+  });
+}
+
 /** Contrôle les lignes encore ouvertes et écrit le résultat de chacune. */
-async function runCheck(transaction: TenantTransaction, batch: BatchRow): Promise<CheckedRow[]> {
+async function runCheck(transaction: TenantTransaction, batch: BatchRow, registry: Registry): Promise<CheckedRow[]> {
   if (batch.mapping_version === null) refuse('import.batch_received');
   const mapping = await transaction
     .selectFrom('ingest.column_mapping')
@@ -353,7 +418,7 @@ async function runCheck(transaction: TenantTransaction, batch: BatchRow): Promis
   const { now, timezone } = tenant;
   const records = await transaction
     .selectFrom('ingest.source_record')
-    .select(['row_number', 'raw'])
+    .select(['id', 'row_number', 'raw'])
     .where('batch_id', '=', batch.id)
     .where('status', 'not in', closedRecords)
     .orderBy('row_number')
@@ -398,7 +463,15 @@ async function runCheck(transaction: TenantTransaction, batch: BatchRow): Promis
       published.identifiers.set(field, byValue);
     }
   }
-  const compared = compareRows(batch.kind, checked, published);
+  const idOf = new Map(records.map(({ id, row_number }) => [row_number, id]));
+  const compared = await withRegistry(
+    transaction,
+    batch,
+    compareRows(batch.kind, checked, published),
+    idOf,
+    published,
+    registry,
+  );
   if (compared.length > 0) {
     const values = compared.map(({ rowNumber, status, normalized, issues, key }) => ({
       row_number: rowNumber,
@@ -423,10 +496,11 @@ export async function checkBatch(
   transaction: TenantTransaction,
   caller: Caller,
   batchId: IngestionBatchId,
+  registry: Registry,
 ): Promise<RecordCounts> {
   const batch = await batchFor(transaction, caller, 'import.manage', batchId, true);
   requireOpen(batch, ['MAPPED', 'CHECKED']);
-  await runCheck(transaction, batch);
+  await runCheck(transaction, batch, registry);
   await transaction
     .updateTable('ingest.ingestion_batch')
     .set({ status: 'CHECKED', version: sql`version + 1` })
@@ -486,11 +560,12 @@ export async function publishBatch(
   caller: Caller,
   batchId: IngestionBatchId,
   { acceptedWarnings }: { acceptedWarnings: number },
+  registry: Registry,
 ): Promise<Publication> {
   const batch = await batchFor(transaction, caller, 'import.manage', batchId, true);
   requireOpen(batch, ['CHECKED']);
   await lockSource(transaction, batch.source_id);
-  const checked = await runCheck(transaction, batch);
+  const checked = await runCheck(transaction, batch, registry);
   if (checked.some(({ status }) => status === 'INVALID')) {
     return { outcome: 'BLOCKED', counts: await countRecords(transaction, batchId) };
   }
@@ -539,6 +614,23 @@ export async function publishBatch(
       })
       .where('id', 'in', ids)
       .execute();
+  }
+  // Le registre écrit dans la même transaction : s'il refuse, rien n'est publié.
+  if (published.length > 0) {
+    const rows: RegistryRow[] = [];
+    for (let start = 0; start < published.length; start += 1000) {
+      const found = await transaction
+        .selectFrom('ingest.source_record')
+        .select(['id', 'normalized', 'row_number'])
+        .where('id', 'in', published.slice(start, start + 1000))
+        .execute();
+      rows.push(
+        ...found.flatMap(({ id, normalized }) => (normalized ? [{ recordId: id, values: normalized }] : [])),
+      );
+    }
+    const order = new Map(records.map(({ id }, index) => [id, index]));
+    rows.sort((a, b) => (order.get(a.recordId) ?? 0) - (order.get(b.recordId) ?? 0));
+    await registry.apply(transaction, await registryBatch(transaction, batch), rows);
   }
   await transaction
     .updateTable('ingest.ingestion_batch')

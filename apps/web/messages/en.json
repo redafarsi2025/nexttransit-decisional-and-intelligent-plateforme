@@ -60,7 +60,16 @@
       "ALREADY_IMPORTED": "Already published by an earlier import: it will not be published again.",
       "CONFLICT_WITH_IMPORTED": "Contradicts a value already published. A correction goes through a correction request, not a new import.",
       "ALREADY_IMPORTED_PARTLY": "Already published by an earlier import, with other fields filled in: only the published values count.",
-      "DUPLICATE_IDENTIFIER": "This identifier is already used by another asset: {field}. A person must check it; nothing is merged."
+      "DUPLICATE_IDENTIFIER": "This identifier is already used by another asset: {field}. A person must check it; nothing is merged.",
+      "UNKNOWN_CLASS": "Unknown class: create it first in the asset register.",
+      "UNKNOWN_ASSET": "Unknown asset within this batch's scope, or one you cannot record readings for.",
+      "METER_NOT_IN_CLASS": "This asset's class has no such meter: {field}.",
+      "ASSET_EXISTS": "An asset already has this internal identifier. A correction is not a new import.",
+      "IDENTIFIER_IN_USE": "This identifier is already held by another asset or by an earlier row: {field}. Nothing is merged.",
+      "READING_EXISTS": "This reading is already in the register with the same value: it will not be written again.",
+      "READING_CONFLICT": "Another reading of this meter exists at the same instant with a different value: {field}.",
+      "METER_DECREASE": "The meter goes down compared with valid readings: the reading will be kept in quarantine.",
+      "METER_JUMP": "Jump beyond the class's maximum daily usage: the reading will be kept in quarantine."
     },
     "refusal": {
       "file_too_large": "The file is larger than allowed.",
@@ -76,6 +85,7 @@
       "header_mapped_twice": "The same column is mapped to two fields.",
       "required_field_unmapped": "A required field is not mapped to any column.",
       "owner_inactive": "A source owner must be an active member.",
+      "site_required": "An asset register is uploaded for a site: choose the depot.",
       "site_outside_entity": "This site does not belong to the chosen legal entity.",
       "reason_required": "Enter a reason.",
       "record_closed": "This row is already published, excluded or recognised as a duplicate.",
@@ -84,6 +94,65 @@
       "batch_published": "This batch is already published.",
       "batch_rejected": "This batch is rejected.",
       "file_name_invalid": "The file name is empty or too long."
+    }
+  },
+  "Assets": {
+    "lifecycle": {
+      "DRAFT": "Draft",
+      "ACTIVE": "Active",
+      "IN_TRANSFER": "In transfer",
+      "RETIRED": "Retired"
+    },
+    "meterKind": {
+      "KM": "Odometer",
+      "HOURS": "Engine hours",
+      "CYCLES": "Cycles"
+    },
+    "unit": {
+      "KM": "km",
+      "H": "h",
+      "CYCLE": "cycles"
+    },
+    "identifierKind": {
+      "REGISTRATION": "Registration",
+      "CHASSIS": "Chassis number",
+      "SERIAL_NUMBER": "Serial number"
+    },
+    "quality": {
+      "VALID": "Valid",
+      "QUARANTINED": "Quarantined"
+    },
+    "quarantineReason": {
+      "DECREASE": "Meter going down",
+      "JUMP": "Jump beyond the maximum daily usage"
+    },
+    "missing": {
+      "make": "Make",
+      "model": "Model",
+      "modelYear": "Model year",
+      "commissionedOn": "Commissioning date",
+      "REGISTRATION": "Registration",
+      "CHASSIS": "Chassis number",
+      "SERIAL_NUMBER": "Serial number",
+      "reading.KM": "Odometer reading",
+      "reading.HOURS": "Engine hours reading",
+      "reading.CYCLES": "Cycles reading"
+    },
+    "refusal": {
+      "code_invalid": "Unreadable code: letters, digits and underscores, 64 characters at most.",
+      "name_invalid": "Name is empty or too long.",
+      "value_invalid": "Unreadable value: a positive number, with a decimal point.",
+      "year_invalid": "Invalid model year.",
+      "date_invalid": "Invalid date.",
+      "class_exists": "A class already has this code.",
+      "asset_exists": "An asset already has this internal identifier.",
+      "identifier_in_use": "This identifier is already held by another asset. Nothing is merged: check it.",
+      "not_a_site": "An asset belongs to a site.",
+      "meter_not_in_class": "This asset's class has no such meter.",
+      "reading_future": "A reading cannot be dated in the future.",
+      "reading_exists": "A reading of this meter already exists at this instant.",
+      "asset_retired": "This asset is retired: it no longer changes.",
+      "lifecycle_transition": "This lifecycle change is not allowed."
     }
   },
   "NotFound": {

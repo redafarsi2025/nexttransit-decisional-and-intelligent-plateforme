@@ -100,6 +100,9 @@ export const eventPayloads = {
       correctsId: uuid.nullable(),
     }),
   },
+  AssetLifecycleChanged: {
+    1: z.strictObject({ from: code, to: code }),
+  },
   DefectReported: {
     1: z.strictObject({
       assetId: uuid,

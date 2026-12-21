@@ -60,7 +60,16 @@
       "ALREADY_IMPORTED": "Déjà publiée par un import précédent : elle ne sera pas publiée de nouveau.",
       "CONFLICT_WITH_IMPORTED": "Contredit une valeur déjà publiée. Une correction passe par une demande de correction, pas par un nouvel import.",
       "ALREADY_IMPORTED_PARTLY": "Déjà publiée par un import précédent, avec d'autres champs remplis : seules les valeurs déjà publiées comptent.",
-      "DUPLICATE_IDENTIFIER": "Cet identifiant est déjà porté par un autre actif : {field}. À vérifier par une personne ; rien n'est fusionné."
+      "DUPLICATE_IDENTIFIER": "Cet identifiant est déjà porté par un autre actif : {field}. À vérifier par une personne ; rien n'est fusionné.",
+      "UNKNOWN_CLASS": "Classe inconnue : créez-la d'abord dans le registre des actifs.",
+      "UNKNOWN_ASSET": "Actif inconnu dans le périmètre de ce lot, ou que vous ne pouvez pas relever.",
+      "METER_NOT_IN_CLASS": "La classe de cet actif n'a pas ce compteur : {field}.",
+      "ASSET_EXISTS": "Un actif porte déjà cet identifiant interne. Une correction n'est pas un nouvel import.",
+      "IDENTIFIER_IN_USE": "Cet identifiant est déjà porté par un autre actif ou par une ligne précédente : {field}. Rien n'est fusionné.",
+      "READING_EXISTS": "Ce relevé est déjà au registre avec la même valeur : il ne sera pas écrit de nouveau.",
+      "READING_CONFLICT": "Un autre relevé de ce compteur existe au même instant avec une autre valeur : {field}.",
+      "METER_DECREASE": "Compteur en baisse par rapport aux relevés valides : le relevé sera gardé en quarantaine.",
+      "METER_JUMP": "Saut au-delà de l'usage quotidien maximal de la classe : le relevé sera gardé en quarantaine."
     },
     "refusal": {
       "file_too_large": "Le fichier dépasse la taille permise.",
@@ -76,6 +85,7 @@
       "header_mapped_twice": "Une même colonne est associée à deux champs.",
       "required_field_unmapped": "Un champ obligatoire n'est associé à aucune colonne.",
       "owner_inactive": "Le propriétaire d'une source doit être un membre actif.",
+      "site_required": "Un registre des actifs se dépose pour un site : choisissez le dépôt.",
       "site_outside_entity": "Ce site n'appartient pas à l'entité juridique choisie.",
       "reason_required": "Indiquez un motif.",
       "record_closed": "Cette ligne est déjà publiée, exclue ou reconnue en double.",
@@ -84,6 +94,65 @@
       "batch_published": "Ce lot est déjà publié.",
       "batch_rejected": "Ce lot est rejeté.",
       "file_name_invalid": "Le nom du fichier est vide ou trop long."
+    }
+  },
+  "Assets": {
+    "lifecycle": {
+      "DRAFT": "Brouillon",
+      "ACTIVE": "Actif",
+      "IN_TRANSFER": "En transfert",
+      "RETIRED": "Sorti"
+    },
+    "meterKind": {
+      "KM": "Kilométrage",
+      "HOURS": "Heures moteur",
+      "CYCLES": "Cycles"
+    },
+    "unit": {
+      "KM": "km",
+      "H": "h",
+      "CYCLE": "cycles"
+    },
+    "identifierKind": {
+      "REGISTRATION": "Immatriculation",
+      "CHASSIS": "Numéro de châssis",
+      "SERIAL_NUMBER": "Numéro de série"
+    },
+    "quality": {
+      "VALID": "Valide",
+      "QUARANTINED": "En quarantaine"
+    },
+    "quarantineReason": {
+      "DECREASE": "Compteur en baisse",
+      "JUMP": "Saut au-delà de l'usage quotidien maximal"
+    },
+    "missing": {
+      "make": "Marque",
+      "model": "Modèle",
+      "modelYear": "Année du modèle",
+      "commissionedOn": "Date de mise en service",
+      "REGISTRATION": "Immatriculation",
+      "CHASSIS": "Numéro de châssis",
+      "SERIAL_NUMBER": "Numéro de série",
+      "reading.KM": "Relevé kilométrique",
+      "reading.HOURS": "Relevé d'heures moteur",
+      "reading.CYCLES": "Relevé de cycles"
+    },
+    "refusal": {
+      "code_invalid": "Code illisible : lettres, chiffres et soulignés, 64 caractères au plus.",
+      "name_invalid": "Nom vide ou trop long.",
+      "value_invalid": "Valeur illisible : un nombre positif, avec un point décimal.",
+      "year_invalid": "Année du modèle invalide.",
+      "date_invalid": "Date invalide.",
+      "class_exists": "Une classe porte déjà ce code.",
+      "asset_exists": "Un actif porte déjà cet identifiant interne.",
+      "identifier_in_use": "Cet identifiant est déjà porté par un autre actif. Rien n'est fusionné : vérifiez-le.",
+      "not_a_site": "Un actif se rattache à un site.",
+      "meter_not_in_class": "La classe de cet actif n'a pas ce compteur.",
+      "reading_future": "Un relevé ne peut pas être daté dans le futur.",
+      "reading_exists": "Un relevé de ce compteur existe déjà à cet instant.",
+      "asset_retired": "Cet actif est sorti : il ne change plus.",
+      "lifecycle_transition": "Ce changement de cycle de vie n'est pas permis."
     }
   },
   "NotFound": {

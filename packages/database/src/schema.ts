@@ -1,10 +1,15 @@
 // Les tables telles que l'application les lit et les écrit. Tenu avec les migrations.
 // Les droits réels sont ceux de la base (database/isolation.json), pas ceux de ces types.
 import type {
+  AssetClassId,
+  AssetId,
+  AssetMeterId,
   EventId,
   IngestionBatchId,
   LegalEntityId,
   MembershipId,
+  MeterReadingId,
+  OperationalEntityId,
   OrgNodeId,
   SourceRecordId,
   SourceSystemId,
@@ -26,6 +31,16 @@ export const batchStatuses = ['RECEIVED', 'MAPPED', 'CHECKED', 'PUBLISHED', 'REJ
 export type BatchStatus = (typeof batchStatuses)[number];
 export const recordStatuses = ['RECEIVED', 'VALID', 'WARNING', 'INVALID', 'EXCLUDED', 'PUBLISHED', 'DUPLICATE'] as const;
 export type RecordStatus = (typeof recordStatuses)[number];
+export const meterKinds = ['KM', 'HOURS', 'CYCLES'] as const;
+export type MeterKind = (typeof meterKinds)[number];
+export const identifierKinds = ['REGISTRATION', 'CHASSIS', 'SERIAL_NUMBER'] as const;
+export type IdentifierKind = (typeof identifierKinds)[number];
+export const assetLifecycles = ['DRAFT', 'ACTIVE', 'IN_TRANSFER', 'RETIRED'] as const;
+export type AssetLifecycle = (typeof assetLifecycles)[number];
+export const readingQualities = ['VALID', 'QUARANTINED'] as const;
+export type ReadingQuality = (typeof readingQualities)[number];
+export const quarantineReasons = ['DECREASE', 'JUMP'] as const;
+export type QuarantineReason = (typeof quarantineReasons)[number];
 
 /** Posée par la base à l'insertion, puis fixe. */
 type Fixed<T> = ColumnType<T, never, never>;
@@ -134,7 +149,7 @@ export interface Schema {
     expires_at: Once<Date>;
     revoked_at: ColumnType<Date | null, never, Date>;
   };
-  'org.operational_entity': TenantTable &
+  'org.operational_entity': TenantTable<OperationalEntityId> &
     Authored & {
       entity_type: Once<string>;
       org_node_id: OrgNodeId;
@@ -148,6 +163,72 @@ export interface Schema {
       valid_from: ColumnType<Date, Date | undefined, never>;
       valid_to: Generated<Date | null>;
     };
+  'assets.asset_class': TenantTable<AssetClassId> &
+    Authored & {
+      code: Once<string>;
+      name: Once<string>;
+      required_identifiers: ColumnType<IdentifierKind[], IdentifierKind[] | undefined, never>;
+    };
+  'assets.asset_class_meter': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    class_id: Once<AssetClassId>;
+    kind: Once<MeterKind>;
+    /** Décimale exacte, en texte. NULL : aucune limite donnée par le client. */
+    max_daily_usage: Once<string | null>;
+    created_at: Fixed<Date>;
+    created_by: ColumnType<MembershipId | null, MembershipId | null | undefined, never>;
+  };
+  'assets.asset': TenantTable<AssetId> &
+    Authored & {
+      entity_id: Once<OperationalEntityId>;
+      class_id: Once<AssetClassId>;
+      internal_code: Once<string>;
+      lifecycle: ColumnType<AssetLifecycle, never, AssetLifecycle>;
+      make: Once<string | null>;
+      model: Once<string | null>;
+      model_year: Once<number | null>;
+      /** Date « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char), pas en Date JavaScript. */
+      commissioned_on: ColumnType<Date | null, string | null | undefined, never>;
+      source_record_id: Once<SourceRecordId | null>;
+    };
+  'assets.asset_identifier': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    kind: Once<IdentifierKind>;
+    value_normalized: Once<string>;
+    valid_from: Fixed<Date>;
+    valid_to: Fixed<Date | null>;
+    created_at: Fixed<Date>;
+    created_by: ColumnType<MembershipId | null, MembershipId | null | undefined, never>;
+  };
+  'assets.asset_meter': {
+    id: Fixed<AssetMeterId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    class_id: Once<AssetClassId>;
+    kind: Once<MeterKind>;
+    unit_code: ByDatabase<string>;
+    created_at: Fixed<Date>;
+    created_by: ColumnType<MembershipId | null, MembershipId | null | undefined, never>;
+  };
+  'assets.meter_reading': {
+    id: Fixed<MeterReadingId>;
+    tenant_id: Once<TenantId>;
+    asset_meter_id: Once<AssetMeterId>;
+    unit_code: Once<string>;
+    /** Décimale exacte, en texte. */
+    value: Once<string>;
+    read_at: Once<Date>;
+    source_level: Once<SourceLevel>;
+    source_id: Once<SourceSystemId | null>;
+    source_record_id: Once<SourceRecordId | null>;
+    quality: ByDatabase<ReadingQuality>;
+    quality_reason: ByDatabase<QuarantineReason | null>;
+    created_at: Fixed<Date>;
+    created_by: ColumnType<MembershipId | null, MembershipId | null | undefined, never>;
+  };
   'privacy.processing_activity_log': {
     id: Fixed<string>;
     tenant_id: Once<TenantId>;

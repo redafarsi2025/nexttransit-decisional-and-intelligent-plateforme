@@ -15,6 +15,16 @@ export type SourceRecordId = Id<'SourceRecordId'>;
 export type IngestionBatchId = Id<'IngestionBatchId'>;
 export type SourceSystemId = Id<'SourceSystemId'>;
 export type EvidenceId = Id<'EvidenceId'>;
+export type OperationalEntityId = Id<'OperationalEntityId'>;
+export type AssetClassId = Id<'AssetClassId'>;
+export type AssetMeterId = Id<'AssetMeterId'>;
+export type MeterReadingId = Id<'MeterReadingId'>;
+
+/**
+ * Forme canonique d'un code saisi ou importé (identifiant interne, immatriculation, châssis) : espaces de bord
+ * retirés, espaces intérieurs réduits à un, en majuscules. La même partout, pour que deux saisies se reconnaissent.
+ */
+export const normalizeCode = (text: string): string => text.trim().replace(/\s+/g, ' ').toLocaleUpperCase('und');
 
 /** Rôles qu'un client peut donner (§31.5). SUPPORT n'en est pas : il passe par un accès temporaire. */
 export const assignableRoles = [

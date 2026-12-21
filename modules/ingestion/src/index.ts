@@ -21,6 +21,7 @@ export type {
   Publication,
   Reader,
   RecordCounts,
+  Registry,
   RecordSummary,
 } from './batches.js';
 export { issueCodes, mappingRefusals } from './check.js';

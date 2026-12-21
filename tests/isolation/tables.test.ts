@@ -225,6 +225,73 @@ describe('aucune fuite entre deux clients', () => {
         });
       },
     },
+    {
+      table: 'assets.asset_class',
+      operations: ['SELECT', 'INSERT'],
+      row: () => Promise.resolve({ code: `C${randomUUID().replaceAll('-', '').toUpperCase()}`, name: 'Classe' }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'assets.asset_class_meter',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'kind',
+      row: async (tenant) => ({ class_id: await make.assetClass(tenant as TenantId, []), kind: 'HOURS' }),
+      foreign: { column: 'class_id', target: (tenant) => make.assetClass(tenant as TenantId, []) },
+    },
+    {
+      table: 'assets.asset',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      row: async (tenant) => ({
+        entity_id: await make.assetEntity(tenant as TenantId),
+        class_id: await make.assetClass(tenant as TenantId),
+        internal_code: randomUUID(),
+      }),
+      foreign: { column: 'entity_id', target: (tenant) => make.assetEntity(tenant as TenantId) },
+    },
+    {
+      table: 'assets.asset_identifier',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'kind',
+      row: async (tenant) => ({
+        asset_id: (await make.asset(tenant as TenantId)).id,
+        kind: 'CHASSIS',
+        value_normalized: randomUUID(),
+      }),
+      foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
+    },
+    {
+      table: 'assets.asset_meter',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'kind',
+      row: async (tenant) => {
+        const { id, classId } = await make.asset(tenant as TenantId);
+        return { asset_id: id, class_id: classId, kind: 'KM' };
+      },
+      foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
+      // La cible vient avec sa classe ; celle d'un autre client est invisible : la clé étrangère refuse.
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ class_id: string }>('SELECT class_id FROM assets.asset WHERE id = $1', [parent]);
+        return insert(client, 'assets.asset_meter', {
+          tenant_id: tenant,
+          asset_id: parent,
+          class_id: rows[0]?.class_id ?? (await make.assetClass(tenant as TenantId)),
+          kind: 'KM',
+        });
+      },
+    },
+    {
+      table: 'assets.meter_reading',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'value',
+      row: async (tenant) => ({
+        asset_meter_id: (await make.assetMeter(tenant as TenantId)).id,
+        unit_code: 'KM',
+        value: '1250.5',
+        read_at: new Date(Date.now() - 3_600_000),
+        source_level: 'N0',
+      }),
+      foreign: { column: 'asset_meter_id', target: (tenant) => make.assetMeter(tenant as TenantId).then(({ id }) => id) },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
@@ -278,6 +345,8 @@ describe('aucune fuite entre deux clients', () => {
     ['iam.invitation', 'created_by'],
     ['org.operational_entity', 'created_by'],
     ['org.entity_relation', 'created_by'],
+    ['assets.asset', 'created_by'],
+    ['assets.meter_reading', 'created_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });

@@ -1,6 +1,6 @@
 # Passation
 
-État au 21/12/2026, 7 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 21/12/2026, 9 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
@@ -11,7 +11,8 @@
 | 1.5 Journaux (audit, carnet 18-07, événements) et 1.7 Contrats | Fusionnée dans `main` (demande 6) ; fiche `docs/missions/1.5-1.7-journal-et-contrats.md`. Contrats **à accepter par Redha** |
 | 1.6 Import CSV | Fusionnée dans `main` (demande 4) ; fiche `docs/missions/1.6-import.md`. Pièces jointes et XLSX reportés (écart n° 8 du dossier du Gate 0) |
 | 1.3b Second facteur et écrans d'authentification | Fusionnée dans `main` (demande 5) ; fiche `docs/missions/1.3b-second-facteur.md` |
-| 1.4 Trois langues dans toute l'interface | Branche `claude/project-thread-rdul5o`, fiche `docs/missions/1.4-langues.md` : **en attente de l'accord du porteur**. Questions tranchées à la demande du porteur (fiche, « Décisions prises à la place ») |
+| 1.4 Trois langues dans toute l'interface | Fusionnée dans `main` (demande 8) ; fiche `docs/missions/1.4-langues.md` |
+| 2.1 Actifs et compteurs (tranche verticale) | Branche `claude/project-thread-ms6mrt`, fiche `docs/missions/2.1-actifs-et-compteurs.md` : **en attente de l'accord du porteur**. Suite : 2.2 écrans des actifs, puis relevés, préventif, indicateur |
 
 ## Ce qu'apporte la 1.3b
 
@@ -61,6 +62,9 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Une permission de lecture finit par `.read` ; elle ouvre aussi les sites fermés, qui se lisent mais ne se modifient plus.
 - `pnpm db:seal` n'écrase jamais une empreinte : après une retouche d'une migration encore hors de `main`, retirer sa ligne de `database/migrations.sha256.json` puis relancer `pnpm db:seal`. Une base de `db:init` déjà migrée ne rejoue pas une migration retouchée : `docker compose -p nexttransit … down -v` puis `pnpm db:init`.
 - Un administrateur doit activer son second facteur avant d'entrer chez son client : les aides d'essai (`tests/isolation/product.ts`, `signUp`) le font déjà.
+- `checkBatch` et `publishBatch` demandent un registre (`Registry`, contrat `ImportRegistry`) : le module Actifs fournit `assetImportRegistry(caller)` ; les essais de l'import seul passent un registre vide.
+- Unités de compteur en majuscules (`KM`, `H`, `CYCLE`) : les codes des événements l'exigent ; le libellé affiché vient des messages `Assets.unit`.
+- Un dépôt d'import d'actifs (`ASSET_REGISTER`) exige un site (`import.site_required`).
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 
 ## Questions ouvertes
