@@ -4,6 +4,9 @@ import type {
   AssetClassId,
   AssetId,
   AssetMeterId,
+  DecisionCaseId,
+  DecisionId,
+  DecisionOptionId,
   DefectId,
   DowntimeEventId,
   EventId,
@@ -64,6 +67,16 @@ export const workOrderStatuses = [
 export type WorkOrderStatus = (typeof workOrderStatuses)[number];
 export const causalConfidences = ['UNKNOWN', 'POSSIBLE', 'SUPPORTED', 'CONFIRMED'] as const;
 export type CausalConfidence = (typeof causalConfidences)[number];
+export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
+export type DecisionCaseStatus = (typeof decisionCaseStatuses)[number];
+export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT'] as const;
+export type EvidenceKind = (typeof evidenceKinds)[number];
+export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
+export type EvidenceReliability = (typeof evidenceReliabilities)[number];
+export const decisionOptionKinds = ['INSPECT', 'ACT', 'DO_NOTHING'] as const;
+export type DecisionOptionKind = (typeof decisionOptionKinds)[number];
+export const decisionKinds = ['CHOICE', 'ABSTENTION'] as const;
+export type DecisionKind = (typeof decisionKinds)[number];
 
 /** Posée par la base à l'insertion, puis fixe. */
 type Fixed<T> = ColumnType<T, never, never>;
@@ -374,6 +387,86 @@ export interface Schema {
     signed_at: Fixed<Date>;
     exception_reason: Once<string | null>;
     note: Once<string | null>;
+  };
+  'decision.control_case': {
+    id: Fixed<DecisionCaseId>;
+    tenant_id: Once<TenantId>;
+    /** Posé par la base : numéro suivant du client. */
+    number: ByDatabase<number>;
+    asset_id: Once<AssetId>;
+    origin_defect_id: Once<DefectId>;
+    question: Once<string>;
+    due_at: Once<Date>;
+    status: ColumnType<DecisionCaseStatus, never, DecisionCaseStatus>;
+    reliability: ColumnType<EvidenceReliability | null, never, EvidenceReliability>;
+    opened_by: Once<MembershipId>;
+    opened_at: Fixed<Date>;
+    /** Posé par la base à l'ouverture : celui qui ouvre. */
+    owner_id: ByDatabase<MembershipId>;
+    status_by: ColumnType<MembershipId, never, MembershipId>;
+    /** Motif du changement en cours : la base le range dans l'historique et la remet à NULL. */
+    status_reason: ColumnType<null, never, string | null>;
+    created_at: Fixed<Date>;
+    version: ByDatabase<number>;
+  };
+  'decision.case_transition': {
+    id: Fixed<string>;
+    tenant_id: Fixed<TenantId>;
+    case_id: Fixed<DecisionCaseId>;
+    from_status: Fixed<DecisionCaseStatus | null>;
+    to_status: Fixed<DecisionCaseStatus>;
+    reliability: Fixed<EvidenceReliability | null>;
+    actor_id: Fixed<MembershipId>;
+    at: Fixed<Date>;
+    reason: Fixed<string | null>;
+  };
+  'decision.case_item': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    case_id: Once<DecisionCaseId>;
+    asset_id: Once<AssetId>;
+    kind: Once<EvidenceKind>;
+    defect_id: Once<DefectId | null>;
+    downtime_id: Once<DowntimeEventId | null>;
+    statement: Once<string | null>;
+    /** L'enregistrement tel qu'il était à l'ajout, relevé par la base. */
+    snapshot: Fixed<Record<string, unknown>>;
+    source_version: Fixed<number | null>;
+    corroborated: Fixed<boolean>;
+    added_by: Once<MembershipId>;
+    added_at: Fixed<Date>;
+  };
+  'decision.decision_option': {
+    id: Fixed<DecisionOptionId>;
+    tenant_id: Once<TenantId>;
+    case_id: Once<DecisionCaseId>;
+    kind: Once<DecisionOptionKind>;
+    summary: Once<string>;
+    consequences: Once<string>;
+    /** Décimale exacte, lue en texte ; `null` : non estimé. */
+    estimated_cost: Once<string | null>;
+    /** Devise du client, posée par la base avec le montant. */
+    currency: Fixed<string | null>;
+    estimated_delay_hours: Once<number | null>;
+    added_by: Once<MembershipId>;
+    added_at: Fixed<Date>;
+  };
+  'decision.decision': {
+    id: Fixed<DecisionId>;
+    tenant_id: Once<TenantId>;
+    case_id: Once<DecisionCaseId>;
+    kind: Once<DecisionKind>;
+    option_id: Once<DecisionOptionId | null>;
+    reason: Once<string>;
+    expected_effect: Once<string | null>;
+    /** Date calendaire : à lire par `to_char`, le pilote la rendrait en heure du serveur. */
+    review_on: Once<string>;
+    exception_reason: Once<string | null>;
+    decided_by: Once<MembershipId>;
+    decided_at: Fixed<Date>;
+    case_version: Once<number>;
+    inputs: Fixed<Record<string, unknown>>;
+    inputs_hash: Fixed<string>;
   };
   'privacy.processing_activity_log': {
     id: Fixed<string>;

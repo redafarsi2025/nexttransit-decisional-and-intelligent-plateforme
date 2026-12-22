@@ -69,7 +69,7 @@ type Dynamic = { (key: string, values?: Values): string; has: (key: string) => b
  * catalogue ne la connaît pas : l'écran montre alors un texte générique, jamais le code.
  */
 export function useDynamic(
-  namespace: 'Assets' | 'Import' | 'Assets.refusal' | 'Import.refusal' | 'Fleet.refusal' | 'Maintenance.refusal',
+  namespace: 'Assets' | 'Import' | 'Assets.refusal' | 'Import.refusal' | 'Fleet.refusal' | 'Maintenance.refusal' | 'Decision.refusal',
 ) {
   const t = useTranslations(namespace) as unknown as Dynamic;
   return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
@@ -82,11 +82,12 @@ export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | nu
   const imports = useDynamic('Import.refusal');
   const fleet = useDynamic('Fleet.refusal');
   const maintenance = useDynamic('Maintenance.refusal');
+  const decisions = useDynamic('Decision.refusal');
   if (!answer || answer.ok) return null;
   let text = errors(answer.error);
   const [module, name] = (answer.rule ?? '').split('.', 2);
   if (answer.error === 'rule_violated' && name) {
-    const catalog = { assets, import: imports, organization: fleet, maintenance }[module ?? ''];
+    const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions }[module ?? ''];
     text = catalog?.(name) ?? text;
   }
   // Un corps trop long est coupé par l'API avant tout contrôle : pour un fichier, c'est sa taille.

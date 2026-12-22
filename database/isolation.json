@@ -19,6 +19,7 @@
     "ingest": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "assets": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "maintenance": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "decision": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
@@ -400,6 +401,57 @@
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, signed_by, exception_reason, note)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.control_case": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, origin_defect_id, question, due_at, opened_by)",
+          "UPDATE (status, status_by, status_reason, reliability)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.case_transition": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, case_id, from_status, to_status, reliability, actor_id, reason)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.case_item": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, case_id, asset_id, kind, defect_id, downtime_id, statement, added_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.decision_option": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, case_id, kind, summary, consequences, estimated_cost, estimated_delay_hours, added_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.decision": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, case_id, kind, option_id, reason, expected_effect, review_on, exception_reason, decided_by, case_version)"
+        ],
         "nt_worker": ["SELECT"]
       }
     },

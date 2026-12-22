@@ -4,6 +4,7 @@
 import {
   defectSeverities,
   downtimeCauses,
+  type DecisionCasesResponse,
   type DefectSeverityCode,
   type DefectsResponse,
   type DowntimeCauseCode,
@@ -15,6 +16,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useLoad, type Active } from './common';
+import { DecisionCasesPanel } from './decision-cases';
 import { WorkOrdersPanel } from './work-orders';
 
 type Defect = DefectsResponse['items'][number];
@@ -121,15 +123,17 @@ export function AssetMaintenance({
   const defects = useLoad<DefectsResponse>(`/assets/${assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(`/assets/${assetId}/downtimes`);
   const orders = useLoad<WorkOrdersResponse>(`/assets/${assetId}/work-orders`);
-  const problem = defects.failure ?? downtimes.failure ?? orders.failure;
+  const readsCases = active.permissions.includes('decision_case.read');
+  const cases = useLoad<DecisionCasesResponse>(readsCases ? `/assets/${assetId}/decision-cases` : null);
+  const problem = defects.failure ?? downtimes.failure ?? orders.failure ?? cases.failure;
   if (problem) return <Failed failure={problem} />;
-  if (!defects.data || !downtimes.data || !orders.data) return <Loading />;
+  if (!defects.data || !downtimes.data || !orders.data || (readsCases && !cases.data)) return <Loading />;
   // Un ordre de travail ouvert : la remise en service passe par sa signature (M-10), pas par la fin directe.
   const orderOpen = orders.data.items.some(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED');
   const can = (permission: string) => active.permissions.includes(permission);
   const open = downtimes.data.items.find(({ endedAt }) => endedAt === null) ?? null;
   const reload = async () => {
-    await Promise.all([defects.reload(), downtimes.reload(), orders.reload(), onChanged?.()]);
+    await Promise.all([defects.reload(), downtimes.reload(), orders.reload(), cases.reload(), onChanged?.()]);
   };
   return (
     <>
@@ -162,6 +166,16 @@ export function AssetMaintenance({
       defects={defects.data.items}
       onChanged={reload}
     />
+    {cases.data && (
+      <DecisionCasesPanel
+        active={active}
+        retired={retired}
+        assetId={assetId}
+        list={cases.data}
+        defects={defects.data.items}
+        onChanged={reload}
+      />
+    )}
     </>
   );
 }

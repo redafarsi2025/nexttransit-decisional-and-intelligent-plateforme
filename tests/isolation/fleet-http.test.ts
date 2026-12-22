@@ -7,6 +7,9 @@ import {
   assetSummary,
   batchesResponse,
   batchResponse,
+  decisionCaseCreatedResponse,
+  decisionCaseResponse,
+  decisionCasesResponse,
   defectsResponse,
   downtimeResponse,
   downtimesResponse,
@@ -660,6 +663,71 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
     expect(workOrdersResponse.parse(await call(product, operator.cookie, 'GET', orders)).items).toHaveLength(1);
     const [downtime] = downtimesResponse.parse(await call(product, operator.cookie, 'GET', `/assets/${fleet.assetId}/downtimes`)).items;
     expect(downtime?.endedAt).toBe(detail.release?.signedAt);
+  });
+
+  it("du dossier à la décision par l'API : le chef d'atelier instruit, le responsable du parc décide", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const chief = await product.colleague(admin, 'WORKSHOP_MANAGER', fleet.site);
+    const manager = await product.colleague(admin, 'FLEET_MANAGER', fleet.site);
+    const technician = await product.colleague(admin, 'TECHNICIAN', fleet.site);
+    const { defectId } = reportedDefectResponse.parse(
+      await call(product, technician.cookie, 'POST', `/assets/${fleet.assetId}/defects`, {
+        severity: 'HIGH',
+        description: 'Frein arrière qui grince',
+        observedAt: '2026-12-10T07:30',
+        immobilize: false,
+      }),
+    );
+    await call(product, chief.cookie, 'POST', `/defects/${defectId}/triage`, { severity: 'HIGH', reason: null });
+    const cases = `/assets/${fleet.assetId}/decision-cases`;
+    const question = { defectId, question: 'Le camion peut-il repartir demain ?', dueAt: '2099-12-31T08:00' };
+    expect(errorOf(await send(technician.cookie, 'POST', cases, question))).toBe('403 access_denied');
+    expect(errorOf(await send(chief.cookie, 'POST', cases, { ...question, dueAt: '2026-12-10T08:00' }))).toBe(
+      '422 rule_violated decision.due_past',
+    );
+    const created = decisionCaseCreatedResponse.parse(await call(product, chief.cookie, 'POST', cases, question));
+    const one = `/decision-cases/${created.caseId}`;
+    const option = { kind: 'INSPECT', summary: 'Mesurer', consequences: 'Une heure d’arrêt', estimatedCost: null, estimatedDelayHours: 1 };
+    expect(errorOf(await send(chief.cookie, 'POST', `${one}/options`, { ...option, estimatedCost: '12,5' }))).toBe(
+      '400 invalid_request estimatedCost',
+    );
+    expect((await send(chief.cookie, 'POST', `${one}/evidence`, { kind: 'STATEMENT', statement: 'Livraison jeudi' })).status).toBe(204);
+    expect((await send(chief.cookie, 'POST', `${one}/options`, option)).status).toBe(204);
+    const submit = { to: 'PREPARED', reason: null, reliability: 'MEDIUM' };
+    expect(errorOf(await send(chief.cookie, 'POST', `${one}/status`, submit))).toBe('422 rule_violated decision.case_incomplete');
+    const nothing = { ...option, kind: 'DO_NOTHING', summary: 'Laisser rouler', estimatedCost: '0.00', estimatedDelayHours: null };
+    expect((await send(chief.cookie, 'POST', `${one}/options`, nothing)).status).toBe(204);
+    expect((await send(chief.cookie, 'POST', `${one}/status`, submit)).status).toBe(204);
+
+    const seen = decisionCaseResponse.parse(await call(product, manager.cookie, 'GET', one));
+    expect(seen).toMatchObject({
+      status: 'PREPARED',
+      dueAt: '2099-12-31T07:00:00.000Z',
+      preparedByMe: false,
+      evidence: [{ kind: 'DEFECT', corroborated: true, observedAt: '2026-12-10T06:30:00.000Z' }, { kind: 'STATEMENT' }],
+      // Un coût saisi à zéro est un zéro ; un coût non saisi est absent.
+      options: [{ estimatedCost: null, currency: null }, { estimatedCost: '0.00', currency: 'DZD' }],
+    });
+    const choice = {
+      kind: 'CHOICE',
+      caseVersion: seen.version,
+      optionId: seen.options[0]?.id,
+      reason: 'Mesurer avant de changer',
+      expectedEffect: 'Une réponse nette',
+      reviewOn: '2099-12-31',
+      exceptionReason: null,
+    };
+    expect(errorOf(await send(chief.cookie, 'POST', `${one}/decision`, choice))).toBe('403 access_denied');
+    expect(errorOf(await send(manager.cookie, 'POST', `${one}/decision`, { ...choice, caseVersion: seen.version - 1 }))).toBe(
+      '422 rule_violated decision.case_changed',
+    );
+    expect((await send(manager.cookie, 'POST', `${one}/decision`, choice)).status).toBe(201);
+    const decided = decisionCaseResponse.parse(await call(product, chief.cookie, 'GET', one));
+    expect(decided).toMatchObject({ status: 'DECIDED', decisions: [{ kind: 'CHOICE', reviewOn: '2099-12-31', byMe: false }] });
+    expect(errorOf(await send(technician.cookie, 'GET', one))).toBe('403 access_denied');
+    expect(decisionCasesResponse.parse(await call(product, manager.cookie, 'GET', '/decision-cases')).items).toHaveLength(1);
+    expect(decisionCasesResponse.parse(await call(product, manager.cookie, 'GET', cases)).items).toHaveLength(1);
   });
 
   it("un membre d'un autre site du même client ne voit ni ne signale", async () => {

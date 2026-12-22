@@ -247,6 +247,11 @@ tr.quarantined td { background: #fffbeb; }
 .badge.work-order-waiting-parts { background: #fffbeb; border-color: #fde68a; color: #78350f; }
 .badge.work-order-closed { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
 .badge.work-order-cancelled { text-decoration: line-through; }
+.badge.case-prepared { background: var(--accent-wash); border-color: #b9d6da; color: var(--accent); }
+.badge.case-abstained { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.badge.case-decided { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+.badge.case-dropped { text-decoration: line-through; }
+.hash { font-size: 0.75rem; overflow-wrap: anywhere; }
 .closure { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
 .closure .present { color: #14532d; }
 .closure .absent { color: var(--danger); }
@@ -264,6 +269,7 @@ tr.quarantined td { background: #fffbeb; }
 .defect-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
 .defect-list > li { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.75rem 1rem; display: grid; gap: 0.5rem; }
 .defect-list .description { white-space: pre-line; margin: 0; }
+.facts .description { white-space: pre-line; }
 .defect-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .history { margin: 0; padding-inline-start: 1.25rem; font-size: 0.875rem; color: var(--ink-soft); }
 .class-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 1rem; }

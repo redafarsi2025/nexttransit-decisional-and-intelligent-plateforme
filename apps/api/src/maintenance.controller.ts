@@ -48,7 +48,7 @@ import { Valid } from './valid.pipe.js';
 const uuid = new Valid(z.uuid());
 
 /** Une heure saisie se lit dans le fuseau du client ; une date qui n'existe pas nomme son champ. */
-async function instantOf(transaction: TenantTransaction, local: string, field: string): Promise<Date> {
+export async function instantOf(transaction: TenantTransaction, local: string, field: string): Promise<Date> {
   const at = await tenantLocalTime(transaction, local);
   if (!at) throw new Refusal(400, 'invalid_request', [field]);
   return at;

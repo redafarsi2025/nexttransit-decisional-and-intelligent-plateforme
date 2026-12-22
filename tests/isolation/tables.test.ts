@@ -94,6 +94,60 @@ describe('aucune fuite entre deux clients', () => {
     });
   };
 
+  /** Une anomalie triée du client, sur un actif neuf ; elle peut porter un dossier. */
+  const triagedDefectIn = async (tenant: string) => {
+    const asset = (await make.asset(tenant as TenantId)).id;
+    const author = await newMember(tenant);
+    return inTenant(maker, tenant, async () => {
+      const id = await insert(maker, 'maintenance.defect', {
+        tenant_id: tenant,
+        asset_id: asset,
+        reported_severity: 'HIGH',
+        severity: 'HIGH',
+        description: 'Anomalie fictive',
+        observed_at: new Date(Date.now() - 3_600_000),
+        reported_by: author,
+      });
+      await maker.query("UPDATE maintenance.defect SET status = 'TRIAGED', triaged_by = $2 WHERE id = $1", [id, author]);
+      return { id, asset, author };
+    });
+  };
+
+  /** Un dossier du client, ouvert ou soumis, avec ses deux options. */
+  const caseIn = async (tenant: string, prepared: boolean) => {
+    const { id: defect, asset, author } = await triagedDefectIn(tenant);
+    return inTenant(maker, tenant, async () => {
+      const id = await insert(maker, 'decision.control_case', {
+        tenant_id: tenant,
+        asset_id: asset,
+        origin_defect_id: defect,
+        question: 'Question fictive',
+        due_at: inOneHour(),
+        opened_by: author,
+      });
+      const option = (kind: string) =>
+        insert(maker, 'decision.decision_option', {
+          tenant_id: tenant,
+          case_id: id,
+          kind,
+          summary: 'Option fictive',
+          consequences: 'Conséquence fictive',
+          added_by: author,
+        });
+      const inspect = await option('INSPECT');
+      await option('DO_NOTHING');
+      if (prepared) {
+        await maker.query(
+          "UPDATE decision.control_case SET status = 'PREPARED', reliability = 'LOW', status_by = $2 WHERE id = $1",
+          [id, author],
+        );
+      }
+      const { rows } = await maker.query<{ version: number }>('SELECT version FROM decision.control_case WHERE id = $1', [id]);
+      return { id, asset, inspect, version: rows[0]?.version ?? 0 };
+    });
+  };
+  const inAMonth = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+
   interface TableCase {
     table: string;
     /** Ce que nt_app peut faire ; nt_worker lit seulement, sauf mention contraire. */
@@ -412,6 +466,79 @@ describe('aucune fuite entre deux clients', () => {
       }),
       foreign: { column: 'work_order_id', target: (tenant) => workOrderIn(tenant, 'TO_VERIFY') },
     },
+    {
+      table: 'decision.control_case',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'status',
+      row: async (tenant) => {
+        const { id, asset, author } = await triagedDefectIn(tenant);
+        return { asset_id: asset, origin_defect_id: id, question: 'Question fictive', due_at: inOneHour(), opened_by: author };
+      },
+      foreign: { column: 'origin_defect_id', target: (tenant) => triagedDefectIn(tenant).then(({ id }) => id) },
+      // L'actif suit son anomalie ; celle d'un autre client est invisible : la clé étrangère refuse.
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ asset_id: string }>('SELECT asset_id FROM maintenance.defect WHERE id = $1', [parent]);
+        return insert(client, 'decision.control_case', {
+          tenant_id: tenant,
+          asset_id: rows[0]?.asset_id ?? (await make.asset(tenant as TenantId)).id,
+          origin_defect_id: parent,
+          question: 'Question fictive',
+          due_at: inOneHour(),
+          opened_by: await newMember(tenant),
+        });
+      },
+    },
+    {
+      table: 'decision.case_item',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'statement',
+      row: async (tenant) => {
+        const { id, asset } = await caseIn(tenant, false);
+        return { case_id: id, asset_id: asset, kind: 'STATEMENT', statement: 'Fait fictif', added_by: await newMember(tenant) };
+      },
+      foreign: { column: 'case_id', target: (tenant) => caseIn(tenant, false).then(({ id }) => id) },
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ asset_id: string }>('SELECT asset_id FROM decision.control_case WHERE id = $1', [parent]);
+        return insert(client, 'decision.case_item', {
+          tenant_id: tenant,
+          case_id: parent,
+          asset_id: rows[0]?.asset_id ?? (await make.asset(tenant as TenantId)).id,
+          kind: 'STATEMENT',
+          statement: 'Fait fictif',
+          added_by: await newMember(tenant),
+        });
+      },
+    },
+    {
+      table: 'decision.decision_option',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'summary',
+      row: async (tenant) => ({
+        case_id: (await caseIn(tenant, false)).id,
+        kind: 'ACT',
+        summary: 'Option fictive',
+        consequences: 'Conséquence fictive',
+        added_by: await newMember(tenant),
+      }),
+      foreign: { column: 'case_id', target: (tenant) => caseIn(tenant, false).then(({ id }) => id) },
+    },
+    {
+      table: 'decision.decision',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'reason',
+      row: async (tenant) => {
+        const { id, version } = await caseIn(tenant, true);
+        return {
+          case_id: id,
+          kind: 'ABSTENTION',
+          reason: 'Motif fictif',
+          review_on: inAMonth(),
+          decided_by: await newMember(tenant),
+          case_version: version,
+        };
+      },
+      foreign: { column: 'case_id', target: (tenant) => caseIn(tenant, true).then(({ id }) => id) },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
@@ -474,6 +601,10 @@ describe('aucune fuite entre deux clients', () => {
     ['maintenance.part_requirement', 'recorded_by'],
     ['maintenance.repair_finding', 'recorded_by'],
     ['maintenance.technical_release', 'signed_by'],
+    ['decision.control_case', 'opened_by'],
+    ['decision.case_item', 'added_by'],
+    ['decision.decision_option', 'added_by'],
+    ['decision.decision', 'decided_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
@@ -549,6 +680,89 @@ describe('aucune fuite entre deux clients', () => {
       });
       expect(found).toEqual([]);
     });
+  });
+
+  // De même pour l'historique d'un dossier.
+  describe.each(['nt_app', 'nt_worker'] as const)('decision.case_transition, %s', (role) => {
+    it('aucune fuite', async () => {
+      const tenants = [await make.tenant(), await make.tenant()] as const;
+      const client = await database.connect(role);
+      const found = await tenantLeaks(owner, client, tenants, {
+        table: 'decision.case_transition',
+        operations: role === 'nt_app' ? ['SELECT', 'INSERT'] : ['SELECT'],
+        updatable: 'reason',
+        insert: async (writer, tenant) => {
+          const { id: defect, asset, author } = await triagedDefectIn(tenant);
+          const id = await insert(writer, 'decision.control_case', {
+            tenant_id: tenant,
+            asset_id: asset,
+            origin_defect_id: defect,
+            question: 'Question fictive',
+            due_at: inOneHour(),
+            opened_by: author,
+          });
+          const found = await writer.query<{ id: string }>('SELECT id FROM decision.case_transition WHERE case_id = $1', [id]);
+          return found.rows[0]?.id ?? '';
+        },
+      });
+      expect(found).toEqual([]);
+    });
+  });
+
+  it("une option choisie et une preuve viennent du même client, et du même dossier ou du même actif", async () => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const [mine, neighbour, theirs] = [await caseIn(a, true), await caseIn(a, true), await caseIn(b, true)];
+    const author = (await make.member(a)).id;
+    const choose = (option: string) =>
+      verdict(() =>
+        inTenant(owner, a, () =>
+          insert(owner, 'decision.decision', {
+            tenant_id: a,
+            case_id: mine.id,
+            kind: 'CHOICE',
+            option_id: option,
+            reason: 'Motif fictif',
+            expected_effect: 'Effet fictif',
+            review_on: inAMonth(),
+            decided_by: author,
+            case_version: mine.version,
+          }),
+        ),
+      );
+    expect(await choose(theirs.inspect)).toContain('23503');
+    expect(await choose(neighbour.inspect)).toContain('23503');
+    expect(await choose(mine.inspect)).toBe('accepté');
+
+    const opened = await caseIn(a, false);
+    const [foreignDefect, otherAsset] = [await triagedDefectIn(b), await triagedDefectIn(a)];
+    const downtimeOn = async (tenant: TenantId, asset: string) =>
+      inTenant(owner, tenant, async () =>
+        insert(owner, 'maintenance.downtime_event', {
+          tenant_id: tenant,
+          asset_id: asset,
+          cause: 'BREAKDOWN',
+          started_at: new Date(Date.now() - 60_000),
+          note: 'Panne',
+          declared_by: (await make.member(tenant)).id,
+        }),
+      );
+    const add = (evidence: Row) =>
+      verdict(() =>
+        inTenant(owner, a, () =>
+          insert(owner, 'decision.case_item', {
+            tenant_id: a,
+            case_id: opened.id,
+            asset_id: opened.asset,
+            added_by: author,
+            ...evidence,
+          }),
+        ),
+      );
+    expect(await add({ kind: 'DEFECT', defect_id: foreignDefect.id })).toContain('23503');
+    expect(await add({ kind: 'DEFECT', defect_id: otherAsset.id })).toContain('23503');
+    expect(await add({ kind: 'DOWNTIME', downtime_id: await downtimeOn(b, foreignDefect.asset) })).toContain('23503');
+    expect(await add({ kind: 'DOWNTIME', downtime_id: await downtimeOn(a, otherAsset.asset) })).toContain('23503');
+    expect(await add({ kind: 'DOWNTIME', downtime_id: await downtimeOn(a, opened.asset) })).toBe('accepté');
   });
 
   it("une anomalie se rattache à un ordre de son client et du même actif", async () => {

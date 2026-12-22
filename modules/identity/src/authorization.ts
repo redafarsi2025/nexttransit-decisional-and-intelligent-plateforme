@@ -25,6 +25,9 @@ export const permissions = [
   'work_order.manage',
   'work_order.execute',
   'work_order.release',
+  'decision_case.read',
+  'decision_case.prepare',
+  'decision_case.decide',
 ] as const;
 export type Permission = (typeof permissions)[number];
 
