@@ -84,13 +84,13 @@ Le produit aide à décider dans **toute l'activité de l'entreprise** : argent,
 
 ### Une même méthode dans chaque domaine
 
-Chaque domaine montre ses faits, leur coût, une à trois règles et un dossier de décision, à partir de fichiers importés ou de saisies. Il est assez complet pour décider ; il ne remplace pas le logiciel de comptabilité ou de magasin du client.
+Chaque domaine montre ses faits, leur coût, trois règles au plus et un dossier de décision, à partir de fichiers importés ou de saisies. Il est assez complet pour décider ; il ne remplace pas le logiciel de comptabilité ou de magasin du client.
 
 | Domaine | Ce que le client voit | Décision aidée | Mission |
 |---|---|---|---|
-| **Clients, contrats et chantiers** | Recettes, dépenses rattachées, marge observée, factures en retard, contrats qui expirent | Renégocier, relancer, arrêter | 3.24, 3.27, 3.28 |
+| **Clients, contrats et chantiers** | Recettes, dépenses rattachées, marge observée, factures en retard, contrats qui expirent | Renégocier, relancer, arrêter | 3.24, 3.27, 3.28, 3.34 |
 | **Opérations** | Missions ou rotations en retard et leur motif, retours à vide, travail fait mais non facturé | Réaffecter, regrouper, refuser | 3.26 |
-| **Achats et fournisseurs** | Prix qui monte, livraison en retard, facture sans réception, fournisseur dominant | Changer, négocier, grouper | 3.30 |
+| **Achats et fournisseurs** | Prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | Changer, négocier, grouper | 3.30 |
 | **Stocks** | Rupture probable, article qui dort, sortie sans ordre de travail | Commander, transférer, solder | 3.31 |
 | **Budget** | Dépensé et engagé, comparés au budget de chaque poste | Autoriser, reporter, réaffecter | 3.32 |
 | **Trésorerie** | Semaines où les paiements prévus dépassent les encaissements prévus | Avancer une relance, décaler un achat | 3.33 |
@@ -114,7 +114,7 @@ Pièces communes, jamais refaites par domaine : import contrôlé ligne par lign
 | **G. Gestion** | `modules/inventory` (achats, stocks), `modules/management-control` (marge, budget, trésorerie) ; module des factures clients et des obligations à nommer avec Redha | Factures et retards de paiement, marge observée, achats, stocks, budget, trésorerie, obligations |
 | **Contrôleur** | N'écrit aucun code de module | Relit, cherche à casser l'isolation et les calculs, accepte ou refuse |
 
-Pas plus de quatre agents écrivent en même temps. Le propriétaire de la table des dépenses (Actifs, proposé) est à confirmer par Redha.
+Pas plus de quatre agents écrivent en même temps. Les définitions des agents F et G dans `.claude/agents/` sont écrites avant leur première mission. Le propriétaire de la table des dépenses (Actifs, proposé) est à confirmer par Redha.
 
 ### Ordre des missions
 
@@ -128,13 +128,13 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | **2. Toute l'entreprise** | 3.25 Moteur d'alertes commun | Décision | Une alerte, un responsable, un délai, une suite, pour tous les domaines | 2.5 |
 | | 3.26 Missions, tournées et rotations | Opérations | Prévu et réel, motif de retard saisi, part à vide, travail fait mais non facturé | 3.24, 3.25 ; règle du non facturé après la 3.27 |
 | | 3.27 Factures clients et retards de paiement | Gestion | Recettes, créances et retards par client et par contrat | 3.24, 3.25 |
-| | 3.28 Marge observée par contrat ou chantier | Gestion | Recettes moins dépenses rattachées ; dépenses non rattachées affichées à part | 3.2, 3.24, 3.27 |
+| | 3.28 Marge observée par contrat ou chantier | Gestion | Recettes moins dépenses rattachées ; dépenses non rattachées affichées à part ; arrêts des équipements affectés à ses missions ; dossier ouvert depuis le contrat, avec des options chiffrées par le client | 2.5, 3.1, 3.2, 3.24, 3.26, 3.27 |
 | | 3.29 Page de la direction | Décision | Argent, activité, équipements, clients et décisions en attente, sur une page | 3.1, 3.25 à 3.28 |
-| **3. Acheter, stocker, prévoir** | 3.30 Achats et fournisseurs | Gestion | Commandes et réceptions importées, prix qui monte, délai, facture sans réception, fournisseur dominant | 3.2, 3.24, 3.25 |
+| **3. Acheter, stocker, prévoir** | 3.30 Achats et fournisseurs | Gestion | Commandes, réceptions et factures fournisseurs importées, avec leur échéance ; prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | 3.2, 3.24, 3.25 |
 | | 3.31 Stocks | Gestion | Rupture probable avec une fourchette, article qui dort, sortie sans ordre de travail | 3.25, 3.30 |
 | | 3.32 Budget et engagements | Gestion | Budget, dépensé et engagé, par poste et par mois | 3.2, 3.25, 3.30 |
-| | 3.33 Trésorerie prévue | Gestion | Encaissements et paiements attendus, par semaine, avec une fourchette | 3.27, 3.30 |
-| | 3.34 Obligations de l'entreprise | Gestion | Échéance, responsable et preuve ; aucun montant calculé | 3.24, 3.25 |
+| | 3.33 Trésorerie prévue | Gestion | Encaissements et paiements attendus, par semaine, avec une fourchette : factures, et charges fixes saisies par le client (salaires en montant global, loyers, crédits, impôts). Une charge fixe non renseignée est signalée, car la prévision serait trop favorable | 3.27, 3.30 |
+| | 3.34 Obligations de l'entreprise | Gestion | Assurances, licences, cautions, déclarations et contrats qui expirent : échéance, responsable et preuve ; aucun montant calculé | 3.24, 3.25 |
 | **4. Preuves du quotidien** | 3.3 Système touché | Socle, puis Maintenance | Chaque panne nomme son système | 2.5, 2.6 |
 | | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer ; ensuite CUSUM entre pleins, en observation | 3.2 |
 | | 3.5 Plans préventifs et échéances | Maintenance | Premier seuil atteint en km, heures ou jours | 3.3 |
@@ -160,9 +160,9 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 **Démonstrations possibles**, avec des données fictives marquées comme telles. Aucune date n'est promise.
 
 - **Fin de la vague 1, démonstration partielle** : équipements, arrêts et dépenses.
-- **Fin de la vague 2, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis compare renégocier, réorganiser, remplacer l'équipement ou ne rien faire. En BTPH, le contrat devient un chantier.
+- **Fin de la vague 2, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire, avec des coûts saisis par le client. Le calcul de ces coûts par le produit vient avec la 3.13. En BTPH, le contrat devient un chantier.
 
-Les vagues 3 et 4 n'écrivent pas dans les mêmes modules : elles peuvent avancer en parallèle, avec l'accord séparé pour plusieurs agents. Avant tout vrai client, il faut aussi l'entretien préventif (3.5), les documents (3.7) et la saisie hors ligne (3.8).
+Les vagues 3 et 4 n'écrivent pas dans les mêmes modules : elles peuvent avancer en parallèle, avec l'accord séparé pour plusieurs agents. Avant tout vrai client, il faut aussi l'entretien préventif (3.5), les documents (3.7), la saisie hors ligne (3.8) et les six règles CAE (3.12).
 
 **À retirer d'abord si le délai se tend** : 3.21, puis 3.15, 3.16 et 3.14. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
 
@@ -199,7 +199,7 @@ Ce fichier n'est pas une comptabilité : aucune écriture. Le budget (3.32) et l
 - **Personnel** : ni paie, ni dossier d'employé, ni classement.
 - **Droits séparés par domaine** : un magasinier ne voit ni la trésorerie ni les marges. Un client ou un fournisseur peut être une personne physique : ses factures sont alors des données personnelles (loi 18-07).
 
-Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-moteur.md` (règles 18, 22 à 24, 26 à 28, 32 et 33). Aucune ne se code avant l'accord d'Akram dans la fiche de sa mission.
+Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-moteur.md` (règles 22 à 24, 27, 28, 32 et 33). Celles qui n'y sont pas (retour à vide, prix qui monte, livraison en retard, article qui dort, contrat qui expire) s'y ajoutent avec leur mission. Aucune ne se code avant l'accord d'Akram dans la fiche de sa mission.
 
 ### Règles propres à ces fonctions
 
@@ -316,7 +316,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | PostgreSQL 19 trop récent | Essai à l'étape 0 ; repli sur la version 18 |
 | L'ancien MVP porte encore le nom « DocteurFlotte » | À dire pendant la démonstration ; l'ancien dépôt n'est pas renommé sans votre demande |
 | Trop de fonctions avant la première démonstration | Vagues dans l'ordre ; démonstration partielle à la fin de la vague 1, complète à la fin de la vague 2 |
-| Neuf domaines qui deviennent neuf logiciels | Une à trois règles par domaine, pièces communes, limites écrites ci-dessus ; un ajout attend un nouvel accord |
+| Huit domaines qui deviennent huit logiciels | Trois règles au plus par domaine, pièces communes, limites écrites ci-dessus ; un ajout attend un nouvel accord |
 | Le client n'a pas de fichier de contrats, de factures ou de missions | Chaque domaine marche seul ; un domaine sans donnée affiche « non renseigné » et n'entre pas dans les calculs |
 | Une marge ou une trésorerie prise pour un résultat comptable | Mot « observée » ou « prévue » à l'écran, part non rattachée affichée |
 | Dépenses incomplètes prises pour un coût réel | Part renseignée affichée à côté de chaque coût ; aucun total sans cette mention |
