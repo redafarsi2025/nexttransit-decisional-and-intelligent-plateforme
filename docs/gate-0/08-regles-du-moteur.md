@@ -7,7 +7,9 @@
 | Référence | Document maître, §9.9, §13.2, §14.7, §14.11, §14.12, §33.2, annexes H, J et P |
 | Présentation | [Plan proposé au porteur](https://claude.ai/artifact/T59nRrsCXKYLmvdFK9LnVb) |
 
-Les gravités et les formes ci-dessous sont des HYPOTHÈSES, à confirmer par Akram. Aucun seuil n'a de valeur par défaut : marges, délais, distances et montants viennent du client.
+Les gravités et les formes ci-dessous sont des HYPOTHÈSES, à confirmer par Akram. Il reste aussi à fixer, pour chaque alerte croisée, son responsable et son délai (§14.11).
+
+**Seuils.** Les règles croisées n'ont aucune valeur par défaut : marges, délais, distances et montants viennent du client. Les règles CAE et celles du catalogue gardent les valeurs de départ de l'annexe P, qui fait foi, avec leur marque HYPOTHÈSE.
 
 ## 1. Principes
 
@@ -31,9 +33,14 @@ L'annexe J rattache 20 règles à V1. Sept répètent quatre règles CAE. Une se
 | CAE-05 | P0-DOC-01, P0-DOC-02, P0-DOC-03 |
 | CAE-06 | DQ-ODO-02 |
 
-Les treize autres forment la **mission 3.22**. Les missions 3.4, 3.6 et 3.13 en calculent déjà une partie ; la 3.22 ajoute l'alerte, son responsable et son délai.
+P2-REP-01 surveille aussi une durée entre pannes courte pour la classe, absente de CAE-03 : Akram dit si elle est gardée.
 
-P0-INS-02, P0-INS-03, P0-DEF-01, P0-FUL-01, P0-FUL-02, P0-WO-01, P0-WO-02, DQ-ODO-01, DQ-SRC-01, P2-COS-01, DC-OPN-01, DC-ACT-01, DC-OUT-01.
+Les treize autres reçoivent une mission. Les missions 3.4 et 3.6 en calculent déjà une partie ; la 3.22 ajoute l'alerte, son responsable et son délai.
+
+| Mission | Règles |
+|---|---|
+| 3.22 | P0-INS-02, P0-INS-03, P0-DEF-01, P0-FUL-01, P0-FUL-02, P0-WO-01, P0-WO-02, DQ-ODO-01, DQ-SRC-01, P2-COS-01, DC-OPN-01 |
+| 3.13 | DC-ACT-01, DC-OUT-01 : les actions et les revues de résultat naissent dans cette mission |
 
 ## 3. Lot 1 : neuf règles croisées, dans le MVP
 
@@ -51,12 +58,12 @@ P0-INS-02, P0-INS-03, P0-DEF-01, P0-FUL-01, P0-FUL-02, P0-WO-01, P0-WO-02, DQ-OD
 
 **Précisions**
 
-- Règle 1 : elle demande un relevé fait pendant l'arrêt. Une facture de réparation à cette période est normale et ne compte pas. Sur un actif immobilisé, elle remplace DQ-ODO-01.
+- Règle 1 : une seule des deux preuves suffit, un compteur qui avance pendant l'arrêt ou un plein daté pendant l'arrêt ; les deux donnent une seule alerte. Une facture de réparation à cette période est normale et ne compte pas. Quand elle se déclenche, DQ-ODO-01 s'ajoute comme preuve ; quand elle se tait, DQ-ODO-01 reste active.
 - Règle 2 : ce n'est pas une affirmation juridique. La liste des documents exigés vient du client.
 - Règle 5 : le produit ne connaît pas les congés. Il voit les comptes désactivés et les droits expirés.
 - Règle 7 : le fichier dit ce qui est saisi, pas ce qui est payé.
 
-**Données à ajouter, à confirmer par Redha :** numéro de facture facultatif et mention « dépense périodique » dans le fichier de dépenses (règle 7) ; date de sortie d'un actif (règle 8).
+**Données à ajouter, à confirmer par Redha :** numéro de facture facultatif et mention « dépense périodique » dans le fichier de dépenses (règle 7) ; date de sortie d'un actif (règle 8) ; valeur de remplacement saisie par le client (P2-COS-01). Sans elle, P2-COS-01 affiche « en attente de données ».
 
 ## 4. Réserve, lot 2 : après les premiers retours
 

@@ -113,9 +113,9 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés | 3.2, 3.6 |
 | | 3.11 La réparation qui n'a pas tenu | Maintenance | Même système en panne sous 30 jours : cause, pièce, fournisseur (M-09, CAE-03) | 3.3, 3.9 |
 | | 3.12 Six règles CAE, alertes et indicateurs | Décision | Ce qui demande une action, avec un responsable et un délai | 3.2 à 3.7 |
-| | 3.22 Règles du catalogue déjà prévues | Décision | Treize règles de la première version, chacune avec un responsable et un délai : freins, pneus, gasoil, ordre trop long, décision en retard | 3.4, 3.6, 3.12 ; 3.13 pour l'action et la revue en retard |
+| | 3.22 Règles du catalogue déjà prévues | Décision | Onze règles de la première version, chacune avec un responsable et un délai : freins, pneus, gasoil, ordre trop long, décision en retard | 2.5, 3.2, 3.4, 3.6, 3.12 |
 | | 3.23 Règles croisées | Décision | Actif à l'arrêt mais utilisé, document expiré, aucun plein, réparation sans ordre, dossier sans décideur, deux entretiens en un seul arrêt | 2.5, 3.2, 3.5, 3.7, 3.12, 3.22 |
-| **4. Décider et prouver** | 3.13 Le prix de l'attente | Décision | Réparer, reporter, remplacer ou ne rien faire, chacun avec son coût ; puis « avions-nous raison ? » à 30 ou 90 jours | 2.5, 3.1, 3.2 |
+| **4. Décider et prouver** | 3.13 Le prix de l'attente | Décision | Réparer, reporter, remplacer ou ne rien faire, chacun avec son coût ; puis « avions-nous raison ? » à 30 ou 90 jours ; alertes d'action et de revue en retard | 2.5, 3.1, 3.2, 3.12 |
 | | 3.14 Ce que vous ne voyez pas encore | Décision | La prochaine donnée à saisir pour répondre à une question | 3.12 |
 | | 3.15 État de santé par système | Maintenance | Critique, à surveiller, contrôlé sans anomalie ou inconnu ; aucun score | 3.5, 3.6, 3.9 |
 | | 3.16 Passeport de l'équipement | Décision | Historique vérifiable par code QR, à montrer à un acheteur ou à un donneur d'ordre | 3.9 ; contrôle de sécurité de l'accès externe |
