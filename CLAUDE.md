@@ -15,7 +15,7 @@ Une plateforme SaaS d'intelligence opérationnelle et décisionnelle, avec ou sa
 
 ## Premier lot
 - Compris : comptes et droits, isolation, actifs et import, compteurs, préventif, anomalies, ordres de travail, saisie terrain hors ligne, six règles CAE, dossiers de décision, indicateurs du §16.3, trois langues, trois packs sectoriels, et les fonctions de l'étape 3 du plan (`docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`) : jours d'arrêt, dépenses, gasoil, pneus, passeport, et l'aide à la décision pour toute l'entreprise (clients, contrats et chantiers, opérations, achats, stocks, budget, trésorerie, obligations).
-- Exclu : Traccar et Flespi (après la première mise en service), versions complètes des modules contrôle de gestion, stocks et opérations (limites dans le plan), écritures comptables, audit, calcul fiscal, paie, modèles physiques, agents IA dans le produit.
+- Exclu : Traccar et Flespi (après la première mise en service), versions complètes des modules contrôle de gestion, stocks et opérations (limites dans le plan), écritures comptables, audit, calcul fiscal, paie, ressources humaines, créateur libre de tableaux de bord, connecteur Power BI, modèles physiques, agents IA dans le produit.
 
 ## Règles de données
 - Aucune donnée, aucun chiffre ni témoignage inventé. Une donnée absente n'est jamais zéro.
