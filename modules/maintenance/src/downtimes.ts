@@ -111,7 +111,7 @@ export interface DowntimeEnd {
 
 /**
  * Remet l'actif en service (O-03 : par le chef d'atelier, HYPOTHÈSE), quand aucun ordre de travail n'y est ouvert.
- * Sinon, l'immobilisation se termine par la remise en service signée de l'ordre (M-10, mission 2.4).
+ * Sinon, l'ordre se signe ou s'annule d'abord : sa signature termine la panne dont il répare la cause (M-10, 2.4).
  */
 export async function endDowntime(transaction: TenantTransaction, caller: Caller, end: DowntimeEnd): Promise<void> {
   const found = await transaction
@@ -124,7 +124,7 @@ export async function endDowntime(transaction: TenantTransaction, caller: Caller
   const target = await targetOf(transaction, found.asset_id);
   if (!(await caller.can('downtime.release', target.site))) throw new AccessDenied();
   if (found.ended_at !== null) refuse('maintenance.downtime_closed');
-  // Un ordre de travail ouvert sur l'actif : la fin viendra de sa remise en service signée (M-10).
+  // Un ordre de travail ouvert sur l'actif : le signer ou l'annuler d'abord (M-10).
   const openOrder = await transaction
     .selectFrom('maintenance.work_order')
     .select('id')

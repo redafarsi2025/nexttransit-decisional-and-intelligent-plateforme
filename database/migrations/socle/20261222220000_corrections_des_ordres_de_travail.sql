@@ -3,7 +3,8 @@
 -- 20261221140000 est déjà dans `main` : elle ne change plus, ses fonctions sont remplacées ici.
 
 -- 1. La signature d'un ordre ne termine que la panne dont l'anomalie est résolue. Avant : toute immobilisation ouverte
--- de l'actif, même due à une autre anomalie, encore ouverte et critique. Une immobilisation planifiée, ou déclarée
+-- de l'actif, même due à une autre anomalie, encore ouverte et critique. La panne reste aussi ouverte tant qu'une
+-- autre anomalie critique de l'actif n'est ni résolue ni rejetée. Une immobilisation planifiée, ou déclarée
 -- sans anomalie, se termine par une remise en service directe, quand aucun ordre de l'actif n'est ouvert.
 CREATE OR REPLACE FUNCTION maintenance.follow_work_order() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
@@ -34,6 +35,12 @@ BEGIN
         AND EXISTS (
           SELECT FROM maintenance.defect d
           WHERE d.tenant_id = e.tenant_id AND d.id = e.defect_id AND d.status = 'RESOLVED'
+        )
+        -- Une autre anomalie critique encore ouverte : la base ne rend pas l'actif disponible, une personne décide.
+        AND NOT EXISTS (
+          SELECT FROM maintenance.defect d
+          WHERE d.tenant_id = e.tenant_id AND d.asset_id = e.asset_id AND d.severity = 'CRITICAL'
+            AND d.status NOT IN ('RESOLVED', 'REJECTED')
         );
     END IF;
   ELSIF NEW.status = 'CANCELLED' THEN
@@ -141,7 +148,7 @@ BEGIN
       RAISE EXCEPTION 'Changement d''état refusé' USING ERRCODE = 'check_violation', CONSTRAINT = 'defect_transition';
     END IF;
     SELECT w.status, w.status_by INTO order_status, order_actor FROM maintenance.work_order w
-    WHERE w.tenant_id = NEW.tenant_id AND w.id = coalesce(NEW.work_order_id, OLD.work_order_id);
+    WHERE w.tenant_id = NEW.tenant_id AND w.id = coalesce(NEW.work_order_id, OLD.work_order_id) FOR SHARE;
     -- Ordre absent chez ce client : la clé étrangère refusera.
     IF order_status IS NULL THEN
       RETURN NEW;

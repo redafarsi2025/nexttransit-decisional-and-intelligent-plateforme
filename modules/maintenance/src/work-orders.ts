@@ -336,8 +336,8 @@ export async function addFinding(
 
 /**
  * Signe la remise en service (`work_order.release`) d'un ordre « À vérifier ». La base clôt l'ordre, résout ses
- * anomalies et termine la panne de l'actif si l'anomalie qui l'a causée est résolue et si aucun autre ordre n'y est
- * ouvert ; toute autre immobilisation reste ouverte. Celui qui a saisi du
+ * anomalies et termine la panne de l'actif si l'anomalie qui l'a causée est résolue, si aucune autre anomalie
+ * critique n'y reste et si aucun autre ordre n'y est ouvert ; toute autre immobilisation reste ouverte. Celui qui a saisi du
  * temps sur l'ordre ne signe qu'avec un motif d'exception, gardé et visible (§30.9).
  */
 export async function releaseWorkOrder(

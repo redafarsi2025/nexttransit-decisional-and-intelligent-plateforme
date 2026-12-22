@@ -39,6 +39,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
+import { race } from './race.ts';
 import { inTenant } from './two-tenants.ts';
 
 let database: ProductDatabase;
@@ -46,6 +47,7 @@ let api: Database;
 let make: ReturnType<typeof fixture>;
 let owner: pg.Client;
 let app: pg.Client;
+let other: pg.Client;
 
 beforeAll(async () => {
   database = await startProductDatabase();
@@ -58,6 +60,7 @@ beforeAll(async () => {
   make = fixture(await database.connect('nt_owner'));
   owner = await database.connect('nt_owner');
   app = await database.connect('nt_app');
+  other = await database.connect('nt_app');
 });
 afterAll(async () => {
   await (api as Database | undefined)?.close();
@@ -155,17 +158,22 @@ function assetOf(org: Organization, site: OrgNodeId = org.site): Promise<AssetId
 }
 
 /** Une anomalie triée de l'actif, signalée par l'administrateur, avec ou sans immobilisation. */
-async function triagedDefect(org: Organization, assetId: AssetId, immobilize = false): Promise<DefectId> {
+async function triagedDefect(
+  org: Organization,
+  assetId: AssetId,
+  immobilize = false,
+  severity: 'HIGH' | 'CRITICAL' = 'HIGH',
+): Promise<DefectId> {
   const { defectId } = await as(org, org.admin, (transaction, caller) =>
     reportDefect(transaction, caller, {
       assetId,
-      severity: 'HIGH',
+      severity,
       description: 'Frein arrière qui grince',
       observedAt: hoursAgo(3),
       immobilize,
     }),
   );
-  await as(org, org.admin, (transaction, caller) => triageDefect(transaction, caller, { defectId, severity: 'HIGH' }));
+  await as(org, org.admin, (transaction, caller) => triageDefect(transaction, caller, { defectId, severity }));
   return defectId;
 }
 
@@ -567,6 +575,116 @@ describe('immobilisation et ordres ouverts', () => {
     expect((await listDowntimes_(org, chief, assetId))[0]?.endedAt).toBeNull();
     await as(org, chief, (t, c) => endDowntime(t, c, { downtimeId, endedAt: new Date() }));
     expect((await listDowntimes_(org, chief, assetId))[0]?.endedAt).not.toBeNull();
+  });
+});
+
+describe('ce qui reste ouvert après une signature', () => {
+  it('une autre anomalie critique non résolue garde l’actif immobilisé, jusqu’à la décision d’une personne', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const chief = await memberWith(org, 'WORKSHOP_MANAGER', null);
+    const cause = await triagedDefect(org, assetId, true, 'CRITICAL');
+    await triagedDefect(org, assetId, false, 'CRITICAL');
+    await release(org, chief, await readyToVerify(org, org.admin, assetId, [cause]));
+    const downtimeId = await openDowntime(org, chief, assetId);
+    expect(await outbox(org.tenant, 'DowntimeEnded')).toBe(0);
+    await as(org, chief, (t, c) => endDowntime(t, c, { downtimeId, endedAt: new Date() }));
+    expect(await outbox(org.tenant, 'DowntimeEnded')).toBe(1);
+  });
+
+  it('un arrêt planifié reste ouvert même s’il porte l’anomalie réparée', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const chief = await memberWith(org, 'WORKSHOP_MANAGER', null);
+    const defectId = await triagedDefect(org, assetId);
+    expect(
+      await asApp(
+        org.tenant,
+        'MEMBER',
+        org.admin.id,
+        `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, planned_end_at, defect_id, declared_by)
+         VALUES ($1, $2, 'WORKSHOP_SLOT', $3, $4, $5, $6)`,
+        [org.tenant, assetId, hoursAgo(1), hoursAgo(-1), defectId, org.admin.id],
+      ),
+    ).toBe('accepté');
+    await release(org, chief, await readyToVerify(org, org.admin, assetId, [defectId]));
+    expect(await openDowntime(org, chief, assetId)).toBeDefined();
+  });
+});
+
+describe('deux gestes au même moment', () => {
+  const sign = (client: pg.Client, org: Organization, workOrderId: WorkOrderId, signer: Member) =>
+    client.query('INSERT INTO maintenance.technical_release (tenant_id, work_order_id, signed_by) VALUES ($1, $2, $3)', [
+      org.tenant,
+      workOrderId,
+      signer.id,
+    ]);
+
+  it('deux signatures sur un actif : la seconde voit la première et termine la panne', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const chief = await memberWith(org, 'WORKSHOP_MANAGER', null);
+    const cause = await triagedDefect(org, assetId, true);
+    const first = await readyToVerify(org, org.admin, assetId, [cause]);
+    const second = await readyToVerify(org, org.admin, assetId);
+    await race(
+      owner,
+      (hold) =>
+        inTenant(app, org.tenant, async () => {
+          await sign(app, org, first, chief);
+          await hold();
+        }),
+      () => inTenant(other, org.tenant, () => sign(other, org, second, chief)),
+    );
+    expect((await listDowntimes_(org, chief, assetId))[0]?.endedAt).not.toBeNull();
+  });
+
+  it('deux saisies du même temps par la même personne : une seule reste', async () => {
+    const org = await organization();
+    const { workOrderId } = await propose(org, org.admin, await assetOf(org));
+    await move(org, org.admin, workOrderId, 'APPROVED');
+    await move(org, org.admin, workOrderId, 'IN_PROGRESS');
+    const [from, to] = [hoursAgo(2), hoursAgo(1)];
+    const enter = (client: pg.Client) =>
+      client.query(
+        'INSERT INTO maintenance.labour_entry (tenant_id, work_order_id, started_at, ended_at, recorded_by) VALUES ($1, $2, $3, $4, $5)',
+        [org.tenant, workOrderId, from, to, org.admin.id],
+      );
+    const second = await race(
+      owner,
+      (hold) =>
+        inTenant(app, org.tenant, async () => {
+          await enter(app);
+          await hold();
+        }),
+      () => refusal(() => inTenant(other, org.tenant, () => enter(other))),
+    );
+    expect(second).toBe('23514 labour_entry_overlap');
+  });
+
+  it('un rattachement pendant une approbation attend, puis se refuse', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const defectId = await triagedDefect(org, assetId);
+    const { workOrderId } = await propose(org, org.admin, assetId);
+    const second = await race(
+      owner,
+      (hold) =>
+        inTenant(app, org.tenant, async () => {
+          await app.query("UPDATE maintenance.work_order SET status = 'APPROVED', status_by = $2 WHERE id = $1", [
+            workOrderId,
+            org.admin.id,
+          ]);
+          await hold();
+        }),
+      () =>
+        refusal(() =>
+          inTenant(other, org.tenant, () =>
+            other.query("UPDATE maintenance.defect SET status = 'LINKED', work_order_id = $2 WHERE id = $1", [defectId, workOrderId]),
+          ),
+        ),
+    );
+    expect(second).toBe('23514 defect_transition');
   });
 });
 
