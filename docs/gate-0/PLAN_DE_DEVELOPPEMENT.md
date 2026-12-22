@@ -104,7 +104,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | **1. Jours et argent** | 3.1 Où partent vos jours d'arrêt | Décision | Chaque arrêt découpé : signaler, trier, approuver, attendre la pièce, réparer, vérifier ; coût en dinars de chaque étape | 2.6 ; coût d'une journée d'arrêt saisi par le client |
 | | 3.2 Fichier de dépenses | Socle, puis Actifs | Coût par équipement, par km ou par heure, et part de chaque poste | Import (1.6) |
 | | 3.3 Système touché | Socle, puis Maintenance | Chaque panne nomme son système | 2.5, 2.6 |
-| **2. Preuves du quotidien** | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer | 3.2 |
+| **2. Preuves du quotidien** | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer ; ensuite CUSUM entre pleins, en observation | 3.2 |
 | | 3.5 Plans préventifs et échéances | Maintenance | Premier seuil atteint en km, heures ou jours | 3.3 |
 | | 3.6 Inspections mesurées | Maintenance | Mesure comparée à la limite du client | 3.3 |
 | | 3.7 Registre complet : documents, transferts, conducteurs affectés | Actifs | Échéances d'assurance, de vignette et de contrôle technique ; qui conduit quoi, et où est l'équipement | — |
@@ -170,9 +170,32 @@ Sauvegarde et restauration chronométrées, test de charge, contrôle de sécuri
 | 1 | Traccar, avec Flespi pour les essais et le secours | Gate G4 |
 | 2 | Conduite : vitesse, freinages, accélérations, ralenti ; baisse brutale du niveau de carburant | Boîtier qui transmet ces mesures, conducteur identifié, conditions du suivi par conducteur |
 | 3 | Tendance d'usure : projection avec intervalle, jamais « durée de vie restante » | Assez de mesures des missions 3.6 et 3.10 |
-| 4 | Premiers modèles, refroidissement puis carburant, d'abord en observation sans alerte | Chapitre 17 du document maître, mesures réelles d'un véhicule |
-| 5 | Batterie, huile, freins, filtre à particules, dans l'ordre des mesures disponibles | Pannes réelles constatées |
-| 6 | Contrôle de gestion, stocks, opérations, puis les autres modules | Décision séparée |
+| 4 | Registre des modèles, puis premiers algorithmes : refroidissement et carburant | Mesures réelles d'un véhicule ; voir le tableau ci-dessous |
+| 5 | Batterie, huile, freins, filtre à particules, dans l'ordre des mesures disponibles | Pannes réelles constatées dans les ordres de travail |
+| 6 | Durée de vie restante et santé globale | Algorithmes précédents validés |
+| 7 | Contrôle de gestion, stocks, opérations, puis les autres modules | Décision séparée |
+
+### Les six algorithmes de maintenance intelligente
+
+Ce sont les modèles M1 à M6 du chapitre 17 du document maître. Chacun a une version utile sans boîtier dès l'étape 3, qui prépare aussi ses données. L'algorithme complet attend les mesures indiquées.
+
+| Algorithme | Sans boîtier, à l'étape 3 | Algorithme complet : mesures exigées | Ordre |
+|---|---|---|---|
+| **Refroidissement** (EWMA, moyenne qui suit une dérive lente) | Anomalie et contrôle à l'inspection (3.3, 3.6) | Température du liquide, régime, charge, température ambiante | 1 |
+| **Carburant** (CUSUM, cumul des écarts) | Règles sur les pleins (3.4), puis CUSUM entre deux pleins complets, d'abord en observation | Niveau de cuve étalonné, consommation du moteur | 2 |
+| **Batterie** (tension au démarrage) | Test d'atelier comparé à la limite du client (3.6) | Tension et courant pendant le démarrage, mesurés très rapidement | Selon les mesures |
+| **Huile** (Arrhenius) | Échéance en km, heures ou jours (3.5) | Température d'huile, référence de l'huile, analyses | Selon les mesures |
+| **Freins** (Archard) | Épaisseur mesurée, puis tendance d'usure (3.6, 3.9) | Masse, freinages, matériaux, épaisseurs mesurées pour calibrer | Selon les mesures |
+| **Filtre à particules** (suie et cendres) | Anomalie et panne répétée (3.3, 3.11) | Pression différentielle, températures d'échappement, régénérations | Selon les mesures |
+
+Règles communes :
+
+- Un algorithme tourne d'abord en observation, sans alerte au client. Il devient actif après comparaison avec de vraies pannes, avec l'accord d'Akram et de Redha.
+- Sans mesure suffisante, il répond « données insuffisantes » ; sur un équipement non prévu, « hors domaine ».
+- Il propose une vérification. Il n'immobilise pas un équipement et n'accuse personne.
+- Des données fictives testent le code et la démonstration, jamais la précision.
+
+Examen complet du cahier technique, avec les corrections à y faire : [examen et adaptation](https://claude.ai/artifact/LYWmjuVKCt4ShV4nUAm1n7).
 
 ---
 
