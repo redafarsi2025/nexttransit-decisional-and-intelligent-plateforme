@@ -221,6 +221,7 @@ Le porteur veut un MVP opérationnel qui convainque les clients, avec des foncti
 | ARB-15, SD-13 | Passeport de l'équipement : historique vérifiable par un tiers, par code QR | Proposé au porteur le 22/12/2026. Accès externe : contrôle de sécurité et accord de Redha |
 | Chapitre 17 | Aucun modèle physique avancé. Liste des systèmes, inspections mesurées, remplacement de pièce et état de santé sans score préparent leurs données | Proposé au porteur le 22/12/2026. Liste des systèmes : Akram ; schéma : Redha |
 | §17.1, §17.4, §17.5 | Tendance d'usure par mesures manuelles (pneus, plaquettes, batterie) et appoints anormaux entrent à l'étape 3 : calcul statistique, avec fourchette, sans modèle physique ni « durée de vie restante » | Demandé par le porteur le 22/12/2026. Nombre minimal de mesures et règles : Akram ; calcul : Redha |
+| §4.3 de ce dossier ; annexes H et J | Le premier lot ne compte plus seulement six règles CAE. S'y ajoutent treize règles du catalogue déjà rattachées à V1 et neuf règles croisées, absentes du catalogue : `08-regles-du-moteur.md` | Accepté par le porteur le 22/12/2026. Gravités, responsables, délais et fusion des doublons : Akram. Date de sortie et valeur de remplacement d'un actif, numéro de facture, lecture des droits par le moteur : Redha |
 
 ---
 
