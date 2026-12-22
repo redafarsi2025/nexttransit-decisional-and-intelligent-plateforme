@@ -24,6 +24,10 @@ export const toNumber = (value: Micro): number => Number(value) / 1e6;
 /** Instant avec son décalage : sans lui, la date dépendrait du fuseau du serveur. */
 export function parseInstant(text: string, field: string): number {
   const time = instant.test(text) ? Date.parse(text) : Number.NaN;
-  if (Number.isNaN(time)) throw new RangeError(`${field} : instant ISO avec décalage attendu`);
+  // Date.parse lit le 30 février comme le 2 mars.
+  const calendar = text.slice(0, 10);
+  if (Number.isNaN(time) || new Date(`${calendar}T00:00Z`).toISOString().slice(0, 10) !== calendar) {
+    throw new RangeError(`${field} : instant ISO avec décalage attendu`);
+  }
   return time;
 }

@@ -65,16 +65,20 @@ export type Projection =
       readonly status: 'EXPECTED';
       /** Usage restant après `reference`, jamais un seul chiffre. Zéro en borne basse : la limite est peut-être déjà atteinte. */
       readonly remainingUsage: Range;
-      /** Usage par jour observé, sur les durées qui finissent à `reference`. `null` : observation trop courte. */
+      /** Usage par jour, du plus lent au plus rapide observé. `null` : observation trop courte. */
       readonly dailyUsage: Range | null;
       /** `to` est `null` si la pièce peut ne plus servir : aucune date au plus tard. */
       readonly period: { readonly from: string; readonly to: string | null } | null;
     }
-  | { readonly status: 'NONE'; readonly reason: 'NO_LIMIT' | 'LIMIT_REACHED' | 'TREND_DISAGREES_WITH_LATEST' };
+  | {
+      readonly status: 'NONE';
+      /** `LATEST_USAGE_UNKNOWN` : l'usage de la dernière mesure manque ; compléter son relevé de compteur. */
+      readonly reason: 'NO_LIMIT' | 'LIMIT_REACHED' | 'LATEST_USAGE_UNKNOWN' | 'TREND_DISAGREES_WITH_LATEST';
+    };
 
 export type WearOutcome =
   | { readonly status: 'INSUFFICIENT_DATA'; readonly missing: 'MEASUREMENTS' | 'USAGE' }
-  /** La dernière mesure revient en arrière : corriger une mesure ou enregistrer le remplacement. */
+  /** La dernière mesure ou plusieurs reviennent en arrière : corriger une mesure ou enregistrer le remplacement. */
   | { readonly status: 'TO_VERIFY' }
   /** Les mesures ne permettent pas d'affirmer que la pièce s'use ; la borne basse de la vitesse peut être négative. */
   | { readonly status: 'NO_MEASURABLE_WEAR'; readonly rate: Range }
@@ -89,12 +93,12 @@ export interface WearTrend {
   readonly excluded: readonly {
     readonly measurementId: string;
     readonly reason: ExclusionReason;
-    /** Pour `REVERSED` : la mesure que celle-ci contredit. */
+    /** La mesure que celle-ci contredit (`REVERSED`, `USAGE_INCONSISTENT`) : l'une des deux est fausse. */
     readonly against: string | null;
   }[];
   /** Dernière mesure retenue : l'usage restant et les dates se comptent à partir d'elle. */
   readonly reference: { readonly measurementId: string; readonly at: string } | null;
-  /** La dernière mesure de la série a-t-elle atteint la limite ? `null` sans limite ou sans mesure. */
+  /** Une mesure a-t-elle atteint la limite depuis le dernier remplacement ? `null` sans limite ou sans mesure. */
   readonly limitReached: boolean | null;
   readonly outcome: WearOutcome;
 }
@@ -130,8 +134,8 @@ export function wearTrend(input: WearTrendInput): WearTrend {
   const rateBasis = toNumber(parsePositive(input.rateBasis, 'rateBasis'));
   const sign = input.direction === 'DECREASING' ? 1n : -1n;
   const limit = input.limit === null ? null : sign * parseDecimal(input.limit, 'limit');
-  const partUsage = new PartUsage(input.fittings, input.usageUnit);
   const renewedAt = Math.max(-Infinity, ...input.renewedAt.map((at) => parseInstant(at, 'renewedAt')));
+  const partUsage = new PartUsage(input.fittings, input.usageUnit, renewedAt);
   if (new Set(input.measurements.map(({ id }) => id)).size < input.measurements.length) {
     throw new RangeError('measurements : identifiant en double');
   }
@@ -155,22 +159,24 @@ export function wearTrend(input: WearTrendInput): WearTrend {
     exclude(point, 'BEFORE_RENEWAL');
     return false;
   });
-  const latest = series.at(-1);
-  const limitReached = limit === null || !latest ? null : latest.level <= limit;
 
   // Chaque mesure se compare à la plus usée déjà vue, aux erreurs des deux lectures près.
   let mostWorn: Point | undefined;
   let latestReversed = false;
+  let reversals = 0;
   const consistent: Point[] = [];
   for (const point of series) {
     latestReversed = mostWorn !== undefined && point.level > mostWorn.level + mostWorn.error + point.error;
     if (latestReversed && mostWorn) {
+      reversals += 1;
       exclude(point, 'REVERSED', mostWorn);
       continue;
     }
     consistent.push(point);
     if (!mostWorn || point.level < mostWorn.level) mostWorn = point;
   }
+  // L'usure ne se répare pas : une limite atteinte le reste, même si une mesure suivante remonte.
+  const limitReached = limit === null || !mostWorn ? null : mostWorn.level <= limit;
 
   // De la plus récente à la plus ancienne : après un trou dans les relevés, c'est l'usure récente qui compte.
   const kept: Located[] = [];
@@ -183,27 +189,44 @@ export function wearTrend(input: WearTrendInput): WearTrend {
     const next = kept[0];
     const step = next ? partUsage.between(position, next.position) : 0n;
     if (typeof step === 'string' || step < 0n) {
-      exclude(point, typeof step === 'string' ? step : 'USAGE_INCONSISTENT');
+      if (typeof step === 'string') exclude(point, step);
+      else exclude(point, 'USAGE_INCONSISTENT', next);
       continue;
     }
     kept.unshift({ ...point, position, usage: (next?.usage ?? 0n) - step });
   }
 
+  const consistentLatest = consistent.at(-1);
   const first = kept[0];
   const reference = kept.at(-1);
+  // Deux lectures au même usage (saisie en double, pièce en stock) n'apprennent rien sur la vitesse : elles comptent
+  // pour un seul point, à leur moyenne.
+  const samples = [...Map.groupBy(kept, ({ usage }) => usage)].map(([usage, group]) => ({
+    usage: toNumber(usage),
+    level: sum(group.map(({ level }) => toNumber(level))) / group.length,
+  }));
   const outcome = (): WearOutcome => {
-    if (latestReversed) return { status: 'TO_VERIFY' };
-    if (!first || kept.length < settings.minimumMeasurements) {
+    // Une remontée isolée est une faute de saisie. Plusieurs font penser à un remplacement non enregistré : deux
+    // pièces se mélangeraient sur la même droite.
+    if (latestReversed || reversals > 1) return { status: 'TO_VERIFY' };
+    if (!first || samples.length < settings.minimumMeasurements) {
       return { status: 'INSUFFICIENT_DATA', missing: 'MEASUREMENTS' };
     }
     if (-first.usage < minimumUsage) return { status: 'INSUFFICIENT_DATA', missing: 'USAGE' };
-    const line = fit(kept, settings.confidence);
+    const instrument = Math.max(...kept.map(({ error }) => toNumber(error))) / Math.sqrt(3);
+    const line = fit(samples, instrument, settings.confidence);
     const rate = { low: -line.slope.high * rateBasis, high: -line.slope.low * rateBasis };
     if (line.slope.high >= 0) return { status: 'NO_MEASURABLE_WEAR', rate };
+    const projection = (): Projection => {
+      if (limit === null) return { status: 'NONE', reason: 'NO_LIMIT' };
+      if (limitReached) return { status: 'NONE', reason: 'LIMIT_REACHED' };
+      if (reference?.source !== consistentLatest?.source) return { status: 'NONE', reason: 'LATEST_USAGE_UNKNOWN' };
+      return project(line, kept, limit, settings.minimumPaceDays);
+    };
     return {
       status: 'TREND',
       rate: { ...rate, estimate: -line.slope.estimate * rateBasis },
-      projection: project(line, kept, limit, limitReached === true, settings.minimumPaceDays),
+      projection: projection(),
     };
   };
 
@@ -233,19 +256,19 @@ interface Line {
 
 const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
 
-function fit(points: readonly Located[], confidence: number): Line {
+function fit(
+  points: readonly { readonly usage: number; readonly level: number }[],
+  instrument: number,
+  confidence: number,
+): Line {
   const count = points.length;
-  const usages = points.map(({ usage }) => toNumber(usage));
-  const levels = points.map(({ level }) => toNumber(level));
-  const meanUsage = sum(usages) / count;
-  const meanLevel = sum(levels) / count;
-  const usageSquares = sum(usages.map((usage) => (usage - meanUsage) ** 2));
-  const estimate =
-    sum(points.map(({ usage, level }) => (toNumber(usage) - meanUsage) * (toNumber(level) - meanLevel))) / usageSquares;
+  const meanUsage = sum(points.map(({ usage }) => usage)) / count;
+  const meanLevel = sum(points.map(({ level }) => level)) / count;
+  const usageSquares = sum(points.map(({ usage }) => (usage - meanUsage) ** 2));
+  const estimate = sum(points.map(({ usage, level }) => (usage - meanUsage) * (level - meanLevel))) / usageSquares;
   const residualSquares = sum(
-    points.map(({ usage, level }) => (toNumber(level) - meanLevel - estimate * (toNumber(usage) - meanUsage)) ** 2),
+    points.map(({ usage, level }) => (level - meanLevel - estimate * (usage - meanUsage)) ** 2),
   );
-  const instrument = Math.max(...points.map(({ error }) => toNumber(error))) / Math.sqrt(3);
   const deviation = Math.max(Math.sqrt(residualSquares / (count - 2)), instrument);
   const halfWidth = studentQuantile(confidence, count - 2) * deviation;
   const slopeHalfWidth = halfWidth / Math.sqrt(usageSquares);
@@ -263,12 +286,9 @@ function fit(points: readonly Located[], confidence: number): Line {
 function project(
   { meanUsage, meanLevel, slope, spread, count, usageSquares }: Line,
   points: readonly Located[],
-  limit: Micro | null,
-  limitReached: boolean,
+  limit: Micro,
   minimumPaceDays: number,
 ): Projection {
-  if (limit === null) return { status: 'NONE', reason: 'NO_LIMIT' };
-  if (limitReached) return { status: 'NONE', reason: 'LIMIT_REACHED' };
   const margin = meanLevel - toNumber(limit);
   // Le carré de la pente moins celui de sa demi-largeur, sous une forme qui reste strictement positive une fois arrondie.
   const a = slope.low * slope.high;
@@ -282,14 +302,20 @@ function project(
   return { status: 'EXPECTED', remainingUsage, dailyUsage, period: toPeriod(points, remainingUsage, dailyUsage) };
 }
 
-/** Rythme le plus lent et le plus rapide, de chaque mesure à la dernière : l'activité récente pèse dans chacun. */
+/**
+ * Le plus rapide se cherche entre deux mesures quelconques : un arrêt ne doit pas repousser la date au plus tôt.
+ * Le plus lent, seulement jusqu'à la dernière mesure : un arrêt ancien et terminé ne compte pas seul.
+ */
 function observedPace(points: readonly Located[], minimumDays: number): Range | null {
-  const end = points.at(-1)?.at ?? 0;
-  const paces = points
-    .map(({ at, usage }) => ({ days: (end - at) / dayLength, usage: toNumber(-usage) }))
-    .filter(({ days }) => days >= minimumDays)
-    .map(({ days, usage }) => usage / days);
-  return paces.length === 0 ? null : { low: Math.min(...paces), high: Math.max(...paces) };
+  const paces = (ends: readonly Located[]) =>
+    ends.flatMap((end) =>
+      points
+        .map(({ at, usage }) => ({ days: (end.at - at) / dayLength, usage: toNumber(end.usage - usage) }))
+        .filter(({ days }) => days >= minimumDays)
+        .map(({ days, usage }) => usage / days),
+    );
+  const recent = paces(points.slice(-1));
+  return recent.length === 0 ? null : { low: Math.min(...recent), high: Math.max(...paces(points)) };
 }
 
 function toPeriod(points: readonly Located[], remaining: Range, pace: Range | null) {

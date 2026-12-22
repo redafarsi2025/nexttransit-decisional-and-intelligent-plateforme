@@ -28,6 +28,8 @@ export interface Position {
 
 interface Period {
   readonly meterId: string;
+  /** Pose comptée dans une autre unité : son usage reste inconnu dans la nôtre. */
+  readonly otherUnit: boolean;
   readonly start: number;
   readonly startReading: Micro | null;
   readonly end: number;
@@ -40,23 +42,28 @@ const optional = (text: string | null | undefined, field: string): Micro | null 
 export class PartUsage {
   readonly #periods: readonly Period[];
 
-  constructor(fittings: readonly Fitting[], unit: UsageUnit) {
+  /** `since` : début de la série. Les poses terminées avant n'ont plus d'effet, même incomplètes. */
+  constructor(fittings: readonly Fitting[], unit: UsageUnit, since: number) {
     this.#periods = fittings
       .map(({ meterId, unit: fittingUnit, mounted, dismounted }) => {
-        if (fittingUnit !== unit) throw new RangeError('fittings : une pose compte dans une autre unité');
+        const otherUnit = fittingUnit !== unit;
+        const startReading = optional(mounted.reading, 'mounted.reading');
+        const endReading = optional(dismounted?.reading, 'dismounted.reading');
         return {
           meterId,
+          otherUnit,
           start: parseInstant(mounted.at, 'mounted.at'),
-          startReading: optional(mounted.reading, 'mounted.reading'),
+          startReading: otherUnit ? null : startReading,
           end: dismounted ? parseInstant(dismounted.at, 'dismounted.at') : Infinity,
-          endReading: optional(dismounted?.reading, 'dismounted.reading'),
+          endReading: otherUnit ? null : endReading,
         };
       })
+      .filter(({ end }) => end > since)
       .sort((a, b) => a.start - b.start || a.end - b.end);
     let free = -Infinity;
-    for (const { start, end } of this.#periods) {
-      if (end < start) throw new RangeError('fittings : dépose avant la pose');
-      if (start < free) throw new RangeError('fittings : deux poses en même temps');
+    for (const { meterId, start, end } of this.#periods) {
+      if (end < start) throw new RangeError(`fittings : dépose avant la pose (compteur ${meterId})`);
+      if (start < free) throw new RangeError(`fittings : deux poses en même temps (compteur ${meterId})`);
       free = end;
     }
   }
@@ -66,6 +73,7 @@ export class PartUsage {
     const onMeter = this.#periods.findIndex((p) => p.start <= at && at <= p.end && p.meterId === reading?.meterId);
     const period = this.#periods[onMeter];
     if (period && value !== null) {
+      if (period.otherUnit) return 'USAGE_UNKNOWN';
       const before = period.startReading !== null && value < period.startReading;
       const after = period.endReading !== null && value > period.endReading;
       return before || after ? 'USAGE_INCONSISTENT' : { fitting: onMeter, reading: value };
