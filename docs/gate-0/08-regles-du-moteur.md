@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Date | 22 décembre 2026 |
-| Accord | Lot 1 accepté par le porteur le 22/12/2026. **Les lots 2 et 3 sont une réserve : rien ne s'y code sans nouvel accord** |
+| Accord | Lot 1 accepté par le porteur le 22/12/2026. **Les lots 2 et 3 sont une réserve : rien ne s'y code sans nouvel accord.** Les missions 3.24 à 3.34 du plan puisent dans le lot 3 ; chaque règle attend l'accord d'Akram dans la fiche de sa mission |
 | Référence | Document maître, §9.9, §13.2, §14.7, §14.11, §14.12, §33.2, annexes H, J et P |
 | Présentation | [Plan proposé au porteur](https://claude.ai/artifact/T59nRrsCXKYLmvdFK9LnVb) |
 
@@ -85,6 +85,8 @@ Les treize autres reçoivent une mission. Les missions 3.4 et 3.6 en calculent d
 Règles 13 et 17 : avis d'un juriste, par Akram, si elles désignent une personne.
 
 ## 5. Réserve, lot 3 : avec chaque module
+
+Ces modules entrent à l'étape 3 en aide à la décision (missions 3.24 à 3.34 du plan). Les règles 25, 26, 29 à 31 et 34 restent en réserve après la mise en service.
 
 | Module | Règles |
 |---|---|

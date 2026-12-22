@@ -8,7 +8,7 @@ Ce document dit qui écrit quoi, qui contrôle, et comment le travail est assemb
 |---|---|---|
 | **Orchestrateur** (Claude, dans le fil du projet) | Découpe, rédige les fiches de mission, lit les différences de code, relance les contrôles, assemble, rend compte | Fusionner sans accord, trancher une question métier |
 | **Socle** | Étapes 1 et 2, fichiers communs, base, contrats | Modules métier de l'étape 3 |
-| **Actifs**, **Maintenance**, **Décision**, **Terrain et interface** | Un domaine réservé chacun, à l'étape 3 | Écrire hors de leur domaine |
+| **Actifs**, **Maintenance**, **Décision**, **Terrain et interface**, **Opérations**, **Gestion** | Un domaine réservé chacun, à l'étape 3 | Écrire hors de leur domaine |
 | **Contrôleur** | Relit et cherche à casser | Écrire ou corriger |
 | **Akram** | Accepte les règles métier | — |
 | **Redha** | Accepte la technique, la sécurité et les contrats | — |
@@ -44,7 +44,7 @@ Compte rendu : résultat de chaque contrôle, résumé, fichiers changés,
 
 - Deux agents n'ont jamais un fichier en commun. Un besoin sur un fichier commun passe par l'agent Socle.
 - **Propriété des paquets.** Socle possède `/packages` sauf `ui` (Terrain) et `rule-engine`, `calculation-engine`, `decision-engine` (Décision). Les traductions communes sont à Socle aux étapes 1 et 2, puis à Terrain.
-- **À l'étape 3**, Décision possède aussi l'API et la persistance des alertes, dossiers, indicateurs et rapports (`/modules/decision`, `/modules/kpi`, `/modules/reports`) ; Terrain, celles de la synchronisation (`/modules/sync`). Socle reste disponible pour les fichiers communs.
+- **À l'étape 3**, Décision possède aussi l'API et la persistance des alertes, dossiers, indicateurs et rapports (`/modules/decision`, `/modules/kpi`, `/modules/reports`) ; Terrain, celles de la synchronisation (`/modules/sync`). Socle reste disponible pour les fichiers communs. **Opérations** possède `/modules/operations` ; **Gestion** possède `/modules/inventory`, `/modules/management-control` et le module des factures clients et des obligations, à nommer avec Redha. Jamais plus de quatre agents écrivent en même temps.
 - Les dossiers `/modules/identity`, `organization`, `ingestion`, `events`, `decision`, `kpi`, `reports` et `sync` complètent la liste du §32.7, qui ne cite que les modules métier. À confirmer par Redha.
 - **Orchestrateur** : `/docs` et `/packs`. Le contenu métier d'un pack est accepté par Akram.
 - Les essais de bout en bout E-12, E-17, E-18 et S-07 : Décision pour E-17 et S-07, Socle pour E-12, orchestrateur pour E-18.
