@@ -124,7 +124,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 |---|---|---|---|---|
 | **1. Argent et arrêts** | 3.1 Où partent vos jours d'arrêt | Décision | Chaque arrêt découpé : signaler, trier, approuver, attendre la pièce, réparer, vérifier ; coût en dinars de chaque étape | 2.6 ; coût d'une journée d'arrêt saisi par le client |
 | | 3.2 Fichier de dépenses | Socle, puis Actifs | Coût par équipement, par km ou par heure, et part de chaque poste ; dépense rattachée aussi, si le client le sait, à un site, un contrat ou un chantier ; à l'import, dépense peut-être saisie deux fois, dépense sur un actif sorti du parc, prix au litre anormal | Import (1.6) |
-| | 3.24 Clients, fournisseurs, contrats et chantiers | Socle | Les fiches communes, saisies ou importées ; dépenses et recettes s'y rattachent | Import (1.6) |
+| | 3.24 Clients, fournisseurs, contrats et chantiers | Socle | Les fiches communes, saisies ou importées ; dépenses et recettes s'y rattachent ; un dossier de décision s'ouvre depuis un contrat ou un chantier | Import (1.6), 2.5 |
 | **2. Toute l'entreprise** | 3.25 Moteur d'alertes commun | Décision | Une alerte, un responsable, un délai, une suite, pour tous les domaines | 2.5 |
 | | 3.26 Missions, tournées et rotations | Opérations | Prévu et réel, motif de retard saisi, part à vide, travail fait mais non facturé | 3.24, 3.25 ; règle du non facturé après la 3.27 |
 | | 3.27 Factures clients et retards de paiement | Gestion | Recettes, créances et retards par client et par contrat | 3.24, 3.25 |
@@ -187,6 +187,16 @@ Un seul fichier suffit pour commencer : date, équipement ou site, contrat ou ch
 | Sous-traitance, loyers, frais généraux | Montant par site, contrat ou chantier | 3.28, 3.32 |
 
 Ce fichier n'est pas une comptabilité : aucune écriture. Le budget (3.32) et le stock (3.31) le lisent sans le modifier.
+
+### Un dossier ouvert depuis un autre domaine
+
+Avec la 2.5, un dossier s'ouvre à l'écran depuis une anomalie seulement, et sans origine confirmée sa fiabilité reste « basse » : on ne peut alors qu'inspecter ou s'abstenir. Chaque domaine qui ouvre un dossier apporte donc trois choses :
+
+- son origine : une colonne facultative et sa clé étrangère, posées avec l'agent Décision ;
+- la route et le bouton qui ouvrent le dossier ;
+- **ce qui confirme ses enregistrements**, par exemple un contrat signé ou une facture vérifiée par une autre personne. À fixer par Akram dans la fiche de mission.
+
+La 3.24 le fait la première, pour le contrat et le chantier. Sans elle, la démonstration de la vague 2 ne peut pas aller jusqu'à la décision.
 
 ### Limites des nouveaux domaines
 
