@@ -5,8 +5,8 @@
 |---|---|
 | Date | 19 décembre 2026 ; révisé le 22 décembre 2026 (étapes 3 à 5, fonctions pour convaincre) |
 | Référence | Document maître v1.0 – 12.2027, édition 7 |
-| But | Un MVP opérationnel dans un nouveau dépôt, pour le transport, la logistique et le BTPH |
-| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent |
+| But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
+| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; la fusion de cette révision (missions 3.24 à 3.34) vaut accord** |
 | Avancement | Étapes 0 et 1 finies. Étape 2 : missions 2.1 à 2.4 fusionnées, 2.5 en cours, 2.6 ensuite |
 
 ---
@@ -41,7 +41,7 @@ Chaque étape finit par une preuve et par votre accord. La suivante ne commence 
 | **0. Finir le cadrage** | G0 | 1 | Documents courts à signer ; démonstration de l'ancien MVP |
 | **1. Socle** | G1 | 1 | Un compte créé, une langue choisie, deux clients qui ne se voient pas |
 | **2. Première tranche** | G2, en partie | 1 | Un véhicule importé, une anomalie, un ordre clos, un indicateur juste |
-| **3. Modules en parallèle** | G2 et G3 | Jusqu'à 4 | Le premier lot complet, puis les fonctions qui répondent à « où partent mon argent et mes jours d'arrêt ? » |
+| **3. Modules en parallèle** | G2 et G3 | Jusqu'à 4 | Le premier lot complet, avec une aide à la décision dans chaque domaine de l'entreprise |
 | **4. Assemblage et trois secteurs** | G3 et G5 | 1 ou 2 | Le même parcours réussi en transport, en logistique et en BTPH |
 | **5. Préparer la mise en service** | G7 | 1 ou 2 | Sauvegarde restaurée, charge mesurée, MVP prêt à montrer |
 
@@ -80,7 +80,26 @@ Missions restantes : **2.5** dossier et décision, **2.6** disponibilité calcul
 
 ## Étape 3 — Modules en parallèle
 
-Le produit répond d'abord à deux questions du client : **où partent mes jours d'arrêt, et où va mon argent ?** Tout ce qui suit marche sans boîtier, avec des saisies et des fichiers. Une donnée absente s'affiche « non renseignée », jamais zéro.
+Le produit aide à décider dans **toute l'activité de l'entreprise** : argent, clients, contrats et chantiers, opérations, achats, stocks, équipements, obligations. La maintenance est un domaine parmi d'autres. Tout ce qui suit marche sans boîtier, avec des saisies et des fichiers. Une donnée absente s'affiche « non renseignée », jamais zéro.
+
+### Une même méthode dans chaque domaine
+
+Chaque domaine montre ses faits, leur coût, une à trois règles et un dossier de décision, à partir de fichiers importés ou de saisies. Il est assez complet pour décider ; il ne remplace pas le logiciel de comptabilité ou de magasin du client.
+
+| Domaine | Ce que le client voit | Décision aidée | Mission |
+|---|---|---|---|
+| **Clients, contrats et chantiers** | Recettes, dépenses rattachées, marge observée, factures en retard, contrats qui expirent | Renégocier, relancer, arrêter | 3.24, 3.27, 3.28 |
+| **Opérations** | Missions ou rotations en retard et leur motif, retours à vide, travail fait mais non facturé | Réaffecter, regrouper, refuser | 3.26 |
+| **Achats et fournisseurs** | Prix qui monte, livraison en retard, facture sans réception, fournisseur dominant | Changer, négocier, grouper | 3.30 |
+| **Stocks** | Rupture probable, article qui dort, sortie sans ordre de travail | Commander, transférer, solder | 3.31 |
+| **Budget** | Dépensé et engagé, comparés au budget de chaque poste | Autoriser, reporter, réaffecter | 3.32 |
+| **Trésorerie** | Semaines où les paiements prévus dépassent les encaissements prévus | Avancer une relance, décaler un achat | 3.33 |
+| **Obligations de l'entreprise** | Assurances, licences, cautions et déclarations à échéance, saisies par le client | Qui s'en occupe, avant quelle date | 3.34 |
+| **Équipements** | Arrêts, dépenses, entretien, pneus, gasoil | Réparer, reporter, remplacer | 3.1 à 3.23 |
+
+**Le contrat ou le chantier relie les domaines.** Une dépense, une mission, une facture ou un arrêt s'y rattache quand le client le sait. Sans ce lien, le produit serait une suite de tableaux.
+
+Pièces communes, jamais refaites par domaine : import contrôlé ligne par ligne (1.6), objet d'exploitation rattaché à un site (`org.operational_entity`), fichier de dépenses (3.2), moteur d'alertes (3.25), dossier de décision (2.5).
 
 ### Domaines réservés
 
@@ -91,6 +110,8 @@ Le produit répond d'abord à deux questions du client : **où partent mes jours
 | **C. Décision** | Moteurs de règles et de calcul, indicateurs, salle de contrôle | Six règles CAE, règles du catalogue et règles croisées, alertes, indicateurs, rapports, jours d'arrêt, prix de l'attente, données qui manquent, passeport |
 | **D. Terrain et interface** | `packages/ui`, saisie mobile, synchronisation | Nouveau logo « NextTransit » à faire approuver, couleurs et polices Cadran, arabe de droite à gauche, hors ligne |
 | **E. Console de la plateforme** | Écrans et routes de l'administrateur du SaaS | Création et suspension des clients, abonnements, choix de la source télématique, supervision |
+| **F. Opérations** | `modules/operations` et ses écrans | Missions, tournées et rotations |
+| **G. Gestion** | `modules/inventory` (achats, stocks), `modules/management-control` (marge, budget, trésorerie) ; module des factures clients et des obligations à nommer avec Redha | Factures et retards de paiement, marge observée, achats, stocks, budget, trésorerie, obligations |
 | **Contrôleur** | N'écrit aucun code de module | Relit, cherche à casser l'isolation et les calculs, accepte ou refuse |
 
 Pas plus de quatre agents écrivent en même temps. Le propriétaire de la table des dépenses (Actifs, proposé) est à confirmer par Redha.
@@ -101,21 +122,32 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 
 | Vague | Mission | Agent | Ce que le client voit | Dépend de |
 |---|---|---|---|---|
-| **1. Jours et argent** | 3.1 Où partent vos jours d'arrêt | Décision | Chaque arrêt découpé : signaler, trier, approuver, attendre la pièce, réparer, vérifier ; coût en dinars de chaque étape | 2.6 ; coût d'une journée d'arrêt saisi par le client |
-| | 3.2 Fichier de dépenses | Socle, puis Actifs | Coût par équipement, par km ou par heure, et part de chaque poste ; à l'import, dépense peut-être saisie deux fois, dépense sur un actif sorti du parc, prix au litre anormal | Import (1.6) |
-| | 3.3 Système touché | Socle, puis Maintenance | Chaque panne nomme son système | 2.5, 2.6 |
-| **2. Preuves du quotidien** | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer ; ensuite CUSUM entre pleins, en observation | 3.2 |
+| **1. Argent et arrêts** | 3.1 Où partent vos jours d'arrêt | Décision | Chaque arrêt découpé : signaler, trier, approuver, attendre la pièce, réparer, vérifier ; coût en dinars de chaque étape | 2.6 ; coût d'une journée d'arrêt saisi par le client |
+| | 3.2 Fichier de dépenses | Socle, puis Actifs | Coût par équipement, par km ou par heure, et part de chaque poste ; dépense rattachée aussi, si le client le sait, à un site, un contrat ou un chantier ; à l'import, dépense peut-être saisie deux fois, dépense sur un actif sorti du parc, prix au litre anormal | Import (1.6) |
+| | 3.24 Clients, fournisseurs, contrats et chantiers | Socle | Les fiches communes, saisies ou importées ; dépenses et recettes s'y rattachent | Import (1.6) |
+| **2. Toute l'entreprise** | 3.25 Moteur d'alertes commun | Décision | Une alerte, un responsable, un délai, une suite, pour tous les domaines | 2.5 |
+| | 3.26 Missions, tournées et rotations | Opérations | Prévu et réel, motif de retard saisi, part à vide, travail fait mais non facturé | 3.24, 3.25 ; règle du non facturé après la 3.27 |
+| | 3.27 Factures clients et retards de paiement | Gestion | Recettes, créances et retards par client et par contrat | 3.24, 3.25 |
+| | 3.28 Marge observée par contrat ou chantier | Gestion | Recettes moins dépenses rattachées ; dépenses non rattachées affichées à part | 3.2, 3.24, 3.27 |
+| | 3.29 Page de la direction | Décision | Argent, activité, équipements, clients et décisions en attente, sur une page | 3.1, 3.25 à 3.28 |
+| **3. Acheter, stocker, prévoir** | 3.30 Achats et fournisseurs | Gestion | Commandes et réceptions importées, prix qui monte, délai, facture sans réception, fournisseur dominant | 3.2, 3.24, 3.25 |
+| | 3.31 Stocks | Gestion | Rupture probable avec une fourchette, article qui dort, sortie sans ordre de travail | 3.25, 3.30 |
+| | 3.32 Budget et engagements | Gestion | Budget, dépensé et engagé, par poste et par mois | 3.2, 3.25, 3.30 |
+| | 3.33 Trésorerie prévue | Gestion | Encaissements et paiements attendus, par semaine, avec une fourchette | 3.27, 3.30 |
+| | 3.34 Obligations de l'entreprise | Gestion | Échéance, responsable et preuve ; aucun montant calculé | 3.24, 3.25 |
+| **4. Preuves du quotidien** | 3.3 Système touché | Socle, puis Maintenance | Chaque panne nomme son système | 2.5, 2.6 |
+| | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer ; ensuite CUSUM entre pleins, en observation | 3.2 |
 | | 3.5 Plans préventifs et échéances | Maintenance | Premier seuil atteint en km, heures ou jours | 3.3 |
 | | 3.6 Inspections mesurées | Maintenance | Mesure comparée à la limite du client | 3.3 |
 | | 3.7 Registre complet : documents, transferts, conducteurs affectés | Actifs | Échéances d'assurance, de vignette et de contrôle technique ; qui conduit quoi, et où est l'équipement | — |
 | | 3.8 Interface commune, saisie hors ligne et code QR sur l'actif | Terrain | Signaler une panne depuis le téléphone, sans réseau | Contrats de 2.3 à 3.6 |
-| **3. Ce qui coûte deux fois** | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
+| **5. Ce qui coûte deux fois** | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
 | | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés | 3.2, 3.6 |
 | | 3.11 La réparation qui n'a pas tenu | Maintenance | Même système en panne sous 30 jours : cause, pièce, fournisseur (M-09, CAE-03) | 3.3, 3.9 |
-| | 3.12 Six règles CAE, alertes et indicateurs | Décision | Ce qui demande une action, avec un responsable et un délai | 3.2 à 3.7 |
+| | 3.12 Six règles CAE et indicateurs | Décision | Les six règles et les indicateurs du premier lot, posés sur le moteur d'alertes | 3.2 à 3.7, 3.25 |
 | | 3.22 Règles du catalogue déjà prévues | Décision | Onze règles de la première version, chacune avec un responsable et un délai : freins, pneus, gasoil, ordre trop long, décision en retard | 2.5, 3.2, 3.4, 3.6, 3.12 |
 | | 3.23 Règles croisées | Décision | Actif à l'arrêt mais utilisé, document expiré, aucun plein, réparation sans ordre, dossier sans décideur, deux entretiens en un seul arrêt | 2.5, 3.2, 3.5, 3.7, 3.12, 3.22 |
-| **4. Décider et prouver** | 3.13 Le prix de l'attente | Décision | Réparer, reporter, remplacer ou ne rien faire, chacun avec son coût ; puis « avions-nous raison ? » à 30 ou 90 jours ; alertes d'action et de revue en retard | 2.5, 3.1, 3.2, 3.12 |
+| **6. Décider et prouver** | 3.13 Le prix de l'attente | Décision | Réparer, reporter, remplacer ou ne rien faire, chacun avec son coût ; puis « avions-nous raison ? » à 30 ou 90 jours ; alertes d'action et de revue en retard | 2.5, 3.1, 3.2, 3.12 |
 | | 3.14 Ce que vous ne voyez pas encore | Décision | La prochaine donnée à saisir pour répondre à une question | 3.12 |
 | | 3.15 État de santé par système | Maintenance | Critique, à surveiller, contrôlé sans anomalie ou inconnu ; aucun score | 3.5, 3.6, 3.9 |
 | | 3.16 Passeport de l'équipement | Décision | Historique vérifiable par code QR, à montrer à un acheteur ou à un donneur d'ordre | 3.9 ; contrôle de sécurité de l'accès externe |
@@ -125,7 +157,12 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | **Hors vague** | 3.18 Console de la plateforme | Console | Gestion des clients et des abonnements | Socle |
 | | 3.19 Rapport mensuel | Décision | Le résumé pour la direction, en trois langues | 3.12 |
 
-**Première démonstration possible** : à la fin de la vague 1, avec des données fictives marquées comme telles. Chaque vague suivante l'enrichit. Aucune date n'est promise.
+**Démonstrations possibles**, avec des données fictives marquées comme telles. Aucune date n'est promise.
+
+- **Fin de la vague 1, démonstration partielle** : équipements, arrêts et dépenses.
+- **Fin de la vague 2, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis compare renégocier, réorganiser, remplacer l'équipement ou ne rien faire. En BTPH, le contrat devient un chantier.
+
+Les vagues 3 et 4 n'écrivent pas dans les mêmes modules : elles peuvent avancer en parallèle, avec l'accord séparé pour plusieurs agents. Avant tout vrai client, il faut aussi l'entretien préventif (3.5), les documents (3.7) et la saisie hors ligne (3.8).
 
 **À retirer d'abord si le délai se tend** : 3.21, puis 3.15, 3.16 et 3.14. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
 
@@ -133,7 +170,7 @@ Le calcul de la 3.20 ne lit ni la base ni les écrans : il peut être écrit et 
 
 ### Les postes de dépense
 
-Un seul fichier suffit pour commencer : date, équipement, poste, montant et devise, quantité, compteur, fournisseur. Pour le gasoil s'ajoutent les litres et la mention « plein complet ».
+Un seul fichier suffit pour commencer : date, équipement ou site, contrat ou chantier s'il est connu, poste, montant et devise, quantité, compteur, fournisseur. Pour le gasoil s'ajoutent les litres et la mention « plein complet ».
 
 | Poste | Avec le fichier de dépenses (3.2) | Suivi plus fin |
 |---|---|---|
@@ -145,9 +182,24 @@ Un seul fichier suffit pour commencer : date, équipement, poste, montant et dev
 | Accidents, amendes | Montant | Prise en charge par l'assurance, après la mise en service |
 | Location d'engins | Montant | Engin loué alors qu'un engin à soi est libre, après la mise en service |
 | Équipement qui dort | — | Jours payés sans travail, après la mise en service : demande des relevés réguliers |
-| Kilomètres à vide | — | Avec le module Opérations (OPS-13) |
+| Kilomètres à vide | — | 3.26 (OPS-13) |
+| Salaires | Montant global par site, contrat ou chantier, jamais par personne | — |
+| Sous-traitance, loyers, frais généraux | Montant par site, contrat ou chantier | 3.28, 3.32 |
 
-Ce fichier n'est ni une comptabilité ni un budget : aucun écart budgétaire, aucune écriture, aucun stock.
+Ce fichier n'est pas une comptabilité : aucune écriture. Le budget (3.32) et le stock (3.31) le lisent sans le modifier.
+
+### Limites des nouveaux domaines
+
+- **Comptabilité et fiscalité** : aucune écriture, aucun bilan, aucun impôt calculé, aucun avis juridique. Le logiciel du client reste la source légale.
+- **Stocks et achats** : lecture et décision. Aucune réservation de pièce, aucune commande envoyée.
+- **Opérations** : import, saisie et constat. Aucun calcul de tournée, aucune heure d'arrivée prédite, aucune performance individuelle. Un motif de retard est saisi, jamais déduit.
+- **Budget** : comparaison budget, dépensé, engagé. La décomposition des écarts reste au lot V1B, avec sa condition (O-11).
+- **Marge observée** : une dépense commune n'est pas répartie. Le montant non rattaché s'affiche à côté de la marge ; sans clé approuvée par le client, aucune marge complète.
+- **Trésorerie et rupture** : une fourchette, ou « données insuffisantes ».
+- **Personnel** : ni paie, ni dossier d'employé, ni classement.
+- **Droits séparés par domaine** : un magasinier ne voit ni la trésorerie ni les marges. Un client ou un fournisseur peut être une personne physique : ses factures sont alors des données personnelles (loi 18-07).
+
+Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-moteur.md` (règles 18, 22 à 24, 26 à 28, 32 et 33). Aucune ne se code avant l'accord d'Akram dans la fiche de sa mission.
 
 ### Règles propres à ces fonctions
 
@@ -190,7 +242,7 @@ Détail des missions 3.3, 3.6, 3.9 et 3.15 (tables, fichiers, essais) : [plan de
 
 Chaque secteur est testé avec un compte neuf, de l'inscription au pilotage, dans les trois langues. Les différences entre secteurs viennent des packs : classes d'actifs, compteurs, plans, vocabulaire et seuils. Les contenus réglementaires non relus par un professionnel restent marqués et sans effet.
 
-Chaque pack propose les postes de dépense, les systèmes et les points de mesure de son secteur. La démonstration suit le même déroulé dans les trois secteurs : import du parc, panne signalée en arabe, réparation signée par une autre personne, coût de l'arrêt, dépenses par équipement, décision.
+Chaque pack propose les postes de dépense, les systèmes et les points de mesure de son secteur. La démonstration suit le même déroulé dans les trois secteurs : import du parc et des contrats, panne signalée en arabe, réparation signée par une autre personne, coût de l'arrêt, dépenses, missions et factures du contrat, décision de la direction.
 
 ## Étape 5 — Préparer la mise en service
 
@@ -206,7 +258,7 @@ Sauvegarde et restauration chronométrées, test de charge, contrôle de sécuri
 | 4 | Registre des modèles, puis premiers algorithmes : refroidissement et carburant | Mesures réelles d'un véhicule ; voir le tableau ci-dessous |
 | 5 | Batterie, huile, freins, filtre à particules, dans l'ordre des mesures disponibles | Pannes réelles constatées dans les ordres de travail |
 | 6 | Durée de vie restante et santé globale | Algorithmes précédents validés |
-| 7 | Contrôle de gestion, stocks, opérations, puis les autres modules | Décision séparée |
+| 7 | Versions complètes des modules : contrôle de gestion (écarts, prévisions), stocks (réservation, commandes), planification des opérations, tests comptables, audit, fiscalité | Décision séparée pour chacun |
 
 ### Les six algorithmes de maintenance intelligente
 
@@ -247,7 +299,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 # 4. Délai et coût
 
 - **Étape 0 :** quelques heures de travail de ma part, hors téléchargements, avis juridique et vos relectures.
-- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. La révision du 22/12/2026 ajoute du travail à l'étape 3 : ses vagues permettent de montrer le produit avant la fin.
+- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 portent l'étape 3 à 34 missions : ses vagues permettent de montrer le produit avant la fin.
 - **Ce qui décidera du délai :** votre temps de relecture, les formalités ANPDP et la relecture en arabe et en anglais. Ajouter des agents n'y change rien.
 - **Coût :** aucun logiciel payant n'est prévu. Les agents consomment l'usage de votre abonnement Claude, davantage à l'étape 3.
 
@@ -263,7 +315,10 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Trois secteurs qui deviennent trois produits | Aucun code propre à un secteur, vérifié au contrôle |
 | PostgreSQL 19 trop récent | Essai à l'étape 0 ; repli sur la version 18 |
 | L'ancien MVP porte encore le nom « DocteurFlotte » | À dire pendant la démonstration ; l'ancien dépôt n'est pas renommé sans votre demande |
-| Trop de fonctions avant la première démonstration | Vagues dans l'ordre ; la démonstration est possible dès la fin de la vague 1 |
+| Trop de fonctions avant la première démonstration | Vagues dans l'ordre ; démonstration partielle à la fin de la vague 1, complète à la fin de la vague 2 |
+| Neuf domaines qui deviennent neuf logiciels | Une à trois règles par domaine, pièces communes, limites écrites ci-dessus ; un ajout attend un nouvel accord |
+| Le client n'a pas de fichier de contrats, de factures ou de missions | Chaque domaine marche seul ; un domaine sans donnée affiche « non renseigné » et n'entre pas dans les calculs |
+| Une marge ou une trésorerie prise pour un résultat comptable | Mot « observée » ou « prévue » à l'écran, part non rattachée affichée |
 | Dépenses incomplètes prises pour un coût réel | Part renseignée affichée à côté de chaque coût ; aucun total sans cette mention |
 | Suivi par conducteur activé sans formalité | Fonction éteinte tant que le récépissé et l'information des conducteurs ne sont pas enregistrés ; avis d'un juriste demandé par Akram |
 | Démonstration prise pour le produit final | Données marquées « démonstration » et aucun client réel sur l'ancien MVP |
@@ -278,7 +333,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.23 une par une, après la 2.6, une fois la révision du 22/12/2026 fusionnée | Oui |
+| Lancer les missions 3.1 à 3.34 une par une, après la 2.6, une fois cette révision fusionnée | Oui |
 | Télécharger des images lourdes, lancer quatre agents à l'étape 3, fusionner, déployer, supprimer, payer | **Non : accord séparé** |
 
 **Fin du plan de développement.**
