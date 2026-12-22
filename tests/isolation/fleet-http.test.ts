@@ -627,7 +627,7 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
     ).toBe('422 rule_violated maintenance.downtime_work_order_open');
     const labour = { startedAt: '2026-12-11T08:00', endedAt: '2026-12-11T10:30' };
     expect(errorOf(await send(technician.cookie, 'POST', `${order}/labour`, { ...labour, endedAt: '2026-12-11T07:00' }))).toBe(
-      '422 rule_violated maintenance.end_before_start',
+      '422 rule_violated maintenance.labour_end_before_start',
     );
     expect((await send(technician.cookie, 'POST', `${order}/labour`, labour)).status).toBe(204);
     expect(

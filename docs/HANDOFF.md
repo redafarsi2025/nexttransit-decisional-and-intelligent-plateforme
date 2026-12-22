@@ -1,6 +1,6 @@
 # Passation
 
-État au 21/12/2026, 17 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 22/12/2026, 22 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
@@ -15,7 +15,7 @@
 | 2.1 Actifs et compteurs (tranche verticale) | Fusionnée dans `main` (demande 9) ; fiche `docs/missions/2.1-actifs-et-compteurs.md` |
 | 2.2 Routes et écrans du parc, des relevés et de l'import | Fusionnée dans `main` (demande 11) ; fiche `docs/missions/2.2-ecrans-du-parc.md` |
 | 2.3 Anomalies et immobilisations | Fusionnée dans `main` (demande 14) ; fiche `docs/missions/2.3-anomalies-et-immobilisations.md` |
-| 2.4 Ordre de travail et remise en service signée | Branche `claude/project-thread-5jpimk`, fiche `docs/missions/2.4-ordre-de-travail.md` : décisions à confirmer par Akram et Redha ; **fusion en attente du porteur**. Suite : 2.5 dossier et décision |
+| 2.4 Ordre de travail et remise en service signée | Fusionnée dans `main` (demande 15) **avec un défaut grave** trouvé par le contrôle ; correction sur `claude/project-thread-5jpimk`, **fusion en attente du porteur**, à faire avant toute démonstration et avant la 2.5. Fiche `docs/missions/2.4-ordre-de-travail.md`. Suite : 2.5 dossier et décision |
 
 ## Ce qu'apporte la 1.3b
 
@@ -73,7 +73,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Lire « là où la personne a le droit » : `visibleNodes` ne rend que des lieux existants. Pour un catalogue de tout le client (classes, sources), accepter aussi `can(permission, null)`.
 - Écrans : une nouvelle section de messages lue dans le navigateur doit être ajoutée à `app-shell.tsx`, sinon tout s'affiche « Texte indisponible » (essai dans `tests/maintenance-messages.test.ts`).
 - Module `maintenance` (2.3) : une permission ne commence jamais par `maintenance.` (lue comme une table). Un motif de tri passe par `triage_reason`, que la base range dans l'historique puis remet à NULL ; l'historique (`defect_transition`) ne s'écrit que par le déclencheur. Un nom de contrainte posé à la main ne doit pas reprendre le nom automatique d'une contrainte de colonne (`<table>_<colonne>_check`) : la migration échoue.
-- Ordres de travail (2.4) : `Clos` ne s'écrit que par la signature (`maintenance.technical_release`) ; la liste des éléments de clôture manquants vient de `maintenance.work_order_missing`. Dans un déclencheur partagé par plusieurs tables, ne lire `NEW.colonne` que dans la branche de la table qui l'a (sinon « record new has no field »). Un déclencheur qui ne trouve pas la ligne visée doit rendre `NEW` pour laisser la clé étrangère refuser (23503), sinon l'erreur trompe.
+- Ordres de travail (2.4) : `Clos` ne s'écrit que par la signature (`maintenance.technical_release`) ; la liste des éléments de clôture manquants vient de `maintenance.work_order_missing`. Dans un déclencheur partagé par plusieurs tables, ne lire `NEW.colonne` que dans la branche de la table qui l'a (sinon « record new has no field »). Un déclencheur qui ne trouve pas la ligne visée doit rendre `NEW` pour laisser la clé étrangère refuser (23503), sinon l'erreur trompe. `VehicleReleased` ne veut pas dire « actif disponible » : lire les immobilisations.
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 
 ## Questions ouvertes

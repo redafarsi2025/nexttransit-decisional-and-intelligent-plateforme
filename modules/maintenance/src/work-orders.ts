@@ -56,7 +56,9 @@ const refusals = {
   work_entry_status: 'maintenance.work_order_not_open',
   work_entry_no_parts: 'maintenance.no_parts_declared',
   work_entry_future: 'maintenance.date_future',
-  labour_entry_order_check: 'maintenance.end_before_start',
+  labour_entry_order_check: 'maintenance.labour_end_before_start',
+  labour_entry_duration_check: 'maintenance.labour_too_long',
+  labour_entry_overlap: 'maintenance.labour_overlap',
   technical_release_status: 'maintenance.work_order_transition',
   technical_release_work_order_key: 'maintenance.work_order_closed',
   technical_release_own_work: 'maintenance.own_work',
@@ -233,7 +235,7 @@ export async function recordLabour(
   const order = await forChange(transaction, caller, entry.workOrderId, () => 'work_order.execute');
   const startedAt = pastInstant(entry.startedAt);
   const endedAt = pastInstant(entry.endedAt);
-  if (endedAt.getTime() <= startedAt.getTime()) refuse('maintenance.end_before_start');
+  if (endedAt.getTime() <= startedAt.getTime()) refuse('maintenance.labour_end_before_start');
   if (order.status !== 'IN_PROGRESS' && order.status !== 'WAITING_PARTS') refuse('maintenance.work_order_not_open');
   await translated(
     () =>
@@ -334,7 +336,8 @@ export async function addFinding(
 
 /**
  * Signe la remise en service (`work_order.release`) d'un ordre « À vérifier ». La base clôt l'ordre, résout ses
- * anomalies et termine l'immobilisation ouverte de l'actif si aucun autre ordre n'y est ouvert. Celui qui a saisi du
+ * anomalies et termine la panne de l'actif si l'anomalie qui l'a causée est résolue, si aucune autre anomalie
+ * critique n'y reste et si aucun autre ordre n'y est ouvert ; toute autre immobilisation reste ouverte. Celui qui a saisi du
  * temps sur l'ordre ne signe qu'avec un motif d'exception, gardé et visible (§30.9).
  */
 export async function releaseWorkOrder(
