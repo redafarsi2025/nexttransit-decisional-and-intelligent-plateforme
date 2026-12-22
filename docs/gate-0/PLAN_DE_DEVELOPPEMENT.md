@@ -6,7 +6,7 @@
 | Date | 19 décembre 2026 ; révisé le 22 décembre 2026 (étapes 3 à 5, fonctions pour convaincre) |
 | Référence | Document maître v1.0 – 12.2027, édition 7 |
 | But | Un MVP opérationnel dans un nouveau dépôt, pour le transport, la logistique et le BTPH |
-| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande** |
+| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent |
 | Avancement | Étapes 0 et 1 finies. Étape 2 : missions 2.1 à 2.4 fusionnées, 2.5 en cours, 2.6 ensuite |
 
 ---
@@ -88,7 +88,7 @@ Le produit répond d'abord à deux questions du client : **où partent mes jours
 |---|---|---|
 | **A. Actifs** | `modules/assets` et ses écrans | Registre, import complet, documents, compteurs, transferts, conducteurs affectés, dépenses par équipement, gasoil, pneus et chenilles |
 | **B. Maintenance** | `modules/maintenance` et ses écrans | Plans, échéances, système touché, inspections mesurées, remplacement de pièce, récidive, garanties |
-| **C. Décision** | Moteurs de règles et de calcul, indicateurs, salle de contrôle | Six règles CAE, alertes, indicateurs, rapports, jours d'arrêt, prix de l'attente, données qui manquent, passeport |
+| **C. Décision** | Moteurs de règles et de calcul, indicateurs, salle de contrôle | Six règles CAE, règles du catalogue et règles croisées, alertes, indicateurs, rapports, jours d'arrêt, prix de l'attente, données qui manquent, passeport |
 | **D. Terrain et interface** | `packages/ui`, saisie mobile, synchronisation | Nouveau logo « NextTransit » à faire approuver, couleurs et polices Cadran, arabe de droite à gauche, hors ligne |
 | **E. Console de la plateforme** | Écrans et routes de l'administrateur du SaaS | Création et suspension des clients, abonnements, choix de la source télématique, supervision |
 | **Contrôleur** | N'écrit aucun code de module | Relit, cherche à casser l'isolation et les calculs, accepte ou refuse |
@@ -102,7 +102,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | Vague | Mission | Agent | Ce que le client voit | Dépend de |
 |---|---|---|---|---|
 | **1. Jours et argent** | 3.1 Où partent vos jours d'arrêt | Décision | Chaque arrêt découpé : signaler, trier, approuver, attendre la pièce, réparer, vérifier ; coût en dinars de chaque étape | 2.6 ; coût d'une journée d'arrêt saisi par le client |
-| | 3.2 Fichier de dépenses | Socle, puis Actifs | Coût par équipement, par km ou par heure, et part de chaque poste | Import (1.6) |
+| | 3.2 Fichier de dépenses | Socle, puis Actifs | Coût par équipement, par km ou par heure, et part de chaque poste ; à l'import, dépense peut-être saisie deux fois, dépense sur un actif sorti du parc, prix au litre anormal | Import (1.6) |
 | | 3.3 Système touché | Socle, puis Maintenance | Chaque panne nomme son système | 2.5, 2.6 |
 | **2. Preuves du quotidien** | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer ; ensuite CUSUM entre pleins, en observation | 3.2 |
 | | 3.5 Plans préventifs et échéances | Maintenance | Premier seuil atteint en km, heures ou jours | 3.3 |
@@ -113,6 +113,8 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés | 3.2, 3.6 |
 | | 3.11 La réparation qui n'a pas tenu | Maintenance | Même système en panne sous 30 jours : cause, pièce, fournisseur (M-09, CAE-03) | 3.3, 3.9 |
 | | 3.12 Six règles CAE, alertes et indicateurs | Décision | Ce qui demande une action, avec un responsable et un délai | 3.2 à 3.7 |
+| | 3.22 Règles du catalogue déjà prévues | Décision | Treize règles de la première version, chacune avec un responsable et un délai : freins, pneus, gasoil, ordre trop long, décision en retard | 3.4, 3.6, 3.12 ; 3.13 pour l'action et la revue en retard |
+| | 3.23 Règles croisées | Décision | Actif à l'arrêt mais utilisé, document expiré, aucun plein, réparation sans ordre, dossier sans décideur, deux entretiens en un seul arrêt | 2.5, 3.2, 3.5, 3.7, 3.12, 3.22 |
 | **4. Décider et prouver** | 3.13 Le prix de l'attente | Décision | Réparer, reporter, remplacer ou ne rien faire, chacun avec son coût ; puis « avions-nous raison ? » à 30 ou 90 jours | 2.5, 3.1, 3.2 |
 | | 3.14 Ce que vous ne voyez pas encore | Décision | La prochaine donnée à saisir pour répondre à une question | 3.12 |
 | | 3.15 État de santé par système | Maintenance | Critique, à surveiller, contrôlé sans anomalie ou inconnu ; aucun score | 3.5, 3.6, 3.9 |
@@ -125,7 +127,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 
 **Première démonstration possible** : à la fin de la vague 1, avec des données fictives marquées comme telles. Chaque vague suivante l'enrichit. Aucune date n'est promise.
 
-**À retirer d'abord si le délai se tend** : 3.21, puis 3.15, 3.16 et 3.14.
+**À retirer d'abord si le délai se tend** : 3.21, puis 3.15, 3.16 et 3.14. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
 
 Le calcul de la 3.20 ne lit ni la base ni les écrans : il peut être écrit et testé à part, avant les missions qui lui fournissent des mesures.
 
@@ -154,6 +156,10 @@ Ce fichier n'est ni une comptabilité ni un budget : aucun écart budgétaire, a
 - **Suivi par conducteur** (décision du porteur du 22/12/2026) : livré éteint. Le client l'active avec son récépissé ANPDP, la date d'information des conducteurs et la durée de conservation. Rôles autorisés seulement, lectures journalisées, aucune note globale, « conducteur inconnu » si le véhicule est partagé. Démonstration avec des conducteurs fictifs.
 - **Le passeport prouve que l'historique n'a pas changé après la saisie**, pas que la saisie était vraie.
 - **Comparer deux marques ou deux fournisseurs** demande assez de cas ; sinon « données insuffisantes ».
+
+### Règles du moteur
+
+Le détail des missions 3.22 et 3.23, les doublons du catalogue et la réserve de règles sont dans `08-regles-du-moteur.md`. Trois principes : un fait ne lève qu'une alerte ; une règle dont le seuil n'est pas confirmé reste en observation, sauf les exceptions de sécurité (ARB-57) ; une règle signale un fait à vérifier, jamais une faute.
 
 ### Calculs de tendance sans boîtier
 
@@ -272,7 +278,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.21 une par une, après la 2.6, une fois la révision du 22/12/2026 fusionnée | Oui |
+| Lancer les missions 3.1 à 3.23 une par une, après la 2.6, une fois la révision du 22/12/2026 fusionnée | Oui |
 | Télécharger des images lourdes, lancer quatre agents à l'étape 3, fusionner, déployer, supprimer, payer | **Non : accord séparé** |
 
 **Fin du plan de développement.**
