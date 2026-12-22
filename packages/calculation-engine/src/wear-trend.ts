@@ -58,7 +58,12 @@ export type ExclusionReason =
   | 'BEFORE_RENEWAL'
   /** La mesure revient en arrière sans remplacement enregistré : l'une des deux est à vérifier. */
   | 'REVERSED'
+  /** La pièce s'est usée sans servir, au-delà des erreurs de lecture : une mesure ou un relevé est à vérifier. */
+  | 'WORN_WITHOUT_USE'
   | UsageFault;
+
+/** Une contradiction arrête le calcul : la valeur fausse est peut-être celle qui reste. Un manque ne l'arrête pas. */
+const contradictions: readonly ExclusionReason[] = ['REVERSED', 'WORN_WITHOUT_USE', 'USAGE_INCONSISTENT'];
 
 export type Projection =
   | {
@@ -78,7 +83,7 @@ export type Projection =
 
 export type WearOutcome =
   | { readonly status: 'INSUFFICIENT_DATA'; readonly missing: 'MEASUREMENTS' | 'USAGE' }
-  /** La dernière mesure ou plusieurs reviennent en arrière : corriger une mesure ou enregistrer le remplacement. */
+  /** Des mesures ou des relevés se contredisent (voir `excluded`) : corriger, ou enregistrer le remplacement. */
   | { readonly status: 'TO_VERIFY' }
   /** Les mesures ne permettent pas d'affirmer que la pièce s'use ; la borne basse de la vitesse peut être négative. */
   | { readonly status: 'NO_MEASURABLE_WEAR'; readonly rate: Range }
@@ -93,7 +98,7 @@ export interface WearTrend {
   readonly excluded: readonly {
     readonly measurementId: string;
     readonly reason: ExclusionReason;
-    /** La mesure que celle-ci contredit (`REVERSED`, `USAGE_INCONSISTENT`) : l'une des deux est fausse. */
+    /** La mesure que celle-ci contredit : l'une des deux est fausse. `null` si elle contredit une pose. */
     readonly against: string | null;
   }[];
   /** Dernière mesure retenue : l'usage restant et les dates se comptent à partir d'elle. */
@@ -152,7 +157,7 @@ export function wearTrend(input: WearTrendInput): WearTrend {
       level: sign * parseDecimal(source.value, 'measurement.value'),
       error: parsePositive(source.readingError, 'measurement.readingError'),
     }))
-    // Au même instant, la moins usée d'abord : deux lectures du même moment ne se contredisent pas.
+    // Au même instant, la moins usée d'abord : le résultat ne dépend pas de l'ordre de saisie.
     .sort((a, b) => a.at - b.at || Number(b.level - a.level));
   const series = points.filter((point) => {
     if (point.at >= renewedAt) return true;
@@ -162,13 +167,9 @@ export function wearTrend(input: WearTrendInput): WearTrend {
 
   // Chaque mesure se compare à la plus usée déjà vue, aux erreurs des deux lectures près.
   let mostWorn: Point | undefined;
-  let latestReversed = false;
-  let reversals = 0;
   const consistent: Point[] = [];
   for (const point of series) {
-    latestReversed = mostWorn !== undefined && point.level > mostWorn.level + mostWorn.error + point.error;
-    if (latestReversed && mostWorn) {
-      reversals += 1;
+    if (mostWorn && point.level > mostWorn.level + mostWorn.error + point.error) {
       exclude(point, 'REVERSED', mostWorn);
       continue;
     }
@@ -193,7 +194,13 @@ export function wearTrend(input: WearTrendInput): WearTrend {
       else exclude(point, 'USAGE_INCONSISTENT', next);
       continue;
     }
-    kept.unshift({ ...point, position, usage: (next?.usage ?? 0n) - step });
+    const usage = (next?.usage ?? 0n) - step;
+    const unused = kept.find((k) => k.usage === usage && point.level > k.level + k.error + point.error);
+    if (unused) {
+      exclude(point, 'WORN_WITHOUT_USE', unused);
+      continue;
+    }
+    kept.unshift({ ...point, position, usage });
   }
 
   const consistentLatest = consistent.at(-1);
@@ -206,9 +213,7 @@ export function wearTrend(input: WearTrendInput): WearTrend {
     level: sum(group.map(({ level }) => toNumber(level))) / group.length,
   }));
   const outcome = (): WearOutcome => {
-    // Une remontée isolée est une faute de saisie. Plusieurs font penser à un remplacement non enregistré : deux
-    // pièces se mélangeraient sur la même droite.
-    if (latestReversed || reversals > 1) return { status: 'TO_VERIFY' };
+    if (excluded.some(({ reason }) => contradictions.includes(reason))) return { status: 'TO_VERIFY' };
     if (!first || samples.length < settings.minimumMeasurements) {
       return { status: 'INSUFFICIENT_DATA', missing: 'MEASUREMENTS' };
     }

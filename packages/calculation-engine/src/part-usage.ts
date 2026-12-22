@@ -41,24 +41,25 @@ const optional = (text: string | null | undefined, field: string): Micro | null 
 
 export class PartUsage {
   readonly #periods: readonly Period[];
+  readonly #since: number;
 
   /** `since` : début de la série. Les poses terminées avant n'ont plus d'effet, même incomplètes. */
   constructor(fittings: readonly Fitting[], unit: UsageUnit, since: number) {
+    this.#since = since;
     this.#periods = fittings
       .map(({ meterId, unit: fittingUnit, mounted, dismounted }) => {
         const otherUnit = fittingUnit !== unit;
-        const startReading = optional(mounted.reading, 'mounted.reading');
         const endReading = optional(dismounted?.reading, 'dismounted.reading');
         return {
           meterId,
           otherUnit,
           start: parseInstant(mounted.at, 'mounted.at'),
-          startReading: otherUnit ? null : startReading,
+          startReading: optional(mounted.reading, 'mounted.reading'),
           end: dismounted ? parseInstant(dismounted.at, 'dismounted.at') : Infinity,
           endReading: otherUnit ? null : endReading,
         };
       })
-      .filter(({ end }) => end > since)
+      .filter(({ start, end }) => Math.max(start, end) > since)
       .sort((a, b) => a.start - b.start || a.end - b.end);
     let free = -Infinity;
     for (const { meterId, start, end } of this.#periods) {
@@ -83,8 +84,13 @@ export class PartUsage {
     }
     // Pièce déposée : elle en est restée au relevé de sa dernière dépose, ou de sa première pose.
     const last = this.#periods.findLastIndex((p) => p.end <= at);
-    const rest = last === -1 ? this.#periods[0]?.startReading : this.#periods[last]?.endReading;
-    return rest === null || rest === undefined ? 'USAGE_UNKNOWN' : { fitting: Math.max(last, 0), reading: rest };
+    const nearest = this.#periods[Math.max(last, 0)];
+    const rest = last === -1 ? nearest?.startReading : nearest?.endReading;
+    if (rest === null || rest === undefined) return 'USAGE_UNKNOWN';
+    // Un autre relevé révèle une pose non enregistrée. À l'instant du remplacement, il peut venir de l'ancienne pose.
+    const elsewhere = reading !== null && (reading.meterId !== nearest?.meterId || value !== rest);
+    if (elsewhere && at > this.#since) return 'USAGE_INCONSISTENT';
+    return { fitting: Math.max(last, 0), reading: rest };
   }
 
   /**

@@ -114,6 +114,21 @@ describe('données insuffisantes', () => {
     expect(trend(twice).outcome).toEqual({ status: 'INSUFFICIENT_DATA', missing: 'MEASUREMENTS' });
     const doubled = [...example, ...example.map((row) => ({ ...row, id: `${row.id}-bis` }))];
     expect(trend(doubled).outcome).toEqual(trend(example).outcome);
+    // Deux lectures proches : leur moyenne.
+    const spread = measures([100, 20000, '7.55'], [100, 20000, '7.45'], [200, 30000, '6.8'], [300, 40000, '6.1']);
+    expect(established(trend(spread)).rate.estimate).toBeCloseTo(0.07, 9);
+  });
+
+  test("s'user sans servir est une contradiction, pas une moyenne", () => {
+    const rows = (last: number, meter: number | null) =>
+      measures([0, 10000, '8.0'], [100, 20000, '7.3'], [200, 30000, '6.6'], [300, 40000, '6.6'], [last, meter, '5.2']);
+    const stored = [fitting('A', [0, '10000'], [300, '40000'])];
+    for (const result of [trend(rows(300, 40000)), trend(rows(330, null), { fittings: stored })]) {
+      expect(result.excluded).toEqual([{ measurementId: 'm4', reason: 'WORN_WITHOUT_USE', against: 'm5' }]);
+      expect(result.outcome).toEqual({ status: 'TO_VERIFY' });
+    }
+    const close = measures([0, 10000, '8.0'], [100, 20000, '7.3'], [100, 20000, '7.1'], [200, 30000, '6.6']);
+    expect(trend(close).excluded).toEqual([]);
   });
 
   test('usage trop court entre la première et la dernière mesure', () => {
@@ -231,7 +246,7 @@ describe('remplacement et mesures à vérifier', () => {
     expect(trend(measures([0, 10000, '3.0']), { renewedAt: [day(50)] }).limitReached).toBeNull();
   });
 
-  test('une mesure qui remonte sans remplacement enregistré sort du calcul', () => {
+  test('une seule mesure qui remonte arrête le calcul : une fois écartée par une personne, il reprend', () => {
     const rows = measures(
       [100, 20000, '7.5'],
       [150, 25000, '9.9'],
@@ -241,7 +256,9 @@ describe('remplacement et mesures à vérifier', () => {
     );
     const result = trend(rows);
     expect(result.excluded).toEqual([{ measurementId: 'm2', reason: 'REVERSED', against: 'm1' }]);
-    expect(established(result).rate.estimate).toBeCloseTo(0.07, 9);
+    expect(result.outcome).toEqual({ status: 'TO_VERIFY' });
+    const corrected = trend(rows.filter(({ id }) => id !== 'm2'));
+    expect(established(corrected).rate.estimate).toBeCloseTo(0.07, 9);
   });
 
   test('si la dernière mesure remonte, aucune tendance : la pièce a peut-être été changée', () => {
@@ -264,6 +281,16 @@ describe('remplacement et mesures à vérifier', () => {
       [380, 90000, '4.0'],
     );
     expect(trend(rows, { limit: '3' }).outcome).toEqual({ status: 'TO_VERIFY' });
+    // Une seule mesure de la pièce neuve au-dessus de l'ancienne suffit.
+    const single = measures(
+      [0, 10000, '7'],
+      [60, 20000, '6'],
+      [120, 30000, '5'],
+      [180, 40000, '14'],
+      [300, 70000, '4.9'],
+      [310, 72000, '4.4'],
+    );
+    expect(trend(single, { limit: '3' }).outcome).toEqual({ status: 'TO_VERIFY' });
     const recorded = trend(rows, { limit: '3', renewedAt: [day(150)] });
     expect(established(recorded).rate.estimate).toBeCloseTo(0.2, 9);
   });
@@ -321,7 +348,7 @@ describe("usage de la pièce", () => {
     // Deux lectures au même instant, l'une rattachée au camion B, l'autre sans relevé : même usage, aucune remontée.
     const rows = [
       ...measures([0, 10000, '8.0'], [100, 20000, '7.3']),
-      { id: 'm3', at: day(200), value: '6.1', readingError: '0.1', reading: null },
+      { id: 'm3', at: day(200), value: '6.5', readingError: '0.1', reading: null },
       { id: 'm4', at: day(200), value: '6.6', readingError: '0.1', reading: { meterId: 'B', value: '500000' } },
     ];
     const result = trend(rows, {
@@ -369,6 +396,7 @@ describe("usage de la pièce", () => {
       { measurementId: 'm3', reason: 'USAGE_INCONSISTENT', against: 'm4' },
       { measurementId: 'm2', reason: 'USAGE_UNKNOWN', against: null },
     ]);
+    expect(trend(rows).outcome).toEqual({ status: 'TO_VERIFY' });
     expect(trend(onMeter(example, 'A', 'Z')).excluded).toEqual([
       { measurementId: 'm2', reason: 'USAGE_INCONSISTENT', against: null },
     ]);
@@ -404,6 +432,46 @@ describe("usage de la pièce", () => {
     expect(result.kept.map(({ usage }) => usage)).toEqual([0, 10000, 20000]);
   });
 
+  test("un relevé hors de toute pose révèle une pose non enregistrée : son usage n'est pas nul", () => {
+    const rows = measures([0, 10000, '8.0'], [200, 30000, '6.6'], [400, 50000, '5.2'], [500, 60000, '4.5']);
+    const forgotten = trend(rows, { fittings: [fitting('A', [0, '10000'], [400, '50000'])] });
+    expect(forgotten.excluded).toEqual([{ measurementId: 'm4', reason: 'USAGE_INCONSISTENT', against: null }]);
+    expect(forgotten.outcome).toEqual({ status: 'TO_VERIFY' });
+    const late = trend(rows, { fittings: [fitting('A', [450, '55000'])] });
+    expect(late.excluded.map(({ measurementId }) => measurementId)).toEqual(['m3', 'm2', 'm1']);
+    // Le relevé de la dépose, répété en stock, ne contredit rien ; celui d'un autre véhicule, si.
+    const stored = [fitting('A', [0, '10000'], [450, '60000'])];
+    expect(trend(rows, { fittings: stored }).excluded).toEqual([]);
+    expect(trend(onMeter(rows, 'A', 'A', 'A', 'B'), { fittings: stored }).excluded).toHaveLength(1);
+  });
+
+  test('au rechapage, la mesure part de la pose suivante, avec ou sans le relevé de l’ancien véhicule', () => {
+    const fittings = [fitting('Z', [0, '1000'], [100, null]), fitting('A', [120, '20000'])];
+    for (const reading of [null, { meterId: 'Z', value: '9000' }]) {
+      const [first, ...rest] = measures([100, null, '12.0'], [200, 30000, '11.2'], [300, 40000, '10.4']);
+      if (!first) throw new Error('série vide');
+      const result = trend([{ ...first, reading }, ...rest], { fittings, renewedAt: [day(100)] });
+      expect(result.kept.map(({ usage }) => usage)).toEqual([0, 10000, 20000]);
+    }
+  });
+
+  test("des heures passées sur un engin ne s'ajoutent pas aux kilomètres", () => {
+    const fittings = [
+      fitting('A', [0, '10000'], [100, '20000']),
+      { ...fitting('H', [100, '0'], [200, '500']), unit: 'HOURS' as const },
+      fitting('A', [200, '20000']),
+    ];
+    const rows = measures([50, 15000, '9.0'], [250, 30000, '7.5'], [300, 40000, '6.8'], [400, 50000, '6.1']);
+    expect(trend(rows, { fittings }).excluded).toEqual([
+      { measurementId: 'm1', reason: 'USAGE_UNKNOWN', against: null },
+    ]);
+  });
+
+  test('une dépose mal datée est refusée, même datée avant le remplacement', () => {
+    const fittings = [fitting('A', [100, '10000'], [200, '30000']), fitting('B', [200, '0'], [20, '40000'])];
+    expect(() => trend(example, { fittings, renewedAt: [day(50)] })).toThrow('dépose avant');
+  });
+
   test('deux poses ne se chevauchent pas', () => {
     expect(() => trend(example, { fittings: [fitting('A', [0, '1']), fitting('B', [10, '1'])] })).toThrow('deux poses');
     expect(() => trend(example, { fittings: [fitting('A', [10, '1'], [5, '2'])] })).toThrow('dépose avant');
@@ -420,6 +488,12 @@ describe('dates', () => {
       from: day(300 + remainingUsage.low / 200),
       to: day(300 + remainingUsage.high / 50),
     });
+  });
+
+  test("un arrêt terminé ne supprime pas la date au plus tard", () => {
+    const rows = measures([0, 10000, '8.0'], [100, 20000, '7.3'], [200, 20000, '7.3'], [300, 30000, '6.6']);
+    // 100 jours d'arrêt au milieu : le rythme le plus lent jusqu'à la fin en tient compte, sans tomber à zéro.
+    expect(expected(trend(rows)).dailyUsage).toEqual({ low: 50, high: 100 });
   });
 
   test("une pièce qui a cessé de servir n'a pas de date au plus tard", () => {
