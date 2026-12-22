@@ -445,6 +445,14 @@ describe("usage de la pièce", () => {
     expect(trend(onMeter(rows, 'A', 'A', 'A', 'B'), { fittings: stored }).excluded).toHaveLength(1);
   });
 
+  test('entre une dépose et la pose suivante, le relevé de l’une ou de l’autre convient', () => {
+    const fittings = [fitting('A', [0, '10000'], [200, '30000']), fitting('B', [210, '500000'])];
+    const rows = onMeter(measures([0, 10000, '8.0'], [100, 20000, '7.3'], [205, 500000, '6.6']), 'A', 'A', 'B');
+    expect(trend(rows, { fittings }).kept.map(({ usage }) => usage)).toEqual([0, 10000, 20000]);
+    const other = onMeter(measures([0, 10000, '8.0'], [205, 500001, '6.6']), 'A', 'B');
+    expect(trend(other, { fittings }).excluded).toHaveLength(1);
+  });
+
   test('au rechapage, la mesure part de la pose suivante, avec ou sans le relevé de l’ancien véhicule', () => {
     const fittings = [fitting('Z', [0, '1000'], [100, null]), fitting('A', [120, '20000'])];
     for (const reading of [null, { meterId: 'Z', value: '9000' }]) {

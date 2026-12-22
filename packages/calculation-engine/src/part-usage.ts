@@ -84,6 +84,10 @@ export class PartUsage {
     }
     // Pièce déposée : elle en est restée au relevé de sa dernière dépose, ou de sa première pose.
     const last = this.#periods.findLastIndex((p) => p.end <= at);
+    const next = this.#periods[last + 1];
+    if (next && value !== null && next.meterId === reading?.meterId && next.startReading === value) {
+      return { fitting: last + 1, reading: value };
+    }
     const nearest = this.#periods[Math.max(last, 0)];
     const rest = last === -1 ? nearest?.startReading : nearest?.endReading;
     if (rest === null || rest === undefined) return 'USAGE_UNKNOWN';
