@@ -386,6 +386,9 @@ describe("usage de la pièce", () => {
     const result = trend(rows, { fittings: [hours, fitting('A', [150, '15000'])] });
     expect(result.excluded).toEqual([{ measurementId: 'm1', reason: 'USAGE_UNKNOWN', against: null }]);
     expect(established(result).rate.estimate).toBeCloseTo(0.07, 9);
+    // Toutes les mesures sur l'engin compté en heures : aucune vitesse par kilomètre.
+    const inHours = trend(example, { fittings: [{ ...fitting('A', [0, '10000']), unit: 'HOURS' }] });
+    expect(inHours.excluded.map(({ reason }) => reason)).toEqual(example.map(() => 'USAGE_UNKNOWN'));
   });
 
   test("une pose terminée avant le rechapage ne bloque rien, même contradictoire", () => {
