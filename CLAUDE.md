@@ -14,7 +14,7 @@ Produit : « NextTransit Decisional and Intelligent Plateforme », abrégé en �
 Une plateforme SaaS d'intelligence opérationnelle et décisionnelle, avec ou sans télématique. Algérie d'abord : transport, logistique et BTPH, sur un seul parcours commun.
 
 ## Premier lot
-- Compris : comptes et droits, isolation, actifs et import, compteurs, préventif, anomalies, ordres de travail, saisie terrain hors ligne, six règles CAE, dossiers de décision, indicateurs du §16.3, trois langues, trois packs sectoriels.
+- Compris : comptes et droits, isolation, actifs et import, compteurs, préventif, anomalies, ordres de travail, saisie terrain hors ligne, six règles CAE, dossiers de décision, indicateurs du §16.3, trois langues, trois packs sectoriels, et les fonctions de l'étape 3 du plan (`docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`) : jours d'arrêt, dépenses par équipement, gasoil, pneus, passeport.
 - Exclu : Traccar et Flespi (après la première mise en service), contrôle de gestion, stocks, opérations, comptabilité, audit, fiscalité, modèles physiques, agents IA dans le produit.
 
 ## Règles de données
