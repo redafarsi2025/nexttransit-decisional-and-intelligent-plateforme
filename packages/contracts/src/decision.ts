@@ -119,6 +119,8 @@ export const decisionCaseResponse = z.strictObject({
         kind: z.literal('DEFECT'),
         defectId: id<DefectId>(),
         severity: z.enum(defectSeverities),
+        /** Gravité du signalement : le tri a pu la changer. */
+        reportedSeverity: z.enum(defectSeverities),
         status: z.enum(defectStatuses),
         description: z.string(),
         observedAt: instant,
@@ -128,6 +130,9 @@ export const decisionCaseResponse = z.strictObject({
         kind: z.literal('DOWNTIME'),
         downtimeId: id<DowntimeEventId>(),
         cause: z.enum(downtimeCauses),
+        planned: z.boolean(),
+        plannedEndAt: instant.nullable(),
+        note: z.string().nullable(),
         startedAt: instant,
         endedAt: instant.nullable(),
       }),

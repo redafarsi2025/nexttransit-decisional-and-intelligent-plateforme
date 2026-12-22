@@ -14,11 +14,11 @@ import {
   type DowntimesResponse,
   type EvidenceReliabilityCode,
 } from '@nexttransit/contracts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
 import { Done, SeverityBadge, Submit, useSubmit } from './asset-maintenance';
-import { CalendarDate, Failed, Instant, Labeled, Loading, nowIn, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+import { CalendarDate, Failed, Instant, instantText, Labeled, Loading, nowIn, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 
 type Detail = DecisionCaseResponse;
 type Evidence = Detail['evidence'][number];
@@ -339,19 +339,34 @@ function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
         </p>
         <p className="hint">
           {m('defects.observed')} <Instant value={one.observedAt} timeZone={active.timeZone} />
+          {one.reportedSeverity !== one.severity && (
+            <> · {m('defects.reportedSeverity', { severity: m(`severity.${one.reportedSeverity}`) })}</>
+          )}
         </p>
       </>
     );
   } else if (one.kind === 'DOWNTIME') {
     body = (
+      <>
       <p className="description">
-        {m(`cause.${one.cause}`)}
+        {m(`cause.${one.cause}`)} ({m(one.planned ? 'downtime.planned' : 'downtime.unplanned')})
         {' · '}
         {m.rich('workOrder.period', {
           from: () => <Instant value={one.startedAt} timeZone={active.timeZone} />,
           to: () => (one.endedAt === null ? m('downtime.ongoing') : <Instant value={one.endedAt} timeZone={active.timeZone} />),
         })}
       </p>
+      {one.plannedEndAt !== null && (
+        <p className="hint">
+          {m('downtime.plannedEndAt')} <Instant value={one.plannedEndAt} timeZone={active.timeZone} />
+        </p>
+      )}
+      {one.note !== null && (
+        <p className="description">
+          <bdi>{one.note}</bdi>
+        </p>
+      )}
+      </>
     );
   } else {
     body = (
@@ -383,17 +398,18 @@ function EvidencePanel({ data, active, canAdd, onChanged }: { data: Detail; acti
           <EvidenceItem key={one.id} one={one} active={active} />
         ))}
       </ul>
-      {canAdd && <EvidenceForm data={data} onChanged={onChanged} />}
+      {canAdd && <EvidenceForm data={data} active={active} onChanged={onChanged} />}
     </section>
   );
 }
 
-function EvidenceForm({ data, onChanged }: { data: Detail; onChanged: () => Promise<void> }) {
+function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Active; onChanged: () => Promise<void> }) {
   const t = useTranslations('Decision.case');
   const d = useTranslations('Decision');
   const m = useTranslations('Maintenance');
   const defects = useLoad<DefectsResponse>(`/assets/${data.assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(`/assets/${data.assetId}/downtimes`);
+  const locale = useLocale();
   // « STATEMENT », ou le genre et l'identifiant de l'enregistrement à relever.
   const [source, setSource] = useState('STATEMENT');
   const [statement, setStatement] = useState('');
@@ -427,7 +443,7 @@ function EvidenceForm({ data, onChanged }: { data: Detail; onChanged: () => Prom
             ))}
           {(downtimes.data?.items ?? []).map((one) => (
             <option key={one.id} value={`DOWNTIME:${one.id}`}>
-              {d('evidenceKind.DOWNTIME')} · {m(`cause.${one.cause}`)} · {one.startedAt.slice(0, 10)}
+              {d('evidenceKind.DOWNTIME')} · {m(`cause.${one.cause}`)} · {instantText(locale, one.startedAt, active.timeZone)}
             </option>
           ))}
         </select>
@@ -622,7 +638,7 @@ function DecisionPanel({
       {data.decisions.map((one) => (
         <DecisionRecord key={one.inputsHash} one={one} options={data.options} active={active} />
       ))}
-      {data.status === 'OPEN' && canPrepare && <SubmitForm key={data.missing.join()} data={data} onChanged={onChanged} />}
+      {data.status === 'OPEN' && canPrepare && <SubmitForm data={data} onChanged={onChanged} />}
       {data.status === 'PREPARED' && !canDecide && <p className="hint">{t('waitingDecision')}</p>}
       {data.status === 'PREPARED' && canDecide && <DecideForm key={data.version} data={data} active={active} onChanged={onChanged} />}
       <MoveForm data={data} canDecide={canDecide} canPrepare={canPrepare} onChanged={onChanged} />
@@ -683,7 +699,12 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
   const fleet = useTranslations('Fleet');
   const [reliability, setReliability] = useState<EvidenceReliabilityCode | ''>('');
   const { busy, refusal, done, send } = useSubmit();
-  const corroborated = data.evidence.some((one) => one.corroborated);
+  // Le refus « il manque une option » ne reste pas affiché une fois l'option ajoutée.
+  const settled = data.missing.length === 0 && refusal?.ok === false && refusal.rule === 'decision.case_incomplete';
+  // Le dernier relevé de l'anomalie d'origine : un autre fait confirmé ne la rend pas plus sûre.
+  const corroborated =
+    data.evidence.filter((one) => one.kind === 'DEFECT' && one.defectId === data.origin.defectId).at(-1)?.corroborated === true;
+  if (data.origin.status === 'REJECTED') return <p className="reason">{t('originRejected')}</p>;
   const offered: EvidenceReliabilityCode[] = corroborated ? ['LOW', 'MEDIUM'] : ['LOW'];
   return (
     <form
@@ -723,7 +744,7 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
           ))}
         </select>
       </Labeled>
-      <RefusalText answer={refusal} />
+      <RefusalText answer={settled ? null : refusal} />
       <Done text={done} />
       <Submit busy={busy}>{t('submit')}</Submit>
     </form>
@@ -731,6 +752,13 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
 }
 
 const abstain = 'ABSTENTION';
+
+/** Demain au calendrier du client (« 2026-12-23 ») : la revue vient après aujourd'hui. */
+function tomorrowIn(timeZone: string): string {
+  const day = new Date(`${nowIn(timeZone).slice(0, 10)}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
 
 /** Monté de nouveau quand le dossier change de version : on décide sur ce qu'on vient de lire. */
 function DecideForm({ data, active, onChanged }: { data: Detail; active: Active; onChanged: () => Promise<void> }) {
@@ -743,6 +771,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
   const [exceptionReason, setExceptionReason] = useState('');
   const { busy, refusal, send } = useSubmit();
   const low = data.reliability === 'LOW';
+  const rejected = data.origin.status === 'REJECTED';
   const abstaining = choice === abstain;
   return (
     <form
@@ -765,11 +794,12 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
       }}
     >
       <h3 id="decide-title">{t('decide')}</h3>
+      {rejected && <p className="reason">{t('originRejected')}</p>}
       {low && <p className="reason">{t('lowReliability')}</p>}
       <fieldset className="field">
         <legend>{t('choice')}</legend>
         {data.options.map((option) => {
-          const blocked = low && option.kind !== 'INSPECT';
+          const blocked = rejected || (low && option.kind !== 'INSPECT');
           return (
             <label key={option.id} className="check">
               <input
@@ -819,7 +849,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
           type="date"
           required
           dir="ltr"
-          min={nowIn(active.timeZone).slice(0, 10)}
+          min={tomorrowIn(active.timeZone)}
           aria-describedby="decision-review-hint"
           value={reviewOn}
           onChange={(event) => { setReviewOn(event.target.value); }}

@@ -30,7 +30,18 @@ import {
   type UserId,
 } from '@nexttransit/domain';
 import { authorize } from '@nexttransit/identity';
-import { proposeWorkOrder, reportDefect, triageDefect, type Caller as MaintenanceCaller } from '@nexttransit/maintenance';
+import {
+  addFinding,
+  declareNoParts,
+  moveWorkOrder,
+  proposeWorkOrder,
+  recordLabour,
+  rejectDefect,
+  releaseWorkOrder,
+  reportDefect,
+  triageDefect,
+  type Caller as MaintenanceCaller,
+} from '@nexttransit/maintenance';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
@@ -43,6 +54,7 @@ let api: Database;
 let make: ReturnType<typeof fixture>;
 let owner: pg.Client;
 let app: pg.Client;
+let other: pg.Client;
 
 beforeAll(async () => {
   database = await startProductDatabase();
@@ -55,6 +67,7 @@ beforeAll(async () => {
   make = fixture(await database.connect('nt_owner'));
   owner = await database.connect('nt_owner');
   app = await database.connect('nt_app');
+  other = await database.connect('nt_app');
 });
 afterAll(async () => {
   await (api as Database | undefined)?.close();
@@ -434,11 +447,12 @@ describe('qui décide, et sur quoi', () => {
     ]);
   });
 
-  it('ajouter une seule option, c’est déjà instruire', async () => {
+  it.each(['une option', 'une preuve', 'la soumission'])('%s suffit : c’est déjà instruire', async (gesture) => {
     const { org, chief, manager, caseId } = await preparedCase();
     await move(org, manager, caseId, 'OPEN', { reason: 'Ajouter la location d’un porteur' });
-    await option(org, manager, caseId, 'ACT');
-    await move(org, chief, caseId, 'PREPARED', { reliability: 'MEDIUM' });
+    if (gesture === 'une option') await option(org, manager, caseId, 'ACT');
+    if (gesture === 'une preuve') await evidence(org, manager, caseId, { kind: 'STATEMENT', statement: 'Porteur loué libre' });
+    await move(org, gesture === 'la soumission' ? manager : chief, caseId, 'PREPARED', { reliability: 'MEDIUM' });
     const { version, preparedByMe } = await read(org, manager, caseId);
     expect(preparedByMe).toBe(true);
     expect(
@@ -498,6 +512,16 @@ describe('qui décide, et sur quoi', () => {
     expect(await refusal(() => decide(org, manager, caseId, choice('ACT')))).toBe('decision.case_changed');
   });
 
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('la revue vient après aujourd’hui, au calendrier du client (%s)', async (timeZone) => {
+    // À toute heure, l'un des deux fuseaux n'est pas au même jour que l'UTC.
+    const { org, manager, caseId, abstention } = await preparedCase();
+    await inTenant(owner, org.tenant, () => owner.query('UPDATE iam.tenant SET timezone = $2 WHERE tenant_id = $1', [org.tenant, timeZone]));
+    const dayThere = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(inDays(days));
+    const on = (reviewOn: string) => refusal(() => decide(org, manager, caseId, { ...abstention(), reviewOn }));
+    expect(await on(dayThere(0))).toBe('decision.review_past');
+    expect(await on(dayThere(1))).toBe('accepté');
+  });
+
   it('deux décisions au même moment : une seule passe', async () => {
     const { org, manager, caseId, choice, abstention } = await preparedCase();
     const second = await race(
@@ -530,6 +554,97 @@ describe('qui décide, et sur quoi', () => {
       () => refusal(() => option(org, org.admin, caseId, 'ACT')),
     );
     expect(late).toBe('decision.case_not_open');
+  });
+});
+
+describe('une anomalie qui change après son relevé', () => {
+  const reject = (org: Organization, member: Member, defectId: DefectId) =>
+    as(org, member, (transaction, { maintenance }) =>
+      rejectDefect(transaction, maintenance, { defectId, reason: 'Faux signalement' }),
+    );
+
+  it('rejetée après la soumission : on ne choisit plus, on s’abstient ; reprise, elle ne se soumet plus', async () => {
+    const { org, chief, manager, defectId, caseId, choice, abstention } = await preparedCase();
+    await reject(org, chief, defectId);
+    expect(await refusal(() => decide(org, manager, caseId, choice('ACT')))).toBe('decision.origin_rejected');
+    expect(await refusal(() => decide(org, manager, caseId, choice('INSPECT')))).toBe('decision.origin_rejected');
+    const { decisionId } = await decide(org, manager, caseId, abstention());
+    await inTenant(owner, org.tenant, async () => {
+      const { rows } = await owner.query<{ now: unknown }>(
+        "SELECT inputs -> 'originNow' ->> 'status' AS now FROM decision.decision WHERE id = $1",
+        [decisionId],
+      );
+      expect(rows).toEqual([{ now: 'REJECTED' }]);
+    });
+    await move(org, chief, caseId, 'OPEN', { reason: 'Reprise' });
+    expect(await refusal(() => move(org, chief, caseId, 'PREPARED', { reliability: 'LOW' }))).toBe('decision.origin_rejected');
+    expect(await refusal(() => evidence(org, chief, caseId, { kind: 'DEFECT', defectId }))).toBe('decision.evidence_state');
+    expect(await refusal(() => move(org, manager, caseId, 'DROPPED', { reason: 'Faux signalement' }))).toBe('accepté');
+  });
+
+  it('rejetée pendant la décision : la décision attend le rejet, puis est refusée', async () => {
+    const { org, chief, manager, defectId, caseId, choice } = await preparedCase();
+    const late = await race(
+      owner,
+      (hold) =>
+        as(org, chief, async (transaction, { maintenance }) => {
+          await rejectDefect(transaction, maintenance, { defectId, reason: 'Faux signalement' });
+          await hold();
+        }),
+      () => refusal(() => decide(org, manager, caseId, choice('ACT'))),
+    );
+    expect(late).toBe('decision.origin_rejected');
+  });
+
+  it('un autre fait confirmé ne rend pas l’anomalie d’origine plus sûre ; un nouveau tri par un second compte, si', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const chief = await memberWith(org, 'WORKSHOP_MANAGER', org.site);
+    const { defectId } = await triagedDefect(org, assetId);
+    const { caseId } = await open(org, chief, assetId, defectId);
+    await option(org, chief, caseId, 'ACT');
+    await option(org, chief, caseId, 'DO_NOTHING');
+    const unrelated = await triagedDefect(org, assetId, chief);
+    await evidence(org, chief, caseId, { kind: 'DEFECT', defectId: unrelated.defectId });
+    const submit = () => refusal(() => move(org, chief, caseId, 'PREPARED', { reliability: 'MEDIUM' }));
+    expect(await submit()).toBe('decision.not_corroborated');
+    await as(org, chief, (transaction, { maintenance }) => triageDefect(transaction, maintenance, { defectId, severity: 'CRITICAL' }));
+    expect(await submit()).toBe('decision.not_corroborated');
+    await evidence(org, chief, caseId, { kind: 'DEFECT', defectId });
+    expect(await submit()).toBe('accepté');
+    // Les deux relevés restent : l'ancien et le nouveau.
+    const { evidence: items } = await read(org, chief, caseId);
+    expect(items.filter((one) => one.kind === 'DEFECT' && one.defectId === defectId)).toMatchObject([
+      { severity: 'HIGH', reportedSeverity: 'HIGH', corroborated: false },
+      { severity: 'CRITICAL', reportedSeverity: 'HIGH', corroborated: true },
+    ]);
+  });
+
+  it('résolue, elle n’ouvre pas de dossier ; rattachée à un ordre, si', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const { defectId } = await triagedDefect(org, assetId);
+    const { workOrderId } = await as(org, org.admin, (transaction, { maintenance }) =>
+      proposeWorkOrder(transaction, maintenance, {
+        assetId,
+        kind: 'CORRECTIVE',
+        description: 'Changer les plaquettes',
+        defectIds: [defectId],
+      }),
+    );
+    const { caseId } = await open(org, org.admin, assetId, defectId);
+    await move(org, org.admin, caseId, 'DROPPED', { reason: 'Réparée' });
+    await as(org, org.admin, async (transaction, { maintenance }) => {
+      const step = (to: 'APPROVED' | 'IN_PROGRESS' | 'TO_VERIFY') => moveWorkOrder(transaction, maintenance, { workOrderId, to, reason: null });
+      await step('APPROVED');
+      await step('IN_PROGRESS');
+      await recordLabour(transaction, maintenance, { workOrderId, startedAt: hoursAgo(2), endedAt: hoursAgo(1) });
+      await declareNoParts(transaction, maintenance, { workOrderId, reason: 'Réglage' });
+      await addFinding(transaction, maintenance, { workOrderId, cause: 'Jeu', confidence: 'CONFIRMED' });
+      await step('TO_VERIFY');
+      await releaseWorkOrder(transaction, maintenance, { workOrderId, exceptionReason: 'Seul présent', note: null });
+    });
+    expect(await refusal(() => open(org, org.admin, assetId, defectId))).toBe('decision.origin_not_triaged');
   });
 });
 
@@ -659,6 +774,104 @@ describe('les règles tiennent en SQL direct', () => {
       const byOwner = () => inTenant(owner, org.tenant, () => owner.query(`DELETE FROM decision.${table} WHERE case_id = $1`, [caseId]));
       expect(await refusal(byOwner), table).not.toBe('accepté');
     }
+  });
+
+  it('l’auteur d’une ouverture, d’une preuve ou d’une option est la personne connectée ; un motif est exigé par la base', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const { defectId } = await triagedDefect(org, assetId);
+    const chief = await memberWith(org, 'WORKSHOP_MANAGER', org.site);
+    const sql = (text: string, values: unknown[]) => asApp(org.tenant, 'MEMBER', org.admin.id, text, values);
+    expect(
+      await sql(
+        `INSERT INTO decision.control_case (tenant_id, asset_id, origin_defect_id, question, due_at, opened_by)
+         VALUES ($1, $2, $3, 'x', now() + interval '1 day', $4)`,
+        [org.tenant, assetId, defectId, chief.id],
+      ),
+    ).toBe('23514 control_case_actor');
+    const { caseId } = await open(org, org.admin, assetId, defectId);
+    expect(
+      await sql(
+        `INSERT INTO decision.case_item (tenant_id, case_id, asset_id, kind, statement, added_by)
+         VALUES ($1, $2, $3, 'STATEMENT', 'x', $4)`,
+        [org.tenant, caseId, assetId, chief.id],
+      ),
+    ).toBe('23514 case_entry_actor');
+    expect(
+      await sql(
+        `INSERT INTO decision.decision_option (tenant_id, case_id, kind, summary, consequences, added_by)
+         VALUES ($1, $2, 'ACT', 'x', 'x', $3)`,
+        [org.tenant, caseId, chief.id],
+      ),
+    ).toBe('23514 case_entry_actor');
+    expect(
+      await sql("UPDATE decision.control_case SET status = 'DROPPED', status_by = $2 WHERE id = $1", [caseId, org.admin.id]),
+    ).toBe('23514 case_transition_justified');
+  });
+
+  it('aucun autre chemin que ceux de l’annexe D, et la fiabilité ne se juge qu’à la soumission', async () => {
+    const { org, manager, caseId, abstention } = await preparedCase();
+    const to = (status: string, more = '') =>
+      asApp(
+        org.tenant,
+        'MEMBER',
+        manager.id,
+        `UPDATE decision.control_case SET status = $2, status_by = $3, status_reason = 'x'${more} WHERE id = $1`,
+        [caseId, status, manager.id],
+      );
+    const refused = '23514 control_case_transition';
+    expect(await to('PREPARED', ", reliability = 'LOW'")).toBe(refused);
+    expect(await to('DROPPED', ", reliability = 'LOW'")).toBe(refused);
+    await decide(org, manager, caseId, abstention());
+    for (const status of ['PREPARED', 'DECIDED', 'ABSTAINED']) expect(await to(status), `ABSTAINED>${status}`).toBe(refused);
+    expect(await to('OPEN')).toBe('accepté');
+    for (const status of ['OPEN', 'DECIDED', 'ABSTAINED']) expect(await to(status), `OPEN>${status}`).toBe(refused);
+  });
+
+  // Le module verrouille déjà le dossier : ces courses passent par le SQL pour éprouver les verrous de la base.
+  const rawRace = (org: Organization, first: [string, unknown[]], second: [string, unknown[]]) =>
+    race(
+      owner,
+      (hold) =>
+        inTenant(app, org.tenant, async () => {
+          await app.query(...first);
+          await hold();
+        }),
+      () => refusal(() => inTenant(other, org.tenant, () => other.query(...second))),
+    );
+
+  it('courses en SQL direct : une option pendant la soumission, un renvoi pendant la décision', async () => {
+    const { org, assetId, chief, manager, caseId, version } = await preparedCase();
+    const status = (to: string, by: Member, reliability: string | null): [string, unknown[]] => [
+      "UPDATE decision.control_case SET status = $2, status_by = $3, status_reason = 'x', reliability = $4 WHERE id = $1",
+      [caseId, to, by.id, reliability],
+    ];
+    const abstain: [string, unknown[]] = [
+      `INSERT INTO decision.decision (tenant_id, case_id, kind, reason, review_on, decided_by, case_version)
+       VALUES ($1, $2, 'ABSTENTION', 'x', current_date + 30, $3, $4)`,
+      [org.tenant, caseId, manager.id, version],
+    ];
+    expect(await rawRace(org, status('OPEN', manager, null), abstain)).toBe('23514 decision_status');
+    const late: [string, unknown[]] = [
+      `INSERT INTO decision.case_item (tenant_id, case_id, asset_id, kind, statement, added_by)
+       VALUES ($1, $2, $3, 'STATEMENT', 'x', $4)`,
+      [org.tenant, caseId, assetId, chief.id],
+    ];
+    expect(await rawRace(org, status('PREPARED', chief, 'MEDIUM'), late)).toBe('23514 case_entry_status');
+  });
+
+  it('deux ouvertures simultanées prennent deux numéros', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const [a, b] = [await triagedDefect(org, assetId), await triagedDefect(org, assetId)];
+    const opening = (defectId: DefectId): [string, unknown[]] => [
+      `INSERT INTO decision.control_case (tenant_id, asset_id, origin_defect_id, question, due_at, opened_by)
+       VALUES ($1, $2, $3, 'x', now() + interval '1 day', $4)`,
+      [org.tenant, assetId, defectId, org.admin.id],
+    ];
+    expect(await rawRace(org, opening(a.defectId), opening(b.defectId))).toBe('accepté');
+    const rows = await as(org, org.admin, (transaction, { decisions }) => listCases(transaction, decisions, { limit: 10 }));
+    expect(rows.map(({ number }) => number).sort()).toEqual([1, 2]);
   });
 
   it('un accès support n’ouvre, n’instruit ni ne décide', async () => {

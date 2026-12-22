@@ -311,6 +311,8 @@ export type EvidenceDetail = { id: string; addedAt: Date; byMe: boolean; corrobo
       kind: 'DEFECT';
       defectId: DefectId;
       severity: DefectSeverity;
+      /** Gravité du signalement : le tri a pu la changer. */
+      reportedSeverity: DefectSeverity;
       status: DefectStatus;
       description: string;
       observedAt: Date;
@@ -319,6 +321,9 @@ export type EvidenceDetail = { id: string; addedAt: Date; byMe: boolean; corrobo
       kind: 'DOWNTIME';
       downtimeId: DowntimeEventId;
       cause: DowntimeCause;
+      planned: boolean;
+      plannedEndAt: Date | null;
+      note: string | null;
       startedAt: Date;
       endedAt: Date | null;
     }
@@ -411,6 +416,7 @@ export async function readCase(
       .execute(),
   ]);
   const me = (id: string) => id === reader.self;
+  const instant = (value: unknown) => (typeof value === 'string' ? new Date(value) : null);
   await recordProcessing(transaction, {
     operation: 'READ',
     purpose: 'decision_follow_up',
@@ -447,6 +453,7 @@ export async function readCase(
           kind: 'DEFECT',
           defectId: item.defect_id as DefectId,
           severity: facts['severity'] as DefectSeverity,
+          reportedSeverity: facts['reportedSeverity'] as DefectSeverity,
           status: facts['status'] as DefectStatus,
           description: facts['description'] as string,
           observedAt: new Date(facts['observedAt'] as string),
@@ -458,8 +465,11 @@ export async function readCase(
           kind: 'DOWNTIME',
           downtimeId: item.downtime_id as DowntimeEventId,
           cause: facts['cause'] as DowntimeCause,
+          planned: facts['planned'] as boolean,
+          plannedEndAt: instant(facts['plannedEndAt']),
+          note: facts['note'] as string | null,
           startedAt: new Date(facts['startedAt'] as string),
-          endedAt: typeof facts['endedAt'] === 'string' ? new Date(facts['endedAt']) : null,
+          endedAt: instant(facts['endedAt']),
         };
       }
       return { ...common, kind: 'STATEMENT', statement: item.statement ?? '' };

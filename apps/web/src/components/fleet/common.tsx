@@ -117,13 +117,17 @@ export function Loading() {
   );
 }
 
+/** Une date et heure de l'API (UTC) en texte, dans le fuseau du client et la langue de la page. */
+export function instantText(locale: string, value: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(value));
+}
+
 /** Une date et heure de l'API (UTC), affichée dans le fuseau du client et la langue de la page. */
 export function Instant({ value, timeZone }: { value: string | null; timeZone: string }) {
   const locale = useLocale();
   const t = useTranslations('Fleet');
   if (value === null) return <span className="muted">{t('none')}</span>;
-  const text = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(value));
-  return <time dateTime={value}>{text}</time>;
+  return <time dateTime={value}>{instantText(locale, value, timeZone)}</time>;
 }
 
 /** Une date calendaire « AAAA-MM-JJ », sans fuseau : elle ne se décale pas. */

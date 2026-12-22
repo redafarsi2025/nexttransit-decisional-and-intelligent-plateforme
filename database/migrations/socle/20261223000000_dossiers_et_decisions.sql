@@ -260,7 +260,8 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
   ], NULL)
 $$;
 
--- Tout ce que la personne qui décide avait sous les yeux (E-14). `versions` dit quelles règles, quels calculs et quels
+-- Les données d'entrée de la décision (E-14) : le dossier, ses preuves, ses options, et l'anomalie d'origine telle
+-- qu'elle est au moment de décider, qui a pu changer depuis son relevé. `versions` dit quelles règles, quels calculs et quels
 -- modèles ont servi : aucun dans cette tranche, et c'est écrit, pas sous-entendu.
 CREATE FUNCTION decision.case_inputs(p_tenant uuid, p_case uuid) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = '' AS $$
@@ -270,6 +271,10 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
     'caseVersion', c.version,
     'assetId', c.asset_id,
     'originDefectId', c.origin_defect_id,
+    'originNow', (
+      SELECT jsonb_build_object('status', d.status, 'severity', d.severity, 'version', d.version,
+        'workOrderId', d.work_order_id)
+      FROM maintenance.defect d WHERE d.tenant_id = p_tenant AND d.id = c.origin_defect_id),
     'question', c.question,
     'dueAt', decision.utc_text(c.due_at),
     'reliability', c.reliability,
@@ -361,11 +366,20 @@ BEGIN
     IF cardinality(decision.case_missing(NEW.tenant_id, NEW.id)) > 0 THEN
       RAISE EXCEPTION 'Options absentes' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_incomplete';
     END IF;
-    -- ARB-56 : une saisie manuelle que personne n'a confirmée reste « basse ».
-    IF NEW.reliability = 'MEDIUM' AND NOT EXISTS (
-      SELECT FROM decision.case_item i WHERE i.tenant_id = NEW.tenant_id AND i.case_id = NEW.id AND i.corroborated
-    ) THEN
-      RAISE EXCEPTION 'Aucune preuve confirmée par une autre personne'
+    -- Une anomalie rejetée depuis l'ouverture ne pose plus de question : le dossier se classe.
+    SELECT d.status INTO state FROM maintenance.defect d
+    WHERE d.tenant_id = NEW.tenant_id AND d.id = NEW.origin_defect_id FOR SHARE;
+    IF state = 'REJECTED' THEN
+      RAISE EXCEPTION 'Anomalie d''origine rejetée' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_origin_rejected';
+    END IF;
+    -- ARB-56 : une saisie manuelle que personne n'a confirmée reste « basse ». C'est l'anomalie d'origine, dans son
+    -- dernier relevé, qui doit être confirmée : un autre fait vrai ne rend pas celui-ci plus sûr.
+    IF NEW.reliability = 'MEDIUM' AND NOT coalesce((
+      SELECT i.corroborated FROM decision.case_item i
+      WHERE i.tenant_id = NEW.tenant_id AND i.case_id = NEW.id AND i.defect_id = NEW.origin_defect_id
+      ORDER BY i.source_version DESC LIMIT 1
+    ), false) THEN
+      RAISE EXCEPTION 'Anomalie d''origine non confirmée par une autre personne'
         USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_uncorroborated';
     END IF;
   ELSIF NEW.status = 'OPEN' THEN
@@ -484,6 +498,7 @@ DECLARE
   kind text := NULLIF(current_setting('app.actor_kind', true), '');
   actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
   target record;
+  origin text;
   involved boolean;
 BEGIN
   IF TG_WHEN = 'AFTER' THEN
@@ -501,7 +516,7 @@ BEGIN
   NEW.decided_at := statement_timestamp();
   NEW.inputs := '{}';
   NEW.inputs_hash := encode(sha256('{}'), 'hex');
-  SELECT c.status, c.version, c.reliability, c.opened_by INTO target FROM decision.control_case c
+  SELECT c.status, c.version, c.reliability, c.opened_by, c.origin_defect_id INTO target FROM decision.control_case c
   WHERE c.tenant_id = NEW.tenant_id AND c.id = NEW.case_id FOR NO KEY UPDATE;
   -- Dossier absent : la clé étrangère refusera.
   IF NOT FOUND THEN
@@ -512,6 +527,12 @@ BEGIN
   END IF;
   IF NEW.case_version <> target.version THEN
     RAISE EXCEPTION 'Dossier changé depuis sa lecture' USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_case_changed';
+  END IF;
+  -- Verrouillée : un rejet simultané attend, ou s'est déjà vu ici.
+  SELECT d.status INTO origin FROM maintenance.defect d
+  WHERE d.tenant_id = NEW.tenant_id AND d.id = target.origin_defect_id FOR SHARE;
+  IF origin = 'REJECTED' AND NEW.kind = 'CHOICE' THEN
+    RAISE EXCEPTION 'Anomalie d''origine rejetée' USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_origin_rejected';
   END IF;
   IF NEW.review_on <= (SELECT (statement_timestamp() AT TIME ZONE t.timezone)::date FROM iam.tenant t
     WHERE t.tenant_id = NEW.tenant_id) THEN

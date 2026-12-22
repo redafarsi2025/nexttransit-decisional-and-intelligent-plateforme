@@ -24,6 +24,7 @@ export const decisionRefusals = [
   'decision.reason_required',
   'decision.asset_retired',
   'decision.origin_not_triaged',
+  'decision.origin_rejected',
   'decision.case_already_open',
   'decision.due_past',
   'decision.case_closed',
@@ -51,6 +52,8 @@ export function refuse(code: DecisionRefusal): never {
 const refusals: Record<string, DecisionRefusal> = {
   control_case_asset_retired: 'decision.asset_retired',
   control_case_origin: 'decision.origin_not_triaged',
+  control_case_origin_rejected: 'decision.origin_rejected',
+  decision_origin_rejected: 'decision.origin_rejected',
   control_case_origin_open_key: 'decision.case_already_open',
   control_case_due_past: 'decision.due_past',
   control_case_closed: 'decision.case_closed',
