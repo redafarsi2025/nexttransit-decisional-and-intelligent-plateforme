@@ -209,6 +209,19 @@ Jamais réduits (§38.4) : isolation, sauvegarde et restauration, données perso
 
 O-04 reste à traiter à part : ses formalités doivent être terminées avant toute donnée réelle, mais ne retardent pas le début du développement.
 
+## 4.6 Premier lot élargi, demandé le 22/12/2026
+
+Le porteur veut un MVP opérationnel qui convainque les clients, avec des fonctions innovantes, les pneus et les autres postes de dépense, sans date fixe. Le détail et l'ordre sont à l'étape 3 de `PLAN_DE_DEVELOPPEMENT.md`. Écarts au document maître :
+
+| Passage | Écart | Accord |
+|---|---|---|
+| Principe 16, §29.7 ; `04-donnees-personnelles-et-matrice-legale.md`, D-04 et D-05 | Le carburant par conducteur et, après Traccar, le suivi de la conduite sont retenus. Fonction éteinte par défaut, activée avec récépissé ANPDP, information des conducteurs et durée de conservation. Toujours aucune note globale ni aucune accusation tirée d'un calcul | Demandé par le porteur le 22/12/2026. Régime ANPDP (déclaration ou autorisation) et texte d'information : juriste, par Akram, avant toute donnée réelle |
+| §4.3 de ce dossier ; FL-08 à FL-11, FL-20 | Un fichier de dépenses par équipement (gasoil, pneus, pièces, huile, assurance, amendes, location) entre dans le premier lot. Le contrôle de gestion, les stocks et la comptabilité restent exclus | Demandé par le porteur le 22/12/2026. Propriétaire de la table (Actifs, proposé) : Redha. Postes et formules : Akram |
+| §21, annexe B (FL-11) | Pneus et trains de chenilles suivis un par un : numéro, position, pose, dépose, profondeur, rechapage. Le document maître ne prévoit que leur coût au km | Demandé par le porteur le 22/12/2026. Règles : Akram |
+| ARB-15, SD-13 | Passeport de l'équipement : historique vérifiable par un tiers, par code QR | Proposé au porteur le 22/12/2026. Accès externe : contrôle de sécurité et accord de Redha |
+| Chapitre 17 | Aucun modèle physique avancé. Liste des systèmes, inspections mesurées, remplacement de pièce et état de santé sans score préparent leurs données | Proposé au porteur le 22/12/2026. Liste des systèmes : Akram ; schéma : Redha |
+| §17.1, §17.4, §17.5 | Tendance d'usure par mesures manuelles (pneus, plaquettes, batterie) et appoints anormaux entrent à l'étape 3 : calcul statistique, avec fourchette, sans modèle physique ni « durée de vie restante » | Demandé par le porteur le 22/12/2026. Nombre minimal de mesures et règles : Akram ; calcul : Redha |
+
 ---
 
 # 5. Corrections à reporter dans le document maître
