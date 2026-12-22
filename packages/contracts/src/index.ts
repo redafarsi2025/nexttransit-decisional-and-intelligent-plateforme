@@ -6,3 +6,4 @@ export * from './event-job.js';
 export * from './import-registry.js';
 export * from './fleet.js';
 export * from './maintenance.js';
+export * from './decision.js';

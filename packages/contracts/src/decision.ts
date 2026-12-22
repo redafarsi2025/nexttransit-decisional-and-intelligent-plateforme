@@ -1,0 +1,188 @@
+// Ce que l'API accepte et rend pour les dossiers et les décisions (§14.9, §14.10, §14.13, annexe D « Dossier de
+// décision »). Les règles métier restent dans modules/decision et dans la base.
+import type { AssetId, DecisionCaseId, DecisionId, DecisionOptionId, DefectId, DowntimeEventId, WorkOrderId } from '@nexttransit/domain';
+import { z } from 'zod';
+import { localDateTime, optionalTextLine, textLine } from './fleet.js';
+import { defectSeverities, defectStatuses, downtimeCauses, workOrderStatuses } from './maintenance.js';
+
+const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
+const instant = z.iso.datetime({ offset: true });
+
+/**
+ * Annexe D : Ouvert → Instruit → Décidé, ou Abstention, ou Sans suite avec motif. « En action », « À revoir » et
+ * « Clos » viennent à l'étape 3 avec les actions et le résultat mesuré.
+ */
+export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
+/** États qu'une personne demande ; « Décidé » et « Abstention » viennent de la décision elle-même. */
+export const decisionCaseMoves = ['PREPARED', 'OPEN', 'DROPPED'] as const;
+export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT'] as const;
+/** §7.5 : « haute » demande une source N2 ou N3, ou deux sources concordantes. Aucune n'existe encore. */
+export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
+export const decisionOptionKinds = ['INSPECT', 'ACT', 'DO_NOTHING'] as const;
+export const decisionKinds = ['CHOICE', 'ABSTENTION'] as const;
+/** Ce qui manque pour soumettre : une preuve, une option d'agir ou d'inspecter, et « ne rien faire » (§14.9). */
+export const caseElements = ['EVIDENCE', 'OPTION', 'DO_NOTHING'] as const;
+
+const paragraph = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2000)
+  .regex(/^(?:[^\p{Cc}\p{Zl}\p{Zp}]|\n)+$/u);
+
+export const decisionCaseRequest = z.strictObject({
+  /** L'anomalie triée qui pose la question. */
+  defectId: id<DefectId>(),
+  question: textLine(500),
+  /** Heure locale du client avant laquelle il faut décider. */
+  dueAt: localDateTime,
+});
+export const evidenceRequest = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('DEFECT'), defectId: id<DefectId>() }),
+  z.strictObject({ kind: z.literal('DOWNTIME'), downtimeId: id<DowntimeEventId>() }),
+  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph }),
+]);
+export const decisionOptionRequest = z.strictObject({
+  kind: z.enum(decisionOptionKinds),
+  summary: textLine(200),
+  consequences: paragraph,
+  /** Décimale exacte en texte, dans la devise du client ; `null` : non estimé, jamais zéro. */
+  estimatedCost: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).nullable(),
+  estimatedDelayHours: z.int().min(0).max(100_000).nullable(),
+});
+export const decisionCaseMoveRequest = z.strictObject({
+  to: z.enum(decisionCaseMoves),
+  /** Obligatoire pour renvoyer, reprendre ou classer sans suite. */
+  reason: optionalTextLine(500),
+  /** Jugée à la soumission seulement. */
+  reliability: z.enum(evidenceReliabilities).nullable(),
+});
+const decisionBase = {
+  /** La version du dossier que la personne a lue. */
+  caseVersion: z.int().positive(),
+  reason: paragraph,
+  reviewOn: z.iso.date(),
+  /** Obligatoire seulement si la personne a instruit le dossier (§15.4). */
+  exceptionReason: optionalTextLine(500),
+};
+export const decisionRequest = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('CHOICE'),
+    ...decisionBase,
+    optionId: id<DecisionOptionId>(),
+    expectedEffect: paragraph,
+  }),
+  z.strictObject({ kind: z.literal('ABSTENTION'), ...decisionBase }),
+]);
+
+export const decisionCaseCreatedResponse = z.strictObject({ caseId: id<DecisionCaseId>(), number: z.int().positive() });
+export const decisionCreatedResponse = z.strictObject({ decisionId: id<DecisionId>() });
+
+const status = z.enum(decisionCaseStatuses);
+const summary = z.strictObject({
+  id: id<DecisionCaseId>(),
+  number: z.int().positive(),
+  /** `null` : le dossier porte sur une question sans actif (un achat, un contrat). */
+  assetId: id<AssetId>().nullable(),
+  assetCode: z.string().nullable(),
+  question: z.string(),
+  status,
+  dueAt: instant,
+  openedAt: instant,
+});
+export const decisionCasesResponse = z.strictObject({ items: z.array(summary), truncated: z.boolean() });
+
+const evidenceBase = {
+  id: z.uuid(),
+  addedAt: instant,
+  byMe: z.boolean(),
+  /** Un second compte a confirmé le fait. */
+  corroborated: z.boolean(),
+};
+export const decisionCaseResponse = z.strictObject({
+  ...summary.shape,
+  reliability: z.enum(evidenceReliabilities).nullable(),
+  version: z.int().positive(),
+  /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite ; `null` sans anomalie d'origine. */
+  origin: z.strictObject({
+    defectId: id<DefectId>(),
+    severity: z.enum(defectSeverities),
+    status: z.enum(defectStatuses),
+    workOrder: z
+      .strictObject({ id: id<WorkOrderId>(), number: z.int().positive(), status: z.enum(workOrderStatuses) })
+      .nullable(),
+  }).nullable(),
+  /** Chaque preuve telle qu'elle était à son ajout. */
+  evidence: z.array(
+    z.discriminatedUnion('kind', [
+      z.strictObject({
+        ...evidenceBase,
+        kind: z.literal('DEFECT'),
+        defectId: id<DefectId>(),
+        severity: z.enum(defectSeverities),
+        /** Gravité du signalement : le tri a pu la changer. */
+        reportedSeverity: z.enum(defectSeverities),
+        status: z.enum(defectStatuses),
+        description: z.string(),
+        observedAt: instant,
+      }),
+      z.strictObject({
+        ...evidenceBase,
+        kind: z.literal('DOWNTIME'),
+        downtimeId: id<DowntimeEventId>(),
+        cause: z.enum(downtimeCauses),
+        planned: z.boolean(),
+        plannedEndAt: instant.nullable(),
+        note: z.string().nullable(),
+        startedAt: instant,
+        endedAt: instant.nullable(),
+      }),
+      z.strictObject({ ...evidenceBase, kind: z.literal('STATEMENT'), statement: z.string() }),
+    ]),
+  ),
+  options: z.array(
+    z.strictObject({
+      id: id<DecisionOptionId>(),
+      kind: z.enum(decisionOptionKinds),
+      summary: z.string(),
+      consequences: z.string(),
+      estimatedCost: z.string().nullable(),
+      currency: z.string().nullable(),
+      estimatedDelayHours: z.int().nullable(),
+    }),
+  ),
+  missing: z.array(z.enum(caseElements)),
+  history: z.array(
+    z.strictObject({
+      fromStatus: status.nullable(),
+      toStatus: status,
+      at: instant,
+      reason: z.string().nullable(),
+      byMe: z.boolean(),
+    }),
+  ),
+  /** La personne connectée a instruit le dossier : elle ne décide qu'avec un motif d'exception. */
+  preparedByMe: z.boolean(),
+  decisions: z.array(
+    z.strictObject({
+      kind: z.enum(decisionKinds),
+      optionId: id<DecisionOptionId>().nullable(),
+      reason: z.string(),
+      expectedEffect: z.string().nullable(),
+      reviewOn: z.iso.date(),
+      exceptionReason: z.string().nullable(),
+      decidedAt: instant,
+      byMe: z.boolean(),
+      /** Empreinte SHA-256 des données d'entrée figées (E-14). */
+      inputsHash: z.string(),
+    }),
+  ),
+});
+
+export type DecisionCaseStatusCode = (typeof decisionCaseStatuses)[number];
+export type DecisionCaseMoveCode = (typeof decisionCaseMoves)[number];
+export type EvidenceReliabilityCode = (typeof evidenceReliabilities)[number];
+export type DecisionOptionKindCode = (typeof decisionOptionKinds)[number];
+export type DecisionCasesResponse = z.infer<typeof decisionCasesResponse>;
+export type DecisionCaseResponse = z.infer<typeof decisionCaseResponse>;
+export type DecisionCaseCreatedResponse = z.infer<typeof decisionCaseCreatedResponse>;

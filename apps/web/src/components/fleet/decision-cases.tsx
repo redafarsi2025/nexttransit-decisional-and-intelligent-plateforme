@@ -1,0 +1,957 @@
+'use client';
+// Dossiers et décisions (§14.9, §14.10, §14.13) : l'ouverture sur la fiche de l'actif, la liste des dossiers, et la
+// fiche d'un dossier avec ses preuves, ses options, sa soumission et sa décision. Les droits affichés ne sont qu'une
+// aide : l'API et la base décident.
+import {
+  decisionOptionKinds,
+  type DecisionCaseCreatedResponse,
+  type DecisionCaseMoveCode,
+  type DecisionCaseResponse,
+  type DecisionCasesResponse,
+  type DecisionCaseStatusCode,
+  type DecisionOptionKindCode,
+  type DefectsResponse,
+  type DowntimesResponse,
+  type EvidenceReliabilityCode,
+} from '@nexttransit/contracts';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
+import { Link } from '../../i18n/navigation';
+import { Done, SeverityBadge, Submit, useSubmit } from './asset-maintenance';
+import { CalendarDate, Failed, Instant, instantText, Labeled, Loading, nowIn, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+
+type Detail = DecisionCaseResponse;
+type Evidence = Detail['evidence'][number];
+type Option = Detail['options'][number];
+type Defect = DefectsResponse['items'][number];
+
+const pending: DecisionCaseStatusCode[] = ['OPEN', 'PREPARED', 'ABSTAINED'];
+
+function StatusBadge({ status }: { status: DecisionCaseStatusCode }) {
+  const d = useTranslations('Decision');
+  return <span className={`badge case-${status.toLowerCase()}`}>{d(`status.${status}`)}</span>;
+}
+
+/** L'échéance ; dépassée sur un dossier en cours, elle se dit avec un mot, pas seulement une couleur. */
+function Due({ dueAt, status, active }: { dueAt: string; status: DecisionCaseStatusCode; active: Active }) {
+  const t = useTranslations('Decision.cases');
+  const late = pending.includes(status) && Date.parse(dueAt) < Date.now();
+  return (
+    <>
+      <Instant value={dueAt} timeZone={active.timeZone} />
+      {late && <span className="reason">{t('late')}</span>}
+    </>
+  );
+}
+
+function CasesTable({ list, active, withAsset }: { list: DecisionCasesResponse; active: Active; withAsset: boolean }) {
+  const t = useTranslations('Decision.cases');
+  const d = useTranslations('Decision');
+  return (
+    <>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('case')}</th>
+              {withAsset && <th scope="col">{t('asset')}</th>}
+              <th scope="col">{t('status')}</th>
+              <th scope="col">{t('dueAt')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.items.map((one) => (
+              <tr key={one.id}>
+                <td>
+                  <Link href={`/decision-cases/${one.id}`}>{t('number', { number: one.number })}</Link>
+                  <p className="hint">
+                    <bdi>{one.question}</bdi>
+                  </p>
+                </td>
+                {withAsset && (
+                  <td>
+                    {one.assetId === null ? (
+                      <span className="muted">{d('noAsset')}</span>
+                    ) : (
+                      <Link href={`/assets/${one.assetId}`}>
+                        <bdi>{one.assetCode}</bdi>
+                      </Link>
+                    )}
+                  </td>
+                )}
+                <td>
+                  <StatusBadge status={one.status} />
+                </td>
+                <td>
+                  <Due dueAt={one.dueAt} status={one.status} active={active} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {list.truncated && <p className="hint">{t('truncated', { count: list.items.length })}</p>}
+    </>
+  );
+}
+
+// ————— Liste de tous les dossiers visibles —————
+
+export function DecisionCaseRegister() {
+  const t = useTranslations('Decision.cases');
+  const { active, failure } = useActive();
+  const cases = useLoad<DecisionCasesResponse>(active ? '/decision-cases' : null);
+  const problem = failure ?? cases.failure;
+  if (problem) return <Failed failure={problem} />;
+  if (!active || !cases.data) return <Loading />;
+  return (
+    <div className="stack">
+      <PageHead title={t('title')} lead={t('lead')} />
+      {cases.data.items.length === 0 ? (
+        <div className="panel">
+          <p>{t('empty')}</p>
+          <p className="hint">{t('emptyHint')}</p>
+        </div>
+      ) : (
+        <CasesTable list={cases.data} active={active} withAsset />
+      )}
+    </div>
+  );
+}
+
+// ————— Sur la fiche de l'actif —————
+
+export function DecisionCasesPanel({
+  assetId,
+  active,
+  retired,
+  list,
+  defects,
+  onChanged,
+}: {
+  assetId: string;
+  active: Active;
+  retired: boolean;
+  list: DecisionCasesResponse;
+  defects: Defect[];
+  onChanged: () => Promise<void>;
+}) {
+  const t = useTranslations('Decision.cases');
+  return (
+    <section className="panel" aria-labelledby="cases-title">
+      <h2 id="cases-title">{t('title')}</h2>
+      {list.items.length === 0 ? <p className="muted">{t('none')}</p> : <CasesTable list={list} active={active} withAsset={false} />}
+      {!retired && active.permissions.includes('decision_case.prepare') && (
+        <OpenForm
+          assetId={assetId}
+          active={active}
+          defects={defects.filter(({ status }) => status === 'TRIAGED' || status === 'LINKED')}
+          onChanged={onChanged}
+        />
+      )}
+    </section>
+  );
+}
+
+function OpenForm({
+  assetId,
+  active,
+  defects,
+  onChanged,
+}: {
+  assetId: string;
+  active: Active;
+  defects: Defect[];
+  onChanged: () => Promise<void>;
+}) {
+  const t = useTranslations('Decision.cases');
+  const m = useTranslations('Maintenance');
+  const fleet = useTranslations('Fleet');
+  const [defectId, setDefectId] = useState('');
+  const [question, setQuestion] = useState('');
+  const [dueAt, setDueAt] = useState('');
+  const { busy, refusal, done, send } = useSubmit();
+  if (defects.length === 0) return <p className="hint">{t('needDefect')}</p>;
+  return (
+    <form
+      aria-labelledby="open-case-title"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send(`/assets/${assetId}/decision-cases`, { defectId, question, dueAt }, async (data) => {
+          const { number } = data as DecisionCaseCreatedResponse;
+          setDefectId('');
+          setQuestion('');
+          setDueAt('');
+          await onChanged();
+          return t('opened', { number });
+        });
+      }}
+    >
+      <h3 id="open-case-title">{t('open')}</h3>
+      <Labeled id="case-defect" label={t('defect')} hint={t('defectHint')}>
+        <select
+          id="case-defect"
+          required
+          aria-describedby="case-defect-hint"
+          value={defectId}
+          onChange={(event) => { setDefectId(event.target.value); }}
+        >
+          <option value="">{fleet('choose')}</option>
+          {defects.map((defect) => (
+            <option key={defect.id} value={defect.id}>
+              {m(`severity.${defect.severity}`)} · {defect.description}
+            </option>
+          ))}
+        </select>
+      </Labeled>
+      <Labeled id="case-question" label={t('question')} hint={t('questionHint')}>
+        <input
+          id="case-question"
+          required
+          maxLength={500}
+          aria-describedby="case-question-hint"
+          value={question}
+          onChange={(event) => { setQuestion(event.target.value); }}
+        />
+      </Labeled>
+      <Labeled id="case-due" label={t('dueBefore')} hint={t('dueHint', { timeZone: active.timeZone })}>
+        <input
+          id="case-due"
+          type="datetime-local"
+          required
+          dir="ltr"
+          min={nowIn(active.timeZone)}
+          aria-describedby="case-due-hint"
+          value={dueAt}
+          onChange={(event) => { setDueAt(event.target.value); }}
+        />
+      </Labeled>
+      <RefusalText answer={refusal} />
+      <Done text={done} />
+      <Submit busy={busy}>{t('openSubmit')}</Submit>
+    </form>
+  );
+}
+
+// ————— Fiche d'un dossier —————
+
+export function DecisionCaseDetail({ id }: { id: string }) {
+  const { active, failure } = useActive();
+  if (failure) return <Failed failure={failure} />;
+  if (!active) return <Loading />;
+  return <CasePage id={id} active={active} />;
+}
+
+function CasePage({ id, active }: { id: string; active: Active }) {
+  const t = useTranslations('Decision.case');
+  const d = useTranslations('Decision');
+  const m = useTranslations('Maintenance');
+  const loaded = useLoad<Detail>(`/decision-cases/${id}`);
+  if (loaded.failure) return <Failed failure={loaded.failure} />;
+  if (!loaded.data) return <Loading />;
+  const data = loaded.data;
+  const can = (permission: string) => active.permissions.includes(permission);
+  const reload = async () => {
+    await loaded.reload();
+  };
+  const canPrepare = data.status === 'OPEN' && can('decision_case.prepare');
+  return (
+    <div className="stack">
+      <p>
+        <Link href="/decision-cases">{t('back')}</Link>
+      </p>
+      <PageHead title={t('title', { number: data.number })} lead={<StatusBadge status={data.status} />} />
+      <section className="panel" aria-labelledby="case-question-title">
+        <h2 id="case-question-title">
+          <bdi>{data.question}</bdi>
+        </h2>
+        <dl className="facts">
+          <dt>{t('asset')}</dt>
+          <dd>
+            {data.assetId === null ? (
+              <span className="muted">{d('noAsset')}</span>
+            ) : (
+              <Link href={`/assets/${data.assetId}`}>
+                <bdi>{data.assetCode}</bdi>
+              </Link>
+            )}
+          </dd>
+          <dt>{t('dueAt')}</dt>
+          <dd>
+            <Due dueAt={data.dueAt} status={data.status} active={active} />
+          </dd>
+          <dt>{t('reliability')}</dt>
+          <dd>{data.reliability === null ? <span className="muted">{t('notJudged')}</span> : d(`reliability.${data.reliability}`)}</dd>
+          {data.origin !== null && (
+            <>
+              <dt>{t('originNow')}</dt>
+              <dd>
+                <SeverityBadge severity={data.origin.severity} /> <span className="badge">{m(`status.${data.origin.status}`)}</span>
+                {data.origin.workOrder !== null && (
+                  <>
+                    {' · '}
+                    <Link href={`/work-orders/${data.origin.workOrder.id}`}>
+                      {m('workOrders.number', { number: data.origin.workOrder.number })}
+                    </Link>{' '}
+                    ({m(`woStatus.${data.origin.workOrder.status}`)})
+                  </>
+                )}
+              </dd>
+            </>
+          )}
+        </dl>
+      </section>
+
+      <div className="grid-2 align-start">
+        <EvidencePanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />
+        <OptionsPanel data={data} canAdd={canPrepare} onChanged={reload} />
+      </div>
+      <div className="grid-2 align-start">
+        <DecisionPanel data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
+        <section className="panel" aria-labelledby="case-history">
+          <h2 id="case-history">{t('history')}</h2>
+          <ul className="history">
+            {data.history.map((change) => (
+              <li key={change.at + change.toStatus}>
+                <Instant value={change.at} timeZone={active.timeZone} />{' '}
+                {change.fromStatus === null
+                  ? t('created')
+                  : t('change', { from: d(`status.${change.fromStatus}`), to: d(`status.${change.toStatus}`) })}
+                {change.byMe && <> · {t('byMe')}</>}
+                {change.reason !== null && (
+                  <>
+                    {' · '}
+                    <bdi>{change.reason}</bdi>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// ————— Preuves —————
+
+function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
+  const t = useTranslations('Decision.case');
+  const d = useTranslations('Decision');
+  const m = useTranslations('Maintenance');
+  let body: ReactNode;
+  if (one.kind === 'DEFECT') {
+    body = (
+      <>
+        <div className="defect-head">
+          <SeverityBadge severity={one.severity} />
+          <span className="badge">{m(`status.${one.status}`)}</span>
+        </div>
+        <p className="description">
+          <bdi>{one.description}</bdi>
+        </p>
+        <p className="hint">
+          {m('defects.observed')} <Instant value={one.observedAt} timeZone={active.timeZone} />
+          {one.reportedSeverity !== one.severity && (
+            <> · {m('defects.reportedSeverity', { severity: m(`severity.${one.reportedSeverity}`) })}</>
+          )}
+        </p>
+      </>
+    );
+  } else if (one.kind === 'DOWNTIME') {
+    body = (
+      <>
+      <p className="description">
+        {m(`cause.${one.cause}`)} ({m(one.planned ? 'downtime.planned' : 'downtime.unplanned')})
+        {' · '}
+        {m.rich('workOrder.period', {
+          from: () => <Instant value={one.startedAt} timeZone={active.timeZone} />,
+          to: () => (one.endedAt === null ? m('downtime.ongoing') : <Instant value={one.endedAt} timeZone={active.timeZone} />),
+        })}
+      </p>
+      {one.plannedEndAt !== null && (
+        <p className="hint">
+          {m('downtime.plannedEndAt')} <Instant value={one.plannedEndAt} timeZone={active.timeZone} />
+        </p>
+      )}
+      {one.note !== null && (
+        <p className="description">
+          <bdi>{one.note}</bdi>
+        </p>
+      )}
+      </>
+    );
+  } else {
+    body = (
+      <p className="description">
+        <bdi>{one.statement}</bdi>
+      </p>
+    );
+  }
+  return (
+    <li>
+      <p className="hint">
+        {d(`evidenceKind.${one.kind}`)} · {t('addedAt')} <Instant value={one.addedAt} timeZone={active.timeZone} />
+        {one.byMe && <> · {t('byMe')}</>}
+      </p>
+      {body}
+      <p className="hint">{t(one.corroborated ? 'corroborated' : 'notCorroborated')}</p>
+    </li>
+  );
+}
+
+function EvidencePanel({ data, active, canAdd, onChanged }: { data: Detail; active: Active; canAdd: boolean; onChanged: () => Promise<void> }) {
+  const t = useTranslations('Decision.case');
+  return (
+    <section className="panel" aria-labelledby="evidence-title">
+      <h2 id="evidence-title">{t('evidence')}</h2>
+      <p className="hint">{t('evidenceHint')}</p>
+      <ul className="defect-list">
+        {data.evidence.map((one) => (
+          <EvidenceItem key={one.id} one={one} active={active} />
+        ))}
+      </ul>
+      {canAdd && <EvidenceForm data={data} active={active} onChanged={onChanged} />}
+    </section>
+  );
+}
+
+function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Active; onChanged: () => Promise<void> }) {
+  const t = useTranslations('Decision.case');
+  const d = useTranslations('Decision');
+  const m = useTranslations('Maintenance');
+  const defects = useLoad<DefectsResponse>(data.assetId === null ? null : `/assets/${data.assetId}/defects`);
+  const downtimes = useLoad<DowntimesResponse>(data.assetId === null ? null : `/assets/${data.assetId}/downtimes`);
+  const locale = useLocale();
+  // « STATEMENT », ou le genre et l'identifiant de l'enregistrement à relever.
+  const [source, setSource] = useState('STATEMENT');
+  const [statement, setStatement] = useState('');
+  const { busy, refusal, done, send } = useSubmit();
+  const [kind, recordId] = source.split(':');
+  const body =
+    kind === 'DEFECT' ? { kind, defectId: recordId } : kind === 'DOWNTIME' ? { kind, downtimeId: recordId } : { kind, statement };
+  return (
+    <form
+      aria-labelledby="evidence-form-title"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send(`/decision-cases/${data.id}/evidence`, body, async () => {
+          setStatement('');
+          setSource('STATEMENT');
+          await onChanged();
+          return t('evidenceDone');
+        });
+      }}
+    >
+      <h3 id="evidence-form-title">{t('evidenceAdd')}</h3>
+      <Labeled id="evidence-source" label={t('evidenceSource')} hint={t('photoDeferred')}>
+        <select id="evidence-source" aria-describedby="evidence-source-hint" value={source} onChange={(event) => { setSource(event.target.value); }}>
+          <option value="STATEMENT">{d('evidenceKind.STATEMENT')}</option>
+          {(defects.data?.items ?? [])
+            .filter(({ status }) => status !== 'REPORTED' && status !== 'REJECTED')
+            .map((one) => (
+              <option key={one.id} value={`DEFECT:${one.id}`}>
+                {d('evidenceKind.DEFECT')} · {m(`status.${one.status}`)} · {one.description}
+              </option>
+            ))}
+          {(downtimes.data?.items ?? []).map((one) => (
+            <option key={one.id} value={`DOWNTIME:${one.id}`}>
+              {d('evidenceKind.DOWNTIME')} · {m(`cause.${one.cause}`)} · {instantText(locale, one.startedAt, active.timeZone)}
+            </option>
+          ))}
+        </select>
+      </Labeled>
+      {kind === 'STATEMENT' && (
+        <Labeled id="evidence-statement" label={t('statement')} hint={t('statementHint')}>
+          <textarea
+            id="evidence-statement"
+            required
+            maxLength={2000}
+            aria-describedby="evidence-statement-hint"
+            value={statement}
+            onChange={(event) => { setStatement(event.target.value); }}
+          />
+        </Labeled>
+      )}
+      <RefusalText answer={refusal} />
+      <Done text={done} />
+      <Submit busy={busy}>{t('evidenceSubmit')}</Submit>
+    </form>
+  );
+}
+
+// ————— Options —————
+
+function OptionItem({ option, chosen }: { option: Option; chosen: boolean }) {
+  const t = useTranslations('Decision.case');
+  const d = useTranslations('Decision');
+  return (
+    <li>
+      <div className="defect-head">
+        <span className="badge">{d(`optionKind.${option.kind}`)}</span>
+        {chosen && <span className="badge case-decided">{t('chosen')}</span>}
+      </div>
+      <p className="description">
+        <strong>
+          <bdi>{option.summary}</bdi>
+        </strong>
+      </p>
+      <p className="description">
+        <bdi>{option.consequences}</bdi>
+      </p>
+      <dl className="facts">
+        <dt>{t('cost')}</dt>
+        <dd>
+          {option.estimatedCost === null ? (
+            <span className="muted">{t('notEstimated')}</span>
+          ) : (
+            <bdi dir="ltr" className="number">
+              {option.estimatedCost}
+              {'\u00a0'}
+              {option.currency}
+            </bdi>
+          )}
+        </dd>
+        <dt>{t('delay')}</dt>
+        <dd>
+          {option.estimatedDelayHours === null ? (
+            <span className="muted">{t('notEstimated')}</span>
+          ) : (
+            t('hours', { hours: option.estimatedDelayHours })
+          )}
+        </dd>
+      </dl>
+    </li>
+  );
+}
+
+function OptionsPanel({ data, canAdd, onChanged }: { data: Detail; canAdd: boolean; onChanged: () => Promise<void> }) {
+  const t = useTranslations('Decision.case');
+  const d = useTranslations('Decision');
+  const fleet = useTranslations('Fleet');
+  const [kind, setKind] = useState<DecisionOptionKindCode | ''>('');
+  const [summary, setSummary] = useState('');
+  const [consequences, setConsequences] = useState('');
+  const [cost, setCost] = useState('');
+  const [delay, setDelay] = useState('');
+  const { busy, refusal, done, send } = useSubmit();
+  const chosen = data.decisions.find((one) => one.kind === 'CHOICE')?.optionId;
+  return (
+    <section className="panel" aria-labelledby="options-title">
+      <h2 id="options-title">{t('options')}</h2>
+      <p className="hint">{t('optionsHint')}</p>
+      {data.options.length === 0 ? (
+        <p className="muted">{t('noOptions')}</p>
+      ) : (
+        <ul className="defect-list">
+          {data.options.map((option) => (
+            <OptionItem key={option.id} option={option} chosen={option.id === chosen} />
+          ))}
+        </ul>
+      )}
+      {canAdd && (
+        <form
+          aria-labelledby="option-form-title"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const body = {
+              kind,
+              summary,
+              consequences,
+              // Vide : non estimé. Jamais zéro à la place de la personne.
+              estimatedCost: cost === '' ? null : cost,
+              estimatedDelayHours: delay === '' ? null : Number(delay),
+            };
+            send(`/decision-cases/${data.id}/options`, body, async () => {
+              setKind('');
+              setSummary('');
+              setConsequences('');
+              setCost('');
+              setDelay('');
+              await onChanged();
+              return t('optionDone');
+            });
+          }}
+        >
+          <h3 id="option-form-title">{t('optionAdd')}</h3>
+          <Labeled id="option-kind" label={t('optionKind')}>
+            <select id="option-kind" required value={kind} onChange={(event) => { setKind(event.target.value as DecisionOptionKindCode); }}>
+              <option value="">{fleet('choose')}</option>
+              {decisionOptionKinds.map((one) => (
+                <option key={one} value={one}>
+                  {d(`optionKind.${one}`)}
+                </option>
+              ))}
+            </select>
+          </Labeled>
+          <Labeled id="option-summary" label={t('summary')}>
+            <input id="option-summary" required maxLength={200} value={summary} onChange={(event) => { setSummary(event.target.value); }} />
+          </Labeled>
+          <Labeled id="option-consequences" label={t('consequences')} hint={t('consequencesHint')}>
+            <textarea
+              id="option-consequences"
+              required
+              maxLength={2000}
+              aria-describedby="option-consequences-hint"
+              value={consequences}
+              onChange={(event) => { setConsequences(event.target.value); }}
+            />
+          </Labeled>
+          <Labeled id="option-cost" label={t('cost')} hint={t('costHint')}>
+            <input
+              id="option-cost"
+              dir="ltr"
+              inputMode="decimal"
+              pattern="\d{1,16}(\.\d{1,2})?"
+              aria-describedby="option-cost-hint"
+              value={cost}
+              onChange={(event) => { setCost(event.target.value); }}
+            />
+          </Labeled>
+          <Labeled id="option-delay" label={t('delay')} hint={t('delayHint')}>
+            <input
+              id="option-delay"
+              dir="ltr"
+              inputMode="numeric"
+              pattern="\d{1,5}"
+              aria-describedby="option-delay-hint"
+              value={delay}
+              onChange={(event) => { setDelay(event.target.value); }}
+            />
+          </Labeled>
+          <RefusalText answer={refusal} />
+          <Done text={done} />
+          <Submit busy={busy}>{t('optionSubmit')}</Submit>
+        </form>
+      )}
+    </section>
+  );
+}
+
+// ————— Soumission et décision —————
+
+function DecisionPanel({
+  data,
+  active,
+  canDecide,
+  canPrepare,
+  onChanged,
+}: {
+  data: Detail;
+  active: Active;
+  canDecide: boolean;
+  canPrepare: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const t = useTranslations('Decision.case');
+  return (
+    <section className="panel" aria-labelledby="decision-title">
+      <h2 id="decision-title">{t('decision')}</h2>
+      {data.decisions.length === 0 && <p className="muted">{t('noDecision')}</p>}
+      {data.decisions.map((one) => (
+        <DecisionRecord key={one.inputsHash} one={one} options={data.options} active={active} />
+      ))}
+      {data.status === 'OPEN' && canPrepare && <SubmitForm data={data} onChanged={onChanged} />}
+      {data.status === 'PREPARED' && !canDecide && <p className="hint">{t('waitingDecision')}</p>}
+      {data.status === 'PREPARED' && canDecide && <DecideForm key={data.version} data={data} active={active} onChanged={onChanged} />}
+      <MoveForm data={data} canDecide={canDecide} canPrepare={canPrepare} onChanged={onChanged} />
+    </section>
+  );
+}
+
+function DecisionRecord({ one, options, active }: { one: Detail['decisions'][number]; options: Option[]; active: Active }) {
+  const t = useTranslations('Decision.case');
+  const d = useTranslations('Decision');
+  const option = options.find(({ id }) => id === one.optionId);
+  return (
+    <dl className="facts">
+      <dt>{d(`kind.${one.kind}`)}</dt>
+      <dd>{option ? <bdi>{option.summary}</bdi> : t('abstained')}</dd>
+      <dt>{t('reason')}</dt>
+      <dd className="description">
+        <bdi>{one.reason}</bdi>
+      </dd>
+      {one.expectedEffect !== null && (
+        <>
+          <dt>{t('expectedEffect')}</dt>
+          <dd className="description">
+            <bdi>{one.expectedEffect}</bdi>
+          </dd>
+        </>
+      )}
+      <dt>{t('reviewOn')}</dt>
+      <dd>
+        <CalendarDate value={one.reviewOn} />
+      </dd>
+      <dt>{t('decidedAt')}</dt>
+      <dd>
+        <Instant value={one.decidedAt} timeZone={active.timeZone} /> · {t(one.byMe ? 'decidedByMe' : 'decidedByOther')}
+      </dd>
+      {one.exceptionReason !== null && (
+        <>
+          <dt>{t('exceptionReason')}</dt>
+          <dd className="reason">
+            <bdi>{one.exceptionReason}</bdi>
+          </dd>
+        </>
+      )}
+      <dt>{t('inputsHash')}</dt>
+      <dd>
+        <code dir="ltr" className="hash">
+          {one.inputsHash}
+        </code>
+        <p className="hint">{t('inputsHint')}</p>
+      </dd>
+    </dl>
+  );
+}
+
+function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promise<void> }) {
+  const t = useTranslations('Decision.case');
+  const d = useTranslations('Decision');
+  const fleet = useTranslations('Fleet');
+  const [reliability, setReliability] = useState<EvidenceReliabilityCode | ''>('');
+  const { busy, refusal, done, send } = useSubmit();
+  // Le refus « il manque une option » ne reste pas affiché une fois l'option ajoutée.
+  const settled = data.missing.length === 0 && refusal?.ok === false && refusal.rule === 'decision.case_incomplete';
+  // Le dernier relevé de l'anomalie d'origine : un autre fait confirmé ne la rend pas plus sûre.
+  const corroborated =
+    data.evidence.filter((one) => one.kind === 'DEFECT' && one.defectId === data.origin?.defectId).at(-1)?.corroborated === true;
+  if (data.origin?.status === 'REJECTED') return <p className="reason">{t('originRejected')}</p>;
+  const offered: EvidenceReliabilityCode[] = corroborated ? ['LOW', 'MEDIUM'] : ['LOW'];
+  return (
+    <form
+      aria-labelledby="submit-case-title"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send(`/decision-cases/${data.id}/status`, { to: 'PREPARED', reason: null, reliability }, async () => {
+          await onChanged();
+          return t('submitted');
+        });
+      }}
+    >
+      <h3 id="submit-case-title">{t('submitTitle')}</h3>
+      <ul className="closure">
+        {(['EVIDENCE', 'OPTION', 'DO_NOTHING'] as const).map((element) => {
+          const missing = data.missing.includes(element);
+          return (
+            <li key={element} className={missing ? 'absent' : 'present'}>
+              {missing ? '✗' : '✓'} {d(`element.${element}`)} <span className="muted">({t(missing ? 'absent' : 'present')})</span>
+            </li>
+          );
+        })}
+      </ul>
+      <Labeled id="case-reliability" label={t('reliability')} hint={t(corroborated ? 'reliabilityHint' : 'reliabilityLowOnly')}>
+        <select
+          id="case-reliability"
+          required
+          aria-describedby="case-reliability-hint"
+          value={reliability}
+          onChange={(event) => { setReliability(event.target.value as EvidenceReliabilityCode); }}
+        >
+          <option value="">{fleet('choose')}</option>
+          {offered.map((one) => (
+            <option key={one} value={one}>
+              {d(`reliability.${one}`)}
+            </option>
+          ))}
+        </select>
+      </Labeled>
+      <RefusalText answer={settled ? null : refusal} />
+      <Done text={done} />
+      <Submit busy={busy}>{t('submit')}</Submit>
+    </form>
+  );
+}
+
+const abstain = 'ABSTENTION';
+
+/** Demain au calendrier du client (« 2026-12-23 ») : la revue vient après aujourd'hui. */
+function tomorrowIn(timeZone: string): string {
+  const day = new Date(`${nowIn(timeZone).slice(0, 10)}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+/** Monté de nouveau quand le dossier change de version : on décide sur ce qu'on vient de lire. */
+function DecideForm({ data, active, onChanged }: { data: Detail; active: Active; onChanged: () => Promise<void> }) {
+  const t = useTranslations('Decision.case');
+  const d = useTranslations('Decision');
+  const [choice, setChoice] = useState('');
+  const [reason, setReason] = useState('');
+  const [expectedEffect, setExpectedEffect] = useState('');
+  const [reviewOn, setReviewOn] = useState('');
+  const [exceptionReason, setExceptionReason] = useState('');
+  const { busy, refusal, send } = useSubmit();
+  const low = data.reliability === 'LOW';
+  const rejected = data.origin?.status === 'REJECTED';
+  const abstaining = choice === abstain;
+  return (
+    <form
+      aria-labelledby="decide-title"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const common = {
+          caseVersion: data.version,
+          reason,
+          reviewOn,
+          exceptionReason: data.preparedByMe ? exceptionReason : null,
+        };
+        const body = abstaining
+          ? { kind: 'ABSTENTION', ...common }
+          : { kind: 'CHOICE', ...common, optionId: choice, expectedEffect };
+        send(`/decision-cases/${data.id}/decision`, body, async () => {
+          await onChanged();
+          return '';
+        });
+      }}
+    >
+      <h3 id="decide-title">{t('decide')}</h3>
+      {rejected && <p className="reason">{t('originRejected')}</p>}
+      {low && <p className="reason">{t('lowReliability')}</p>}
+      <fieldset className="field">
+        <legend>{t('choice')}</legend>
+        {data.options.map((option) => {
+          const blocked = rejected || (low && option.kind !== 'INSPECT');
+          return (
+            <label key={option.id} className="check">
+              <input
+                type="radio"
+                name="choice"
+                required
+                disabled={blocked}
+                checked={choice === option.id}
+                onChange={() => { setChoice(option.id); }}
+              />
+              <span>
+                {d(`optionKind.${option.kind}`)} · <bdi>{option.summary}</bdi>
+              </span>
+            </label>
+          );
+        })}
+        <label className="check">
+          <input type="radio" name="choice" required checked={abstaining} onChange={() => { setChoice(abstain); }} />
+          <span>{t('abstain')}</span>
+        </label>
+      </fieldset>
+      <Labeled id="decision-reason" label={t('reason')} hint={t('reasonHint')}>
+        <textarea
+          id="decision-reason"
+          required
+          maxLength={2000}
+          aria-describedby="decision-reason-hint"
+          value={reason}
+          onChange={(event) => { setReason(event.target.value); }}
+        />
+      </Labeled>
+      {!abstaining && (
+        <Labeled id="decision-effect" label={t('expectedEffect')} hint={t('expectedEffectHint')}>
+          <textarea
+            id="decision-effect"
+            required
+            maxLength={2000}
+            aria-describedby="decision-effect-hint"
+            value={expectedEffect}
+            onChange={(event) => { setExpectedEffect(event.target.value); }}
+          />
+        </Labeled>
+      )}
+      <Labeled id="decision-review" label={t('reviewOn')} hint={t('reviewHint')}>
+        <input
+          id="decision-review"
+          type="date"
+          required
+          dir="ltr"
+          min={tomorrowIn(active.timeZone)}
+          aria-describedby="decision-review-hint"
+          value={reviewOn}
+          onChange={(event) => { setReviewOn(event.target.value); }}
+        />
+      </Labeled>
+      {data.preparedByMe && (
+        <>
+          <p className="reason">{t('preparedByMe')}</p>
+          <Labeled id="decision-exception" label={t('exceptionReason')}>
+            <input
+              id="decision-exception"
+              required
+              maxLength={500}
+              value={exceptionReason}
+              onChange={(event) => { setExceptionReason(event.target.value); }}
+            />
+          </Labeled>
+        </>
+      )}
+      <p className="hint">{t('finalHint')}</p>
+      <RefusalText answer={refusal} />
+      <Submit busy={busy}>{t('decideSubmit')}</Submit>
+    </form>
+  );
+}
+
+/** Renvoyer, reprendre ou classer sans suite : toujours avec un motif. */
+function MoveForm({
+  data,
+  canDecide,
+  canPrepare,
+  onChanged,
+}: {
+  data: Detail;
+  canDecide: boolean;
+  canPrepare: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const t = useTranslations('Decision.case');
+  const [reason, setReason] = useState('');
+  const { busy, refusal, done, send } = useSubmit();
+  const moves: [DecisionCaseMoveCode, string][] = [];
+  if (data.status === 'PREPARED' && canDecide) moves.push(['OPEN', t('sendBack')]);
+  if (data.status === 'ABSTAINED' && canPrepare) moves.push(['OPEN', t('resume')]);
+  if (pending.includes(data.status) && canDecide) moves.push(['DROPPED', t('drop')]);
+  if (moves.length === 0 && done === null) return null;
+  return (
+    <form
+      aria-label={t('otherMoves')}
+      onSubmit={(event) => {
+        event.preventDefault();
+      }}
+    >
+      {moves.length > 0 && (
+        <>
+          <h3>{t('otherMoves')}</h3>
+          <Labeled id="case-move-reason" label={t('moveReason')} hint={t('moveReasonHint')}>
+            <input
+              id="case-move-reason"
+              maxLength={500}
+              aria-describedby="case-move-reason-hint"
+              value={reason}
+              onChange={(event) => { setReason(event.target.value); }}
+            />
+          </Labeled>
+        </>
+      )}
+      <RefusalText answer={refusal} />
+      <Done text={done} />
+      <div className="actions">
+        {moves.map(([to, label]) => (
+          <button
+            key={to}
+            type="button"
+            className="secondary"
+            disabled={busy}
+            aria-busy={busy}
+            onClick={() => {
+              send(`/decision-cases/${data.id}/status`, { to, reason, reliability: null }, async () => {
+                setReason('');
+                await onChanged();
+                return t('moved');
+              });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </form>
+  );
+}

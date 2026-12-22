@@ -2,6 +2,7 @@
 // base dans la transaction. Rien de ce qui arrive dans la requête ne désigne le client ni la personne.
 import type { Caller as AssetsCaller, Reader as AssetsReader } from '@nexttransit/assets';
 import type { TenantTransaction } from '@nexttransit/database';
+import type { Caller as DecisionCaller, Reader as DecisionReader } from '@nexttransit/decision';
 import type { MembershipId } from '@nexttransit/domain';
 import { authorize, type Actor, type Session } from '@nexttransit/identity';
 import type { Caller as ImportCaller, Reader as ImportReader } from '@nexttransit/ingestion';
@@ -27,7 +28,12 @@ export function readers(transaction: TenantTransaction, actor: Actor) {
     can: (permission, node) => authorization.can(permission, node),
     self: actor.kind === 'MEMBER' ? actor.membershipId : null,
   };
-  return { authorization, assets, imports, maintenance };
+  const decisions: DecisionReader = {
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+    can: (permission, node) => authorization.can(permission, node),
+    self: actor.kind === 'MEMBER' ? actor.membershipId : null,
+  };
+  return { authorization, assets, imports, maintenance, decisions };
 }
 
 export function writers(transaction: TenantTransaction, actor: Actor, session: Session) {
@@ -50,5 +56,13 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
     can: (permission, node) => authorization.can(permission, node),
     visibleNodes: (permission) => authorization.visibleNodes(permission),
   };
-  return { assets, imports, organization, maintenance };
+  const decisions: DecisionCaller = {
+    membershipId,
+    userId: session.userId,
+    channel: 'web',
+    self: membershipId,
+    can: (permission, node) => authorization.can(permission, node),
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+  };
+  return { assets, imports, organization, maintenance, decisions };
 }

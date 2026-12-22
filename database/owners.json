@@ -8,26 +8,37 @@
     "privacy": "socle",
     "ops": "socle",
     "assets": "assets",
-    "maintenance": "maintenance"
+    "maintenance": "maintenance",
+    "decision": "decision"
   },
   "tables": {
     "org.operational_entity": "socle"
   },
   "reads": {
+    "maintenance.defect": {
+      "decision": "Un dossier de décision naît d'une anomalie triée et la suit : modules/decision lit son état et l'ordre qui la traite, sans les écrire. À remplacer par un contrat de lecture du module Maintenance si Redha le demande"
+    },
+    "maintenance.work_order": {
+      "decision": "La fiche d'un dossier montre l'ordre de travail qui traite l'anomalie d'origine : lecture seule de son numéro et de son état"
+    },
     "assets.asset": {
+      "decision": "Un dossier de décision vise un actif : modules/decision lit son code, son cycle de vie et son entité, sans les écrire",
       "maintenance": "Une anomalie, une immobilisation et un ordre de travail visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
     },
     "org.operational_entity": {
+      "decision": "Le site de l'actif décide qui peut lire, instruire et décider un dossier : lecture seule de son nœud",
       "assets": "Un actif est une entité opérationnelle rattachée à un site : le registre lit son nœud pour la portée, sans l'écrire. L'entité est créée par packages/database (createOperationalEntity), commune à tous les modules",
       "maintenance": "Le site d'un actif décide qui peut voir et déclarer ses anomalies, immobilisations et ordres de travail : lecture seule de son nœud"
     },
     "org.org_node": {
+      "decision": "Un événement de décision porte l'entité juridique au-dessus du site de l'actif : modules/decision remonte l'arbre, sans l'écrire",
       "assets": "Un relevé importé vise un actif du site ou de l'entité juridique du lot, et un actif se crée sur un site : modules/assets remonte l'arbre et lit le type du nœud, sans l'écrire",
       "maintenance": "Un événement de maintenance porte l'entité juridique au-dessus du site de l'actif : modules/maintenance remonte l'arbre, sans l'écrire",
       "identity": "La portée d'un rôle descend l'arbre : modules/identity/src/authorization.ts le lit, sans l'écrire. À remplacer par une vue de organization si Redha le demande",
       "ingestion": "Un site de dépôt doit appartenir à l'entité juridique choisie : modules/ingestion/src/batches.ts remonte l'arbre, sans l'écrire"
     },
     "org.legal_entity": {
+      "decision": "L'entité juridique au-dessus du site de l'actif, portée par les événements de décision : lecture seule",
       "assets": "Le nœud de l'entité juridique d'un lot borne les actifs qu'il peut viser : lecture seule",
       "maintenance": "L'entité juridique au-dessus du site de l'actif, portée par les événements de maintenance : lecture seule",
       "ingestion": "Un lot est rattaché à une entité juridique, dont le nœud décide qui peut le voir et le gérer : lecture seule"

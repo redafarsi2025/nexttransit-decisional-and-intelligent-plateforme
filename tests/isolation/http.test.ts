@@ -225,6 +225,22 @@ describe('toutes les routes', () => {
     });
     await call(product, victim.cookie, 'POST', `/work-orders/${workOrderId}/status`, { to: 'APPROVED', reason: null });
     await call(product, victim.cookie, 'POST', `/work-orders/${workOrderId}/status`, { to: 'IN_PROGRESS', reason: null });
+    // Un dossier ouvert chez la victime, sur l'anomalie triée.
+    await call(product, victim.cookie, 'POST', `/defects/${defectId}/triage`, { severity: 'CRITICAL', reason: null });
+    const { caseId } = await call<{ caseId: string }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/decision-cases`, {
+      defectId,
+      question: 'Le camion peut-il repartir ?',
+      dueAt: '2099-12-31T08:00',
+    });
+    await call(product, victim.cookie, 'POST', `/decision-cases/${caseId}/options`, {
+      kind: 'INSPECT',
+      summary: 'Mesurer les plaquettes',
+      consequences: 'Une heure d’arrêt',
+      estimatedCost: null,
+      estimatedDelayHours: 1,
+    });
+    const opened = await call<{ options: { id: string }[] }>(product, victim.cookie, 'GET', `/decision-cases/${caseId}`);
+    const optionId = opened.options[0]?.id ?? '';
     const fleetBefore = async () => [
       await call(product, victim.cookie, 'GET', '/assets'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/readings`),
@@ -232,6 +248,9 @@ describe('toutes les routes', () => {
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/downtimes`),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/work-orders`),
       await call(product, victim.cookie, 'GET', `/work-orders/${workOrderId}`),
+      await call(product, victim.cookie, 'GET', '/decision-cases'),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/decision-cases`),
+      await call(product, victim.cookie, 'GET', `/decision-cases/${caseId}`),
       await call(product, victim.cookie, 'GET', '/asset-classes'),
       await call(product, victim.cookie, 'GET', '/places?for=asset.read'),
       await call(product, victim.cookie, 'GET', '/import/sources'),
@@ -250,6 +269,8 @@ describe('toutes les routes', () => {
       defectId,
       downtimeId,
       workOrderId,
+      caseId,
+      optionId,
       ...Object.values(entity),
       ...Object.values(ids),
     ];
@@ -348,6 +369,33 @@ describe('toutes les routes', () => {
         attempt(`/work-orders/${workOrderId}/findings`, { cause: 'Intrus', confidence: 'UNKNOWN' }),
       'POST /work-orders/:id/release': () =>
         attempt(`/work-orders/${workOrderId}/release`, { exceptionReason: null, note: 'Intrus' }),
+      'GET /decision-cases': () => own('/decision-cases'),
+      'GET /assets/:id/decision-cases': () => peek(`/assets/${fleet.assetId}/decision-cases`),
+      'GET /decision-cases/:id': () => peek(`/decision-cases/${caseId}`),
+      'POST /assets/:id/decision-cases': () =>
+        attempt(`/assets/${fleet.assetId}/decision-cases`, { defectId, question: 'Intrus', dueAt: '2099-12-31T08:00' }),
+      'POST /decision-cases/:id/evidence': () =>
+        attempt(`/decision-cases/${caseId}/evidence`, { kind: 'STATEMENT', statement: 'Intrus' }),
+      'POST /decision-cases/:id/options': () =>
+        attempt(`/decision-cases/${caseId}/options`, {
+          kind: 'ACT',
+          summary: 'Intrus',
+          consequences: 'Intrus',
+          estimatedCost: null,
+          estimatedDelayHours: null,
+        }),
+      'POST /decision-cases/:id/status': () =>
+        attempt(`/decision-cases/${caseId}/status`, { to: 'DROPPED', reason: 'Intrus', reliability: null }),
+      'POST /decision-cases/:id/decision': () =>
+        attempt(`/decision-cases/${caseId}/decision`, {
+          kind: 'CHOICE',
+          caseVersion: 1,
+          optionId,
+          reason: 'Intrus',
+          expectedEffect: 'Intrus',
+          reviewOn: '2099-12-31',
+          exceptionReason: null,
+        }),
       'POST /import/batches': () =>
         attempt('/import/batches', {
           sourceId: fleet.sourceId,
@@ -397,7 +445,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(47);
+    expect(writes).toHaveLength(52);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

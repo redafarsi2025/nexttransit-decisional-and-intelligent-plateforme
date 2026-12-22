@@ -1,0 +1,524 @@
+// Dossier et décision (§14.9, §14.10, §14.13, annexe D « Dossier de décision »). Le chemin, ce qu'il faut pour
+// soumettre, la fiabilité, la séparation des tâches et l'empreinte des données d'entrée sont tenus par la base ; le
+// module contrôle les droits, traduit les refus, écrit les événements et inscrit au carnet la lecture des décisions
+// des autres (donnée personnelle D-08).
+import {
+  activeTenant,
+  recordProcessing,
+  sql,
+  type DecisionCaseStatus,
+  type DecisionKind,
+  type DecisionOptionKind,
+  type DefectSeverity,
+  type DefectStatus,
+  type DowntimeCause,
+  type EvidenceReliability,
+  type TenantTransaction,
+  type WorkOrderStatus,
+} from '@nexttransit/database';
+import {
+  AccessDenied,
+  type AssetId,
+  type DecisionCaseId,
+  type DecisionId,
+  type DecisionOptionId,
+  type DefectId,
+  type DowntimeEventId,
+  type OrgNodeId,
+  type WorkOrderId,
+} from '@nexttransit/domain';
+import { refuse, translated, type Caller, type DecisionPermission, type Reader } from './caller.js';
+import { recordDecisionEvent } from './outbox.js';
+import { targetAt, targetOf, type Target } from './places.js';
+import { paragraph, reason, textLine } from './values.js';
+
+/** États qu'une personne demande ; « Décidé » et « Abstention » viennent de la décision elle-même. */
+export type CaseMove = 'PREPARED' | 'OPEN' | 'DROPPED';
+export type MissingElement = 'EVIDENCE' | 'OPTION' | 'DO_NOTHING';
+
+const moves: Record<string, DecisionPermission> = {
+  'OPEN>PREPARED': 'decision_case.prepare',
+  'OPEN>DROPPED': 'decision_case.decide',
+  // Celui qui décide renvoie un dossier mal instruit.
+  'PREPARED>OPEN': 'decision_case.decide',
+  'PREPARED>DROPPED': 'decision_case.decide',
+  'ABSTAINED>OPEN': 'decision_case.prepare',
+  'ABSTAINED>DROPPED': 'decision_case.decide',
+};
+
+export interface NewCase {
+  assetId: AssetId;
+  /** L'anomalie triée qui pose la question ; la base en fait la première preuve. */
+  defectId: DefectId;
+  question: string;
+  dueAt: Date;
+}
+
+/** Ouvre un dossier sur une anomalie triée (`decision_case.prepare`). Un seul dossier en cours par anomalie. */
+export async function openCase(
+  transaction: TenantTransaction,
+  caller: Caller,
+  { assetId, defectId, question, dueAt }: NewCase,
+): Promise<{ caseId: DecisionCaseId; number: number }> {
+  const target = await targetOf(transaction, assetId);
+  if (!(await caller.can('decision_case.prepare', target.site))) throw new AccessDenied();
+  const row = await translated(() =>
+    transaction
+      .insertInto('decision.control_case')
+      .values({
+        tenant_id: activeTenant,
+        asset_id: assetId,
+        origin_defect_id: defectId,
+        question: textLine(question),
+        due_at: dueAt,
+        opened_by: caller.membershipId,
+      })
+      .returning(['id', 'number', 'opened_at'])
+      .executeTakeFirstOrThrow(),
+  );
+  await recordDecisionEvent(transaction, caller, {
+    type: 'DecisionCaseOpened',
+    aggregateType: 'control_case',
+    aggregateId: row.id,
+    caseId: row.id,
+    payload: { ownerMembershipId: caller.membershipId, dueAt: dueAt.toISOString() },
+    occurredAt: row.opened_at,
+    target,
+  });
+  return { caseId: row.id, number: row.number };
+}
+
+/** Le dossier, verrouillé pour le changement ; refus d'accès sans la permission sur le site de son actif. */
+async function forChange(
+  transaction: TenantTransaction,
+  caller: Caller,
+  caseId: DecisionCaseId,
+  permission: (status: DecisionCaseStatus) => DecisionPermission,
+): Promise<{ status: DecisionCaseStatus; target: Target }> {
+  const found = await transaction
+    .selectFrom('decision.control_case')
+    .select(['asset_id', 'org_node_id', 'status'])
+    .where('id', '=', caseId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  if (!found) throw new AccessDenied();
+  // La base garantit l'un ou l'autre (control_case_scope).
+  if (found.asset_id === null && found.org_node_id === null) throw new AccessDenied();
+  const target =
+    found.asset_id !== null
+      ? await targetOf(transaction, found.asset_id)
+      : await targetAt(transaction, found.org_node_id as OrgNodeId);
+  if (!(await caller.can(permission(found.status), target.site))) throw new AccessDenied();
+  return { status: found.status, target };
+}
+
+export type NewEvidence =
+  | { kind: 'DEFECT'; defectId: DefectId }
+  | { kind: 'DOWNTIME'; downtimeId: DowntimeEventId }
+  | { kind: 'STATEMENT'; statement: string };
+
+/** Ajoute une preuve à un dossier ouvert. La base relève l'enregistrement tel qu'il est maintenant. */
+export async function addEvidence(
+  transaction: TenantTransaction,
+  caller: Caller,
+  caseId: DecisionCaseId,
+  evidence: NewEvidence,
+): Promise<void> {
+  const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.prepare');
+  // Comme l'enregistrement d'un autre actif : sans actif, il n'y en a aucun à relever.
+  if (target.assetId === null && evidence.kind !== 'STATEMENT') throw new AccessDenied();
+  await translated(() =>
+    transaction
+      .insertInto('decision.case_item')
+      .values({
+        tenant_id: activeTenant,
+        case_id: caseId,
+        asset_id: target.assetId,
+        kind: evidence.kind,
+        defect_id: evidence.kind === 'DEFECT' ? evidence.defectId : null,
+        downtime_id: evidence.kind === 'DOWNTIME' ? evidence.downtimeId : null,
+        statement: evidence.kind === 'STATEMENT' ? paragraph(evidence.statement) : null,
+        added_by: caller.membershipId,
+      })
+      .execute(),
+  );
+}
+
+export interface NewOption {
+  kind: DecisionOptionKind;
+  summary: string;
+  consequences: string;
+  /** Décimale exacte en texte, dans la devise du client ; `null` : non estimé, jamais zéro. */
+  estimatedCost: string | null;
+  estimatedDelayHours: number | null;
+}
+
+/** Ajoute une option à un dossier ouvert. */
+export async function addOption(
+  transaction: TenantTransaction,
+  caller: Caller,
+  caseId: DecisionCaseId,
+  option: NewOption,
+): Promise<void> {
+  await forChange(transaction, caller, caseId, () => 'decision_case.prepare');
+  await translated(() =>
+    transaction
+      .insertInto('decision.decision_option')
+      .values({
+        tenant_id: activeTenant,
+        case_id: caseId,
+        kind: option.kind,
+        summary: textLine(option.summary, 200),
+        consequences: paragraph(option.consequences),
+        estimated_cost: option.estimatedCost,
+        estimated_delay_hours: option.estimatedDelayHours,
+        added_by: caller.membershipId,
+      })
+      .execute(),
+  );
+}
+
+/** Soumet le dossier avec sa fiabilité, le renvoie, le reprend après une abstention, ou le classe sans suite. */
+export async function moveCase(
+  transaction: TenantTransaction,
+  caller: Caller,
+  caseId: DecisionCaseId,
+  move: { to: CaseMove; reason?: string | null; reliability?: EvidenceReliability | null },
+): Promise<void> {
+  // La permission dépend du chemin ; un chemin inconnu demande la plus haute, puis la base le refuse.
+  await forChange(transaction, caller, caseId, (from) => moves[`${from}>${move.to}`] ?? 'decision_case.decide');
+  const why = reason(move.reason);
+  if (why === null && move.to !== 'PREPARED') refuse('decision.reason_required');
+  if (move.to === 'PREPARED' && !move.reliability) refuse('decision.reliability_required');
+  await translated(() =>
+    transaction
+      .updateTable('decision.control_case')
+      .set({
+        status: move.to,
+        status_by: caller.membershipId,
+        status_reason: why,
+        ...(move.to === 'PREPARED' && move.reliability && { reliability: move.reliability }),
+      })
+      .where('id', '=', caseId)
+      .execute(),
+  );
+}
+
+export type NewDecision = {
+  /** La version du dossier que la personne a lue : un dossier changé entre-temps se relit d'abord. */
+  caseVersion: number;
+  reason: string;
+  /** Date calendaire « AAAA-MM-JJ », au calendrier du client. */
+  reviewOn: string;
+  /** Obligatoire seulement si la personne a instruit le dossier (§15.4). */
+  exceptionReason?: string | null;
+} & ({ kind: 'CHOICE'; optionId: DecisionOptionId; expectedEffect: string } | { kind: 'ABSTENTION' });
+
+/**
+ * Décide un dossier instruit (`decision_case.decide`) : choisit une option, ou s'abstient avec une date de revue. La
+ * base fige les données d'entrée et leur empreinte (E-14), puis change l'état du dossier.
+ */
+export async function decideCase(
+  transaction: TenantTransaction,
+  caller: Caller,
+  caseId: DecisionCaseId,
+  choice: NewDecision,
+): Promise<{ decisionId: DecisionId }> {
+  const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.decide');
+  const row = await translated(() =>
+    transaction
+      .insertInto('decision.decision')
+      .values({
+        tenant_id: activeTenant,
+        case_id: caseId,
+        kind: choice.kind,
+        option_id: choice.kind === 'CHOICE' ? choice.optionId : null,
+        reason: paragraph(choice.reason),
+        expected_effect: choice.kind === 'CHOICE' ? paragraph(choice.expectedEffect) : null,
+        review_on: choice.reviewOn,
+        exception_reason: reason(choice.exceptionReason),
+        decided_by: caller.membershipId,
+        case_version: choice.caseVersion,
+      })
+      .returning(['id', 'decided_at', 'inputs_hash'])
+      .executeTakeFirstOrThrow(),
+  );
+  // Qui décide, et pourquoi, est une donnée personnelle (D-08) : sa collecte s'inscrit.
+  await recordProcessing(transaction, {
+    operation: 'COLLECT',
+    purpose: 'decision_record',
+    subjectType: 'membership',
+    subjectIds: [caller.membershipId],
+  });
+  // Une abstention n'approuve rien : le catalogue n'a pas d'événement pour elle, le journal d'audit la garde.
+  if (choice.kind === 'CHOICE') {
+    await recordDecisionEvent(transaction, caller, {
+      type: 'DecisionApproved',
+      aggregateType: 'decision',
+      aggregateId: row.id,
+      caseId,
+      payload: { caseId, decidedBy: caller.membershipId, reviewOn: choice.reviewOn, inputsHash: row.inputs_hash },
+      occurredAt: row.decided_at,
+      target,
+    });
+  }
+  return { decisionId: row.id };
+}
+
+export interface CaseSummary {
+  id: DecisionCaseId;
+  number: number;
+  /** `null` : le dossier porte sur une question sans actif (un achat, un contrat). */
+  assetId: AssetId | null;
+  assetCode: string | null;
+  question: string;
+  status: DecisionCaseStatus;
+  dueAt: Date;
+  openedAt: Date;
+}
+
+/** Les dossiers visibles : depuis le site de leur actif, ou depuis leur propre nœud. */
+function visible(transaction: TenantTransaction, reader: Reader) {
+  return transaction
+    .selectFrom('decision.control_case as c')
+    .leftJoin('assets.asset as a', (join) => join.onRef('a.tenant_id', '=', 'c.tenant_id').onRef('a.id', '=', 'c.asset_id'))
+    .leftJoin('org.operational_entity as e', (join) =>
+      join.onRef('e.tenant_id', '=', 'a.tenant_id').onRef('e.id', '=', 'a.entity_id'),
+    )
+    .select([
+      'c.id',
+      'c.number',
+      'c.asset_id as assetId',
+      'a.internal_code as assetCode',
+      'c.question',
+      'c.status',
+      'c.due_at as dueAt',
+      'c.opened_at as openedAt',
+    ])
+    .where((eb) => eb(eb.fn.coalesce('e.org_node_id', 'c.org_node_id'), 'in', reader.visibleNodes('decision_case.read')));
+}
+
+/** Les dossiers en cours d'abord, le plus urgent en tête ; puis les dossiers finis, du plus récent au plus ancien. */
+export function listCases(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { assetId, limit }: { assetId?: AssetId; limit: number },
+): Promise<CaseSummary[]> {
+  const pending = sql<boolean>`c.status IN ('OPEN', 'PREPARED', 'ABSTAINED')`;
+  let query = visible(transaction, reader)
+    .orderBy(pending, 'desc')
+    .orderBy(sql`CASE WHEN ${pending} THEN c.due_at END`)
+    .orderBy('c.opened_at', 'desc')
+    .orderBy('c.id', 'desc')
+    .limit(limit);
+  if (assetId !== undefined) query = query.where('c.asset_id', '=', assetId);
+  return query.execute();
+}
+
+export type EvidenceDetail = { id: string; addedAt: Date; byMe: boolean; corroborated: boolean } & (
+  | {
+      kind: 'DEFECT';
+      defectId: DefectId;
+      severity: DefectSeverity;
+      /** Gravité du signalement : le tri a pu la changer. */
+      reportedSeverity: DefectSeverity;
+      status: DefectStatus;
+      description: string;
+      observedAt: Date;
+    }
+  | {
+      kind: 'DOWNTIME';
+      downtimeId: DowntimeEventId;
+      cause: DowntimeCause;
+      planned: boolean;
+      plannedEndAt: Date | null;
+      note: string | null;
+      startedAt: Date;
+      endedAt: Date | null;
+    }
+  | { kind: 'STATEMENT'; statement: string }
+);
+
+export interface CaseDetail extends CaseSummary {
+  reliability: EvidenceReliability | null;
+  /** À rendre avec la décision : elle porte sur cette version, et sur aucune autre. */
+  version: number;
+  /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite ; `null` sans anomalie d'origine. */
+  origin: {
+    defectId: DefectId;
+    severity: DefectSeverity;
+    status: DefectStatus;
+    workOrder: { id: WorkOrderId; number: number; status: WorkOrderStatus } | null;
+  } | null;
+  evidence: EvidenceDetail[];
+  options: {
+    id: DecisionOptionId;
+    kind: DecisionOptionKind;
+    summary: string;
+    consequences: string;
+    estimatedCost: string | null;
+    currency: string | null;
+    estimatedDelayHours: number | null;
+  }[];
+  missing: MissingElement[];
+  history: {
+    fromStatus: DecisionCaseStatus | null;
+    toStatus: DecisionCaseStatus;
+    at: Date;
+    reason: string | null;
+    byMe: boolean;
+  }[];
+  /** La personne qui lit a instruit le dossier : elle ne décide qu'avec un motif d'exception. */
+  preparedByMe: boolean;
+  /** Abstentions et choix, du plus ancien au plus récent. */
+  decisions: {
+    kind: DecisionKind;
+    optionId: DecisionOptionId | null;
+    reason: string;
+    expectedEffect: string | null;
+    reviewOn: string;
+    exceptionReason: string | null;
+    decidedAt: Date;
+    byMe: boolean;
+    inputsHash: string;
+  }[];
+}
+
+/** Un dossier et tout ce qui le compose. La lecture des décisions des autres est inscrite au carnet (loi 18-07). */
+export async function readCase(
+  transaction: TenantTransaction,
+  reader: Reader,
+  caseId: DecisionCaseId,
+): Promise<CaseDetail> {
+  const row = await visible(transaction, reader)
+    .leftJoin('maintenance.defect as d', (join) =>
+      join.onRef('d.tenant_id', '=', 'c.tenant_id').onRef('d.id', '=', 'c.origin_defect_id'),
+    )
+    .leftJoin('maintenance.work_order as w', (join) =>
+      join.onRef('w.tenant_id', '=', 'd.tenant_id').onRef('w.id', '=', 'd.work_order_id'),
+    )
+    .select([
+      'c.reliability',
+      'c.version',
+      'c.opened_by',
+      'd.id as defect_id',
+      'd.severity as defect_severity',
+      'd.status as defect_status',
+      'w.id as order_id',
+      'w.number as order_number',
+      'w.status as order_status',
+    ])
+    .select(sql<MissingElement[]>`decision.case_missing(c.tenant_id, c.id)`.as('missing'))
+    .where('c.id', '=', caseId)
+    .executeTakeFirst();
+  if (!row) throw new AccessDenied();
+  const [items, options, history, decisions] = await Promise.all([
+    transaction.selectFrom('decision.case_item').selectAll().where('case_id', '=', caseId).orderBy('id').execute(),
+    transaction.selectFrom('decision.decision_option').selectAll().where('case_id', '=', caseId).orderBy('id').execute(),
+    transaction.selectFrom('decision.case_transition').selectAll().where('case_id', '=', caseId).orderBy('id').execute(),
+    transaction
+      .selectFrom('decision.decision')
+      .select(['kind', 'option_id', 'reason', 'expected_effect', 'exception_reason', 'decided_at', 'decided_by', 'inputs_hash'])
+      .select(sql<string>`to_char(review_on, 'YYYY-MM-DD')`.as('review_on'))
+      .where('case_id', '=', caseId)
+      .orderBy('id')
+      .execute(),
+  ]);
+  const me = (id: string) => id === reader.self;
+  const instant = (value: unknown) => (typeof value === 'string' ? new Date(value) : null);
+  await recordProcessing(transaction, {
+    operation: 'READ',
+    purpose: 'decision_follow_up',
+    subjectType: 'membership',
+    subjectIds: [...new Set([row.opened_by, ...decisions.map(({ decided_by }) => decided_by)])].filter((id) => !me(id)),
+  });
+  return {
+    id: row.id,
+    number: row.number,
+    assetId: row.assetId,
+    assetCode: row.assetCode,
+    question: row.question,
+    status: row.status,
+    dueAt: row.dueAt,
+    openedAt: row.openedAt,
+    reliability: row.reliability,
+    version: row.version,
+    origin:
+      row.defect_id !== null && row.defect_severity !== null && row.defect_status !== null
+        ? {
+            defectId: row.defect_id,
+            severity: row.defect_severity,
+            status: row.defect_status,
+            workOrder:
+              row.order_id !== null && row.order_number !== null && row.order_status !== null
+                ? { id: row.order_id, number: row.order_number, status: row.order_status }
+                : null,
+          }
+        : null,
+    evidence: items.map((item) => {
+      const common = { id: item.id, addedAt: item.added_at, byMe: me(item.added_by), corroborated: item.corroborated };
+      // Un relevé figé par la base : sa forme dépend du genre de preuve (decision.guard_case_entry).
+      const facts = item.snapshot;
+      if (item.kind === 'DEFECT') {
+        return {
+          ...common,
+          kind: 'DEFECT',
+          defectId: item.defect_id as DefectId,
+          severity: facts['severity'] as DefectSeverity,
+          reportedSeverity: facts['reportedSeverity'] as DefectSeverity,
+          status: facts['status'] as DefectStatus,
+          description: facts['description'] as string,
+          observedAt: new Date(facts['observedAt'] as string),
+        };
+      }
+      if (item.kind === 'DOWNTIME') {
+        return {
+          ...common,
+          kind: 'DOWNTIME',
+          downtimeId: item.downtime_id as DowntimeEventId,
+          cause: facts['cause'] as DowntimeCause,
+          planned: facts['planned'] as boolean,
+          plannedEndAt: instant(facts['plannedEndAt']),
+          note: facts['note'] as string | null,
+          startedAt: new Date(facts['startedAt'] as string),
+          endedAt: instant(facts['endedAt']),
+        };
+      }
+      return { ...common, kind: 'STATEMENT', statement: item.statement ?? '' };
+    }),
+    options: options.map((option) => ({
+      id: option.id,
+      kind: option.kind,
+      summary: option.summary,
+      consequences: option.consequences,
+      estimatedCost: option.estimated_cost,
+      currency: option.currency,
+      estimatedDelayHours: option.estimated_delay_hours,
+    })),
+    missing: row.missing,
+    history: history.map((change) => ({
+      fromStatus: change.from_status,
+      toStatus: change.to_status,
+      at: change.at,
+      reason: change.reason,
+      byMe: me(change.actor_id),
+    })),
+    // La même règle que decision.guard_decision.
+    preparedByMe:
+      me(row.opened_by) ||
+      items.some(({ added_by }) => me(added_by)) ||
+      options.some(({ added_by }) => me(added_by)) ||
+      history.some(({ actor_id, to_status }) => to_status === 'PREPARED' && me(actor_id)),
+    decisions: decisions.map((one) => ({
+      kind: one.kind,
+      optionId: one.option_id,
+      reason: one.reason,
+      expectedEffect: one.expected_effect,
+      reviewOn: one.review_on,
+      exceptionReason: one.exception_reason,
+      decidedAt: one.decided_at,
+      byMe: me(one.decided_by),
+      inputsHash: one.inputs_hash,
+    })),
+  };
+}

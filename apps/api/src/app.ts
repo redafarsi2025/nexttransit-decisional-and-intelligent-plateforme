@@ -7,6 +7,7 @@ import { AccountsController } from './accounts.controller.js';
 import { AssetsController } from './assets.controller.js';
 import { Backend } from './backend.js';
 import type { ApiConfig } from './config.js';
+import { DecisionsController } from './decisions.controller.js';
 import { ErrorsFilter } from './errors.filter.js';
 import { HealthController } from './health.controller.js';
 import { depositRoute, ImportsController } from './imports.controller.js';
@@ -34,6 +35,7 @@ class AppModule {
         AssetsController,
         ImportsController,
         MaintenanceController,
+        DecisionsController,
       ],
       providers: [
         { provide: Backend, useValue: backend },

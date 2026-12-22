@@ -23,6 +23,9 @@ importers:
       '@nexttransit/database':
         specifier: workspace:*
         version: link:packages/database
+      '@nexttransit/decision':
+        specifier: workspace:*
+        version: link:modules/decision
       '@nexttransit/domain':
         specifier: workspace:*
         version: link:packages/domain
@@ -98,6 +101,9 @@ importers:
       '@nexttransit/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@nexttransit/decision':
+        specifier: workspace:*
+        version: link:../../modules/decision
       '@nexttransit/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -185,6 +191,18 @@ importers:
         version: 4.6.7
 
   modules/assets:
+    dependencies:
+      '@nexttransit/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@nexttransit/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@nexttransit/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+
+  modules/decision:
     dependencies:
       '@nexttransit/contracts':
         specifier: workspace:*

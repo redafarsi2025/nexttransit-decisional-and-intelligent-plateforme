@@ -1,0 +1,87 @@
+// Ce que l'application fournit au module : qui agit, la décision du module identity, et le canal de la commande.
+import type { Expression } from '@nexttransit/database';
+import { RuleViolation, type MembershipId, type OrgNodeId, type UserId } from '@nexttransit/domain';
+
+export type DecisionPermission = 'decision_case.read' | 'decision_case.prepare' | 'decision_case.decide';
+
+export interface Reader {
+  /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */
+  visibleNodes: (permission: DecisionPermission) => Expression<OrgNodeId>;
+  can: (permission: DecisionPermission, node: OrgNodeId | null) => Promise<boolean>;
+  /** L'appartenance de la personne qui lit ; `null` pour un accès support. */
+  self: MembershipId | null;
+}
+export interface Caller extends Reader {
+  membershipId: MembershipId;
+  /** La personne, pour l'acteur des événements (§8.1). */
+  userId: UserId;
+  channel: 'web' | 'mobile' | 'api';
+}
+
+/** Refus du module, par un code stable traduit à l'écran (section `Decision.refusal` des messages). */
+export const decisionRefusals = [
+  'decision.text_invalid',
+  'decision.reason_required',
+  'decision.asset_retired',
+  'decision.origin_not_triaged',
+  'decision.origin_rejected',
+  'decision.case_already_open',
+  'decision.due_past',
+  'decision.case_closed',
+  'decision.case_transition',
+  'decision.case_not_open',
+  'decision.case_incomplete',
+  'decision.reliability_required',
+  'decision.not_corroborated',
+  'decision.evidence_state',
+  'decision.evidence_exists',
+  'decision.case_not_prepared',
+  'decision.case_changed',
+  'decision.review_past',
+  'decision.low_reliability',
+  'decision.own_case',
+  'decision.needless_exception',
+] as const;
+export type DecisionRefusal = (typeof decisionRefusals)[number];
+
+export function refuse(code: DecisionRefusal): never {
+  throw new RuleViolation(code);
+}
+
+/** Les règles sont tenues par la base ; ses refus deviennent les codes du module. */
+const refusals: Record<string, DecisionRefusal> = {
+  control_case_asset_retired: 'decision.asset_retired',
+  control_case_origin: 'decision.origin_not_triaged',
+  control_case_origin_rejected: 'decision.origin_rejected',
+  decision_origin_rejected: 'decision.origin_rejected',
+  control_case_origin_open_key: 'decision.case_already_open',
+  control_case_due_past: 'decision.due_past',
+  control_case_closed: 'decision.case_closed',
+  control_case_transition: 'decision.case_transition',
+  control_case_incomplete: 'decision.case_incomplete',
+  control_case_reliability_required: 'decision.reliability_required',
+  control_case_uncorroborated: 'decision.not_corroborated',
+  case_transition_justified: 'decision.reason_required',
+  case_entry_status: 'decision.case_not_open',
+  case_item_defect_state: 'decision.evidence_state',
+  case_item_defect_key: 'decision.evidence_exists',
+  case_item_downtime_key: 'decision.evidence_exists',
+  decision_status: 'decision.case_not_prepared',
+  decision_case_changed: 'decision.case_changed',
+  decision_review_past: 'decision.review_past',
+  decision_low_reliability: 'decision.low_reliability',
+  decision_own_case: 'decision.own_case',
+  decision_needless_exception: 'decision.needless_exception',
+};
+
+/** Une autre erreur passe telle quelle. Après un refus, la transaction entière est annulée. */
+export async function translated<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    const { constraint } = error as { constraint?: unknown };
+    const code = typeof constraint === 'string' ? refusals[constraint] : undefined;
+    if (code) refuse(code);
+    throw error;
+  }
+}
