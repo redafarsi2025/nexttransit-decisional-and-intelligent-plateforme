@@ -220,6 +220,7 @@ Le porteur veut un MVP opérationnel qui convainque les clients, avec des foncti
 | §21, annexe B (FL-11) | Pneus et trains de chenilles suivis un par un : numéro, position, pose, dépose, profondeur, rechapage. Le document maître ne prévoit que leur coût au km | Demandé par le porteur le 22/12/2026. Règles : Akram |
 | ARB-15, SD-13 | Passeport de l'équipement : historique vérifiable par un tiers, par code QR | Proposé au porteur le 22/12/2026. Accès externe : contrôle de sécurité et accord de Redha |
 | Chapitre 17 | Aucun modèle physique avancé. Liste des systèmes, inspections mesurées, remplacement de pièce et état de santé sans score préparent leurs données | Proposé au porteur le 22/12/2026. Liste des systèmes : Akram ; schéma : Redha |
+| §17.1, §17.4, §17.5 | Tendance d'usure par mesures manuelles (pneus, plaquettes, batterie) et appoints anormaux entrent à l'étape 3 : calcul statistique, avec fourchette, sans modèle physique ni « durée de vie restante » | Demandé par le porteur le 22/12/2026. Nombre minimal de mesures et règles : Akram ; calcul : Redha |
 
 ---
 

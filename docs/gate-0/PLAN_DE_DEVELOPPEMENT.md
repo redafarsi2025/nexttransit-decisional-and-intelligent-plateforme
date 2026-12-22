@@ -110,7 +110,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.7 Registre complet : documents, transferts, conducteurs affectés | Actifs | Échéances d'assurance, de vignette et de contrôle technique ; qui conduit quoi, et où est l'équipement | — |
 | | 3.8 Interface commune, saisie hors ligne et code QR sur l'actif | Terrain | Signaler une panne depuis le téléphone, sans réseau | Contrats de 2.3 à 3.6 |
 | **3. Ce qui coûte deux fois** | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
-| | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu | 3.2, 3.6 |
+| | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés | 3.2, 3.6 |
 | | 3.11 La réparation qui n'a pas tenu | Maintenance | Même système en panne sous 30 jours : cause, pièce, fournisseur (M-09, CAE-03) | 3.3, 3.9 |
 | | 3.12 Six règles CAE, alertes et indicateurs | Décision | Ce qui demande une action, avec un responsable et un délai | 3.2 à 3.7 |
 | **4. Décider et prouver** | 3.13 Le prix de l'attente | Décision | Réparer, reporter, remplacer ou ne rien faire, chacun avec son coût ; puis « avions-nous raison ? » à 30 ou 90 jours | 2.5, 3.1, 3.2 |
@@ -118,12 +118,16 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.15 État de santé par système | Maintenance | Critique, à surveiller, contrôlé sans anomalie ou inconnu ; aucun score | 3.5, 3.6, 3.9 |
 | | 3.16 Passeport de l'équipement | Décision | Historique vérifiable par code QR, à montrer à un acheteur ou à un donneur d'ordre | 3.9 ; contrôle de sécurité de l'accès externe |
 | | 3.17 Gasoil par conducteur | Actifs | Litres et consommation par conducteur | 3.4, 3.7, conditions ci-dessous |
+| | 3.20 Tendance d'usure sans boîtier | Décision | Usure en mm par 1 000 km ou par 100 heures, usure irrégulière d'un pneu, et période où la limite du client serait atteinte, toujours avec une fourchette. Pneus d'abord, puis plaquettes et batterie | Calcul : aucune. Écrans : 3.6, 3.9, 3.10 |
+| | 3.21 Appoints anormaux | Décision | Huile, liquide de refroidissement ou huile hydraulique ajoutés plus souvent qu'avant sur le même équipement | 3.2, 3.5 |
 | **Hors vague** | 3.18 Console de la plateforme | Console | Gestion des clients et des abonnements | Socle |
 | | 3.19 Rapport mensuel | Décision | Le résumé pour la direction, en trois langues | 3.12 |
 
 **Première démonstration possible** : à la fin de la vague 1, avec des données fictives marquées comme telles. Chaque vague suivante l'enrichit. Aucune date n'est promise.
 
-**À retirer d'abord si le délai se tend** : 3.15, puis 3.16, puis 3.14.
+**À retirer d'abord si le délai se tend** : 3.21, puis 3.15, 3.16 et 3.14.
+
+Le calcul de la 3.20 ne lit ni la base ni les écrans : il peut être écrit et testé à part, avant les missions qui lui fournissent des mesures.
 
 ### Les postes de dépense
 
@@ -134,7 +138,7 @@ Un seul fichier suffit pour commencer : date, équipement, poste, montant et dev
 | Gasoil | Montant par km ou par heure | 3.4, puis 3.17 |
 | Pneus, trains de chenilles | Montant par km ou par heure | 3.10 |
 | Pièces, ateliers extérieurs | Montant par équipement | 3.9 et 3.11 |
-| Huile et appoints | Montant et litres | Tendance entre deux vidanges, après 3.5 |
+| Huile et appoints | Montant et litres | 3.21 |
 | Assurance, vignette, contrôle technique | Montant | Échéances, 3.7 |
 | Accidents, amendes | Montant | Prise en charge par l'assurance, après la mise en service |
 | Location d'engins | Montant | Engin loué alors qu'un engin à soi est libre, après la mise en service |
@@ -150,6 +154,29 @@ Ce fichier n'est ni une comptabilité ni un budget : aucun écart budgétaire, a
 - **Suivi par conducteur** (décision du porteur du 22/12/2026) : livré éteint. Le client l'active avec son récépissé ANPDP, la date d'information des conducteurs et la durée de conservation. Rôles autorisés seulement, lectures journalisées, aucune note globale, « conducteur inconnu » si le véhicule est partagé. Démonstration avec des conducteurs fictifs.
 - **Le passeport prouve que l'historique n'a pas changé après la saisie**, pas que la saisie était vraie.
 - **Comparer deux marques ou deux fournisseurs** demande assez de cas ; sinon « données insuffisantes ».
+
+### Calculs de tendance sans boîtier
+
+Demandés par le porteur le 22/12/2026, à partir d'une recherche sur vingt algorithmes. **Un seul calcul partagé**, dans `packages/calculation-engine`, sert à toutes les pièces mesurées ; aucune pièce n'a son propre moteur.
+
+- **La projection est une fourchette, jamais un seul chiffre**, et n'est jamais appelée « durée de vie restante ». L'erreur de lecture de l'instrument compte dans la fourchette.
+- **L'usage compté est celui de la pièce**, pas celui du véhicule : un pneu change de position ou de véhicule. Km ou heures selon l'équipement.
+- **Un remplacement ou un rechapage ouvre une nouvelle série.** Une mesure qui remonte sans remplacement enregistré est à vérifier, elle n'entre pas dans le calcul.
+- **Trop peu de mesures ou un usage trop court** : « données insuffisantes ». Le nombre minimal est un réglage proposé à Akram.
+- La limite vient du client. Sans limite, la vitesse d'usure s'affiche seule.
+- Une usure irrégulière propose un contrôle (pression, géométrie, suspension) ; elle ne nomme pas la cause.
+- Chaque résultat garde ses mesures, sa formule et sa version. Il propose une vérification et ne crée pas seul un ordre de travail.
+
+| Algorithmes de la recherche | Place dans le plan |
+|---|---|
+| Consommation de référence, CUSUM du gasoil | 3.4 |
+| Suivi des filtres et des courroies | 3.5 (échéances) et 3.6 (contrôle visuel) |
+| Pannes et défauts répétés | 3.11 |
+| Temps moyen entre pannes, temps moyen de réparation | 3.12 (FL-15 et FL-14, déjà au document maître) |
+| Usure des pneus, usure irrégulière, plaquettes, batterie, autre pièce mesurée | 3.20 |
+| Appoints d'huile, de liquide de refroidissement, d'huile hydraulique | 3.21 |
+| Optimisation des intervalles, analyse de survie, consommation de pièces, corrosion par photos, vibrations | Après la mise en service, avec assez d'historique |
+| Page-Hinkley, rupture de tendance | Écartés pour l'instant : même usage que le CUSUM |
 
 Détail des missions 3.3, 3.6, 3.9 et 3.15 (tables, fichiers, essais) : [plan de modification](https://claude.ai/artifact/3PPdwAqnnjaJWtLogreUVv). Il sera repris dans leurs fiches de mission.
 
@@ -169,7 +196,7 @@ Sauvegarde et restauration chronométrées, test de charge, contrôle de sécuri
 |---|---|---|
 | 1 | Traccar, avec Flespi pour les essais et le secours | Gate G4 |
 | 2 | Conduite : vitesse, freinages, accélérations, ralenti ; baisse brutale du niveau de carburant | Boîtier qui transmet ces mesures, conducteur identifié, conditions du suivi par conducteur |
-| 3 | Tendance d'usure : projection avec intervalle, jamais « durée de vie restante » | Assez de mesures des missions 3.6 et 3.10 |
+| 3 | Optimisation des intervalles, analyse de survie, consommation de pièces | Assez de pannes et de remplacements enregistrés |
 | 4 | Registre des modèles, puis premiers algorithmes : refroidissement et carburant | Mesures réelles d'un véhicule ; voir le tableau ci-dessous |
 | 5 | Batterie, huile, freins, filtre à particules, dans l'ordre des mesures disponibles | Pannes réelles constatées dans les ordres de travail |
 | 6 | Durée de vie restante et santé globale | Algorithmes précédents validés |
@@ -183,9 +210,9 @@ Ce sont les modèles M1 à M6 du chapitre 17 du document maître. Chacun a une v
 |---|---|---|---|
 | **Refroidissement** (EWMA, moyenne qui suit une dérive lente) | Anomalie et contrôle à l'inspection (3.3, 3.6) | Température du liquide, régime, charge, température ambiante | 1 |
 | **Carburant** (CUSUM, cumul des écarts) | Règles sur les pleins (3.4), puis CUSUM entre deux pleins complets, d'abord en observation | Niveau de cuve étalonné, consommation du moteur | 2 |
-| **Batterie** (tension au démarrage) | Test d'atelier comparé à la limite du client (3.6) | Tension et courant pendant le démarrage, mesurés très rapidement | Selon les mesures |
+| **Batterie** (tension au démarrage) | Test d'atelier comparé à la limite du client, puis tendance (3.6, 3.20) | Tension et courant pendant le démarrage, mesurés très rapidement | Selon les mesures |
 | **Huile** (Arrhenius) | Échéance en km, heures ou jours (3.5) | Température d'huile, référence de l'huile, analyses | Selon les mesures |
-| **Freins** (Archard) | Épaisseur mesurée, puis tendance d'usure (3.6, 3.9) | Masse, freinages, matériaux, épaisseurs mesurées pour calibrer | Selon les mesures |
+| **Freins** (Archard) | Épaisseur mesurée, puis tendance d'usure (3.6, 3.9, 3.20) | Masse, freinages, matériaux, épaisseurs mesurées pour calibrer | Selon les mesures |
 | **Filtre à particules** (suie et cendres) | Anomalie et panne répétée (3.3, 3.11) | Pression différentielle, températures d'échappement, régénérations | Selon les mesures |
 
 Règles communes :
@@ -245,7 +272,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.19 une par une, après la 2.6, une fois la révision du 22/12/2026 fusionnée | Oui |
+| Lancer les missions 3.1 à 3.21 une par une, après la 2.6, une fois la révision du 22/12/2026 fusionnée | Oui |
 | Télécharger des images lourdes, lancer quatre agents à l'étape 3, fusionner, déployer, supprimer, payer | **Non : accord séparé** |
 
 **Fin du plan de développement.**
