@@ -391,6 +391,7 @@
     }
   },
   "Decision": {
+    "noAsset": "No asset",
     "status": {
       "OPEN": "Open",
       "PREPARED": "Prepared, to decide",
@@ -417,6 +418,7 @@
       "MEDIUM": "Medium"
     },
     "element": {
+      "EVIDENCE": "A piece of evidence",
       "OPTION": "An option to inspect or act",
       "DO_NOTHING": "The “do nothing” option"
     },
@@ -431,7 +433,7 @@
       "case_closed": "This case is decided or dropped: it no longer changes.",
       "case_transition": "This status change is not allowed from the current status.",
       "case_not_open": "The case is no longer open: it accepts no evidence or option.",
-      "case_incomplete": "An option is missing: inspect or act, and “do nothing”.",
+      "case_incomplete": "A piece of evidence or an option is missing: inspect or act, and “do nothing”.",
       "reliability_required": "Judge the reliability of the evidence before submitting.",
       "not_corroborated": "No one else confirmed the original defect: reliability stays low.",
       "evidence_state": "Only a triaged defect that is not rejected can be evidence.",

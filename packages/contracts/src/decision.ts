@@ -20,8 +20,8 @@ export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT'] as const;
 export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
 export const decisionOptionKinds = ['INSPECT', 'ACT', 'DO_NOTHING'] as const;
 export const decisionKinds = ['CHOICE', 'ABSTENTION'] as const;
-/** Ce qui manque pour soumettre : une option d'agir ou d'inspecter, et « ne rien faire » (§14.9). */
-export const caseElements = ['OPTION', 'DO_NOTHING'] as const;
+/** Ce qui manque pour soumettre : une preuve, une option d'agir ou d'inspecter, et « ne rien faire » (§14.9). */
+export const caseElements = ['EVIDENCE', 'OPTION', 'DO_NOTHING'] as const;
 
 const paragraph = z
   .string()
@@ -82,8 +82,9 @@ const status = z.enum(decisionCaseStatuses);
 const summary = z.strictObject({
   id: id<DecisionCaseId>(),
   number: z.int().positive(),
-  assetId: id<AssetId>(),
-  assetCode: z.string(),
+  /** `null` : le dossier porte sur une question sans actif (un achat, un contrat). */
+  assetId: id<AssetId>().nullable(),
+  assetCode: z.string().nullable(),
   question: z.string(),
   status,
   dueAt: instant,
@@ -102,7 +103,7 @@ export const decisionCaseResponse = z.strictObject({
   ...summary.shape,
   reliability: z.enum(evidenceReliabilities).nullable(),
   version: z.int().positive(),
-  /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite. */
+  /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite ; `null` sans anomalie d'origine. */
   origin: z.strictObject({
     defectId: id<DefectId>(),
     severity: z.enum(defectSeverities),
@@ -110,7 +111,7 @@ export const decisionCaseResponse = z.strictObject({
     workOrder: z
       .strictObject({ id: id<WorkOrderId>(), number: z.int().positive(), status: z.enum(workOrderStatuses) })
       .nullable(),
-  }),
+  }).nullable(),
   /** Chaque preuve telle qu'elle était à son ajout. */
   evidence: z.array(
     z.discriminatedUnion('kind', [

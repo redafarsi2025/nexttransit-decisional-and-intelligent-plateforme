@@ -874,6 +874,102 @@ describe('les règles tiennent en SQL direct', () => {
     expect(rows.map(({ number }) => number).sort()).toEqual([1, 2]);
   });
 
+  it('un dossier sans actif ni anomalie (un achat, un contrat) suit le même parcours, depuis son nœud', async () => {
+    const org = await organization();
+    const buyer = await memberWith(org, 'FLEET_MANAGER');
+    const manager = await memberWith(org, 'FLEET_MANAGER');
+    const elsewhere = await memberWith(org, 'FLEET_MANAGER', org.site);
+    // Aucune route ne l'ouvre encore : la ligne est celle qu'écrira le module qui apportera cette origine.
+    const caseId = await inTenant(app, org.tenant, async () => {
+      const { rows } = await app.query<{ id: DecisionCaseId }>(
+        `INSERT INTO decision.control_case (tenant_id, org_node_id, question, due_at, opened_by)
+         VALUES ($1, $2, 'Faut-il renouveler le contrat de pneus ?', now() + interval '1 day', $3) RETURNING id`,
+        [org.tenant, org.entity.nodeId, buyer.id],
+      );
+      if (!rows[0]) throw new Error('Dossier absent');
+      return rows[0].id;
+    });
+    await option(org, buyer, caseId, 'INSPECT');
+    await option(org, buyer, caseId, 'DO_NOTHING');
+    expect(await read(org, buyer, caseId)).toMatchObject({
+      assetId: null,
+      assetCode: null,
+      origin: null,
+      evidence: [],
+      missing: ['EVIDENCE'],
+    });
+    const submit = (reliability: 'LOW' | 'MEDIUM') => refusal(() => move(org, buyer, caseId, 'PREPARED', { reliability }));
+    expect(await submit('LOW')).toBe('decision.case_incomplete');
+    // L'anomalie d'un actif n'est pas une preuve de ce dossier.
+    const { defectId } = await triagedDefect(org, await assetOf(org));
+    expect(await refusal(() => evidence(org, buyer, caseId, { kind: 'DEFECT', defectId }))).toBe('refusé');
+    expect(
+      await asApp(
+        org.tenant,
+        'MEMBER',
+        buyer.id,
+        "INSERT INTO decision.case_item (tenant_id, case_id, kind, defect_id, added_by) VALUES ($1, $2, 'DEFECT', $3, $4)",
+        [org.tenant, caseId, defectId, buyer.id],
+      ),
+    ).toBe('23514 case_item_source_asset');
+    await evidence(org, buyer, caseId, { kind: 'STATEMENT', statement: 'Le contrat finit dans deux mois' });
+    // Une saisie que personne n'a confirmée reste « basse » (ARB-56).
+    expect(await submit('MEDIUM')).toBe('decision.not_corroborated');
+    expect(await submit('LOW')).toBe('accepté');
+
+    // Le nœud du dossier dit qui le voit : un site de l'entité ne suffit pas.
+    const seenBy = (member: Member) =>
+      as(org, member, (transaction, { decisions }) => listCases(transaction, decisions, { limit: 10 }));
+    expect(await seenBy(elsewhere)).toEqual([]);
+    expect(await refusal(() => read(org, elsewhere, caseId))).toBe('refusé');
+    expect(await refusal(() => option(org, elsewhere, caseId, 'ACT'))).toBe('refusé');
+    expect(await seenBy(manager)).toMatchObject([{ id: caseId, assetId: null, assetCode: null }]);
+
+    const { version, options } = await read(org, manager, caseId);
+    const inspect = options.find(({ kind }) => kind === 'INSPECT');
+    if (!inspect) throw new Error('Option absente');
+    await decide(org, manager, caseId, {
+      kind: 'CHOICE',
+      optionId: inspect.id,
+      caseVersion: version,
+      reason: 'Il faut comparer deux offres',
+      expectedEffect: 'Deux offres écrites',
+      reviewOn: dayIn(30),
+    });
+    expect(await read(org, manager, caseId)).toMatchObject({ status: 'DECIDED', origin: null });
+  });
+
+  it('un dossier vise un actif ou un nœud du même client, jamais les deux ni aucun', async () => {
+    const org = await organization();
+    const stranger = await organization();
+    const assetId = await assetOf(org);
+    const { defectId } = await triagedDefect(org, assetId);
+    const insert = (asset: AssetId | null, node: OrgNodeId | null, defect: DefectId | null) =>
+      asApp(
+        org.tenant,
+        'MEMBER',
+        org.admin.id,
+        `INSERT INTO decision.control_case (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by)
+         VALUES ($1, $2, $3, $4, 'x', now() + interval '1 day', $5)`,
+        [org.tenant, asset, node, defect, org.admin.id],
+      );
+    expect(await insert(null, null, null)).toBe('23514 control_case_scope');
+    expect(await insert(assetId, org.site, null)).toBe('23514 control_case_scope');
+    expect(await insert(null, org.site, defectId)).toBe('23514 control_case_origin_asset');
+    expect(await insert(null, stranger.site, null)).toBe('23503 control_case_node_fkey');
+    expect(await insert(assetId, null, null)).toBe('accepté');
+    const { caseId } = await open(org, org.admin, assetId, defectId);
+    expect(
+      await asApp(
+        org.tenant,
+        'MEMBER',
+        org.admin.id,
+        "INSERT INTO decision.case_item (tenant_id, case_id, kind, statement, added_by) VALUES ($1, $2, 'STATEMENT', 'x', $3)",
+        [org.tenant, caseId, org.admin.id],
+      ),
+    ).toBe('23514 case_item_asset');
+  });
+
   it('un accès support n’ouvre, n’instruit ni ne décide', async () => {
     const { org, assetId, defectId, caseId, optionOf, version } = await preparedCase();
     const support = await make.support(org.tenant, org.admin.id, null);

@@ -46,6 +46,7 @@ function Due({ dueAt, status, active }: { dueAt: string; status: DecisionCaseSta
 
 function CasesTable({ list, active, withAsset }: { list: DecisionCasesResponse; active: Active; withAsset: boolean }) {
   const t = useTranslations('Decision.cases');
+  const d = useTranslations('Decision');
   return (
     <>
       <div className="table-wrap">
@@ -69,9 +70,13 @@ function CasesTable({ list, active, withAsset }: { list: DecisionCasesResponse; 
                 </td>
                 {withAsset && (
                   <td>
-                    <Link href={`/assets/${one.assetId}`}>
-                      <bdi>{one.assetCode}</bdi>
-                    </Link>
+                    {one.assetId === null ? (
+                      <span className="muted">{d('noAsset')}</span>
+                    ) : (
+                      <Link href={`/assets/${one.assetId}`}>
+                        <bdi>{one.assetCode}</bdi>
+                      </Link>
+                    )}
                   </td>
                 )}
                 <td>
@@ -263,9 +268,13 @@ function CasePage({ id, active }: { id: string; active: Active }) {
         <dl className="facts">
           <dt>{t('asset')}</dt>
           <dd>
-            <Link href={`/assets/${data.assetId}`}>
-              <bdi>{data.assetCode}</bdi>
-            </Link>
+            {data.assetId === null ? (
+              <span className="muted">{d('noAsset')}</span>
+            ) : (
+              <Link href={`/assets/${data.assetId}`}>
+                <bdi>{data.assetCode}</bdi>
+              </Link>
+            )}
           </dd>
           <dt>{t('dueAt')}</dt>
           <dd>
@@ -273,19 +282,23 @@ function CasePage({ id, active }: { id: string; active: Active }) {
           </dd>
           <dt>{t('reliability')}</dt>
           <dd>{data.reliability === null ? <span className="muted">{t('notJudged')}</span> : d(`reliability.${data.reliability}`)}</dd>
-          <dt>{t('originNow')}</dt>
-          <dd>
-            <SeverityBadge severity={data.origin.severity} /> <span className="badge">{m(`status.${data.origin.status}`)}</span>
-            {data.origin.workOrder !== null && (
-              <>
-                {' · '}
-                <Link href={`/work-orders/${data.origin.workOrder.id}`}>
-                  {m('workOrders.number', { number: data.origin.workOrder.number })}
-                </Link>{' '}
-                ({m(`woStatus.${data.origin.workOrder.status}`)})
-              </>
-            )}
-          </dd>
+          {data.origin !== null && (
+            <>
+              <dt>{t('originNow')}</dt>
+              <dd>
+                <SeverityBadge severity={data.origin.severity} /> <span className="badge">{m(`status.${data.origin.status}`)}</span>
+                {data.origin.workOrder !== null && (
+                  <>
+                    {' · '}
+                    <Link href={`/work-orders/${data.origin.workOrder.id}`}>
+                      {m('workOrders.number', { number: data.origin.workOrder.number })}
+                    </Link>{' '}
+                    ({m(`woStatus.${data.origin.workOrder.status}`)})
+                  </>
+                )}
+              </dd>
+            </>
+          )}
         </dl>
       </section>
 
@@ -407,8 +420,8 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
   const t = useTranslations('Decision.case');
   const d = useTranslations('Decision');
   const m = useTranslations('Maintenance');
-  const defects = useLoad<DefectsResponse>(`/assets/${data.assetId}/defects`);
-  const downtimes = useLoad<DowntimesResponse>(`/assets/${data.assetId}/downtimes`);
+  const defects = useLoad<DefectsResponse>(data.assetId === null ? null : `/assets/${data.assetId}/defects`);
+  const downtimes = useLoad<DowntimesResponse>(data.assetId === null ? null : `/assets/${data.assetId}/downtimes`);
   const locale = useLocale();
   // « STATEMENT », ou le genre et l'identifiant de l'enregistrement à relever.
   const [source, setSource] = useState('STATEMENT');
@@ -703,8 +716,8 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
   const settled = data.missing.length === 0 && refusal?.ok === false && refusal.rule === 'decision.case_incomplete';
   // Le dernier relevé de l'anomalie d'origine : un autre fait confirmé ne la rend pas plus sûre.
   const corroborated =
-    data.evidence.filter((one) => one.kind === 'DEFECT' && one.defectId === data.origin.defectId).at(-1)?.corroborated === true;
-  if (data.origin.status === 'REJECTED') return <p className="reason">{t('originRejected')}</p>;
+    data.evidence.filter((one) => one.kind === 'DEFECT' && one.defectId === data.origin?.defectId).at(-1)?.corroborated === true;
+  if (data.origin?.status === 'REJECTED') return <p className="reason">{t('originRejected')}</p>;
   const offered: EvidenceReliabilityCode[] = corroborated ? ['LOW', 'MEDIUM'] : ['LOW'];
   return (
     <form
@@ -719,7 +732,7 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
     >
       <h3 id="submit-case-title">{t('submitTitle')}</h3>
       <ul className="closure">
-        {(['OPTION', 'DO_NOTHING'] as const).map((element) => {
+        {(['EVIDENCE', 'OPTION', 'DO_NOTHING'] as const).map((element) => {
           const missing = data.missing.includes(element);
           return (
             <li key={element} className={missing ? 'absent' : 'present'}>
@@ -771,7 +784,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
   const [exceptionReason, setExceptionReason] = useState('');
   const { busy, refusal, send } = useSubmit();
   const low = data.reliability === 'LOW';
-  const rejected = data.origin.status === 'REJECTED';
+  const rejected = data.origin?.status === 'REJECTED';
   const abstaining = choice === abstain;
   return (
     <form

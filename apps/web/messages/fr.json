@@ -391,6 +391,7 @@
     }
   },
   "Decision": {
+    "noAsset": "Sans actif",
     "status": {
       "OPEN": "Ouvert",
       "PREPARED": "Instruit, à décider",
@@ -417,6 +418,7 @@
       "MEDIUM": "Moyenne"
     },
     "element": {
+      "EVIDENCE": "Une preuve",
       "OPTION": "Une option pour inspecter ou agir",
       "DO_NOTHING": "L’option « ne rien faire »"
     },
@@ -431,7 +433,7 @@
       "case_closed": "Ce dossier est décidé ou classé : il ne change plus.",
       "case_transition": "Ce changement d’état n’est pas permis depuis l’état actuel.",
       "case_not_open": "Le dossier n’est plus ouvert : il ne reçoit ni preuve ni option.",
-      "case_incomplete": "Il manque une option : inspecter ou agir, et « ne rien faire ».",
+      "case_incomplete": "Il manque une preuve ou une option : inspecter ou agir, et « ne rien faire ».",
       "reliability_required": "Jugez la fiabilité des preuves avant de soumettre.",
       "not_corroborated": "Personne d’autre n’a confirmé l’anomalie d’origine : la fiabilité reste basse.",
       "evidence_state": "Seule une anomalie triée et non rejetée peut servir de preuve.",

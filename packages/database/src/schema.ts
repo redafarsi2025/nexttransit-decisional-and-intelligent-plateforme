@@ -393,8 +393,10 @@ export interface Schema {
     tenant_id: Once<TenantId>;
     /** Posé par la base : numéro suivant du client. */
     number: ByDatabase<number>;
-    asset_id: Once<AssetId>;
-    origin_defect_id: Once<DefectId>;
+    /** Un actif, ou à défaut un nœud de l'organisation : l'un des deux. */
+    asset_id: Once<AssetId | null>;
+    org_node_id: Once<OrgNodeId | null>;
+    origin_defect_id: Once<DefectId | null>;
     question: Once<string>;
     due_at: Once<Date>;
     status: ColumnType<DecisionCaseStatus, never, DecisionCaseStatus>;
@@ -424,7 +426,7 @@ export interface Schema {
     id: Fixed<string>;
     tenant_id: Once<TenantId>;
     case_id: Once<DecisionCaseId>;
-    asset_id: Once<AssetId>;
+    asset_id: Once<AssetId | null>;
     kind: Once<EvidenceKind>;
     defect_id: Once<DefectId | null>;
     downtime_id: Once<DowntimeEventId | null>;

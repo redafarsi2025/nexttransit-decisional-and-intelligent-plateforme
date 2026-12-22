@@ -24,16 +24,17 @@ import {
   type DecisionOptionId,
   type DefectId,
   type DowntimeEventId,
+  type OrgNodeId,
   type WorkOrderId,
 } from '@nexttransit/domain';
 import { refuse, translated, type Caller, type DecisionPermission, type Reader } from './caller.js';
 import { recordDecisionEvent } from './outbox.js';
-import { targetOf, type Target } from './places.js';
+import { targetAt, targetOf, type Target } from './places.js';
 import { paragraph, reason, textLine } from './values.js';
 
 /** États qu'une personne demande ; « Décidé » et « Abstention » viennent de la décision elle-même. */
 export type CaseMove = 'PREPARED' | 'OPEN' | 'DROPPED';
-export type MissingElement = 'OPTION' | 'DO_NOTHING';
+export type MissingElement = 'EVIDENCE' | 'OPTION' | 'DO_NOTHING';
 
 const moves: Record<string, DecisionPermission> = {
   'OPEN>PREPARED': 'decision_case.prepare',
@@ -66,7 +67,7 @@ export async function openCase(
       .insertInto('decision.control_case')
       .values({
         tenant_id: activeTenant,
-        asset_id: target.id,
+        asset_id: assetId,
         origin_defect_id: defectId,
         question: textLine(question),
         due_at: dueAt,
@@ -96,12 +97,17 @@ async function forChange(
 ): Promise<{ status: DecisionCaseStatus; target: Target }> {
   const found = await transaction
     .selectFrom('decision.control_case')
-    .select(['asset_id', 'status'])
+    .select(['asset_id', 'org_node_id', 'status'])
     .where('id', '=', caseId)
     .forNoKeyUpdate()
     .executeTakeFirst();
   if (!found) throw new AccessDenied();
-  const target = await targetOf(transaction, found.asset_id);
+  // La base garantit l'un ou l'autre (control_case_scope).
+  if (found.asset_id === null && found.org_node_id === null) throw new AccessDenied();
+  const target =
+    found.asset_id !== null
+      ? await targetOf(transaction, found.asset_id)
+      : await targetAt(transaction, found.org_node_id as OrgNodeId);
   if (!(await caller.can(permission(found.status), target.site))) throw new AccessDenied();
   return { status: found.status, target };
 }
@@ -119,13 +125,15 @@ export async function addEvidence(
   evidence: NewEvidence,
 ): Promise<void> {
   const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.prepare');
+  // Comme l'enregistrement d'un autre actif : sans actif, il n'y en a aucun à relever.
+  if (target.assetId === null && evidence.kind !== 'STATEMENT') throw new AccessDenied();
   await translated(() =>
     transaction
       .insertInto('decision.case_item')
       .values({
         tenant_id: activeTenant,
         case_id: caseId,
-        asset_id: target.id,
+        asset_id: target.assetId,
         kind: evidence.kind,
         defect_id: evidence.kind === 'DEFECT' ? evidence.defectId : null,
         downtime_id: evidence.kind === 'DOWNTIME' ? evidence.downtimeId : null,
@@ -260,20 +268,21 @@ export async function decideCase(
 export interface CaseSummary {
   id: DecisionCaseId;
   number: number;
-  assetId: AssetId;
-  assetCode: string;
+  /** `null` : le dossier porte sur une question sans actif (un achat, un contrat). */
+  assetId: AssetId | null;
+  assetCode: string | null;
   question: string;
   status: DecisionCaseStatus;
   dueAt: Date;
   openedAt: Date;
 }
 
-/** Les dossiers visibles, avec l'actif et son site. */
+/** Les dossiers visibles : depuis le site de leur actif, ou depuis leur propre nœud. */
 function visible(transaction: TenantTransaction, reader: Reader) {
   return transaction
     .selectFrom('decision.control_case as c')
-    .innerJoin('assets.asset as a', (join) => join.onRef('a.tenant_id', '=', 'c.tenant_id').onRef('a.id', '=', 'c.asset_id'))
-    .innerJoin('org.operational_entity as e', (join) =>
+    .leftJoin('assets.asset as a', (join) => join.onRef('a.tenant_id', '=', 'c.tenant_id').onRef('a.id', '=', 'c.asset_id'))
+    .leftJoin('org.operational_entity as e', (join) =>
       join.onRef('e.tenant_id', '=', 'a.tenant_id').onRef('e.id', '=', 'a.entity_id'),
     )
     .select([
@@ -286,7 +295,7 @@ function visible(transaction: TenantTransaction, reader: Reader) {
       'c.due_at as dueAt',
       'c.opened_at as openedAt',
     ])
-    .where('e.org_node_id', 'in', reader.visibleNodes('decision_case.read'));
+    .where((eb) => eb(eb.fn.coalesce('e.org_node_id', 'c.org_node_id'), 'in', reader.visibleNodes('decision_case.read')));
 }
 
 /** Les dossiers en cours d'abord, le plus urgent en tête ; puis les dossiers finis, du plus récent au plus ancien. */
@@ -334,13 +343,13 @@ export interface CaseDetail extends CaseSummary {
   reliability: EvidenceReliability | null;
   /** À rendre avec la décision : elle porte sur cette version, et sur aucune autre. */
   version: number;
-  /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite. */
+  /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite ; `null` sans anomalie d'origine. */
   origin: {
     defectId: DefectId;
     severity: DefectSeverity;
     status: DefectStatus;
     workOrder: { id: WorkOrderId; number: number; status: WorkOrderStatus } | null;
-  };
+  } | null;
   evidence: EvidenceDetail[];
   options: {
     id: DecisionOptionId;
@@ -382,7 +391,7 @@ export async function readCase(
   caseId: DecisionCaseId,
 ): Promise<CaseDetail> {
   const row = await visible(transaction, reader)
-    .innerJoin('maintenance.defect as d', (join) =>
+    .leftJoin('maintenance.defect as d', (join) =>
       join.onRef('d.tenant_id', '=', 'c.tenant_id').onRef('d.id', '=', 'c.origin_defect_id'),
     )
     .leftJoin('maintenance.work_order as w', (join) =>
@@ -434,15 +443,18 @@ export async function readCase(
     openedAt: row.openedAt,
     reliability: row.reliability,
     version: row.version,
-    origin: {
-      defectId: row.defect_id,
-      severity: row.defect_severity,
-      status: row.defect_status,
-      workOrder:
-        row.order_id !== null && row.order_number !== null && row.order_status !== null
-          ? { id: row.order_id, number: row.order_number, status: row.order_status }
-          : null,
-    },
+    origin:
+      row.defect_id !== null && row.defect_severity !== null && row.defect_status !== null
+        ? {
+            defectId: row.defect_id,
+            severity: row.defect_severity,
+            status: row.defect_status,
+            workOrder:
+              row.order_id !== null && row.order_number !== null && row.order_status !== null
+                ? { id: row.order_id, number: row.order_number, status: row.order_status }
+                : null,
+          }
+        : null,
     evidence: items.map((item) => {
       const common = { id: item.id, addedAt: item.added_at, byMe: me(item.added_by), corroborated: item.corroborated };
       // Un relevé figé par la base : sa forme dépend du genre de preuve (decision.guard_case_entry).

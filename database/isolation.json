@@ -409,7 +409,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, asset_id, origin_defect_id, question, due_at, opened_by)",
+          "INSERT (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by)",
           "UPDATE (status, status_by, status_reason, reliability)"
         ],
         "nt_worker": ["SELECT"]

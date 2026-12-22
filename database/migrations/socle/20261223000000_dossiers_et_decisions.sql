@@ -38,9 +38,13 @@ CREATE TABLE decision.control_case (
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
   -- Numéro lisible, unique chez le client, posé par la base.
   number integer NOT NULL CHECK (number > 0),
-  asset_id uuid NOT NULL,
-  -- L'enregistrement d'origine (§5.7) : une anomalie du même actif. Les alertes et écarts viendront à l'étape 3.
-  origin_defect_id uuid NOT NULL,
+  -- Ce que vise le dossier : un actif, dont il suit le site, ou un nœud de l'organisation quand la question ne porte
+  -- pas sur un actif (un achat, un contrat). Un seul des deux ; il dit qui peut lire et décider.
+  asset_id uuid,
+  org_node_id uuid,
+  -- L'enregistrement d'origine (§5.7), s'il existe : une anomalie du même actif. Les autres origines (alerte, écart,
+  -- contrat) auront leur colonne avec leur module ; un dossier sans origine commence sans preuve.
+  origin_defect_id uuid,
   -- La question en une phrase (§14.13, étape 1). Fixe : une autre question est un autre dossier.
   question text NOT NULL CHECK (btrim(question) <> '' AND length(question) <= 500),
   -- Avant quand il faut décider. Passée, elle ne bloque rien : le retard se voit.
@@ -62,6 +66,10 @@ CREATE TABLE decision.control_case (
   UNIQUE (tenant_id, id),
   UNIQUE (tenant_id, id, asset_id),
   UNIQUE (tenant_id, number),
+  CONSTRAINT control_case_scope CHECK (num_nonnulls(asset_id, org_node_id) = 1),
+  -- Sans actif, la clé étrangère de l'anomalie ne serait pas vérifiée.
+  CONSTRAINT control_case_origin_asset CHECK (origin_defect_id IS NULL OR asset_id IS NOT NULL),
+  CONSTRAINT control_case_node_fkey FOREIGN KEY (tenant_id, org_node_id) REFERENCES org.org_node (tenant_id, id),
   CONSTRAINT control_case_asset_fkey FOREIGN KEY (tenant_id, asset_id) REFERENCES assets.asset (tenant_id, id),
   CONSTRAINT control_case_origin_fkey FOREIGN KEY (tenant_id, origin_defect_id, asset_id)
     REFERENCES maintenance.defect (tenant_id, id, asset_id),
@@ -75,6 +83,7 @@ CREATE TABLE decision.control_case (
 CREATE UNIQUE INDEX control_case_origin_open_key ON decision.control_case (tenant_id, origin_defect_id)
   WHERE status IN ('OPEN', 'PREPARED', 'ABSTAINED');
 CREATE INDEX control_case_asset_idx ON decision.control_case (tenant_id, asset_id, opened_at DESC);
+CREATE INDEX control_case_node_idx ON decision.control_case (tenant_id, org_node_id);
 
 -- Historique des états : chaque changement, avec son auteur et son motif. Ajout seul.
 CREATE TABLE decision.case_transition (
@@ -105,7 +114,8 @@ CREATE TABLE decision.case_item (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
   case_id uuid NOT NULL,
-  asset_id uuid NOT NULL,
+  -- L'actif du dossier, ou NULL s'il n'en vise pas.
+  asset_id uuid,
   kind text NOT NULL CHECK (kind IN ('DEFECT', 'DOWNTIME', 'STATEMENT')),
   defect_id uuid,
   downtime_id uuid,
@@ -119,8 +129,11 @@ CREATE TABLE decision.case_item (
   added_by uuid NOT NULL,
   added_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   UNIQUE (tenant_id, id),
-  CONSTRAINT case_item_case_fkey FOREIGN KEY (tenant_id, case_id, asset_id)
+  CONSTRAINT case_item_case_fkey FOREIGN KEY (tenant_id, case_id) REFERENCES decision.control_case (tenant_id, id),
+  CONSTRAINT case_item_asset_fkey FOREIGN KEY (tenant_id, case_id, asset_id)
     REFERENCES decision.control_case (tenant_id, id, asset_id),
+  -- Sans actif, les clés étrangères de l'anomalie et de l'immobilisation ne seraient pas vérifiées.
+  CONSTRAINT case_item_source_asset CHECK (asset_id IS NOT NULL OR kind = 'STATEMENT'),
   CONSTRAINT case_item_defect_fkey FOREIGN KEY (tenant_id, defect_id, asset_id)
     REFERENCES maintenance.defect (tenant_id, id, asset_id),
   CONSTRAINT case_item_downtime_fkey FOREIGN KEY (tenant_id, downtime_id, asset_id)
@@ -215,7 +228,7 @@ BEGIN
 END
 $$;
 GRANT SELECT,
-  INSERT (tenant_id, asset_id, origin_defect_id, question, due_at, opened_by),
+  INSERT (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by),
   UPDATE (status, status_by, status_reason, reliability)
   ON decision.control_case TO nt_app;
 -- Écrite seulement par les déclencheurs de decision.control_case, qui s'exécutent avec les droits de nt_app.
@@ -248,11 +261,13 @@ CREATE FUNCTION decision.utc_text(p_at timestamptz) RETURNS text LANGUAGE sql ST
   SELECT to_char(p_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
 $$;
 
--- Ce qui manque pour soumettre (§14.9) : au moins deux options, dont « ne rien faire ». La preuve d'origine est
--- toujours là : la base l'ajoute à l'ouverture.
+-- Ce qui manque pour soumettre (§14.9) : au moins une preuve (la base ajoute l'anomalie d'origine à l'ouverture) et
+-- au moins deux options, dont « ne rien faire ».
 CREATE FUNCTION decision.case_missing(p_tenant uuid, p_case uuid) RETURNS text[]
 LANGUAGE sql STABLE SET search_path = '' AS $$
   SELECT array_remove(ARRAY[
+    CASE WHEN NOT EXISTS (SELECT FROM decision.case_item i
+      WHERE i.tenant_id = p_tenant AND i.case_id = p_case) THEN 'EVIDENCE' END,
     CASE WHEN NOT EXISTS (SELECT FROM decision.decision_option o
       WHERE o.tenant_id = p_tenant AND o.case_id = p_case AND o.kind <> 'DO_NOTHING') THEN 'OPTION' END,
     CASE WHEN NOT EXISTS (SELECT FROM decision.decision_option o
@@ -270,6 +285,7 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
     'caseId', c.id,
     'caseVersion', c.version,
     'assetId', c.asset_id,
+    'orgNodeId', c.org_node_id,
     'originDefectId', c.origin_defect_id,
     'originNow', (
       SELECT jsonb_build_object('status', d.status, 'severity', d.severity, 'version', d.version,
@@ -327,7 +343,7 @@ BEGIN
     END IF;
     SELECT d.status INTO state FROM maintenance.defect d
     WHERE d.tenant_id = NEW.tenant_id AND d.id = NEW.origin_defect_id AND d.asset_id = NEW.asset_id FOR SHARE;
-    -- Anomalie absente chez ce client ou d'un autre actif : la clé étrangère refusera.
+    -- Sans origine, rien à lire ; anomalie absente chez ce client ou d'un autre actif : la clé étrangère refusera.
     IF state NOT IN ('TRIAGED', 'LINKED') THEN
       RAISE EXCEPTION 'Anomalie non triée ou close' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_origin';
     END IF;
@@ -346,9 +362,9 @@ BEGIN
   IF OLD.status IN ('DECIDED', 'DROPPED') THEN
     RAISE EXCEPTION 'Dossier clos' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_closed';
   END IF;
-  IF (NEW.id, NEW.tenant_id, NEW.number, NEW.asset_id, NEW.origin_defect_id, NEW.question, NEW.due_at, NEW.opened_by,
+  IF (NEW.id, NEW.tenant_id, NEW.number, NEW.asset_id, NEW.org_node_id, NEW.origin_defect_id, NEW.question, NEW.due_at, NEW.opened_by,
       NEW.opened_at, NEW.owner_id)
-    IS DISTINCT FROM (OLD.id, OLD.tenant_id, OLD.number, OLD.asset_id, OLD.origin_defect_id, OLD.question, OLD.due_at,
+    IS DISTINCT FROM (OLD.id, OLD.tenant_id, OLD.number, OLD.asset_id, OLD.org_node_id, OLD.origin_defect_id, OLD.question, OLD.due_at,
       OLD.opened_by, OLD.opened_at, OLD.owner_id) THEN
     RAISE EXCEPTION 'Dossier réécrit' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_fixed';
   END IF;
@@ -364,7 +380,7 @@ BEGIN
   END IF;
   IF NEW.status = 'PREPARED' THEN
     IF cardinality(decision.case_missing(NEW.tenant_id, NEW.id)) > 0 THEN
-      RAISE EXCEPTION 'Options absentes' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_incomplete';
+      RAISE EXCEPTION 'Preuve ou options absentes' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_incomplete';
     END IF;
     -- Une anomalie rejetée depuis l'ouverture ne pose plus de question : le dossier se classe.
     SELECT d.status INTO state FROM maintenance.defect d
@@ -407,13 +423,15 @@ $$;
 CREATE TRIGGER control_case_guard BEFORE INSERT OR UPDATE ON decision.control_case FOR EACH ROW
   EXECUTE FUNCTION decision.guard_case();
 
--- L'ouverture entre dans l'historique, et l'anomalie d'origine devient la première preuve.
+-- L'ouverture entre dans l'historique, et l'anomalie d'origine, s'il y en a une, devient la première preuve.
 CREATE FUNCTION decision.follow_case() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   INSERT INTO decision.case_transition (tenant_id, case_id, from_status, to_status, actor_id)
   VALUES (NEW.tenant_id, NEW.id, NULL, NEW.status, NEW.opened_by);
-  INSERT INTO decision.case_item (tenant_id, case_id, asset_id, kind, defect_id, added_by)
-  VALUES (NEW.tenant_id, NEW.id, NEW.asset_id, 'DEFECT', NEW.origin_defect_id, NEW.opened_by);
+  IF NEW.origin_defect_id IS NOT NULL THEN
+    INSERT INTO decision.case_item (tenant_id, case_id, asset_id, kind, defect_id, added_by)
+    VALUES (NEW.tenant_id, NEW.id, NEW.asset_id, 'DEFECT', NEW.origin_defect_id, NEW.opened_by);
+  END IF;
   RETURN NULL;
 END
 $$;
@@ -428,6 +446,7 @@ DECLARE
   actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
   state text;
   source record;
+  asset uuid;
 BEGIN
   IF kind = 'SUPPORT' THEN
     RAISE EXCEPTION 'Un accès support n''écrit pas' USING ERRCODE = 'check_violation', CONSTRAINT = 'case_entry_support';
@@ -435,7 +454,7 @@ BEGIN
   IF actor IS NOT NULL AND NEW.added_by <> actor THEN
     RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'case_entry_actor';
   END IF;
-  SELECT c.status INTO state FROM decision.control_case c
+  SELECT c.status, c.asset_id INTO state, asset FROM decision.control_case c
   WHERE c.tenant_id = NEW.tenant_id AND c.id = NEW.case_id FOR NO KEY UPDATE;
   -- Dossier absent : la clé étrangère refusera.
   IF state <> 'OPEN' THEN
@@ -449,6 +468,10 @@ BEGIN
       SELECT t.currency INTO NEW.currency FROM iam.tenant t WHERE t.tenant_id = NEW.tenant_id;
     END IF;
   ELSE
+    -- Une preuve du dossier d'un actif dit toujours cet actif.
+    IF asset IS NOT NULL AND NEW.asset_id IS NULL THEN
+      RAISE EXCEPTION 'Actif du dossier absent' USING ERRCODE = 'check_violation', CONSTRAINT = 'case_item_asset';
+    END IF;
     NEW.snapshot := '{}';
     NEW.source_version := NULL;
     NEW.corroborated := false;
