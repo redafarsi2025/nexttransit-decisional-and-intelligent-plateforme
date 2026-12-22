@@ -202,6 +202,9 @@
       "work_order_transition": "Ce changement d'état n'est pas permis depuis l'état actuel.",
       "work_order_incomplete": "Il manque des éléments : temps, pièces ou « aucune pièce nécessaire », et constat.",
       "work_order_not_open": "Cet ordre n'accepte pas cette saisie dans son état actuel.",
+      "labour_end_before_start": "La fin du travail doit suivre son début.",
+      "labour_too_long": "Une saisie couvre une seule période de travail, de 24 heures au plus.",
+      "labour_overlap": "Vous avez déjà saisi du temps sur cet ordre pour cette période.",
       "parts_exist": "Des pièces sont déjà saisies : « aucune pièce nécessaire » ne peut plus être déclaré.",
       "no_parts_declared": "« Aucune pièce nécessaire » a déjà été déclaré pour cet ordre.",
       "own_work": "Vous avez saisi du temps sur cet ordre : donnez un motif d'exception pour signer.",
@@ -265,7 +268,7 @@
       "none": "Aucune immobilisation enregistrée.",
       "finish": "Fin",
       "ongoing": "En cours",
-      "workOrderOpen": "Un ordre de travail est ouvert : la remise en service se fera par sa signature."
+      "workOrderOpen": "Un ordre de travail est ouvert : l'immobilisation ne se termine pas directement tant qu'il n'est ni signé ni annulé."
     },
     "woStatus": {
       "PROPOSED": "Proposé",
@@ -369,7 +372,7 @@
       "absent": "Manquant",
       "photoDeferred": "Photo après réparation : pas encore demandée, le stockage des fichiers n'est pas encore choisi.",
       "release": "Remise en service",
-      "releaseLead": "Signée par une autre personne que celle qui a réparé (§30.9). La signature clôt l'ordre, résout ses anomalies et termine l'immobilisation de l'actif si aucun autre ordre n'y est ouvert.",
+      "releaseLead": "Signée par une autre personne que celle qui a réparé (§30.9). La signature clôt l'ordre et résout ses anomalies. Elle termine la panne de l'actif si l'anomalie qui l'a causée est résolue et si aucun autre ordre n'est ouvert ; toute autre immobilisation se termine depuis la fiche de l'actif.",
       "workedByMe": "Vous avez saisi du temps sur cet ordre : votre signature demande un motif d'exception, gardé et visible.",
       "exceptionReason": "Motif de l'exception",
       "note": "Commentaire",
