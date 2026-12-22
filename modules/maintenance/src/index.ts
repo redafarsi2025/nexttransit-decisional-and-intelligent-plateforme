@@ -1,5 +1,7 @@
 export { maintenanceRefusals } from './caller.js';
 export type { Caller, MaintenancePermission, MaintenanceRefusal, Reader } from './caller.js';
+export { availabilityOf } from './availability.js';
+export type { AvailabilityReport, AvailabilityRow, TrackedAsset } from './availability.js';
 export { listDefects, rejectDefect, reportDefect, triageDefect } from './defects.js';
 export type { DefectChange, DefectSummary, NewDefect, ReportedDefect, Triage } from './defects.js';
 export { declareDowntime, endDowntime, listDowntimes } from './downtimes.js';

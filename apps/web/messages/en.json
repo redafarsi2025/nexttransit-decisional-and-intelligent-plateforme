@@ -390,6 +390,57 @@
       "period": "<from></from> → <to></to>"
     }
   },
+  "Availability": {
+    "title": "Fleet availability",
+    "lead": "The time your equipment could be used, based on declared downtime.",
+    "period": {
+      "title": "Period",
+      "currentMonth": "Current month",
+      "lastMonth": "Last month",
+      "from": "From",
+      "to": "To (inclusive)",
+      "apply": "Show"
+    },
+    "covered": "From <first></first> to <last></last>, calculated up to <until></until>.",
+    "fleet": "Whole fleet",
+    "rate": "Availability",
+    "rateHint": "{count, plural, one {# asset measured} other {# assets measured}}, {tracked} tracked",
+    "available": "Available",
+    "planned": "Planned downtime",
+    "unplanned": "Unplanned downtime",
+    "plannedHint": "Workshop slot or legal inspection",
+    "stops": "{count, plural, =0 {no stop} one {# stop} other {# stops}}",
+    "share": "{part}: {duration}",
+    "underTenth": "less than 0.1 days",
+    "hypothesis": "HYPOTHESIS",
+    "hypothesisHint": "HYPOTHESIS (O-03): planned downtime that runs past its planned end counts as unplanned from that time. The overall availability does not depend on it.",
+    "noData": "No data yet",
+    "noDataHint": "No data yet for this period. An asset counts from its activation, as soon as a reading, a defect or downtime is recorded within the period.",
+    "excluded": {
+      "title": "Left out of the calculation",
+      "unknown": "{count, plural, one {# unknown asset: no reading, defect or downtime in the period.} other {# unknown assets: no reading, defect or downtime in the period.}}",
+      "draft": "{count, plural, one {# draft asset, never activated.} other {# draft assets, never activated.}}",
+      "draftLink": "Open the fleet",
+      "outside": "{count, plural, one {# asset activated after the period or retired before it.} other {# assets activated after the period or retired before it.}}"
+    },
+    "assets": "By asset",
+    "assetsCaption": "Availability of each tracked asset, most unplanned downtime first",
+    "asset": "Asset",
+    "site": "Site",
+    "state": "State at the end of the period",
+    "lastInformation": "Last information",
+    "states": {
+      "AVAILABLE": "Available",
+      "PLANNED": "Planned downtime",
+      "UNPLANNED": "Unplanned downtime",
+      "UNKNOWN": "Unknown",
+      "RETIRED": "Retired"
+    },
+    "unknownRow": "No information in the period: neither available nor down.",
+    "trackedSince": "tracked since <date></date>",
+    "truncated": "Only the first {count} assets are shown; the total counts them all.",
+    "method": "Formula {formula}, version {version}: available time divided by tracked time, counted in hours and shown in days, rate rounded down. Downtime declared later changes the result of a past period."
+  },
   "Decision": {
     "noAsset": "No asset",
     "status": {
@@ -562,6 +613,7 @@
     "nav": {
       "label": "Main navigation",
       "assets": "Fleet",
+      "availability": "Availability",
       "decisions": "Decisions",
       "imports": "Import",
       "settings": "Fleet settings",

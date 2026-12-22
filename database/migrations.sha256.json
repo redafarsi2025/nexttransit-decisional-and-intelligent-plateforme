@@ -16,5 +16,6 @@
   "database/migrations/socle/20261221120000_anomalies_et_immobilisations.sql": "a6060794bdccfc482ffc11423b506108eff7505523a7f1f8a5eb5b28163b7f52",
   "database/migrations/socle/20261221140000_ordres_de_travail.sql": "3bd3c25e8dde74a309084ec498316d8139612c3e8697ad6ad83390d8d6d47559",
   "database/migrations/socle/20261222220000_corrections_des_ordres_de_travail.sql": "f13bbe2926b5c30682153121506fd52327d7a5d90d12945cad8e3e2de2f7b257",
-  "database/migrations/socle/20261223000000_dossiers_et_decisions.sql": "076cce37c21290c4a0ea9e3787b3a1f122b7011d7a374793de71c07bdcdb4f17"
+  "database/migrations/socle/20261223000000_dossiers_et_decisions.sql": "076cce37c21290c4a0ea9e3787b3a1f122b7011d7a374793de71c07bdcdb4f17",
+  "database/migrations/socle/20261223010000_suivi_des_actifs.sql": "d924745c0af0b722998ecf7123ce278f1e52ff133296653d125313dd0e012224"
 }

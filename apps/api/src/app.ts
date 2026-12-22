@@ -5,6 +5,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { AccessGuard } from './access.guard.js';
 import { AccountsController } from './accounts.controller.js';
 import { AssetsController } from './assets.controller.js';
+import { AvailabilityController } from './availability.controller.js';
 import { Backend } from './backend.js';
 import type { ApiConfig } from './config.js';
 import { DecisionsController } from './decisions.controller.js';
@@ -36,6 +37,7 @@ class AppModule {
         ImportsController,
         MaintenanceController,
         DecisionsController,
+        AvailabilityController,
       ],
       providers: [
         { provide: Backend, useValue: backend },

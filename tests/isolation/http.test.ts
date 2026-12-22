@@ -210,6 +210,8 @@ describe('toutes les routes', () => {
     // Un parc chez chacun : l'intrus a ses propres droits d'administrateur, sur son client seulement.
     const fleet = await fleetOf(product, victim.cookie);
     await fleetOf(product, intruder.cookie);
+    // Activé et immobilisé : il compte dans la disponibilité de la victime, jamais dans celle de l'intrus.
+    await call(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
     const { defectId, downtimeId } = await call<{ defectId: string; downtimeId: string }>(
       product,
       victim.cookie,
@@ -312,6 +314,7 @@ describe('toutes les routes', () => {
       'GET /places': () => own('/places?for=asset.read'),
       'GET /asset-classes': () => own('/asset-classes'),
       'GET /assets': () => own('/assets'),
+      'GET /availability': () => own('/availability?from=2026-01-01&to=2099-12-31'),
       'GET /assets/:id': () => peek(`/assets/${fleet.assetId}`),
       'GET /assets/:id/readings': () => peek(`/assets/${fleet.assetId}/readings`),
       'GET /import/sources': () => own('/import/sources'),

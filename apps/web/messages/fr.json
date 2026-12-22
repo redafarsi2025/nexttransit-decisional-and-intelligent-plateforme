@@ -390,6 +390,57 @@
       "period": "<from></from> → <to></to>"
     }
   },
+  "Availability": {
+    "title": "Disponibilité du parc",
+    "lead": "Le temps où vos équipements pouvaient servir, d'après les immobilisations déclarées.",
+    "period": {
+      "title": "Période",
+      "currentMonth": "Mois en cours",
+      "lastMonth": "Mois dernier",
+      "from": "Du",
+      "to": "Au (inclus)",
+      "apply": "Afficher"
+    },
+    "covered": "Du <first></first> au <last></last>, calculé jusqu'au <until></until>.",
+    "fleet": "Ensemble du parc",
+    "rate": "Disponibilité",
+    "rateHint": "{count, plural, one {# actif mesuré} other {# actifs mesurés}}, {tracked} suivis",
+    "available": "Disponible",
+    "planned": "Arrêt planifié",
+    "unplanned": "Arrêt non planifié",
+    "plannedHint": "Créneau d'atelier ou contrôle légal",
+    "stops": "{count, plural, =0 {aucun arrêt} one {# arrêt} other {# arrêts}}",
+    "share": "{part} : {duration}",
+    "underTenth": "moins de 0,1 jour",
+    "hypothesis": "HYPOTHÈSE",
+    "hypothesisHint": "HYPOTHÈSE (O-03) : un arrêt planifié qui dépasse sa fin prévue compte comme non planifié à partir de cette heure. Le total de la disponibilité n'en dépend pas.",
+    "noData": "Pas encore de données",
+    "noDataHint": "Pas encore de données pour cette période. Un actif compte à partir de son activation, dès qu'un relevé, une anomalie ou une immobilisation est enregistré dans la période.",
+    "excluded": {
+      "title": "Hors du calcul",
+      "unknown": "{count, plural, one {# actif inconnu : aucun relevé, aucune anomalie et aucune immobilisation dans la période.} other {# actifs inconnus : aucun relevé, aucune anomalie et aucune immobilisation dans la période.}}",
+      "draft": "{count, plural, one {# actif en brouillon, jamais activé.} other {# actifs en brouillon, jamais activés.}}",
+      "draftLink": "Ouvrir le parc",
+      "outside": "{count, plural, one {# actif activé après la période ou sorti avant.} other {# actifs activés après la période ou sortis avant.}}"
+    },
+    "assets": "Par actif",
+    "assetsCaption": "Disponibilité de chaque actif suivi, le plus d'arrêt non planifié d'abord",
+    "asset": "Actif",
+    "site": "Site",
+    "state": "État à la fin de la période",
+    "lastInformation": "Dernière information",
+    "states": {
+      "AVAILABLE": "Disponible",
+      "PLANNED": "Arrêt planifié",
+      "UNPLANNED": "Arrêt non planifié",
+      "UNKNOWN": "Inconnu",
+      "RETIRED": "Sorti du parc"
+    },
+    "unknownRow": "Aucune information dans la période : ni disponible, ni arrêté.",
+    "trackedSince": "suivi depuis le <date></date>",
+    "truncated": "Seuls les {count} premiers actifs sont affichés ; le total les compte tous.",
+    "method": "Formule {formula}, version {version} : temps disponible divisé par temps suivi, compté en heures et affiché en jours, taux arrondi vers le bas. Une immobilisation déclarée après coup change le résultat d'une période passée."
+  },
   "Decision": {
     "noAsset": "Sans actif",
     "status": {
@@ -562,6 +613,7 @@
     "nav": {
       "label": "Navigation principale",
       "assets": "Parc",
+      "availability": "Disponibilité",
       "decisions": "Décisions",
       "imports": "Import",
       "settings": "Réglages du parc",
