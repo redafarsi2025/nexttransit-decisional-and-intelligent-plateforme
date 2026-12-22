@@ -259,6 +259,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/domain
 
+  packages/calculation-engine: {}
+
   packages/contracts:
     dependencies:
       '@nexttransit/domain':
