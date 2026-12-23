@@ -1,5 +1,14 @@
 // La démonstration se charge à côté des vrais clients, montre des écrans remplis, puis se retire sans laisser de trace.
-import { availabilityResponse, decisionCasesResponse, assetsResponse, batchesResponse, expenseSummaryResponse } from '@nexttransit/contracts';
+import {
+  availabilityResponse,
+  decisionCasesResponse,
+  assetsResponse,
+  batchesResponse,
+  downtimeCostsResponse,
+  downtimeRatesResponse,
+  downtimeSteps,
+  expenseSummaryResponse,
+} from '@nexttransit/contracts';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sectors } from '../../tools/demo/sectors.ts';
@@ -56,7 +65,8 @@ async function misplaced(): Promise<unknown[]> {
        JOIN decision.case_transition s ON s.tenant_id = c.tenant_id AND s.case_id = c.id
        WHERE s.at < c.opened_at OR (s.from_status IS NOT NULL AND s.at = c.opened_at) OR c.opened_at > now() - interval '6 hours'
      UNION ALL SELECT 'site ' || n.name FROM org.org_node n JOIN assets.asset a ON a.tenant_id = n.tenant_id
-       WHERE n.name LIKE '%(démo)' AND n.created_at > a.activated_at`,
+       WHERE n.name LIKE '%(démo)' AND n.created_at > a.activated_at
+     UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
   return rows;
 }
@@ -121,6 +131,23 @@ describe('Données de démonstration', () => {
 
     const availability = availabilityResponse.parse(await get(`/availability?from=${from}&to=${to}`));
     expect(JSON.stringify(availability)).toContain(sector.cast.repeat);
+
+    // Les jours d'arrêt en dinars pour les finances ; l'atelier voit les mêmes jours, sans l'argent.
+    const costsOfStops = async (as: string) => downtimeCostsResponse.parse(await call(product, as, 'GET', `/downtime-costs?from=${from}&to=${to}`));
+    const finances = await product.logIn(emailOf(sector, 'finances'), password);
+    const stops = await costsOfStops(finances);
+    expect(stops.steps.map(({ step }) => step)).toEqual(downtimeSteps);
+    expect(stops.total.costs.map(({ currency }) => currency)).toEqual(['DZD']);
+    expect(stops.total.hidden).toBe(0);
+    const inspected = sector.classes.find(({ code }) => code === sector.vehicles.find((one) => one.code === sector.cast.inspection)?.classCode);
+    expect(stops.withoutCost.map(({ className }) => className)).toEqual(inspected?.dailyStop === null ? [inspected.name] : []);
+    const withoutMoney = await costsOfStops(await product.logIn(emailOf(sector, 'atelier'), password));
+    expect(withoutMoney.total).toMatchObject({ unplanned: stops.total.unplanned, costs: [] });
+    expect(withoutMoney.total.hidden).toBeGreaterThan(0);
+
+    const rates = downtimeRatesResponse.parse(await call(product, finances, 'GET', '/downtime-rates'));
+    expect(rates.classes.filter(({ history }) => history.length === 0)).toHaveLength(sector.classes.filter(({ dailyStop }) => dailyStop === null).length);
+    expect(rates.assets.map(({ internalCode }) => internalCode)).toEqual([sector.cast.repeat]);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED']);

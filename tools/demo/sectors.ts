@@ -25,8 +25,18 @@ export interface DemoSector {
   sites: { code: string; name: string }[];
   /** Site qui porte les dépenses communes : salaires, loyers, frais généraux. */
   headquarters: string;
-  /** `tank` : litres du réservoir, pour des pleins vraisemblables. `insurance` : prime d'un an, en dinars. */
-  classes: { code: string; name: string; tank: number; insurance: number; meters: { kind: 'KM' | 'HOURS'; maxDailyUsage: string }[] }[];
+  /**
+   * `tank` : litres du réservoir, pour des pleins vraisemblables. `insurance` : prime d'un an, en dinars.
+   * `dailyStop` : coût d'une journée d'arrêt, en dinars ; `null` : pas encore réglé.
+   */
+  classes: {
+    code: string;
+    name: string;
+    tank: number;
+    insurance: number;
+    dailyStop: number | null;
+    meters: { kind: 'KM' | 'HOURS'; maxDailyUsage: string }[];
+  }[];
   vehicles: DemoVehicle[];
   suppliers: { fuel: string; parts: string; tyres: string; insurance: string; workshop: string; subcontractor: string };
   /**
@@ -92,8 +102,8 @@ export interface DemoSector {
     falseAlarmReason: string;
     uncertainDefect: string;
   };
-  /** Montants, en dinars, des réparations et des options de l'histoire. `serviceOil` : litres d'huile d'un entretien. */
-  amounts: { part: number; labour: number; replacement: number; wear: number; inspection: number; serviceOil: number };
+  /** Montants, en dinars, des réparations et des options de l'histoire. `serviceOil` : litres d'huile d'un entretien ; `repeatStop` : coût d'une journée d'arrêt de `repeat`. */
+  amounts: { part: number; labour: number; replacement: number; wear: number; inspection: number; serviceOil: number; repeatStop: number };
 }
 
 /** Aucune marque réelle : un prospect ne doit pas lire un jugement sur un constructeur. */
@@ -109,8 +119,8 @@ export const transport: DemoSector = {
   ],
   headquarters: 'DEP-ALG',
   classes: [
-    { code: 'TRACTEUR', name: 'Tracteur routier', tank: 600, insurance: 95_000, meters: [{ kind: 'KM', maxDailyUsage: '1100' }] },
-    { code: 'PORTEUR', name: 'Camion porteur', tank: 300, insurance: 65_000, meters: [{ kind: 'KM', maxDailyUsage: '800' }] },
+    { code: 'TRACTEUR', name: 'Tracteur routier', tank: 600, insurance: 95_000, dailyStop: 26_000, meters: [{ kind: 'KM', maxDailyUsage: '1100' }] },
+    { code: 'PORTEUR', name: 'Camion porteur', tank: 300, insurance: 65_000, dailyStop: 12_000, meters: [{ kind: 'KM', maxDailyUsage: '800' }] },
   ],
   vehicles: [
     { code: 'DEMO-TR-01', site: 'DEP-ALG', classCode: 'TRACTEUR', model: 'Tracteur démo 440', year: 2021, km: { start: 548_400, perDay: 370 }, consumption: 33, contract: 'DEMO-CT-CIMENT' },
@@ -179,7 +189,7 @@ export const transport: DemoSector = {
     falseAlarmReason: 'Porte mal fermée, rien à réparer après contrôle.',
     uncertainDefect: 'Bruit sourd à l’arrière sur piste, non reproduit à l’atelier.',
   },
-  amounts: { part: 285_000, labour: 48_000, replacement: 13_500_000, wear: 374_000, inspection: 3_600, serviceOil: 32 },
+  amounts: { part: 285_000, labour: 48_000, replacement: 13_500_000, wear: 374_000, inspection: 3_600, serviceOil: 32, repeatStop: 34_000 },
 };
 
 export const logistics: DemoSector = {
@@ -197,11 +207,12 @@ export const logistics: DemoSector = {
       name: 'Porteur frigorifique',
       tank: 300,
       insurance: 80_000,
+      dailyStop: 18_000,
       // Kilomètres du camion, heures du groupe froid.
       meters: [{ kind: 'KM', maxDailyUsage: '800' }, { kind: 'HOURS', maxDailyUsage: '24' }],
     },
-    { code: 'UTILITAIRE', name: 'Utilitaire de livraison', tank: 75, insurance: 38_000, meters: [{ kind: 'KM', maxDailyUsage: '500' }] },
-    { code: 'CHARIOT', name: 'Chariot élévateur', tank: 60, insurance: 15_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'UTILITAIRE', name: 'Utilitaire de livraison', tank: 75, insurance: 38_000, dailyStop: 7_000, meters: [{ kind: 'KM', maxDailyUsage: '500' }] },
+    { code: 'CHARIOT', name: 'Chariot élévateur', tank: 60, insurance: 15_000, dailyStop: 6_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
   ],
   vehicles: [
     { code: 'DEMO-PF-01', site: 'ENT-BLI', classCode: 'PORTEUR_FRIGO', model: 'Frigo démo 12T', year: 2021, km: { start: 340_300, perDay: 230 }, hours: { start: 14_240, perDay: 9 }, consumption: 27, contract: 'DEMO-CT-FRAIS' },
@@ -270,7 +281,7 @@ export const logistics: DemoSector = {
     falseAlarmReason: 'Pressions correctes au contrôle, voyant réinitialisé.',
     uncertainDefect: 'Direction plus dure à froid, non reproduit à l’atelier.',
   },
-  amounts: { part: 410_000, labour: 62_000, replacement: 12_500_000, wear: 58_000, inspection: 3_600, serviceOil: 12 },
+  amounts: { part: 410_000, labour: 62_000, replacement: 12_500_000, wear: 58_000, inspection: 3_600, serviceOil: 12, repeatStop: 26_000 },
 };
 
 export const construction: DemoSector = {
@@ -284,17 +295,18 @@ export const construction: DemoSector = {
   ],
   headquarters: 'PARC-MAT',
   classes: [
-    { code: 'PELLE', name: 'Pelle hydraulique', tank: 400, insurance: 90_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
-    { code: 'CHARGEUSE', name: 'Chargeuse', tank: 280, insurance: 70_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
-    { code: 'COMPACTEUR', name: 'Compacteur', tank: 240, insurance: 55_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'PELLE', name: 'Pelle hydraulique', tank: 400, insurance: 90_000, dailyStop: 30_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'CHARGEUSE', name: 'Chargeuse', tank: 280, insurance: 70_000, dailyStop: 24_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'COMPACTEUR', name: 'Compacteur', tank: 240, insurance: 55_000, dailyStop: null, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
     {
       code: 'CAMION_BENNE',
       name: 'Camion benne',
       tank: 300,
       insurance: 85_000,
+      dailyStop: 20_000,
       meters: [{ kind: 'KM', maxDailyUsage: '600' }, { kind: 'HOURS', maxDailyUsage: '24' }],
     },
-    { code: 'GROUPE_ELEC', name: 'Groupe électrogène', tank: 250, insurance: 15_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'GROUPE_ELEC', name: 'Groupe électrogène', tank: 250, insurance: 15_000, dailyStop: 8_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
   ],
   vehicles: [
     { code: 'DEMO-PE-01', site: 'CH-ROUTE', classCode: 'PELLE', model: 'Pelle démo 22T', year: 2020, hours: { start: 9_840, perDay: 6.5 }, consumption: 17, contract: 'DEMO-CHT-ROUTE' },
@@ -363,7 +375,7 @@ export const construction: DemoSector = {
     falseAlarmReason: 'Filtre propre au contrôle, connecteur remis en place.',
     uncertainDefect: 'Vibration dans la cabine sur piste, non reproduite à l’atelier.',
   },
-  amounts: { part: 640_000, labour: 95_000, replacement: 22_000_000, wear: 480_000, inspection: 12_000, serviceOil: 25 },
+  amounts: { part: 640_000, labour: 95_000, replacement: 22_000_000, wear: 480_000, inspection: 12_000, serviceOil: 25, repeatStop: 42_000 },
 };
 
 export const sectors: readonly DemoSector[] = [transport, logistics, construction];
