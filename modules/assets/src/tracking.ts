@@ -1,12 +1,14 @@
 // Le suivi de chaque actif, pour les calculs des autres modules : depuis quand, jusqu'à quand, et le dernier relevé.
 import { sql, tenantTimeZone, type TenantTransaction } from '@nexttransit/database';
-import type { AssetId } from '@nexttransit/domain';
+import type { AssetId, OrgNodeId } from '@nexttransit/domain';
 import type { Reader } from './caller.js';
 
 export interface AssetTracking {
   id: AssetId;
   internalCode: string;
   className: string;
+  /** Le nœud qui dit qui peut lire l'actif. */
+  siteId: OrgNodeId;
   siteName: string;
   /** `null` : brouillon, jamais activé. */
   activatedAt: Date | null;
@@ -27,7 +29,7 @@ export async function listTracking(
 ): Promise<AssetTracking[]> {
   const timeZone = await tenantTimeZone(transaction);
   const { rows } = await sql<AssetTracking>`
-    SELECT a.id, a.internal_code AS "internalCode", c.name AS "className", n.name AS "siteName",
+    SELECT a.id, a.internal_code AS "internalCode", c.name AS "className", n.id AS "siteId", n.name AS "siteName",
       a.activated_at AS "activatedAt", track.until AS "retiredAt",
       (SELECT max(last.read_at) FROM assets.asset_meter m
         CROSS JOIN LATERAL (

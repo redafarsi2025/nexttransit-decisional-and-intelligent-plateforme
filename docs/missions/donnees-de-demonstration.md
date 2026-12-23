@@ -38,7 +38,7 @@ Un compte n'a qu'un client : pour changer de secteur, se déconnecter et prendre
 
 | Compte | À montrer |
 |---|---|
-| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Disponibilité |
+| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Indicateurs : ouvrir un chiffre sur ses lignes, ou le chiffre figé cité par les dossiers n° 3 et n° 4. Disponibilité |
 | `parc` | Parc, relevés (un relevé impossible en quarantaine), équipement sorti, brouillon. Import : `depenses-a-controler-demo.csv` attend, avec une dépense écrite deux fois, un prix au litre anormal, une dépense sur un équipement sorti et une ligne bloquante |
 | `atelier` | Une anomalie signalée en arabe à trier, un ordre de travail à signer (n° 8). Les mêmes jours d'arrêt, sans l'argent |
 | `finances` | Jours d'arrêt : à quelle étape ils partent et leur coût en dinars ; coût d'une journée réglé par classe, et un coût propre à l'équipement qui tombe toujours en panne. Au BTPH, les compacteurs restent « en attente de réglage ». Dépenses de toute l'entreprise, réglages. Contrats : fiches, dépenses rattachées, un code sans fiche (`DEMO-CT-SANS-FICHE`) à créer |
@@ -105,6 +105,8 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 **Contrôle séparé des montants, 23/12/2026 :** aucun point bloquant, trois importants et huit mineurs, tous corrigés. Le contrôle n'a pas ouvert les pages web citées.
 
 **Contrôle séparé du coût des jours d'arrêt, 23/12/2026 :** aucun point bloquant, trois petits points, corrigés.
+
+**Cible.** La direction fictive vise 95 % de disponibilité : un exemple de réglage, à confirmer par Akram. Le produit ne propose aucune cible.
 
 ## À confirmer
 

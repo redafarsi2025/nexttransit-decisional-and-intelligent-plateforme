@@ -7,6 +7,7 @@ import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
 import { CalendarDate, decimalText, Failed, Labeled, Loading, MeterValue, Money, PageHead, percentText, useActive, useLoad, type Active } from './common';
 import { listHref, type Criteria } from './expense-criteria';
+import { indicatorHref } from './indicator-criteria';
 
 type Currency = ExpenseSummaryResponse['currencies'][number];
 type PerUse = Currency['assets'][number]['perUse'][number];
@@ -148,6 +149,7 @@ function Costs({
 }) {
   const t = useTranslations('Expenses.costs');
   const locale = useLocale();
+  const evidence = useTranslations('Indicators');
   const { currency } = costs;
   const id = (name: string) => `${name}-${currency}`;
   const opened = (query: Criteria, amount: string) => (
@@ -177,6 +179,9 @@ function Costs({
         <p className="total">{opened({}, costs.amount)}</p>
         <p className="hint">
           {t('basis', { count: costs.count, part: costs.months.filter(({ amount }) => amount !== null).length, total: coverage.months })}
+        </p>
+        <p>
+          <Link href={indicatorHref('DP-01', { ...period, currency })}>{evidence('open')}</Link>
         </p>
       </section>
 
@@ -250,6 +255,7 @@ function Costs({
                   use={perUse.find((one) => one.kind === kind)}
                   currency={currency}
                   assetId={assetId}
+                  period={period}
                 />
               </td>
             ))}
@@ -393,11 +399,24 @@ function UnitCost({ cost, currency }: { cost: string; currency: string }) {
   return t('less', { value: `${decimalText(locale, '0.0001')}\u00a0${currency}` });
 }
 
-function CostPerUse({ use, currency, assetId }: { use: PerUse | undefined; currency: string; assetId: string }) {
+function CostPerUse({
+  use,
+  currency,
+  assetId,
+  period,
+}: {
+  use: PerUse | undefined;
+  currency: string;
+  assetId: string;
+  period: { from: string; to: string };
+}) {
+  const evidence = useTranslations('Indicators');
   const t = useTranslations('Expenses.costs');
   const locale = useLocale();
   if (!use) return <span className="muted">{t('noMeter')}</span>;
   const { kind, result, from, to, first, last, conflict } = use;
+  // La définition et toutes les lignes, comptées ou écartées, sur la période demandée.
+  const proof = <Link href={indicatorHref('FL-09', { ...period, currency, meter: kind, asset: assetId })}>{evidence('open')}</Link>;
   if (result.status === 'INSUFFICIENT_DATA' || from === null || to === null) {
     return (
       <>
@@ -416,6 +435,7 @@ function CostPerUse({ use, currency, assetId }: { use: PerUse | undefined; curre
             )}
           </>
         )}
+        {proof}
       </>
     );
   }
@@ -428,6 +448,7 @@ function CostPerUse({ use, currency, assetId }: { use: PerUse | undefined; curre
       <span className="hint block">{t(kind === 'KM' ? 'usageKm' : 'usageHours', { usage: decimalText(locale, result.usage) })}</span>
       <details className="use-detail">
         <summary>{t('useDetail')}</summary>
+        <p>{proof}</p>
         <p className="hint">{t('meters')}</p>
         <ul className="meters-used">
           {first && <Meter kind={kind} meter={first} assetId={assetId} />}

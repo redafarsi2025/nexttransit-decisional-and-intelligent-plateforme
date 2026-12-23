@@ -22,6 +22,7 @@ import type { AssetClassId, AssetId, DefectId, DowntimeEventId, WorkOrderId } fr
 import type { TrackedAsset } from './availability.js';
 import type { Reader } from './caller.js';
 import { costsInForce } from './downtime-rates.js';
+import { stopsOf, type StopRow } from './stops.js';
 
 /** L'étape que dit l'état d'un ordre ; `null` : plus rien n'est à faire. */
 const orderStep: Record<WorkOrderStatus, TrackStep | null> = {
@@ -41,18 +42,6 @@ const defectStep: Record<Exclude<DefectStatus, 'LINKED'>, TrackStep | null> = {
   REJECTED: null,
 };
 
-interface StopRow {
-  id: DowntimeEventId;
-  assetId: AssetId;
-  classId: AssetClassId;
-  cause: DowntimeCause;
-  startedAt: Date;
-  plannedEndAt: Date | null;
-  endedAt: Date | null;
-  defectId: DefectId | null;
-  /** Le coût se lit sur le site de cet actif (`downtime_cost.read`). */
-  costReadable: boolean;
-}
 interface OrderMark {
   id: WorkOrderId;
   assetId: AssetId;
@@ -186,22 +175,14 @@ function during({ startedAt, endedAt }: StopRow, { marks }: Order, to: Date): bo
 /**
  * `tracked` : les actifs que la personne peut lire, comme pour la disponibilité. Les arrêts se relisent avec le même
  * droit (`asset.read`), et leur coût avec `downtime_cost.read` : sans ce droit, les jours se voient, pas l'argent.
+ * `stops` : les arrêts déjà lus pour cette période (`stopsOf`).
  */
 export async function downtimeCostsOf<T extends TrackedAsset & { className: string }>(
   transaction: TenantTransaction,
   reader: Reader,
-  { from, to, tracked }: { from: Date; to: Date; tracked: readonly T[] },
+  { from, to, tracked, stops: read }: { from: Date; to: Date; tracked: readonly T[]; stops?: readonly StopRow[] },
 ): Promise<DowntimeCostReport<T>> {
-  const nodes = reader.visibleNodes('asset.read');
-  const { rows: stopRows } = await sql<StopRow>`
-    SELECT d.id, d.asset_id AS "assetId", a.class_id AS "classId", d.cause, d.started_at AS "startedAt",
-      d.planned_end_at AS "plannedEndAt", d.ended_at AS "endedAt", d.defect_id AS "defectId",
-      e.org_node_id IN ${reader.visibleNodes('downtime_cost.read')} AS "costReadable"
-    FROM maintenance.downtime_event d
-    JOIN assets.asset a ON a.tenant_id = d.tenant_id AND a.id = d.asset_id
-    JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
-    WHERE d.started_at < ${to} AND (d.ended_at IS NULL OR d.ended_at > ${from}) AND e.org_node_id IN ${nodes}
-    ORDER BY d.started_at, d.id`.execute(transaction);
+  const stopRows = read ?? (await stopsOf(transaction, reader, { from, to, tracked }));
   const byAsset = new Map(tracked.map((asset) => [asset.id, asset]));
   // Un actif jamais activé n'est pas suivi : ses arrêts ne comptent pas, comme dans FL-02.
   const stops = stopRows.flatMap((stop) => {

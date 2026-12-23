@@ -10,6 +10,7 @@ import {
 import { sql, type TenantTransaction } from '@nexttransit/database';
 import type { AssetId } from '@nexttransit/domain';
 import type { Reader } from './caller.js';
+import { stopsOf, type StopRow } from './stops.js';
 
 /** Ce que le module Actifs sait du suivi d'un actif ; l'application le transmet. */
 export interface TrackedAsset {
@@ -37,13 +38,6 @@ export interface AvailabilityReport<T extends TrackedAsset> {
   excluded: { draft: number; outside: number };
 }
 
-interface StopRow {
-  asset_id: AssetId;
-  started_at: Date;
-  planned_end_at: Date | null;
-  ended_at: Date | null;
-}
-
 const iso = (at: Date | null): string | null => at?.toISOString() ?? null;
 const latest = (...dates: (Date | null | undefined)[]): Date | null =>
   dates.reduce<Date | null>((last, at) => (at && (!last || at > last) ? at : last), null);
@@ -57,22 +51,16 @@ function byImportance<T extends TrackedAsset>({ result: a }: AvailabilityRow<T>,
 
 /**
  * `tracked` : les actifs que la personne peut lire, dans l'ordre à garder entre égaux. Les arrêts se relisent avec le
- * même droit (`asset.read`) : un actif transmis par erreur n'aurait aucun fait et sortirait « inconnu ».
+ * même droit (`asset.read`) : un actif transmis par erreur n'aurait aucun fait et sortirait « inconnu ». `stops` : les
+ * arrêts déjà lus pour cette période (`stopsOf`).
  */
 export async function availabilityOf<T extends TrackedAsset>(
   transaction: TenantTransaction,
   reader: Reader,
-  { from, to, tracked }: { from: Date; to: Date; tracked: readonly T[] },
+  { from, to, tracked, stops: read }: { from: Date; to: Date; tracked: readonly T[]; stops?: readonly StopRow[] },
 ): Promise<AvailabilityReport<T>> {
   const nodes = reader.visibleNodes('asset.read');
-  const { rows: stopRows } = await sql<StopRow>`
-    SELECT d.asset_id, d.started_at, d.planned_end_at, d.ended_at
-    FROM maintenance.downtime_event d
-    JOIN assets.asset a ON a.tenant_id = d.tenant_id AND a.id = d.asset_id
-    JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
-    WHERE d.started_at < ${to} AND (d.ended_at IS NULL OR d.ended_at >= ${from}) AND e.org_node_id IN ${nodes}`.execute(
-    transaction,
-  );
+  const stopRows = read ?? (await stopsOf(transaction, reader, { from, to, tracked }));
   // Une anomalie rejetée n'est pas un fait ; la signature d'un ordre dit que quelqu'un a vu l'actif. Un fait d'après
   // la sortie ne dit rien du temps suivi.
   const { rows: factRows } = await sql<{ asset_id: AssetId; at: Date }>`
@@ -89,16 +77,17 @@ export async function availabilityOf<T extends TrackedAsset>(
       tracked.flatMap(({ id, retiredAt }) => (retiredAt ? [{ id, until: retiredAt.toISOString() }] : [])),
     )}::jsonb) AS gone(id uuid, until timestamptz) ON gone.id = a.id
     WHERE f.at < least(${to}, gone.until) AND e.org_node_id IN ${nodes}
+      AND f.asset_id = ANY(${tracked.map(({ id }) => id)}::uuid[])
     GROUP BY f.asset_id`.execute(transaction);
 
   const stops = new Map<AssetId, Stop[]>();
   for (const row of stopRows) {
     const stop = {
-      startedAt: row.started_at.toISOString(),
-      endedAt: iso(row.ended_at),
-      plannedEndAt: iso(row.planned_end_at),
+      startedAt: row.startedAt.toISOString(),
+      endedAt: iso(row.endedAt),
+      plannedEndAt: iso(row.plannedEndAt),
     };
-    stops.set(row.asset_id, [...(stops.get(row.asset_id) ?? []), stop]);
+    stops.set(row.assetId, [...(stops.get(row.assetId) ?? []), stop]);
   }
   const facts = new Map(factRows.map(({ asset_id, at }) => [asset_id, at]));
   const known = new Map(tracked.map((asset) => [asset.id, latest(asset.lastReadingAt, facts.get(asset.id))]));

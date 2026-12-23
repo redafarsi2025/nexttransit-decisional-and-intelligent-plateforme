@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
 import { Hypothesis, PeriodChoice, Tile, useDays, type Days } from './availability';
 import { CalendarDate, Failed, Instant, Loading, Money, PageHead, useActive, useLoad, type Active } from './common';
+import { DefinitionLink } from './indicator-links';
 
 type Time = Pick<DowntimeCostsResponse['total'], 'planned' | 'unplanned' | 'costs' | 'uncosted' | 'hidden'>;
 type Stop = DowntimeCostsResponse['items'][number];
@@ -127,7 +128,10 @@ function Report({ data, active, onStep, onPage }: ReportProps) {
           <Stops data={data} active={active} money={money} onStep={onStep} onPage={onPage} />
         </>
       )}
-      <p className="hint">{t('method', { formula: data.formula.id, version: data.formula.version })}</p>
+      <p className="hint">
+        {t('method')}{' '}
+        {money && <DefinitionLink code="FL-20" version={data.formula.version} criteria={{ from: period.firstDay, to: period.lastDay }} />}
+      </p>
     </>
   );
 }

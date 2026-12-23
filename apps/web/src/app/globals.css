@@ -350,3 +350,10 @@ tr.cancelled { color: var(--muted); }
 /* Contrats et chantiers */
 .page-head .actions > .badge { align-self: center; }
 .record-code { white-space: nowrap; }
+
+/* Indicateurs */
+.figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin: 0; }
+.no-figure { font-size: 1rem; font-weight: 500; color: var(--ink-soft); }
+.defect-list h3 { margin: 0; }
+.defect-list details > summary { cursor: pointer; }
+.filters a[aria-current='true'] { background: var(--accent); color: #fff; }

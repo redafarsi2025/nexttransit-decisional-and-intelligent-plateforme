@@ -14,6 +14,7 @@ import {
   type DefectsResponse,
   type DowntimesResponse,
   type EvidenceReliabilityCode,
+  type IndicatorsResponse,
 } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
@@ -34,6 +35,7 @@ import {
   useLoad,
   type Active,
 } from './common';
+import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
 
 type Detail = DecisionCaseResponse;
 type Evidence = Detail['evidence'][number];
@@ -463,6 +465,29 @@ function ContractFacts({ one }: { one: Extract<Evidence, { kind: 'CONTRACT' }> }
   );
 }
 
+/** Un chiffre du registre, figé avec ses lignes ; masqué à qui ne lit pas ses données. */
+function IndicatorFacts({ one: { resultId, result }, active }: { one: Extract<Evidence, { kind: 'INDICATOR' }>; active: Active }) {
+  const t = useTranslations('Decision.case');
+  const i = useTranslations('Indicators');
+  if (result === null) return <p className="muted">{t('indicatorHidden')}</p>;
+  return (
+    <>
+      <p className="description">
+        <strong>{i(`name.${result.code}`)}</strong>
+        <IndicatorMarks {...result} />
+      </p>
+      <p className="figure tile-value">
+        <IndicatorOutcome data={result} />
+      </p>
+      <p className="hint">
+        <IndicatorPeriod period={result.period} active={active} />
+      </p>
+      <IndicatorGaps gaps={result.gaps} frozen />
+      <Link href={`/indicators/results/${resultId}`}>{i('open')}</Link>
+    </>
+  );
+}
+
 function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
   const t = useTranslations('Decision.case');
   const d = useTranslations('Decision');
@@ -511,6 +536,8 @@ function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
     );
   } else if (one.kind === 'CONTRACT') {
     body = <ContractFacts one={one} />;
+  } else if (one.kind === 'INDICATOR') {
+    body = <IndicatorFacts one={one} active={active} />;
   } else {
     body = (
       <p className="description">
@@ -525,7 +552,9 @@ function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
         {one.byMe && <> · {t('byMe')}</>}
       </p>
       {body}
-      <p className="hint">{t(one.corroborated ? 'corroborated' : 'notCorroborated')}</p>
+      <p className="hint">
+        {t(one.kind === 'INDICATOR' ? 'indicatorFrozen' : one.corroborated ? 'corroborated' : 'notCorroborated')}
+      </p>
     </li>
   );
 }
@@ -552,7 +581,17 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
   const m = useTranslations('Maintenance');
   const defects = useLoad<DefectsResponse>(data.assetId === null ? null : `/assets/${data.assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(data.assetId === null ? null : `/assets/${data.assetId}/downtimes`);
+  const registry = useLoad<IndicatorsResponse>('/indicators');
+  const i = useTranslations('Indicators');
   const locale = useLocale();
+  // Le sujet du chiffre est celui du dossier.
+  const subject = data.assetId !== null ? 'ASSET' : data.contractNow !== null ? 'CONTRACT' : 'NODE';
+  const indicators = (registry.data?.indicators ?? []).filter(({ readable, subjects }) => readable && subjects.includes(subject));
+  const today = nowIn(active.timeZone).slice(0, 10);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState(today);
+  const [currency, setCurrency] = useState('');
+  const [meter, setMeter] = useState<'KM' | 'HOURS'>('KM');
   // « STATEMENT », ou le genre et l'identifiant de l'enregistrement à relever.
   const [source, setSource] = useState('STATEMENT');
   const [statement, setStatement] = useState('');
@@ -565,7 +604,10 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
         ? { kind, downtimeId: recordId }
         : kind === 'CONTRACT'
           ? { kind }
-          : { kind, statement };
+          : kind === 'INDICATOR'
+            ? { kind, code: recordId, from, to, currency: currency === '' ? null : currency, meter }
+            : { kind, statement };
+  const chosen = kind === 'INDICATOR' ? indicators.find(({ code }) => code === recordId) : undefined;
   return (
     <form
       aria-labelledby="evidence-form-title"
@@ -596,6 +638,11 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
               {d('evidenceKind.DOWNTIME')} · {m(`cause.${one.cause}`)} · {instantText(locale, one.startedAt, active.timeZone)}
             </option>
           ))}
+          {indicators.map(({ code }) => (
+            <option key={code} value={`INDICATOR:${code}`}>
+              {d('evidenceKind.INDICATOR')} · {i(`name.${code}`)}
+            </option>
+          ))}
         </select>
       </Labeled>
       {kind === 'STATEMENT' && (
@@ -609,6 +656,40 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
             onChange={(event) => { setStatement(event.target.value); }}
           />
         </Labeled>
+      )}
+      {chosen && (
+        <>
+          <p className="hint">{t('indicatorHint')}</p>
+          <div className="grid-3">
+            <Labeled id="evidence-from" label={t('indicatorFrom')}>
+              <input id="evidence-from" type="date" required dir="ltr" min="1900-01-01" max={today} value={from} onChange={(event) => { setFrom(event.target.value); }} />
+            </Labeled>
+            <Labeled id="evidence-to" label={t('indicatorTo')}>
+              <input id="evidence-to" type="date" required dir="ltr" min={from || '1900-01-01'} max={today} value={to} onChange={(event) => { setTo(event.target.value); }} />
+            </Labeled>
+            {(chosen.unit === 'MONEY' || chosen.unit === 'MONEY_PER_USE') && (
+              <Labeled id="evidence-currency" label={t('indicatorCurrency')} hint={t('indicatorCurrencyHint')}>
+                <input
+                  id="evidence-currency"
+                  dir="ltr"
+                  pattern="[A-Z]{3}"
+                  maxLength={3}
+                  aria-describedby="evidence-currency-hint"
+                  value={currency}
+                  onChange={(event) => { setCurrency(event.target.value.toUpperCase()); }}
+                />
+              </Labeled>
+            )}
+            {chosen.unit === 'MONEY_PER_USE' && (
+              <Labeled id="evidence-meter" label={i('panel.meter')}>
+                <select id="evidence-meter" value={meter} onChange={(event) => { setMeter(event.target.value === 'HOURS' ? 'HOURS' : 'KM'); }}>
+                  <option value="KM">{i('panel.km')}</option>
+                  <option value="HOURS">{i('panel.hours')}</option>
+                </select>
+              </Labeled>
+            )}
+          </div>
+        </>
       )}
       <RefusalText answer={refusal} />
       <Done text={done} />

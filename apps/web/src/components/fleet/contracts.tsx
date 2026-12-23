@@ -35,6 +35,7 @@ import {
 } from './common';
 import { ContractCasesPanel } from './decision-cases';
 import { listHref } from './expense-criteria';
+import { SubjectIndicators } from './indicators';
 import { SubmitButton, useSend } from './fleet-settings';
 import { usePages } from './pages';
 
@@ -597,6 +598,7 @@ function ContractPage({ id, active }: { id: string; active: Active }) {
       {can('expense.read') && (
         <SpentPanel title={t('expenses')} hint={t('expensesHint')} none={t('noExpense')} criteria={{ contract: data.code }} />
       )}
+      <SubjectIndicators subject={{ contract: id }} active={active} />
       {cases.failure !== null && <Failed failure={cases.failure} />}
       {cases.data !== null && (
         <ContractCasesPanel

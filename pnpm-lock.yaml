@@ -38,6 +38,9 @@ importers:
       '@nexttransit/ingestion':
         specifier: workspace:*
         version: link:modules/ingestion
+      '@nexttransit/kpi':
+        specifier: workspace:*
+        version: link:modules/kpi
       '@nexttransit/maintenance':
         specifier: workspace:*
         version: link:modules/maintenance
@@ -119,6 +122,9 @@ importers:
       '@nexttransit/ingestion':
         specifier: workspace:*
         version: link:../../modules/ingestion
+      '@nexttransit/kpi':
+        specifier: workspace:*
+        version: link:../../modules/kpi
       '@nexttransit/maintenance':
         specifier: workspace:*
         version: link:../../modules/maintenance
@@ -249,6 +255,21 @@ importers:
 
   modules/ingestion:
     dependencies:
+      '@nexttransit/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@nexttransit/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@nexttransit/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+
+  modules/kpi:
+    dependencies:
+      '@nexttransit/calculation-engine':
+        specifier: workspace:*
+        version: link:../../packages/calculation-engine
       '@nexttransit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

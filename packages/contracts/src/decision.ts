@@ -8,11 +8,13 @@ import type {
   DecisionOptionId,
   DefectId,
   DowntimeEventId,
+  KpiResultId,
   WorkOrderId,
 } from '@nexttransit/domain';
 import { z } from 'zod';
 import { contractKinds, partySides } from './commercial.js';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
+import { indicatorEvidence, indicatorSummary } from './indicators.js';
 import { defectSeverities, defectStatuses, downtimeCauses, workOrderStatuses } from './maintenance.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
@@ -25,7 +27,7 @@ const instant = z.iso.datetime({ offset: true });
 export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
 /** États qu'une personne demande ; « Décidé » et « Abstention » viennent de la décision elle-même. */
 export const decisionCaseMoves = ['PREPARED', 'OPEN', 'DROPPED'] as const;
-export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT'] as const;
+export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT', 'INDICATOR'] as const;
 /** §7.5 : « haute » demande une source N2 ou N3, ou deux sources concordantes. Aucune n'existe encore. */
 export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
 export const decisionOptionKinds = ['INSPECT', 'ACT', 'DO_NOTHING'] as const;
@@ -55,6 +57,7 @@ export const evidenceRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph }),
   /** La fiche du contrat du dossier, telle qu'elle est maintenant. */
   z.strictObject({ kind: z.literal('CONTRACT') }),
+  indicatorEvidence,
 ]);
 export const decisionOptionRequest = z.strictObject({
   kind: z.enum(decisionOptionKinds),
@@ -180,6 +183,13 @@ export const decisionCaseResponse = z.strictObject({
         signedOn: z.iso.date().nullable(),
         documentRef: z.string().nullable(),
         closed: z.boolean(),
+      }),
+      z.strictObject({
+        ...evidenceBase,
+        kind: z.literal('INDICATOR'),
+        resultId: id<KpiResultId>(),
+        /** `null` : la personne n'a pas le droit de lire les données de ce chiffre. */
+        result: indicatorSummary.nullable(),
       }),
     ]),
   ),

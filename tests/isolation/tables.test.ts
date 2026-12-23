@@ -57,6 +57,21 @@ describe('aucune fuite entre deux clients', () => {
       insert(maker, 'org.operational_entity', { tenant_id: tenant, entity_type: 'CONTRACT', org_node_id: node, label: 'Contrat' }),
     );
   };
+  /** Un résultat figé sans ligne, faute de données. */
+  const indicatorResult = (author: string, more: Row): Row => ({
+    kpi_code: 'DP-01',
+    kpi_version: 1,
+    first_day: '2026-10-01',
+    last_day: '2026-10-31',
+    period_from: new Date('2026-09-30T23:00:00Z'),
+    period_to: new Date('2026-10-31T23:00:00Z'),
+    status: 'INSUFFICIENT_DATA',
+    missing: 'EXPENSES',
+    gaps: '[]',
+    line_count: 0,
+    computed_by: author,
+    ...more,
+  });
   const newEntity = async (tenant: string) => {
     const node = await newNode(tenant);
     return inTenant(maker, tenant, () =>
@@ -630,6 +645,20 @@ describe('aucune fuite entre deux clients', () => {
       },
       foreign: { column: 'case_id', target: (tenant) => caseIn(tenant, true).then(({ id }) => id) },
     },
+    {
+      table: 'kpi.kpi_setting',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'target',
+      row: async (tenant) => ({ kpi_code: 'FL-01', target: '95', created_by: await newMember(tenant) }),
+      foreign: { column: 'responsible_id', target: newMember },
+    },
+    {
+      table: 'kpi.kpi_result',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'value',
+      row: async (tenant) => indicatorResult(await newMember(tenant), { org_node_id: await newNode(tenant) }),
+      foreign: { column: 'entity_id', target: newContractEntity, more: { org_node_id: null } },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
@@ -640,7 +669,11 @@ describe('aucune fuite entre deux clients', () => {
     ) => {
       const operations = role === 'nt_app' ? subject.operations : workerOperations;
       const client = await database.connect(role);
-      return tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: subject.updatable ?? 'version' });
+      try {
+        return await tenantLeaks(owner, client, tenants, { ...subject, operations, updatable: subject.updatable ?? 'version' });
+      } finally {
+        await client.end(); // une connexion neuve par essai : la base n'en accepte que cent
+      }
     };
 
     it.each(cases)('$table', async ({ table, operations, workerOperations, updatable, row, foreign, child }) => {
@@ -659,6 +692,36 @@ describe('aucune fuite entre deux clients', () => {
             [foreign.column]: parent,
           })),
       }, workerOperations);
+      expect(found).toEqual([]);
+    });
+
+    // Une ligne naît dans la transaction de son résultat, jamais après.
+    it('kpi.kpi_input_link', async () => {
+      const lineOf = async (client: pg.Client, tenant: string, node: string) => {
+        const result = await insert(client, 'kpi.kpi_result', {
+          tenant_id: tenant,
+          ...indicatorResult(await newMember(tenant), { org_node_id: await newNode(tenant), line_count: 1 }),
+        });
+        return insert(client, 'kpi.kpi_input_link', {
+          tenant_id: tenant,
+          result_id: result,
+          position: 1,
+          counted: false,
+          reason: 'CANCELLED',
+          record_type: 'EXPENSE',
+          label: 'Poste fictif',
+          org_node_id: node,
+          place: 'Lieu fictif',
+        });
+      };
+      const found = await leaks([await make.tenant(), await make.tenant()], {
+        table: 'kpi.kpi_input_link',
+        operations: ['SELECT', 'INSERT'],
+        updatable: 'label',
+        insert: async (client, tenant) => lineOf(client, tenant, await newNode(tenant)),
+        insertParent: (_client, tenant) => newNode(tenant),
+        insertChild: lineOf,
+      });
       expect(found).toEqual([]);
     });
 
@@ -702,6 +765,8 @@ describe('aucune fuite entre deux clients', () => {
     ['decision.case_item', 'added_by'],
     ['decision.decision_option', 'added_by'],
     ['decision.decision', 'decided_by'],
+    ['kpi.kpi_setting', 'created_by'],
+    ['kpi.kpi_result', 'computed_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });

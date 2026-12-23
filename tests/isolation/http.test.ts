@@ -303,7 +303,18 @@ describe('toutes les routes', () => {
     const classRate = { ...dailyCost, classId: fleet.classId, assetCode: null };
     const assetRate = { ...dailyCost, classId: null, assetCode: fleet.internalCode };
     for (const rate of [classRate, assetRate]) await call(product, victim.cookie, 'POST', '/downtime-rates', rate);
+    // Un indicateur de la victime : un responsable, puis un chiffre figé dans son dossier de contrat.
+    const responsible = { target: '96.5', responsibleId: id };
+    await call(product, victim.cookie, 'POST', '/indicators/FL-01/settings', responsible);
+    const evidence = { kind: 'INDICATOR', code: 'DP-01', from: '2026-12-01', to: '2026-12-03', currency: null, meter: null };
+    await call(product, victim.cookie, 'POST', `/decision-cases/${contractCaseId}/evidence`, evidence);
+    const cited = await call<{ evidence: { resultId?: string }[] }>(product, victim.cookie, 'GET', `/decision-cases/${contractCaseId}`);
+    const resultId = cited.evidence.flatMap(({ resultId: one }) => one ?? [])[0] ?? '';
+    expect(resultId).not.toBe('');
     const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', '/indicators'),
+      await call(product, victim.cookie, 'GET', `/indicator-results/${resultId}`),
+      await call(product, victim.cookie, 'GET', `/decision-cases/${contractCaseId}`),
       await call(product, victim.cookie, 'GET', '/third-parties'),
       await call(product, victim.cookie, 'GET', `/third-parties/${partyId}`),
       await call(product, victim.cookie, 'GET', '/contracts'),
@@ -349,6 +360,8 @@ describe('toutes les routes', () => {
       partyId,
       contractId,
       contractCaseId,
+      resultId,
+      '96.5',
       'CL-VICTIME',
       'CT-VICTIME',
       'CODE-SANS-FICHE',
@@ -527,7 +540,9 @@ describe('toutes les routes', () => {
       'POST /assets/:id/decision-cases': () =>
         attempt(`/assets/${fleet.assetId}/decision-cases`, { defectId, question: 'Intrus', dueAt: '2099-12-31T08:00' }),
       'POST /decision-cases/:id/evidence': () =>
-        attempt(`/decision-cases/${caseId}/evidence`, { kind: 'STATEMENT', statement: 'Intrus' }),
+        attempt(`/decision-cases/${caseId}/evidence`, { kind: 'STATEMENT', statement: 'Intrus' }).then(() =>
+          attempt(`/decision-cases/${contractCaseId}/evidence`, evidence),
+        ),
       'POST /decision-cases/:id/options': () =>
         attempt(`/decision-cases/${caseId}/options`, {
           kind: 'ACT',
@@ -570,6 +585,21 @@ describe('toutes les routes', () => {
       'POST /expense-categories': nothingToReach,
       'POST /expense-settings': nothingToReach,
       'POST /third-parties': nothingToReach,
+      'GET /indicators': () => own('/indicators'),
+      'GET /indicators/:code': async () => {
+        await own(`/indicators/DP-01${december}`);
+        await own(`/indicators/FL-01${december}`);
+        await peek(`/indicators/FL-08${december}&asset=${fleet.assetId}`);
+        await peek(`/indicators/DP-01${december}&contract=${contractId}`);
+        await peek(`/indicators/FL-01${december}&node=${fleet.site}`);
+      },
+      'GET /indicator-results/:id': () => peek(`/indicator-results/${resultId}`),
+      'POST /indicators/:code/settings': async () => {
+        // Un membre de la victime n'est pas un responsable possible chez l'intrus.
+        const foreign = await product.send('POST', '/indicators/FL-01/settings', { cookie: intruder.cookie, body: responsible });
+        expect(foreign.text).toContain('kpi.responsible_left');
+        await call(product, intruder.cookie, 'POST', '/indicators/FL-01/settings', { target: '50', responsibleId: null });
+      },
       'POST /invitations': nothingToReach,
       'POST /me/password': nothingToReach,
       'POST /me/second-factor/setup': nothingToReach,
@@ -600,7 +630,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(68);
+    expect(writes).toHaveLength(69);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

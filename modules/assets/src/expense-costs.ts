@@ -119,6 +119,81 @@ interface UsageRow {
   categories: { id: ExpenseCategoryId; name: string; amount: string; litres: string | null; litres_count: number }[];
 }
 
+/**
+ * Coût par unité d'usage (FL-09) de quelques actifs, dans une devise, pour chacun de leurs compteurs en km ou en heures.
+ * Entre le premier et le dernier compteur de la période : la plus grande valeur de chaque jour. Chaque dépense a été
+ * jugée à son écriture, mais un relevé arrivé depuis peut la contredire : les voisins sont revus ici.
+ */
+export async function usageCosts(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { from, to, shown }: { from: string; to: string; shown: readonly { currency: string; asset_id: string | null }[] },
+): Promise<{ assetId: AssetId; currency: string; use: UseCost }[]> {
+  if (shown.length === 0) return [];
+  const counted = sql`e.cancelled_at IS NULL AND ${countedBy(reader, { from, to })}`;
+  const { rows: usage } = await sql<UsageRow>`
+    SELECT s.asset_id, s.currency, k.kind, p.first, p.last, p.conflict,
+      to_char(p.first_day + 1, 'YYYY-MM-DD') AS from_day, trim_scale(c.amount)::text AS spent, c.categories
+    FROM jsonb_to_recordset(${JSON.stringify(shown)}::jsonb) AS s(currency text, asset_id uuid)
+    JOIN assets.asset a ON a.id = s.asset_id
+    JOIN assets.asset_meter k ON k.tenant_id = a.tenant_id AND k.asset_id = a.id AND k.kind IN ('KM', 'HOURS')
+    LEFT JOIN assets.asset_class_meter l ON l.tenant_id = a.tenant_id AND l.class_id = a.class_id AND l.kind = k.kind
+    CROSS JOIN LATERAL (
+      SELECT min(d.day) AS first_day, max(d.day) AS last_day, (array_agg(d.proof ORDER BY d.day))[1] AS first,
+        (array_agg(d.proof ORDER BY d.day DESC))[1] AS last,
+        (array_agg(json_build_object('before', d.previous, 'after', d.proof) ORDER BY d.day) FILTER (
+          WHERE d.low < d.previous_value OR d.value - d.previous_value > l.max_daily_usage * (d.day - d.previous_day + 1)
+        ))[1] AS conflict
+      FROM (
+        SELECT o.*, lag(o.day) OVER w AS previous_day, lag(o.value) OVER w AS previous_value,
+          lag(o.proof) OVER w AS previous
+        FROM (
+          SELECT DISTINCT ON (m.day) m.day, m.value, min(m.value) OVER (PARTITION BY m.day) AS low,
+            json_build_object('day', to_char(m.day, 'YYYY-MM-DD'), 'value', trim_scale(m.value)::text,
+              'origin', m.origin) AS proof
+          FROM assets.meter_points(a.tenant_id, a.id, k.kind) m
+          WHERE m.day BETWEEN ${from}::date AND ${to}::date
+          ORDER BY m.day, m.value DESC, m.origin DESC
+        ) o WINDOW w AS (ORDER BY o.day)
+      ) d
+    ) p
+    CROSS JOIN LATERAL (
+      SELECT sum(g.amount) AS amount, coalesce(json_agg(json_build_object('id', g.id, 'name', g.name,
+        'amount', trim_scale(g.amount)::text, 'litres', trim_scale(g.litres)::text, 'litres_count', g.litres_count)
+        ORDER BY g.amount DESC, g.name), '[]') AS categories
+      FROM (
+        SELECT t.id, t.name, sum(e.amount) AS amount, sum(e.litres) AS litres, count(e.litres)::integer AS litres_count
+        FROM assets.expense e
+        JOIN assets.expense_category t ON t.tenant_id = e.tenant_id AND t.id = e.category_id
+        WHERE ${counted} AND e.asset_id = s.asset_id AND e.currency = s.currency
+          AND e.spent_on > p.first_day AND e.spent_on <= p.last_day
+        GROUP BY t.id, t.name
+      ) g
+    ) c
+    ORDER BY k.kind`.execute(transaction);
+  const useCost = ({ kind, first, last, conflict, from_day, spent, categories }: UsageRow): UseCost => {
+    const costOf = (amount: string | null) => unitCost({ spent: amount, first, last, conflict }).outcome;
+    const result = costOf(spent);
+    const computed = result.status === 'COMPUTED';
+    return {
+      kind,
+      from: computed ? from_day : null,
+      to: computed && last ? last.day : null,
+      first,
+      last,
+      conflict,
+      result,
+      categories: categories.flatMap(({ id, name, amount, litres, litres_count }) => {
+        const one = costOf(amount);
+        return one.status === 'COMPUTED'
+          ? [{ categoryId: id, name, amount, cost: one.cost, litres, litresCount: litres_count }]
+          : [];
+      }),
+    };
+  };
+  return usage.map((row) => ({ assetId: row.asset_id, currency: row.currency, use: useCost(row) }));
+}
+
 export async function readCosts(
   transaction: TenantTransaction,
   reader: Reader,
@@ -184,79 +259,14 @@ export async function readCosts(
   const shown = currencies.flatMap((currency) =>
     of(currency, 'asset').filter(({ id }) => id !== null).slice(0, assetLimit).map(({ id }) => ({ currency, asset_id: id })),
   );
-  // Entre le premier et le dernier compteur de la période : la plus grande valeur de chaque jour. Chaque dépense a été
-  // jugée à son écriture, mais un relevé arrivé depuis peut la contredire : les voisins sont revus ici.
-  const { rows: usage } =
-    shown.length === 0
-      ? { rows: [] }
-      : await sql<UsageRow>`
-          SELECT s.asset_id, s.currency, k.kind, p.first, p.last, p.conflict,
-            to_char(p.first_day + 1, 'YYYY-MM-DD') AS from_day, trim_scale(c.amount)::text AS spent, c.categories
-          FROM jsonb_to_recordset(${JSON.stringify(shown)}::jsonb) AS s(currency text, asset_id uuid)
-          JOIN assets.asset a ON a.id = s.asset_id
-          JOIN assets.asset_meter k ON k.tenant_id = a.tenant_id AND k.asset_id = a.id AND k.kind IN ('KM', 'HOURS')
-          LEFT JOIN assets.asset_class_meter l ON l.tenant_id = a.tenant_id AND l.class_id = a.class_id AND l.kind = k.kind
-          CROSS JOIN LATERAL (
-            SELECT min(d.day) AS first_day, max(d.day) AS last_day, (array_agg(d.proof ORDER BY d.day))[1] AS first,
-              (array_agg(d.proof ORDER BY d.day DESC))[1] AS last,
-              (array_agg(json_build_object('before', d.previous, 'after', d.proof) ORDER BY d.day) FILTER (
-                WHERE d.low < d.previous_value OR d.value - d.previous_value > l.max_daily_usage * (d.day - d.previous_day + 1)
-              ))[1] AS conflict
-            FROM (
-              SELECT o.*, lag(o.day) OVER w AS previous_day, lag(o.value) OVER w AS previous_value,
-                lag(o.proof) OVER w AS previous
-              FROM (
-                SELECT DISTINCT ON (m.day) m.day, m.value, min(m.value) OVER (PARTITION BY m.day) AS low,
-                  json_build_object('day', to_char(m.day, 'YYYY-MM-DD'), 'value', trim_scale(m.value)::text,
-                    'origin', m.origin) AS proof
-                FROM assets.meter_points(a.tenant_id, a.id, k.kind) m
-                WHERE m.day BETWEEN ${from}::date AND ${to}::date
-                ORDER BY m.day, m.value DESC, m.origin DESC
-              ) o WINDOW w AS (ORDER BY o.day)
-            ) d
-          ) p
-          CROSS JOIN LATERAL (
-            SELECT sum(g.amount) AS amount, coalesce(json_agg(json_build_object('id', g.id, 'name', g.name,
-              'amount', trim_scale(g.amount)::text, 'litres', trim_scale(g.litres)::text, 'litres_count', g.litres_count)
-              ORDER BY g.amount DESC, g.name), '[]') AS categories
-            FROM (
-              SELECT t.id, t.name, sum(e.amount) AS amount, sum(e.litres) AS litres, count(e.litres)::integer AS litres_count
-              FROM assets.expense e
-              JOIN assets.expense_category t ON t.tenant_id = e.tenant_id AND t.id = e.category_id
-              WHERE ${counted} AND e.asset_id = s.asset_id AND e.currency = s.currency
-                AND e.spent_on > p.first_day AND e.spent_on <= p.last_day
-              GROUP BY t.id, t.name
-            ) g
-          ) c
-          ORDER BY k.kind`.execute(transaction);
-
-  const useCost = ({ kind, first, last, conflict, from_day, spent, categories }: UsageRow): UseCost => {
-    const costOf = (amount: string | null) => unitCost({ spent: amount, first, last, conflict }).outcome;
-    const result = costOf(spent);
-    const computed = result.status === 'COMPUTED';
-    return {
-      kind,
-      from: computed ? from_day : null,
-      to: computed && last ? last.day : null,
-      first,
-      last,
-      conflict,
-      result,
-      categories: categories.flatMap(({ id, name, amount, litres, litres_count }) => {
-        const one = costOf(amount);
-        return one.status === 'COMPUTED'
-          ? [{ categoryId: id, name, amount, cost: one.cost, litres, litresCount: litres_count }]
-          : [];
-      }),
-    };
-  };
+  const uses = await usageCosts(transaction, reader, { from, to, shown });
   const costOf = (row: GroupRow, currency: string): AssetCost => ({
     assetId: row.id as AssetId,
     assetCode: row.label ?? '',
     amount: row.amount,
     count: row.count,
     months: row.months,
-    perUse: usage.filter((one) => one.asset_id === row.id && one.currency === currency).map(useCost),
+    perUse: uses.filter((one) => one.assetId === row.id && one.currency === currency).map(({ use }) => use),
   });
   const coverage = covered[0];
   const months = calendar.map(({ month }) => month);

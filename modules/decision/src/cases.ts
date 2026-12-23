@@ -26,6 +26,7 @@ import {
   type DecisionOptionId,
   type DefectId,
   type DowntimeEventId,
+  type KpiResultId,
   type WorkOrderId,
 } from '@nexttransit/domain';
 import { refuse, translated, type Caller, type DecisionPermission, type Reader } from './caller.js';
@@ -157,7 +158,14 @@ export type NewEvidence =
   | { kind: 'DOWNTIME'; downtimeId: DowntimeEventId }
   | { kind: 'STATEMENT'; statement: string }
   /** La fiche du contrat que vise le dossier, telle qu'elle est maintenant. */
-  | { kind: 'CONTRACT' };
+  | { kind: 'CONTRACT' }
+  /** Un résultat déjà figé par le registre des indicateurs, pour ce que vise le dossier (`evidenceTarget`). */
+  | { kind: 'INDICATOR'; resultId: KpiResultId };
+
+/** Ce que vise un dossier que la personne instruit, verrouillé : de quoi calculer un indicateur sur le même sujet. */
+export async function evidenceTarget(transaction: TenantTransaction, caller: Caller, caseId: DecisionCaseId): Promise<Target> {
+  return (await forChange(transaction, caller, caseId, () => 'decision_case.prepare')).target;
+}
 
 /** Ajoute une preuve à un dossier ouvert. La base relève l'enregistrement tel qu'il est maintenant. */
 export async function addEvidence(
@@ -181,6 +189,7 @@ export async function addEvidence(
         defect_id: evidence.kind === 'DEFECT' ? evidence.defectId : null,
         downtime_id: evidence.kind === 'DOWNTIME' ? evidence.downtimeId : null,
         contract_id: evidence.kind === 'CONTRACT' ? target.contractId : null,
+        kpi_result_id: evidence.kind === 'INDICATOR' ? evidence.resultId : null,
         statement: evidence.kind === 'STATEMENT' ? paragraph(evidence.statement) : null,
         added_by: caller.membershipId,
       })
@@ -397,6 +406,8 @@ export type EvidenceDetail = { id: string; addedAt: Date; byMe: boolean; corrobo
       endedAt: Date | null;
     }
   | { kind: 'STATEMENT'; statement: string }
+  /** Le registre le lit avec les droits de ses données : la valeur n'est pas rendue ici. */
+  | { kind: 'INDICATOR'; resultId: KpiResultId }
   | {
       kind: 'CONTRACT';
       contractId: ContractId;
@@ -596,6 +607,7 @@ export async function readCase(
           closed: facts['closed'] as boolean,
         };
       }
+      if (item.kind === 'INDICATOR') return { ...common, kind: 'INDICATOR', resultId: item.kpi_result_id as KpiResultId };
       return { ...common, kind: 'STATEMENT', statement: item.statement ?? '' };
     }),
     options: options.map((option) => ({

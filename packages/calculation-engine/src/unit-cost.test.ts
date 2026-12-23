@@ -8,7 +8,7 @@ describe('Coût par unité d\'usage', () => {
   it('divise les dépenses par l\'usage entre les deux relevés, avec sa formule et ses entrées', () => {
     const result = unitCost({ spent: '90000.50', first, last });
     expect(result.outcome).toEqual({ status: 'COMPUTED', usage: '3000', cost: '30.0002' });
-    expect(result.formula).toEqual({ id: 'UNIT_COST', version: 1 });
+    expect(result.formula).toEqual({ id: 'FL-09', version: 1 });
     expect(result.input.spent).toBe('90000.50');
   });
   it('arrondit au plus proche, le demi vers le haut, sans nombre flottant', () => {

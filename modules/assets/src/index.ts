@@ -16,6 +16,7 @@ export type { CategorySummary, ExpenseSettings, NewCategory, NewReferencePrice }
 export { cancelExpense, listExpenses, listUnregisteredContracts, recordExpense } from './expenses.js';
 export type { ExpenseFilter, ExpenseOutcome, ExpensePage, ExpenseSummary, NewExpense, UnregisteredContract } from './expenses.js';
 export { assetImportRegistry } from './import-registry.js';
+export { spendingIndicators } from './indicators.js';
 export { listReadings, recordReading } from './readings.js';
 export type { ManualReading, ReadingSummary, RecordedReading } from './readings.js';
 export { activateAsset, listAssets, readAsset, registerAsset, retireAsset } from './register.js';
