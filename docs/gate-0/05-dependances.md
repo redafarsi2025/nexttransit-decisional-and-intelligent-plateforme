@@ -17,6 +17,7 @@ Versions et licences relevées le 19/12/2026 dans le registre npm et sur Docker 
 | Boîte d'e-mails de test | 1.35.1, accord du 20/12/2026 | MIT | `axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721` | 15 Mo | 1 |
 | SeaweedFS | À figer | Apache-2.0 | `chrislusf/seaweedfs` | 285 Mo | 1, voir ADR-009 |
 | Traccar | 6.18.1 | À archiver avec la version | `traccar/traccar:6.18.1` | 216 Mo | G4 |
+| Valhalla (distances, trajets GPS) | 3.9.3, à figer après l'essai | MIT ; contient GEOS, LGPL-2.1 : **accord de Redha à donner** | `ghcr.io/valhalla/valhalla:3.9.3` | 249 Mo | 3.39 |
 
 Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai de l'étape 0 demande environ 320 Mo.** PostGIS n'est utile qu'avec les cartes et la télématique ; le prendre dès le départ évite un changement d'image plus tard.
 
@@ -45,7 +46,8 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Tests | `vitest`, `fast-check`, `testcontainers` | 5.1.2, 5.0.1, 12.2.3 | MIT |
 | Parcours navigateur | `@playwright/test` | 1.66.1 | Apache-2.0 |
 | Qualité | `eslint`, `typescript-eslint`, `dependency-cruiser` | 10.17.0, 8.76.0, 18.9.1 | MIT |
-| Cartes (G4) | `maplibre-gl` | 6.23.0 | BSD-3-Clause |
+| Cartes (3.40) | `maplibre-gl` | 6.23.0 | BSD-3-Clause |
+| Cartes (3.40), proposés | `pmtiles`, `@mapbox/mapbox-gl-rtl-text` (arabe) | 4.5.0, 1.0.0 | BSD-3-Clause, BSD-2-Clause |
 
 **Polices :** IBM Plex Sans et IBM Plex Sans Arabic, SIL OFL 1.1, servies localement avec leur licence.
 
@@ -62,6 +64,8 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | `exceljs` | Version ancienne ; `npm audit` signale une faille haute par une dépendance (`unzipper`) | **Ne pas l'installer.** L'import XLSX reste prévu en H1 (§9.1) : CSV à l'étape 1, XLSX à l'étape 3 avec un lecteur choisi et accepté |
 | `@nestjs/cli` | `npm audit` signale `minimatch`, gravité basse | Outil de construction seulement ; corrigé par une version forcée ou accepté par écrit |
 | Toute dépendance en faille ou abandonnée | E-03, §32.6 | Analyse à chaque envoi ; faille haute : correction, remplacement ou exception datée signée par Redha ; le code passe par une interface interne pour pouvoir changer |
+| Valhalla | GEOS, sous LGPL, est nécessaire à sa construction ; l'image PostGIS le contient déjà | Service séparé et non modifié. Ne pas installer `@valhallajs/valhallajs`, qui l'intégrerait à notre code |
+| Données OpenStreetMap | Licence ODbL | Mention « © OpenStreetMap » avec lien ; données non modifiées, sinon la version modifiée doit pouvoir être fournie |
 | PostGIS | Licence GPL | Utilisé comme service séparé ; obligations à confirmer avant toute distribution d'image |
 | Flyway | Licence de l'édition gratuite et prise en charge de PostgreSQL 19 non confirmées le 19/12/2026 | Écarté au profit de `dbmate` |
 | BullMQ avec Valkey 9.1 | Compatibilité à prouver sur la version exacte | Essai de l'étape 0 |

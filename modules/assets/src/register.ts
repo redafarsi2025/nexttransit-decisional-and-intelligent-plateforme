@@ -21,7 +21,7 @@ import { refuse, translated, type Caller, type Reader } from './caller.js';
 import { recordAssetEvent, type Provenance } from './outbox.js';
 import { assetPlace, placeOf } from './places.js';
 import { insertReadings, type ImportedFrom } from './readings.js';
-import { calendarDate, identifierCode, modelYear, optionalName, reading } from './values.js';
+import { calendarDate, identifierCode, modelYear, optionalName, reading, recentDay } from './values.js';
 
 export interface NewAsset {
   siteNodeId: OrgNodeId;
@@ -219,7 +219,7 @@ export async function retireAsset(
     () =>
       transaction
         .updateTable('assets.asset')
-        .set({ lifecycle: 'RETIRED', exited_on: calendarDate(exitedOn), version: sql`version + 1` })
+        .set({ lifecycle: 'RETIRED', exited_on: exitedOn === null ? null : recentDay(exitedOn), version: sql`version + 1` })
         .where('id', '=', assetId)
         .returning(['version'])
         .executeTakeFirstOrThrow(),

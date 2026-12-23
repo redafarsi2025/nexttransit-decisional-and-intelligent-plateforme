@@ -156,7 +156,7 @@ describe('le parc', () => {
       rate: '72.7',
     });
     expect(result.unknown).toBe(10 * day);
-    expect(result.formula).toEqual({ id: 'FL-01', version: 1 });
+    expect(result.formula).toEqual({ id: 'FL-01', version: 2 });
   });
 
   it('sans rien de mesuré, aucun taux : jamais zéro ni cent', () => {

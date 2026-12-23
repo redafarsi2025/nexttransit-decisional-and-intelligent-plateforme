@@ -194,7 +194,8 @@ function as<T>({ tenant }: Client, member: Member, work: (transaction: TenantTra
 
 const costs = (org: Client, member = org.member, { from, to } = october) =>
   as(org, member, async (transaction, caller) => {
-    const reader = { ...caller, visibleNodes: (p: 'asset.read') => caller.visibleNodes(p), can: (p: 'asset.read', n: OrgNodeId | null) => caller.can(p, n) };
+    const authorization = authorize(transaction, { kind: 'MEMBER', membershipId: member.id });
+    const reader = { can: authorization.can.bind(authorization), visibleNodes: authorization.visibleNodes.bind(authorization) };
     const tracked = await listTracking(transaction, reader, { until: to });
     const fleet = await availabilityOf(transaction, caller, { from, to, tracked });
     return { ...(await downtimeCostsOf(transaction, caller, { from, to, tracked })), fleet: fleet.fleet };
@@ -326,7 +327,7 @@ describe('étapes', () => {
     expect(start?.unplanned).toBe((rows[0]?.cancelled.getTime() ?? 0) - (rows[0]?.approved.getTime() ?? 0));
   });
 
-  it('le total est celui de la disponibilité : planifié, débordement, chevauchement de période, activation', async () => {
+  it('le total est celui de la disponibilité : planifié, débordement, chevauchement de période, activation, sortie', async () => {
     const org = await client();
     const [a, b, c, draft] = [await truck(org), await truck(org), await truck(org, at(20)), await make.asset(org.tenant)];
     await stop(org, a, at(-3), at(4));
@@ -335,8 +336,12 @@ describe('étapes', () => {
     await stop(org, c, at(18), at(23));
     await stop(org, { ...a, id: draft.id }, at(5), at(9));
     await stop(org, b, at(32), at(33));
+    // Parti le 12 octobre, dit après coup : l'arrêt se compte jusqu'à la fin de ce jour, comme la disponibilité.
+    const gone = await truck(org);
+    await stop(org, gone, at(10), at(25));
+    await history("UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = $2, exited_on = '2026-10-12' WHERE id = $1", [gone.id, at(28)]);
     const report = await costs(org);
-    expect([report.total.unplanned / day, report.total.planned / day]).toEqual([3 + 2 + 3 + 3, 2]);
+    expect([report.total.unplanned / day, report.total.planned / day]).toEqual([3 + 2 + 3 + 3 + 3, 2]);
     expect(report.fleet).toMatchObject({ unplanned: report.total.unplanned, planned: report.total.planned });
     expect(report.stops.reduce((sum, { total }) => sum + total.unplanned, 0)).toBe(report.total.unplanned);
     // Le plus long temps non planifié d'abord.
