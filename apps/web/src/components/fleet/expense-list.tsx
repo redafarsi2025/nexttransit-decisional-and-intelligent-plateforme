@@ -132,7 +132,7 @@ function Filters({
   };
   return (
     <form className="panel" onSubmit={apply} aria-label={t('filters')}>
-      {(query.currency ?? query.asset ?? query.noContract) !== undefined && (
+      {(query.currency ?? query.asset ?? query.noContract ?? query.setAside) !== undefined && (
         <p>
           {query.currency && <span className="badge">{t('onlyCurrency', { currency: query.currency })}</span>}{' '}
           {query.asset && (
@@ -144,7 +144,8 @@ function Filters({
                   : t('onlyAssetCode', { code: assetCode })}
             </span>
           )}{' '}
-          {query.noContract && <span className="badge">{costs('noContract')}</span>}
+          {query.noContract && <span className="badge">{costs('noContract')}</span>}{' '}
+          {query.setAside && <span className="badge">{t('setAsideOnly')}</span>}
         </p>
       )}
       <div className="grid-3">

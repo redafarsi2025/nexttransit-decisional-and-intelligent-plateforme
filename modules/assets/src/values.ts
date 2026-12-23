@@ -57,6 +57,12 @@ export function calendarDate(text: string | null | undefined): string | null {
   return text;
 }
 
+/** Jour d'une dépense : une année mal lue (« 0226 ») se refuse ici, comme dans la base. */
+export function expenseDay(text: string): string {
+  if (calendarDate(text) === null || text < '1900-01-01') refuse('assets.date_invalid');
+  return text;
+}
+
 /** Décimale exacte strictement positive : montant, litres, quantité, prix. */
 export function positive(text: string): string {
   if (!/[1-9]/.test(reading(text))) refuse('assets.value_invalid');

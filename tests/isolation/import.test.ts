@@ -63,7 +63,11 @@ afterAll(async () => {
 
 const limits = { maxBytes: 1_000_000, maxRows: 1000 };
 /** Le centre d'import seul, sans registre : ce que le registre des actifs ajoute est essayé dans assets.test.ts. */
-const withoutRegistry: Registry = { review: () => Promise.resolve(new Map()), apply: () => Promise.resolve() };
+const withoutRegistry: Registry = {
+  review: () => Promise.resolve(new Map()),
+  standing: (_transaction, _kind, records) => Promise.resolve(new Set(records)),
+  apply: () => Promise.resolve(),
+};
 const header = 'Code engin;Date du relevé;Kilométrage;Heures moteur';
 const mapping: Mapping = {
   fields: { asset_code: 'Code engin', read_at: 'Date du relevé', km_value: 'Kilométrage', hours_value: 'Heures moteur' },

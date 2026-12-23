@@ -14,22 +14,51 @@ interface Amount {
   count: number;
 }
 
+/** Un compteur retenu, avec ce qui l'a dit : un relevé, ou une dépense qui l'écrit. */
+export interface MeterProof {
+  day: string;
+  value: string;
+  origin: 'READING' | 'EXPENSE';
+}
+
+export interface UseCost {
+  kind: Exclude<MeterKind, 'CYCLES'>;
+  /** Dates des dépenses comptées ; `null` si l'usage n'est pas mesuré. */
+  from: string | null;
+  to: string | null;
+  /** Premier et dernier compteurs de la période : leur écart est l'usage. */
+  first: MeterProof | null;
+  last: MeterProof | null;
+  /** Deux compteurs voisins qui se contredisent : rien n'est calculé. */
+  conflict: { before: MeterProof; after: MeterProof } | null;
+  result: UnitCost['outcome'];
+  /** Le même calcul pour chaque poste qui a une dépense entre ces deux compteurs. */
+  categories: (Litres & { categoryId: ExpenseCategoryId; name: string; amount: string; cost: string })[];
+}
+
+/** Litres écrits, et le nombre de dépenses qui les disent ; `null` : aucune, ce qui n'est pas zéro litre. */
+export interface Litres {
+  litres: string | null;
+  litresCount: number;
+}
+
 export interface AssetCost extends Amount {
   assetId: AssetId;
   assetCode: string;
   /** Mois de la période où cet actif a au moins une dépense, dans cette devise. */
   months: number;
-  /** Un coût par compteur de l'actif, avec les dates exactes des dépenses qu'il compte. */
-  perUse: { kind: Exclude<MeterKind, 'CYCLES'>; from: string | null; to: string | null; result: UnitCost['outcome'] }[];
+  /** Un coût par compteur de l'actif. */
+  perUse: UseCost[];
 }
 
 export interface CurrencyCosts extends Amount {
   currency: string;
   /** Part de chaque poste, en pour cent du total de cette devise, à une décimale. */
-  categories: (Amount & { categoryId: ExpenseCategoryId; name: string; nature: ExpenseNature; share: string })[];
-  nodes: (Amount & { nodeId: OrgNodeId; name: string })[];
+  categories: (Amount & Litres & { categoryId: ExpenseCategoryId; name: string; nature: ExpenseNature; share: string })[];
+  /** `monthsFilled` : mois de la période où ce lieu, ou ce contrat, a au moins une dépense. */
+  nodes: (Amount & { nodeId: OrgNodeId; name: string; monthsFilled: number })[];
   /** `contractCode` à `null` : dépenses sans contrat ni chantier. */
-  contracts: (Amount & { contractCode: string | null })[];
+  contracts: (Amount & { contractCode: string | null; monthsFilled: number })[];
   /** Chaque mois de la période ; `amount` à `null` : aucune dépense renseignée, ce qui n'est pas zéro. */
   months: { month: string; amount: string | null; count: number }[];
   assets: AssetCost[];
@@ -50,7 +79,7 @@ export interface CostSummary {
     /** Actifs en service dans la période, et ceux qui ont au moins une dépense. */
     assets: number;
     assetsWithExpense: number;
-    /** Compteurs écrits sur une dépense mais écartés de l'usage (baisse ou saut). */
+    /** Dépenses dont un compteur est écarté de l'usage (baisse ou saut). */
     setAsideMeters: number;
   };
 }
@@ -66,18 +95,20 @@ interface GroupRow {
   count: number;
   share: string;
   months: number;
+  litres: string | null;
+  litres_count: number;
 }
 
 interface UsageRow {
   asset_id: AssetId;
   currency: string;
   kind: Exclude<MeterKind, 'CYCLES'>;
-  first_day: string | null;
-  first_value: string | null;
-  last_day: string | null;
-  last_value: string | null;
+  first: MeterProof | null;
+  last: MeterProof | null;
+  conflict: { before: MeterProof; after: MeterProof } | null;
   from_day: string | null;
   spent: string | null;
+  categories: { id: ExpenseCategoryId; name: string; amount: string; litres: string | null; litres_count: number }[];
 }
 
 export async function readCosts(
@@ -89,12 +120,12 @@ export async function readCosts(
   const counted = sql`e.cancelled_at IS NULL AND ${countedBy(reader, { from, to })}`;
   const { rows: groups } = await sql<GroupRow>`
     WITH spent AS MATERIALIZED (
-      SELECT e.currency, e.amount, e.category_id, e.org_node_id, e.contract_code, e.asset_id,
+      SELECT e.currency, e.amount, e.litres, e.category_id, e.org_node_id, e.contract_code, e.asset_id,
         to_char(e.spent_on, 'YYYY-MM') AS month
       FROM assets.expense e WHERE ${counted}
     ),
     line AS (
-      SELECT s.currency, s.amount, s.month, d.dimension, d.id
+      SELECT s.currency, s.amount, s.litres, s.month, d.dimension, d.id
       FROM spent s CROSS JOIN LATERAL (VALUES
         ('total', NULL), ('category', s.category_id::text), ('node', s.org_node_id::text),
         ('contract', s.contract_code), ('month', s.month), ('asset', s.asset_id::text)
@@ -102,11 +133,12 @@ export async function readCosts(
     ),
     grouped AS (
       SELECT currency, dimension, id, sum(amount) AS amount, count(*)::integer AS count,
-        count(DISTINCT month)::integer AS months
+        count(DISTINCT month)::integer AS months, sum(litres) AS litres, count(litres)::integer AS litres_count
       FROM line GROUP BY currency, dimension, id
     )
     SELECT g.currency, g.dimension, g.id, coalesce(c.name, n.name, a.internal_code) AS label, c.nature,
       trim_scale(g.amount)::text AS amount, g.count, g.months,
+      trim_scale(g.litres)::text AS litres, g.litres_count,
       round(g.amount * 100 / t.amount, 1)::text AS share
     FROM grouped g
     JOIN grouped t ON t.currency = g.currency AND t.dimension = 'total'
@@ -123,12 +155,15 @@ export async function readCosts(
       SELECT DISTINCT e.asset_id FROM assets.expense e WHERE e.asset_id IS NOT NULL AND ${counted}
     )
     SELECT count(*)::integer AS assets, (count(*) FILTER (WHERE s.asset_id IS NOT NULL))::integer AS with_expense,
-      (SELECT (count(e.km_issue) + count(e.hours_issue))::integer FROM assets.expense e WHERE ${counted}) AS set_aside
+      (SELECT count(*)::integer FROM assets.expense e
+       WHERE ${counted} AND (e.km_issue IS NOT NULL OR e.hours_issue IS NOT NULL)) AS set_aside
     FROM assets.asset a
     JOIN org.operational_entity o ON o.tenant_id = a.tenant_id AND o.id = a.entity_id
     LEFT JOIN spent s ON s.asset_id = a.id
     WHERE o.org_node_id IN ${reader.visibleNodes('expense.read')}
-      AND (s.asset_id IS NOT NULL OR a.lifecycle IN ('ACTIVE', 'IN_TRANSFER') OR a.exited_on >= ${from}::date)`.execute(
+      -- Un actif mis en service après la période n'y manque pas ; un actif sorti à une date inconnue n'est pas compté.
+      AND (s.asset_id IS NOT NULL OR (coalesce(a.commissioned_on <= ${to}::date, true)
+        AND (a.lifecycle IN ('ACTIVE', 'IN_TRANSFER') OR a.exited_on >= ${from}::date)))`.execute(
     transaction,
   );
 
@@ -138,47 +173,79 @@ export async function readCosts(
   const shown = currencies.flatMap((currency) =>
     of(currency, 'asset').filter(({ id }) => id !== null).slice(0, assetLimit).map(({ id }) => ({ currency, asset_id: id })),
   );
-  // Entre le premier et le dernier relevé de la période : la plus grande valeur de chaque jour.
+  // Entre le premier et le dernier compteur de la période : la plus grande valeur de chaque jour. Chaque dépense a été
+  // jugée à son écriture, mais un relevé arrivé depuis peut la contredire : les voisins sont revus ici.
   const { rows: usage } =
     shown.length === 0
       ? { rows: [] }
       : await sql<UsageRow>`
-          SELECT s.asset_id, s.currency, k.kind, to_char(p.first_day, 'YYYY-MM-DD') AS first_day, p.first_value::text,
-            to_char(p.last_day, 'YYYY-MM-DD') AS last_day, p.last_value::text,
-            to_char(p.first_day + 1, 'YYYY-MM-DD') AS from_day,
-            (SELECT trim_scale(sum(e.amount))::text FROM assets.expense e
-             WHERE ${counted} AND e.asset_id = s.asset_id AND e.currency = s.currency
-               AND e.spent_on > p.first_day AND e.spent_on <= p.last_day) AS spent
+          SELECT s.asset_id, s.currency, k.kind, p.first, p.last, p.conflict,
+            to_char(p.first_day + 1, 'YYYY-MM-DD') AS from_day, trim_scale(c.amount)::text AS spent, c.categories
           FROM jsonb_to_recordset(${JSON.stringify(shown)}::jsonb) AS s(currency text, asset_id uuid)
           JOIN assets.asset a ON a.id = s.asset_id
           JOIN assets.asset_meter k ON k.tenant_id = a.tenant_id AND k.asset_id = a.id AND k.kind IN ('KM', 'HOURS')
+          LEFT JOIN assets.asset_class_meter l ON l.tenant_id = a.tenant_id AND l.class_id = a.class_id AND l.kind = k.kind
           CROSS JOIN LATERAL (
-            SELECT min(d.day) AS first_day, (array_agg(d.value ORDER BY d.day))[1] AS first_value,
-              max(d.day) AS last_day, (array_agg(d.value ORDER BY d.day DESC))[1] AS last_value
+            SELECT min(d.day) AS first_day, max(d.day) AS last_day, (array_agg(d.proof ORDER BY d.day))[1] AS first,
+              (array_agg(d.proof ORDER BY d.day DESC))[1] AS last,
+              (array_agg(json_build_object('before', d.previous, 'after', d.proof) ORDER BY d.day) FILTER (
+                WHERE d.low < d.previous_value OR d.value - d.previous_value > l.max_daily_usage * (d.day - d.previous_day + 1)
+              ))[1] AS conflict
             FROM (
-              SELECT m.day, max(m.value) AS value FROM assets.meter_points(a.tenant_id, a.id, k.kind) m
-              WHERE m.day BETWEEN ${from}::date AND ${to}::date GROUP BY m.day
+              SELECT o.*, lag(o.day) OVER w AS previous_day, lag(o.value) OVER w AS previous_value,
+                lag(o.proof) OVER w AS previous
+              FROM (
+                SELECT DISTINCT ON (m.day) m.day, m.value, min(m.value) OVER (PARTITION BY m.day) AS low,
+                  json_build_object('day', to_char(m.day, 'YYYY-MM-DD'), 'value', trim_scale(m.value)::text,
+                    'origin', m.origin) AS proof
+                FROM assets.meter_points(a.tenant_id, a.id, k.kind) m
+                WHERE m.day BETWEEN ${from}::date AND ${to}::date
+                ORDER BY m.day, m.value DESC, m.origin DESC
+              ) o WINDOW w AS (ORDER BY o.day)
             ) d
           ) p
+          CROSS JOIN LATERAL (
+            SELECT sum(g.amount) AS amount, coalesce(json_agg(json_build_object('id', g.id, 'name', g.name,
+              'amount', trim_scale(g.amount)::text, 'litres', trim_scale(g.litres)::text, 'litres_count', g.litres_count)
+              ORDER BY g.amount DESC, g.name), '[]') AS categories
+            FROM (
+              SELECT t.id, t.name, sum(e.amount) AS amount, sum(e.litres) AS litres, count(e.litres)::integer AS litres_count
+              FROM assets.expense e
+              JOIN assets.expense_category t ON t.tenant_id = e.tenant_id AND t.id = e.category_id
+              WHERE ${counted} AND e.asset_id = s.asset_id AND e.currency = s.currency
+                AND e.spent_on > p.first_day AND e.spent_on <= p.last_day
+              GROUP BY t.id, t.name
+            ) g
+          ) c
           ORDER BY k.kind`.execute(transaction);
 
+  const useCost = ({ kind, first, last, conflict, from_day, spent, categories }: UsageRow): UseCost => {
+    const costOf = (amount: string | null) => unitCost({ spent: amount, first, last, conflict }).outcome;
+    const result = costOf(spent);
+    const computed = result.status === 'COMPUTED';
+    return {
+      kind,
+      from: computed ? from_day : null,
+      to: computed && last ? last.day : null,
+      first,
+      last,
+      conflict,
+      result,
+      categories: categories.flatMap(({ id, name, amount, litres, litres_count }) => {
+        const one = costOf(amount);
+        return one.status === 'COMPUTED'
+          ? [{ categoryId: id, name, amount, cost: one.cost, litres, litresCount: litres_count }]
+          : [];
+      }),
+    };
+  };
   const costOf = (row: GroupRow, currency: string): AssetCost => ({
     assetId: row.id as AssetId,
     assetCode: row.label ?? '',
     amount: row.amount,
     count: row.count,
     months: row.months,
-    perUse: usage
-      .filter((one) => one.asset_id === row.id && one.currency === currency)
-      .map((one) => {
-        const { outcome } = unitCost({
-          spent: one.spent,
-          first: one.first_day === null || one.first_value === null ? null : { day: one.first_day, value: one.first_value },
-          last: one.last_day === null || one.last_value === null ? null : { day: one.last_day, value: one.last_value },
-        });
-        const computed = outcome.status === 'COMPUTED';
-        return { kind: one.kind, from: computed ? one.from_day : null, to: computed ? one.last_day : null, result: outcome };
-      }),
+    perUse: usage.filter((one) => one.asset_id === row.id && one.currency === currency).map(useCost),
   });
   const coverage = covered[0];
   const months = calendar.map(({ month }) => month);
@@ -194,16 +261,29 @@ export async function readCosts(
         currency,
         amount: total?.amount ?? '',
         count: total?.count ?? 0,
-        categories: of(currency, 'category').map(({ id, label, nature, amount, count, share }) => ({
+        categories: of(currency, 'category').map(({ id, label, nature, amount, count, share, litres, litres_count }) => ({
           categoryId: id as ExpenseCategoryId,
           name: label ?? '',
           nature: nature ?? 'OTHER',
           amount,
           count,
           share,
+          litres,
+          litresCount: litres_count,
         })),
-        nodes: of(currency, 'node').map(({ id, label, amount, count }) => ({ nodeId: id as OrgNodeId, name: label ?? '', amount, count })),
-        contracts: of(currency, 'contract').map(({ id, amount, count }) => ({ contractCode: id, amount, count })),
+        nodes: of(currency, 'node').map(({ id, label, amount, count, months: filled }) => ({
+          nodeId: id as OrgNodeId,
+          name: label ?? '',
+          amount,
+          count,
+          monthsFilled: filled,
+        })),
+        contracts: of(currency, 'contract').map(({ id, amount, count, months: filled }) => ({
+          contractCode: id,
+          amount,
+          count,
+          monthsFilled: filled,
+        })),
         months: months.map((month) => ({ month, amount: byMonth.get(month)?.amount ?? null, count: byMonth.get(month)?.count ?? 0 })),
         assets: assets.slice(0, assetLimit).map((row) => costOf(row, currency)),
         assetsTruncated: assets.length > assetLimit,

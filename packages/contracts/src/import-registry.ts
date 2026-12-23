@@ -30,11 +30,16 @@ export const registryIssueCodes = [
   'SITE_MISMATCH',
   'PAYROLL_NOT_GLOBAL',
   'EXPENSE_EXISTS',
+  'EXPENSE_SAME_IN_FILE',
   'EXPENSE_TWICE',
+  // Le lieu de l'autre dépense est dans `details.place` : montré à qui peut y lire, sinon « RESTRICTED ».
+  'EXPENSE_TWICE_ELSEWHERE',
   'EXPENSE_TWICE_IN_FILE',
   'EXPENSE_AFTER_EXIT',
   'EXPENSE_EXIT_UNKNOWN',
   'LITRE_PRICE_UNUSUAL',
+  // À la lecture seulement : un avertissement vise un lieu hors des droits de la personne.
+  'RESTRICTED',
 ] as const;
 export type RegistryIssueCode = (typeof registryIssueCodes)[number];
 
@@ -76,5 +81,14 @@ export interface ImportRegistry<Transaction> {
     batch: RegistryBatch,
     rows: readonly RegistryRow[],
   ) => Promise<ReadonlyMap<SourceRecordId, readonly RegistryIssue[]>>;
+  /**
+   * Parmi des lignes déjà publiées, celles qui s'opposent encore à une ligne identique : ni annulées depuis, ni
+   * hors de ce que la personne lit. Demandé pour une nature dont l'identité se répète.
+   */
+  standing: (
+    transaction: Transaction,
+    kind: RegistryBatch['kind'],
+    records: readonly SourceRecordId[],
+  ) => Promise<ReadonlySet<SourceRecordId>>;
   apply: (transaction: Transaction, batch: RegistryBatch, rows: readonly RegistryRow[]) => Promise<void>;
 }

@@ -12,7 +12,7 @@ import {
   type OrgNodeId,
 } from '@nexttransit/domain';
 import type { Caller } from './caller.js';
-import { calendarDate, currencyCode, identifierCode, optionalName, positive, reading } from './values.js';
+import { currencyCode, expenseDay, identifierCode, optionalName, positive, reading } from './values.js';
 
 /** Une dépense à contrôler, en valeurs canoniques. Un champ absent ne l'est pas par défaut : il manque. */
 export interface ExpenseLine {
@@ -62,7 +62,7 @@ export async function legalEntityNode(transaction: TenantTransaction, id: LegalE
 
 /** Les règles de forme de la saisie et de la base, champ par champ. */
 const fieldChecks: readonly (readonly [keyof ExpenseLine, (value: string) => unknown])[] = [
-  ['spent_on', calendarDate],
+  ['spent_on', expenseDay],
   ['amount', positive],
   ['currency', currencyCode],
   ['contract_code', identifierCode],
@@ -165,7 +165,10 @@ async function placesNamed(
 interface Verdict {
   index: number;
   same_day: string | null;
+  same_row: number | null;
   twice_day: string | null;
+  /** Lieu de l'autre dépense, si ce n'est pas celui de la ligne. */
+  twice_place: OrgNodeId | null;
   twice_row: number | null;
   exited: boolean;
   exited_on: string | null;
@@ -182,6 +185,14 @@ const looksTwice = (a: string, b: string) =>
   sql.raw(`${a}.supplier_key = ${b}.supplier_key AND ${a}.amount = ${b}.amount AND ${a}.currency = ${b}.currency
       AND NOT coalesce(${a}.periodic, false) AND NOT coalesce(${b}.periodic, false)
       AND (${a}.invoice_number IS NULL OR ${b}.invoice_number IS NULL OR ${a}.invoice_number = ${b}.invoice_number)`);
+
+/** Deux dépenses que rien ne distingue : même jour, même poste, même rattachement, même montant, même facture. */
+const looksSame = (a: string, b: string) =>
+  sql.raw(`${b}.amount = ${a}.amount AND ${b}.currency = ${a}.currency AND ${b}.spent_on = ${a}.spent_on
+      AND ${b}.category_id = ${a}.category_id AND ${b}.org_node_id = ${a}.org_node_id
+      AND ${b}.asset_id IS NOT DISTINCT FROM ${a}.asset_id AND ${b}.contract_code IS NOT DISTINCT FROM ${a}.contract_code
+      AND ${b}.supplier_key IS NOT DISTINCT FROM ${a}.supplier_key
+      AND ${b}.invoice_number IS NOT DISTINCT FROM ${a}.invoice_number`);
 
 /** Les contrôles ambre, en une requête pour tout le lot. */
 async function judge(transaction: TenantTransaction, caller: Caller, reviewed: ReviewedExpense[]): Promise<Verdict[]> {
@@ -227,16 +238,19 @@ async function judge(transaction: TenantTransaction, caller: Caller, reviewed: R
     ),
     same AS (
       SELECT DISTINCT l.index, e.spent_on FROM line l
-      JOIN known e ON e.amount = l.amount AND e.currency = l.currency AND e.spent_on = l.spent_on
-        AND e.category_id = l.category_id AND e.org_node_id = l.org_node_id
-        AND e.asset_id IS NOT DISTINCT FROM l.asset_id AND e.contract_code IS NOT DISTINCT FROM l.contract_code
-        AND e.supplier_key IS NOT DISTINCT FROM l.supplier_key AND e.invoice_number IS NOT DISTINCT FROM l.invoice_number
+      JOIN known e ON ${looksSame('l', 'e')}
+    ),
+    same_line AS (
+      SELECT DISTINCT ON (l.index) l.index, p.row_number FROM line l
+      JOIN line p ON ${looksSame('l', 'p')} AND p.index < l.index
+      ORDER BY l.index, p.index
     ),
     twice AS (
-      SELECT DISTINCT ON (l.index) l.index, e.spent_on FROM line l
+      -- Celle du même lieu d'abord : son avertissement se lit par toute personne qui lit la ligne.
+      SELECT DISTINCT ON (l.index) l.index, e.spent_on, nullif(e.org_node_id, l.org_node_id) AS place FROM line l
       JOIN known e ON ${looksTwice('l', 'e')}
       JOIN setting s ON abs(e.spent_on - l.spent_on) <= s.days
-      ORDER BY l.index, abs(e.spent_on - l.spent_on), e.spent_on
+      ORDER BY l.index, e.org_node_id <> l.org_node_id, abs(e.spent_on - l.spent_on), e.spent_on
     ),
     before AS (
       SELECT DISTINCT ON (l.index) l.index, p.row_number FROM line l
@@ -244,7 +258,8 @@ async function judge(transaction: TenantTransaction, caller: Caller, reviewed: R
       JOIN setting s ON abs(p.spent_on - l.spent_on) <= s.days
       ORDER BY l.index, abs(p.spent_on - l.spent_on), p.index
     )
-    SELECT l.index, to_char(same.spent_on, 'YYYY-MM-DD') AS same_day, to_char(twice.spent_on, 'YYYY-MM-DD') AS twice_day,
+    SELECT l.index, to_char(same.spent_on, 'YYYY-MM-DD') AS same_day, same_line.row_number AS same_row,
+      to_char(twice.spent_on, 'YYYY-MM-DD') AS twice_day, twice.place AS twice_place,
       before.row_number AS twice_row, coalesce(a.lifecycle = 'RETIRED', false) AS exited,
       to_char(a.exited_on, 'YYYY-MM-DD') AS exited_on, l.spent_on > a.exited_on AS after_exit,
       unusual.price, unusual.reference, unusual.tolerance,
@@ -252,6 +267,7 @@ async function judge(transaction: TenantTransaction, caller: Caller, reviewed: R
       assets.expense_meter_issue(a.tenant_id, a.id, 'HOURS', l.hours_value, l.spent_on) AS hours_issue
     FROM line l
     LEFT JOIN same ON same.index = l.index
+    LEFT JOIN same_line ON same_line.index = l.index
     LEFT JOIN twice ON twice.index = l.index
     LEFT JOIN before ON before.index = l.index
     LEFT JOIN assets.asset a ON a.id = l.asset_id
@@ -280,8 +296,11 @@ function warnings(verdict: Verdict): RegistryIssue[] {
   const issues: RegistryIssue[] = [];
   // Une dépense identique dit déjà tout : la règle 7 ne la répète pas.
   if (verdict.same_day !== null) issues.push(amber('EXPENSE_EXISTS', 'amount', { date: verdict.same_day }));
-  else if (verdict.twice_day !== null) issues.push(amber('EXPENSE_TWICE', 'amount', { date: verdict.twice_day }));
-  if (verdict.twice_row !== null) {
+  else if (verdict.twice_day !== null && verdict.twice_place !== null) {
+    issues.push(amber('EXPENSE_TWICE_ELSEWHERE', 'amount', { date: verdict.twice_day, place: verdict.twice_place }));
+  } else if (verdict.twice_day !== null) issues.push(amber('EXPENSE_TWICE', 'amount', { date: verdict.twice_day }));
+  if (verdict.same_row !== null) issues.push(amber('EXPENSE_SAME_IN_FILE', 'amount', { row: String(verdict.same_row) }));
+  else if (verdict.twice_row !== null) {
     issues.push(amber('EXPENSE_TWICE_IN_FILE', 'amount', { row: String(verdict.twice_row) }));
   }
   if (verdict.exited && verdict.exited_on === null) issues.push(amber('EXPENSE_EXIT_UNKNOWN', 'asset_code'));

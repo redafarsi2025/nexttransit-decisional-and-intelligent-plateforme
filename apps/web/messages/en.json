@@ -90,11 +90,14 @@
       "SITE_MISMATCH": "The equipment does not belong to this site. Correct one of them, or leave the site empty.",
       "PAYROLL_NOT_GLOBAL": "Payroll is recorded as one overall amount: this field must stay empty, so that nobody is identified. Field: {field}.",
       "EXPENSE_EXISTS": "An identical expense is already recorded on {date}. Please check: same invoice entered twice?",
+      "EXPENSE_SAME_IN_FILE": "Same expense as row {row} of this file. If published, both count: exclude this one if it is the same expense written twice.",
       "EXPENSE_TWICE": "Same supplier and same amount as an expense of {date}. Please check: same expense entered twice?",
+      "EXPENSE_TWICE_ELSEWHERE": "Same supplier and same amount as an expense of {date} at another place. Please check: same expense entered twice?",
       "EXPENSE_TWICE_IN_FILE": "Same supplier and same amount as row {row} of this file. Please check: same expense entered twice?",
       "EXPENSE_AFTER_EXIT": "This equipment left the fleet on {date}, before this expense.",
       "EXPENSE_EXIT_UNKNOWN": "This equipment left the fleet on an unknown date. Check that the expense came before.",
-      "LITRE_PRICE_UNUSUAL": "Unusual price per litre: {price} instead of the expected {reference} (allowed difference: {tolerance}%). Check the litres and the amount."
+      "LITRE_PRICE_UNUSUAL": "Unusual price per litre: {price} instead of the expected {reference} (allowed difference: {tolerance}%). Check the litres and the amount.",
+      "RESTRICTED": "A warning concerns a place you cannot view. Someone with access to it can check."
     },
     "refusal": {
       "file_too_large": "The file is larger than allowed.",
@@ -1041,7 +1044,7 @@
       "monthsCovered": "Months with at least one expense",
       "assetsCovered": "Equipment with at least one expense",
       "ofTotal": "{part} of {total}",
-      "setAside": "Meters left out of the calculation (drop or jump)",
+      "setAside": "Expenses with a meter left out of the calculation (drop or jump)",
       "empty": "No expense entered for this period",
       "emptyLead": "Nothing is shown rather than a zero. Import a file or record an expense.",
       "total": "Total entered",
@@ -1068,6 +1071,7 @@
       "insufficient": "Not enough data",
       "missing": {
         "TWO_READINGS": "two readings on two dates are needed",
+        "CONSISTENT_READINGS": "two neighbouring meter values contradict each other",
         "USAGE": "the meter did not move",
         "EXPENSES": "no expense between the two readings"
       },
@@ -1078,7 +1082,17 @@
       "node": "Site or entity",
       "byContract": "By contract or worksite",
       "contract": "Contract or worksite",
-      "noContract": "No contract or worksite"
+      "noContract": "No contract or worksite",
+      "litres": "Litres",
+      "litresFrom": "{count, plural, one {written on # expense} other {written on # expenses}}",
+      "noLitres": "Not entered",
+      "less": "less than {value}",
+      "useDetail": "Calculation details",
+      "meters": "Meters used",
+      "reading": "reading",
+      "fromExpense": "written on an expense",
+      "perCategory": "By category, between these two meter values",
+      "conflictHint": "One of the two is wrong: cancel the expense that carries the wrong value, then record it again."
     },
     "list": {
       "title": "Expenses",
@@ -1091,6 +1105,7 @@
       "onlyAsset": "A single piece of equipment",
       "onlyAssetCode": "Equipment {code}",
       "withoutAsset": "Without equipment",
+      "setAsideOnly": "Meter left out of the calculation",
       "counted": "{count, plural, one {# expense counted} other {# expenses counted}}",
       "cancelledCount": "{count, plural, one {# cancelled expense, shown but not counted.} other {# cancelled expenses, shown but not counted.}}",
       "empty": "No expense entered for this choice.",
@@ -1111,7 +1126,9 @@
       "acceptedIssues": "Kept after checking:",
       "issue": {
         "EXPENSE_EXISTS": "identical expense already recorded",
+        "EXPENSE_SAME_IN_FILE": "same as another row of the file",
         "EXPENSE_TWICE": "looks like another expense",
+        "EXPENSE_TWICE_ELSEWHERE": "looks like an expense at another place",
         "EXPENSE_TWICE_IN_FILE": "looks like another row of the file",
         "EXPENSE_AFTER_EXIT": "equipment already retired",
         "EXPENSE_EXIT_UNKNOWN": "equipment retired on an unknown date",

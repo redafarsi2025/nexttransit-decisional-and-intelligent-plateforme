@@ -148,6 +148,20 @@ GRANT SELECT,
   ON assets.expense_reference_price TO nt_app;
 GRANT SELECT ON assets.expense_reference_price TO nt_worker;
 
+-- Un prix au litre ne se donne qu'à un poste payé au litre. La nature d'un poste ne change jamais.
+CREATE FUNCTION assets.guard_expense_reference_price() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF (SELECT c.nature NOT IN ('FUEL', 'LUBRICANTS') FROM assets.expense_category c
+      WHERE c.tenant_id = NEW.tenant_id AND c.id = NEW.category_id) THEN
+    RAISE EXCEPTION 'Poste non payé au litre'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'expense_reference_price_nature';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER expense_reference_price_guard BEFORE INSERT ON assets.expense_reference_price FOR EACH ROW
+  EXECUTE FUNCTION assets.guard_expense_reference_price();
+
 -- Réglages des dépenses, en ajout seul : la dernière ligne vaut, les précédentes disent ce qui valait avant.
 -- NULL ou aucune ligne : règle 7 « en attente de réglage ».
 CREATE TABLE assets.expense_setting (
@@ -218,6 +232,7 @@ CREATE TABLE assets.expense (
   -- Une ligne d'import ne donne qu'une dépense.
   UNIQUE (tenant_id, source_record_id),
   CONSTRAINT expense_source_check CHECK ((source_id IS NULL) = (source_record_id IS NULL)),
+  CONSTRAINT expense_entry_level_check CHECK (source_id IS NOT NULL OR source_level = 'N0'),
   CONSTRAINT expense_meter_asset_check CHECK (asset_id IS NOT NULL OR (km_value IS NULL AND hours_value IS NULL)),
   CONSTRAINT expense_issue_check CHECK ((km_issue IS NULL OR km_value IS NOT NULL)
     AND (hours_issue IS NULL OR hours_value IS NOT NULL)),
@@ -251,16 +266,18 @@ GRANT SELECT,
 GRANT SELECT ON assets.expense TO nt_worker;
 
 -- Valeurs de compteur connues d'un actif, au jour du client : ses relevés valides, et les compteurs non écartés de ses
--- dépenses non annulées. Sans aucun relevé, le fichier de dépenses suffit donc à mesurer l'usage.
-CREATE FUNCTION assets.meter_points(p_tenant uuid, p_asset uuid, p_kind text) RETURNS TABLE (day date, value numeric)
+-- dépenses non annulées. Sans aucun relevé, le fichier de dépenses suffit donc à mesurer l'usage. L'origine permet
+-- d'ouvrir la preuve : le relevé, ou la dépense.
+CREATE FUNCTION assets.meter_points(p_tenant uuid, p_asset uuid, p_kind text)
+RETURNS TABLE (day date, value numeric, origin text)
 LANGUAGE sql STABLE SET search_path = '' AS $$
-  SELECT (r.read_at AT TIME ZONE t.timezone)::date, r.value
+  SELECT (r.read_at AT TIME ZONE t.timezone)::date, r.value, 'READING'
   FROM assets.asset_meter m
   JOIN assets.meter_reading r ON r.tenant_id = m.tenant_id AND r.asset_meter_id = m.id AND r.quality = 'VALID'
   JOIN iam.tenant t ON t.tenant_id = m.tenant_id
   WHERE m.tenant_id = p_tenant AND m.asset_id = p_asset AND m.kind = p_kind
   UNION ALL
-  SELECT e.spent_on, CASE p_kind WHEN 'KM' THEN e.km_value ELSE e.hours_value END
+  SELECT e.spent_on, CASE p_kind WHEN 'KM' THEN e.km_value ELSE e.hours_value END, 'EXPENSE'
   FROM assets.expense e
   WHERE e.tenant_id = p_tenant AND e.asset_id = p_asset AND e.cancelled_at IS NULL
     AND CASE p_kind
@@ -331,6 +348,16 @@ BEGIN
   IF NEW.spent_on > (SELECT (statement_timestamp() AT TIME ZONE t.timezone)::date
       FROM iam.tenant t WHERE t.tenant_id = NEW.tenant_id) THEN
     RAISE EXCEPTION 'Dépense future' USING ERRCODE = 'check_violation', CONSTRAINT = 'expense_future';
+  END IF;
+  -- Une dépense importée vient d'une ligne publiée d'un fichier de dépenses, de la source et du niveau qu'elle dit.
+  IF NEW.source_record_id IS NOT NULL AND NOT EXISTS (
+    SELECT FROM ingest.source_record r
+    JOIN ingest.ingestion_batch b ON b.tenant_id = r.tenant_id AND b.id = r.batch_id
+    JOIN ingest.source_system s ON s.tenant_id = b.tenant_id AND s.id = b.source_id
+    WHERE r.tenant_id = NEW.tenant_id AND r.id = NEW.source_record_id AND r.status = 'PUBLISHED'
+      AND b.kind = 'EXPENSE' AND s.id = NEW.source_id AND s.source_level = NEW.source_level
+  ) THEN
+    RAISE EXCEPTION 'Ligne non publiée' USING ERRCODE = 'check_violation', CONSTRAINT = 'expense_source_record';
   END IF;
   -- Verrou partagé : la fermeture d'un poste attend, ou se voit.
   SELECT c.nature, c.closed_at INTO category FROM assets.expense_category c

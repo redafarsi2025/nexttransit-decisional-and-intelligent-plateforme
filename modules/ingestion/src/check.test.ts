@@ -1,6 +1,6 @@
 import { RuleViolation } from '@nexttransit/domain';
 import { describe, expect, it } from 'vitest';
-import { checkRows, compareRows, validateMapping, type Mapping } from './check.js';
+import { checkRows, compareRows, rankedKey, rankRepeats, validateMapping, type Mapping, type PublishedRank } from './check.js';
 import { readDate, readDecimal, readInstant } from './values.js';
 
 describe('nombres exacts', () => {
@@ -67,7 +67,7 @@ const meters: Mapping = {
   dateOrder: 'DMY',
   decimalSeparator: ',',
 };
-const context = { now: new Date('2026-12-20T12:00:00Z'), timeZone: 'Africa/Algiers' };
+const context = { now: new Date('2026-12-20T12:00:00Z'), timeZone: 'Africa/Algiers', place: 'lieu-1' };
 const check = (...rows: string[][]) =>
   checkRows('METER_READING', headers, meters, rows.map((cells, index) => ({ rowNumber: index + 2, cells })), context);
 const codes = (row: { issues: { code: string; field?: string }[] } | undefined) =>
@@ -236,7 +236,7 @@ describe('dates à la limite', () => {
 
   it("juge une mise en service future sur la date du client, pas sur la date UTC", () => {
     // 20/12/2026 à 23:30 UTC : il est déjà 00:30 le 21 à Alger.
-    const late = { now: new Date('2026-12-20T23:30:00Z'), timeZone: 'Africa/Algiers' };
+    const late = { ...context, now: new Date('2026-12-20T23:30:00Z') };
     const headersOf = ['Code', 'Classe', 'Mise en service'];
     const mapping: Mapping = {
       fields: { internal_code: 'Code', class_code: 'Classe', commissioned_on: 'Mise en service' },
@@ -245,5 +245,66 @@ describe('dates à la limite', () => {
     };
     const [row] = checkRows('ASSET_REGISTER', headersOf, mapping, [{ rowNumber: 2, cells: ['A', 'CAM', '21/12/2026'] }], late);
     expect(row?.issues).toEqual([]);
+  });
+});
+
+describe('dépenses : une identité peut se répéter', () => {
+  const headers = ['Date', 'Poste', 'Montant', 'Engin', 'Km', 'Litres'];
+  const mapping: Mapping = {
+    fields: { spent_on: 'Date', category: 'Poste', amount: 'Montant', asset_code: 'Engin', km_value: 'Km', litres: 'Litres' },
+    dateOrder: 'DMY',
+    decimalSeparator: ',',
+  };
+  const read = (rows: string[][], place = 'lieu-1') =>
+    checkRows('EXPENSE', headers, mapping, rows.map((cells, index) => ({ rowNumber: index + 2, cells })), { ...context, place });
+  const fill = (km: string, litres = '') => ['05/01/2026', 'Gasoil', '5000', 'CAM-1', km, litres];
+  const identity = (rows: ReturnType<typeof read>) => rows[0]?.key?.toString('hex') ?? '';
+  const ranked = (cells: string[][], ranks: PublishedRank[]) => {
+    const rows = read(cells);
+    const result = rankRepeats(rows, new Map([[identity(rows), ranks]]));
+    const ofRank = new Map([1, 2, 3, 4].map((rank) => [rankedKey(Buffer.from(identity(rows), 'hex'), rank).toString('hex'), rank]));
+    return {
+      ranks: result.rows.map(({ key }) => ofRank.get(key?.toString('hex') ?? '')),
+      codes: compareRows('EXPENSE', result.rows, { byKey: result.published, identifiers: new Map() }).map(({ issues }) =>
+        issues.map(({ code }) => code),
+      ),
+    };
+  };
+  const values = (km?: string): Record<string, string> => ({
+    spent_on: '2026-01-05',
+    category: 'Gasoil',
+    amount: '5000',
+    asset_code: 'CAM-1',
+    ...(km !== undefined && { km_value: km }),
+  });
+
+  it('garde deux pleins du même jour, et même deux lignes identiques : chacune a son rang', () => {
+    expect(ranked([fill('100'), fill('400'), fill('400')], [])).toEqual({ ranks: [1, 2, 3], codes: [[], [], []] });
+  });
+
+  it('reconnaît chaque ligne déjà publiée une seule fois, dans n’importe quel ordre', () => {
+    expect(ranked([fill('400'), fill('100'), fill('900')], [values('100'), values('400')])).toEqual({
+      ranks: [2, 1, 3],
+      codes: [['ALREADY_IMPORTED'], ['ALREADY_IMPORTED'], []],
+    });
+    expect(ranked([fill('100'), fill('100')], [values('100')])).toEqual({ ranks: [1, 2], codes: [['ALREADY_IMPORTED'], []] });
+  });
+
+  it('une ligne moins complète ne prend pas la place d’une ligne identique', () => {
+    expect(ranked([fill(''), fill('100')], [values('100'), values()])).toEqual({
+      ranks: [2, 1],
+      codes: [['ALREADY_IMPORTED'], ['ALREADY_IMPORTED']],
+    });
+    expect(ranked([fill('100', '50')], [values('100')]).codes).toEqual([['ALREADY_IMPORTED_PARTLY']]);
+  });
+
+  it('une ligne annulée ou illisible ne s’oppose à rien, mais garde son rang', () => {
+    expect(ranked([fill('100')], [null])).toEqual({ ranks: [2], codes: [[]] });
+  });
+
+  it('sans actif ni site écrit, le lieu du lot distingue deux dépenses ; avec un actif, non', () => {
+    const rent = ['05/01/2026', 'Loyer', '50000', '', '', ''];
+    expect(identity(read([rent], 'lieu-1'))).not.toBe(identity(read([rent], 'lieu-2')));
+    expect(identity(read([fill('1')], 'lieu-1'))).toBe(identity(read([fill('1')], 'lieu-2')));
   });
 });

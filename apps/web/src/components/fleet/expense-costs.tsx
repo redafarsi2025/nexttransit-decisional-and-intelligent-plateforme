@@ -5,11 +5,12 @@ import type { ExpenseSettingsResponse, ExpenseSummaryResponse } from '@nexttrans
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
-import { decimalText, Failed, Labeled, Loading, Money, PageHead, percentText, useActive, useLoad, type Active } from './common';
+import { CalendarDate, decimalText, Failed, Labeled, Loading, MeterValue, Money, PageHead, percentText, useActive, useLoad, type Active } from './common';
 import { listHref, type Criteria } from './expense-criteria';
 
 type Currency = ExpenseSummaryResponse['currencies'][number];
 type PerUse = Currency['assets'][number]['perUse'][number];
+type MeterProof = NonNullable<PerUse['first']>;
 
 /** Douze mois : le mois du jour donné et les onze d'avant. Une période proposée, que la personne change. */
 function lastTwelveMonths(today: string): { from: string; to: string } {
@@ -60,7 +61,7 @@ export function ExpenseCosts(asked: { from: string | null; to: string | null }) 
       <Period key={`${period.from}/${period.to}`} {...period} today={today} />
       {costs.failure && <Failed failure={costs.failure} />}
       {!summary && !costs.failure && <Loading />}
-      {summary && <Coverage coverage={summary.coverage} />}
+      {summary && <Coverage coverage={summary.coverage} period={period} />}
       {summary?.currencies.length === 0 && (
         <div className="empty">
           <h2>{t('empty')}</h2>
@@ -104,7 +105,13 @@ function Period({ from, to, today }: { from: string; to: string; today: string }
   );
 }
 
-function Coverage({ coverage }: { coverage: ExpenseSummaryResponse['coverage'] }) {
+function Coverage({
+  coverage,
+  period,
+}: {
+  coverage: ExpenseSummaryResponse['coverage'];
+  period: { from: string; to: string };
+}) {
   const t = useTranslations('Expenses.costs');
   return (
     <section className="panel" aria-labelledby="coverage-title">
@@ -117,7 +124,9 @@ function Coverage({ coverage }: { coverage: ExpenseSummaryResponse['coverage'] }
         {coverage.setAsideMeters > 0 && (
           <>
             <dt>{t('setAside')}</dt>
-            <dd>{coverage.setAsideMeters}</dd>
+            <dd>
+              <Link href={listHref({ ...period, setAside: '1' })}>{coverage.setAsideMeters}</Link>
+            </dd>
           </>
         )}
       </dl>
@@ -159,6 +168,8 @@ function Costs({
   // Une colonne de coût n'apparaît que si un équipement a ce compteur.
   const kinds = (['KM', 'HOURS'] as const).filter((kind) => costs.assets.some(({ perUse }) => perUse.some((one) => one.kind === kind)));
 
+  const withLitres = costs.categories.some(({ litres }) => litres !== null);
+
   return (
     <>
       <section className="panel" aria-labelledby={id('total')}>
@@ -169,8 +180,8 @@ function Costs({
         </p>
       </section>
 
-      <Breakdown id={id('category')} title={t('byCategory')} heads={[t('category'), t('amount'), t('share'), t('count')]}>
-        {costs.categories.map(({ categoryId, name, amount, share, count }) => (
+      <Breakdown id={id('category')} title={t('byCategory')} heads={[t('category'), t('amount'), t('share'), t('count'), ...(withLitres ? [t('litres')] : [])]}>
+        {costs.categories.map(({ categoryId, name, amount, share, count, litres, litresCount }) => (
           <tr key={categoryId}>
             <th scope="row">
               <bdi>{name}</bdi>
@@ -178,9 +189,19 @@ function Costs({
             <td className="number-cell">{opened({ category: categoryId }, amount)}</td>
             <td>
               <Bar percent={Number(share)} />
-              <bdi dir="ltr" className="number">{percentText(locale, share)}</bdi>
+              {/* Une part arrondie à zéro n'est pas nulle. */}
+              {Number(share) === 0 ? (
+                t('less', { value: percentText(locale, '0.1') })
+              ) : (
+                <bdi dir="ltr" className="number">{percentText(locale, share)}</bdi>
+              )}
             </td>
             <td className="number-cell">{count}</td>
+            {withLitres && (
+              <td>
+                <LitresText litres={litres} count={litresCount} />
+              </td>
+            )}
           </tr>
         ))}
       </Breakdown>
@@ -228,7 +249,7 @@ function Costs({
                 <CostPerUse
                   use={perUse.find((one) => one.kind === kind)}
                   currency={currency}
-                  href={(from, to) => listHref({ from, to, currency, asset: assetId })}
+                  assetId={assetId}
                 />
               </td>
             ))}
@@ -247,26 +268,28 @@ function Costs({
         )}
       </Breakdown>
 
-      <Breakdown id={id('node')} title={t('byNode')} heads={[t('node'), t('amount'), t('count')]}>
-        {costs.nodes.map(({ nodeId, name, amount, count }) => (
+      <Breakdown id={id('node')} title={t('byNode')} heads={[t('node'), t('amount'), t('count'), t('monthsFilled')]}>
+        {costs.nodes.map(({ nodeId, name, amount, count, monthsFilled }) => (
           <tr key={nodeId}>
             <th scope="row">
               <bdi>{name}</bdi>
             </th>
             <td className="number-cell">{opened({ node: nodeId }, amount)}</td>
             <td className="number-cell">{count}</td>
+            <td className="number-cell">{t('ofTotal', { part: monthsFilled, total: coverage.months })}</td>
           </tr>
         ))}
       </Breakdown>
 
-      <Breakdown id={id('contract')} title={t('byContract')} heads={[t('contract'), t('amount'), t('count')]}>
-        {costs.contracts.map(({ contractCode, amount, count }) => (
+      <Breakdown id={id('contract')} title={t('byContract')} heads={[t('contract'), t('amount'), t('count'), t('monthsFilled')]}>
+        {costs.contracts.map(({ contractCode, amount, count, monthsFilled }) => (
           <tr key={contractCode ?? ''}>
             <th scope="row">{contractCode === null ? t('noContract') : <bdi>{contractCode}</bdi>}</th>
             <td className="number-cell">
               {opened(contractCode === null ? { noContract: '1' } : { contract: contractCode }, amount)}
             </td>
             <td className="number-cell">{count}</td>
+            <td className="number-cell">{t('ofTotal', { part: monthsFilled, total: coverage.months })}</td>
           </tr>
         ))}
       </Breakdown>
@@ -321,33 +344,97 @@ function Bar({ percent }: { percent: number }) {
   );
 }
 
-function CostPerUse({
-  use,
-  currency,
-  href,
-}: {
-  use: PerUse | undefined;
-  currency: string;
-  href: (from: string, to: string) => string;
-}) {
+function LitresText({ litres, count }: { litres: string | null; count: number }) {
+  const t = useTranslations('Expenses.costs');
+  const locale = useLocale();
+  if (litres === null) return <span className="muted">{t('noLitres')}</span>;
+  return (
+    <>
+      <bdi dir="ltr" className="number">{decimalText(locale, litres)}</bdi>
+      <span className="hint block">{t('litresFrom', { count })}</span>
+    </>
+  );
+}
+
+/** Un compteur retenu, qui s'ouvre sur ce qui l'a dit : la fiche de l'équipement, ou la dépense de ce jour. */
+function Meter({ kind, meter, assetId }: { kind: PerUse['kind']; meter: MeterProof; assetId: string }) {
+  const t = useTranslations('Expenses.costs');
+  const reading = meter.origin === 'READING';
+  return (
+    <li>
+      <Link href={reading ? `/assets/${assetId}` : listHref({ from: meter.day, to: meter.day, asset: assetId })}>
+        <MeterValue value={meter.value} unitCode={kind === 'KM' ? 'KM' : 'H'} />
+      </Link>{' '}
+      <CalendarDate value={meter.day} /> ({t(reading ? 'reading' : 'fromExpense')})
+    </li>
+  );
+}
+
+/** Un coût exact, arrondi à quatre décimales : arrondi à zéro, il n'est pas nul. */
+function UnitCost({ cost, currency }: { cost: string; currency: string }) {
+  const t = useTranslations('Expenses.costs');
+  const locale = useLocale();
+  if (Number(cost) > 0) return <Money amount={cost} currency={currency} />;
+  return t('less', { value: `${decimalText(locale, '0.0001')}\u00a0${currency}` });
+}
+
+function CostPerUse({ use, currency, assetId }: { use: PerUse | undefined; currency: string; assetId: string }) {
   const t = useTranslations('Expenses.costs');
   const locale = useLocale();
   if (!use) return <span className="muted">{t('noMeter')}</span>;
-  const { result, from, to } = use;
+  const { kind, result, from, to, first, last, conflict } = use;
   if (result.status === 'INSUFFICIENT_DATA' || from === null || to === null) {
     return (
-      <span className="muted">
-        {t('insufficient')}
-        {result.status === 'INSUFFICIENT_DATA' && <span className="hint block">{t(`missing.${result.missing}`)}</span>}
-      </span>
+      <>
+        <span className="muted">
+          {t('insufficient')}
+          {result.status === 'INSUFFICIENT_DATA' && <span className="hint block">{t(`missing.${result.missing}`)}</span>}
+        </span>
+        {conflict && (
+          <>
+            <ul className="meters-used">
+              <Meter kind={kind} meter={conflict.before} assetId={assetId} />
+              <Meter kind={kind} meter={conflict.after} assetId={assetId} />
+            </ul>
+            {(conflict.before.origin === 'EXPENSE' || conflict.after.origin === 'EXPENSE') && (
+              <p className="hint">{t('conflictHint')}</p>
+            )}
+          </>
+        )}
+      </>
     );
   }
+  const counted = { from, to, currency, asset: assetId };
   return (
     <>
-      <Link href={href(from, to)}>
-        <Money amount={result.cost} currency={currency} />
+      <Link href={listHref(counted)}>
+        <UnitCost cost={result.cost} currency={currency} />
       </Link>
-      <span className="hint block">{t(use.kind === 'KM' ? 'usageKm' : 'usageHours', { usage: decimalText(locale, result.usage) })}</span>
+      <span className="hint block">{t(kind === 'KM' ? 'usageKm' : 'usageHours', { usage: decimalText(locale, result.usage) })}</span>
+      <details className="use-detail">
+        <summary>{t('useDetail')}</summary>
+        <p className="hint">{t('meters')}</p>
+        <ul className="meters-used">
+          {first && <Meter kind={kind} meter={first} assetId={assetId} />}
+          {last && <Meter kind={kind} meter={last} assetId={assetId} />}
+        </ul>
+        <p className="hint">{t('perCategory')}</p>
+        <ul className="meters-used">
+          {use.categories.map(({ categoryId, name, cost, litres, litresCount }) => (
+            <li key={categoryId}>
+              <bdi>{name}</bdi>{' '}
+              <Link href={listHref({ ...counted, category: categoryId })}>
+                <UnitCost cost={cost} currency={currency} />
+              </Link>
+              {litres !== null && (
+                <span className="hint block">
+                  {t('litres')} <LitresText litres={litres} count={litresCount} />
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
     </>
   );
 }

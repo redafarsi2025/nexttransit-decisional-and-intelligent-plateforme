@@ -24,6 +24,14 @@ describe('Coût par unité d\'usage', () => {
     expect(unitCost({ spent: '10', first, last: { ...last, value: '1000' } }).outcome).toMatchObject({ missing: 'USAGE' });
     expect(unitCost({ spent: null, first, last }).outcome).toMatchObject({ missing: 'EXPENSES' });
   });
+  it('ne calcule rien quand deux relevés voisins se contredisent', () => {
+    const conflict = { before: { day: '2026-01-10', value: '2000' }, after: { day: '2026-01-11', value: '90000' } };
+    expect(unitCost({ spent: '10', first, last, conflict }).outcome).toEqual({
+      status: 'INSUFFICIENT_DATA',
+      missing: 'CONSISTENT_READINGS',
+    });
+    expect(unitCost({ spent: '10', first, last, conflict: null }).outcome.status).toBe('COMPUTED');
+  });
   it('refuse une valeur mal écrite', () => {
     expect(() => unitCost({ spent: '', first, last })).toThrow(RangeError);
     expect(() => unitCost({ spent: '10,5', first, last })).toThrow(RangeError);

@@ -300,6 +300,8 @@ form.period { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 0.
 form.period .field { inline-size: 12rem; }
 .hint + .table-wrap { margin-block-start: 0.5rem; }
 th .hint { font-weight: 400; }
+.use-detail > summary { cursor: pointer; font-size: 0.875rem; }
+.meters-used { list-style: none; margin-block: 0.25rem 0.5rem; padding: 0; }
 table .badge + button.link { margin-inline-start: 0.5rem; }
 button.today { justify-self: start; align-self: flex-start; font-size: 0.875rem; }
 .total { font-size: 1.75rem; font-weight: 700; margin: 0; }

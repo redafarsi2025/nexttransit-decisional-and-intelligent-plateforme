@@ -121,6 +121,20 @@ export async function applyExpenseRows(
   );
 }
 
+/** Lignes publiées dont la dépense compte encore, là où la personne lit les dépenses. */
+export async function standingExpenses(
+  transaction: TenantTransaction,
+  reader: Reader,
+  records: readonly SourceRecordId[],
+): Promise<Set<SourceRecordId>> {
+  if (records.length === 0) return new Set();
+  const { rows } = await sql<{ id: SourceRecordId }>`
+    SELECT e.source_record_id AS id FROM assets.expense e
+    WHERE e.source_record_id = ANY(${[...records]}::uuid[]) AND e.cancelled_at IS NULL
+      AND e.org_node_id IN ${reader.visibleNodes('expense.read')}`.execute(transaction);
+  return new Set(rows.map(({ id }) => id));
+}
+
 // ————— Saisie —————
 
 export interface NewExpense {
@@ -242,6 +256,8 @@ export interface ExpenseFilter {
   asset?: AssetId | 'none' | undefined;
   /** Code du contrat ou du chantier ; `null` : aucun. */
   contractCode?: string | null | undefined;
+  /** Seulement les dépenses dont un compteur est écarté du calcul de l'usage. */
+  setAside?: boolean | undefined;
 }
 
 export interface ExpenseSummary {
@@ -281,7 +297,7 @@ export interface ExpenseSummary {
 
 /** Ce que compte un critère, écrit une seule fois pour la liste et pour les coûts. `e` : la dépense. */
 export function countedBy(reader: Reader, filter: ExpenseFilter) {
-  const { from, to, currency, categoryId, nodeId, asset, contractCode } = filter;
+  const { from, to, currency, categoryId, nodeId, asset, contractCode, setAside } = filter;
   return sql.join(
     [
       sql`e.org_node_id IN ${reader.visibleNodes('expense.read')}`,
@@ -294,6 +310,7 @@ export function countedBy(reader: Reader, filter: ExpenseFilter) {
       ...(contractCode === undefined
         ? []
         : [contractCode === null ? sql`e.contract_code IS NULL` : sql`e.contract_code = ${contractCode}`]),
+      ...(setAside === true ? [sql`(e.km_issue IS NOT NULL OR e.hours_issue IS NOT NULL)`] : []),
     ],
     sql` AND `,
   );
@@ -315,6 +332,8 @@ export async function listExpenses(
   { limit, after }: { limit: number; after?: ExpenseId | undefined },
 ): Promise<ExpensePage> {
   const where = countedBy(reader, filter);
+  // L'autre dépense peut être dans un lieu que la personne ne lit pas : seul qui lit tout le client voit ces motifs.
+  const restricted = (await reader.can('expense.read', null)) ? [] : ['EXPENSE_TWICE_ELSEWHERE', 'EXPENSE_TWICE_IN_FILE'];
   const { rows: expenses } = await sql<ExpenseSummary>`
     SELECT e.id, to_char(e.spent_on, 'YYYY-MM-DD') AS "spentOn", e.category_id AS "categoryId", c.name AS "categoryName",
       c.nature, e.org_node_id AS "nodeId", n.name AS "nodeName", e.asset_id AS "assetId", a.internal_code AS "assetCode",
@@ -324,8 +343,9 @@ export async function listExpenses(
       e.invoice_number AS "invoiceNumber",
       CASE WHEN r.id IS NOT NULL THEN
         json_build_object('batchId', b.id, 'fileName', b.file_name, 'rowNumber', r.row_number) END AS origin,
-      CASE WHEN r.id IS NULL THEN to_jsonb(e.accepted_issues)
-        ELSE coalesce((SELECT jsonb_agg(DISTINCT i ->> 'code') FROM jsonb_array_elements(r.issues) i), '[]') END AS "acceptedIssues",
+      coalesce((SELECT jsonb_agg(DISTINCT code) FROM (
+        SELECT unnest(e.accepted_issues) AS code UNION SELECT i ->> 'code' FROM jsonb_array_elements(r.issues) i
+      ) found WHERE code <> ALL (${restricted}::text[])), '[]') AS "acceptedIssues",
       e.created_at AS "createdAt", author.display_name AS "createdBy",
       e.cancelled_at AS "cancelledAt", canceller.display_name AS "cancelledBy", e.cancel_reason AS "cancelReason"
     FROM assets.expense e

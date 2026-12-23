@@ -427,6 +427,66 @@ describe('un seul fichier pour toutes les dépenses de l’entreprise', () => {
     expect(await publish(org, elsewhere.batchId)).toMatchObject({ outcome: 'NEEDS_ACCEPTANCE' });
   });
 
+  it('la même dépense pour deux sites compte deux fois : le lieu du lot fait partie de la ligne', async () => {
+    const org = await company();
+    const rent = [{ spent_on: '05/01/2026', category: 'Pièces détachées', amount: '50000' }];
+    const mine = await prepared(org, rent);
+    await publish(org, mine.batchId);
+    const theirs = await prepared(org, rent, { site: org.otherSite });
+    expect(theirs.codes).toEqual([[]]);
+    expect(await publish(org, theirs.batchId)).toMatchObject({ counts: { PUBLISHED: 1, DUPLICATE: 0 } });
+    expect((await list(org)).totals).toEqual([{ currency: 'DZD', amount: '100000', count: 2 }]);
+  });
+
+  it('garde deux pleins du même montant le même jour, et deux lignes identiques si la personne l’accepte', async () => {
+    const org = await company();
+    await truck(org, 'CAM-01');
+    const fill = (km_value: string) => ({ spent_on: '05/01/2026', category: 'Gasoil', amount: '5000', asset_code: 'CAM-01', km_value });
+    const rows = [fill('1000'), fill('1400'), { spent_on: '05/01/2026', category: 'Gasoil', amount: '200' }, { spent_on: '05/01/2026', category: 'gasoil', amount: '200', currency: 'DZD' }];
+    const { batchId, records } = await prepared(org, rows);
+    // Signalé sans aucun réglage, devise écrite ou non.
+    expect(records.map(({ issues }) => issues.map(({ code, details }) => [code, details]))).toEqual([
+      [],
+      [['EXPENSE_SAME_IN_FILE', { row: '2' }]],
+      [],
+      [['EXPENSE_SAME_IN_FILE', { row: '4' }]],
+    ]);
+    expect(await publish(org, batchId, 2)).toMatchObject({ outcome: 'PUBLISHED', counts: { PUBLISHED: 4 } });
+    expect((await list(org)).totals).toEqual([{ currency: 'DZD', amount: '10400', count: 4 }]);
+    const again = await prepared(org, [...rows].reverse());
+    expect(again.codes).toEqual([['ALREADY_IMPORTED'], ['ALREADY_IMPORTED'], ['ALREADY_IMPORTED'], ['ALREADY_IMPORTED']]);
+    expect(await publish(org, again.batchId, 4)).toMatchObject({ counts: { PUBLISHED: 0, DUPLICATE: 4 } });
+  });
+
+  it('une dépense annulée se réimporte, corrigée ou non', async () => {
+    const org = await company();
+    const row = { spent_on: '05/01/2026', category: 'Gasoil', amount: '10', litres: '5' };
+    const cancelAll = async () => {
+      for (const { id, cancelledAt } of (await list(org)).expenses) {
+        if (cancelledAt === null) await as(org, org.admin, (t, { assets }) => cancelExpense(t, assets, id, 'Erreur'));
+      }
+    };
+    await publish(org, (await prepared(org, [row])).batchId);
+    await cancelAll();
+    const corrected = await prepared(org, [{ ...row, litres: '6' }]);
+    expect(corrected.codes).toEqual([[]]);
+    await publish(org, corrected.batchId);
+    await cancelAll();
+    const same = await prepared(org, [row]);
+    expect(same.codes).toEqual([[]]);
+    expect(await publish(org, same.batchId)).toMatchObject({ counts: { PUBLISHED: 1 } });
+    expect((await prepared(org, [row])).codes).toEqual([['ALREADY_IMPORTED']]);
+    expect(await list(org)).toMatchObject({ totals: [{ amount: '10', count: 1 }], cancelledCount: 2 });
+  });
+
+  it('refuse sur sa ligne une année mal écrite, au contrôle et à la saisie', async () => {
+    const org = await company();
+    const { records } = await prepared(org, [{ spent_on: '31/01/0226', category: 'Gasoil', amount: '10' }]);
+    expect(records[0]?.issues).toMatchObject([{ code: 'VALUE_REFUSED', severity: 'RED', field: 'spent_on' }]);
+    expect(await record(org, { spentOn: '1899-12-31', amount: '10' })).toMatchObject({ outcome: 'REFUSED', issues: [{ field: 'spent_on' }] });
+    expect(await record(org, { spentOn: '1900-01-01', amount: '10' })).toMatchObject({ outcome: 'RECORDED' });
+  });
+
   it('publie un fichier de 5 000 lignes d’un même fournisseur en un temps raisonnable', async () => {
     const org = await company();
     await settings(org, 3);
@@ -505,7 +565,26 @@ describe('règle 7 : dépense peut-être saisie deux fois', () => {
     await recorded(org, { spentOn: '2026-01-10', amount: '5000', supplier: 'Station A', nodeId: org.otherSite });
     const local = await memberWith(org, 'FLEET_MANAGER', org.site);
     expect((await prepared(org, [day('10/01/2026')], { member: local })).codes).toEqual([[]]);
-    expect((await prepared(org, [day('10/01/2026')])).codes).toEqual([['EXPENSE_TWICE']]);
+    // Qui lit les deux lieux est prévenu, et sait que l'autre dépense est ailleurs.
+    const { batchId, records } = await prepared(org, [day('10/01/2026')]);
+    const details = { date: '2026-01-10', place: org.otherSite };
+    expect(records[0]?.issues).toEqual([{ code: 'EXPENSE_TWICE_ELSEWHERE', severity: 'AMBER', field: 'amount', details }]);
+    // Le même lot, relu par la personne du site : ni la date, ni le lieu, ni le motif.
+    const seen = await as(org, local, (t, c) => listRecords(t, c.import, batchId, { limit: 10 }));
+    expect(seen[0]?.issues).toEqual([{ code: 'RESTRICTED', severity: 'AMBER' }]);
+    await publish(org, batchId, 1);
+    expect((await list(org, { nodeId: org.site })).expenses[0]?.acceptedIssues).toEqual(['EXPENSE_TWICE_ELSEWHERE']);
+    expect((await list(org, {}, local)).expenses[0]?.acceptedIssues).toEqual([]);
+  });
+
+  it('une dépense importée ailleurs par la même source ne se devine pas', async () => {
+    const org = await company();
+    await truck(org, 'CAM-02', { site: org.otherSite });
+    const row = { spent_on: '10/01/2026', category: 'Gasoil', amount: '5000', asset_code: 'CAM-02' };
+    await publish(org, (await prepared(org, [row], { site: null })).batchId);
+    const local = await memberWith(org, 'FLEET_MANAGER', org.site);
+    const unknown = { ...row, amount: '4999' };
+    expect((await prepared(org, [row, unknown], { member: local })).codes).toEqual([['UNKNOWN_ASSET'], ['UNKNOWN_ASSET']]);
   });
 
   it('deux fichiers publiés au même moment ne s’ignorent pas', async () => {
@@ -514,8 +593,17 @@ describe('règle 7 : dépense peut-être saisie deux fois', () => {
     const other = await newSource(org);
     const [a, b] = [await prepared(org, [day('10/01/2026')]), await prepared(org, [day('11/01/2026')], { sourceId: other })];
     expect([a.codes, b.codes]).toEqual([[[]], [[]]]);
-    const outcomes = await Promise.all([publish(org, a.batchId), publish(org, b.batchId)]);
-    expect(outcomes.map(({ outcome }) => outcome).sort()).toEqual(['NEEDS_ACCEPTANCE', 'PUBLISHED']);
+    const second = await race(
+      observer,
+      (hold) =>
+        as(org, org.admin, async (transaction, callers) => {
+          await publishBatch(transaction, callers.import, a.batchId, { acceptedWarnings: 0 }, assetImportRegistry(callers.assets));
+          await hold();
+        }),
+      () => publish(org, b.batchId),
+    );
+    expect(second).toMatchObject({ outcome: 'NEEDS_ACCEPTANCE' });
+    expect((await list(org)).totals).toMatchObject([{ count: 1 }]);
   });
 });
 
@@ -687,9 +775,10 @@ describe('coûts, part renseignée et preuves', () => {
       { month: '2026-03', amount: '299.9', count: 2 },
     ]);
     expect(dinars.contracts).toEqual([
-      { contractCode: 'CH 1', amount: '700.1', count: 2 },
-      { contractCode: null, amount: '299.9', count: 2 },
+      { contractCode: 'CH 1', amount: '700.1', count: 2, monthsFilled: 1 },
+      { contractCode: null, amount: '299.9', count: 2, monthsFilled: 1 },
     ]);
+    expect(dinars.nodes.map(({ nodeId, monthsFilled }) => [nodeId, monthsFilled])).toEqual([[org.site, 2], [org.otherSite, 1]]);
     expect(dinars.withoutAsset).toEqual({ amount: '600', count: 1 });
     expect(dinars.assets.map(({ assetId, amount, months }) => [assetId, amount, months])).toEqual([
       [b, '200.2', 1],
@@ -725,13 +814,99 @@ describe('coûts, part renseignée et preuves', () => {
     await spend('2026-01-30', '9999'); // après le dernier compteur : usage pas encore mesuré
     await reading('HOURS', '50', '2026-01-10');
     const [cost] = (await costs(org, '2026-01-01', '2026-01-31')).currencies[0]?.assets ?? [];
+    const hours = { day: '2026-01-10', value: '50', origin: 'READING' };
+    const categoryId = org.categories.parts;
     expect(cost?.perUse).toEqual([
-      { kind: 'HOURS', from: null, to: null, result: { status: 'INSUFFICIENT_DATA', missing: 'TWO_READINGS' } },
-      { kind: 'KM', from: '2026-01-06', to: '2026-01-25', result: { status: 'COMPUTED', usage: '3000', cost: '1.5' } },
+      { kind: 'HOURS', from: null, to: null, first: hours, last: hours, conflict: null, result: { status: 'INSUFFICIENT_DATA', missing: 'TWO_READINGS' }, categories: [] },
+      {
+        kind: 'KM',
+        from: '2026-01-06',
+        to: '2026-01-25',
+        first: { day: '2026-01-05', value: '10000', origin: 'EXPENSE' },
+        last: { day: '2026-01-25', value: '13000', origin: 'EXPENSE' },
+        conflict: null,
+        result: { status: 'COMPUTED', usage: '3000', cost: '1.5' },
+        categories: [{ categoryId, name: 'Pièces détachées', amount: '4500', cost: '1.5', litres: null, litresCount: 0 }],
+      },
     ]);
     // Les dates rendues ouvrent les dépenses comptées, et elles seules.
     const proof = await list(org, { asset: assetId, from: '2026-01-06', to: '2026-01-25' });
     expect(proof.totals).toEqual([{ currency: 'DZD', amount: '4500', count: 2 }]);
+  });
+
+  it('donne le coût par km et les litres de chaque poste, qui s’ouvrent sur leurs dépenses', async () => {
+    const org = await company();
+    const assetId = await truck(org, 'CAM-01');
+    const { fuel, parts } = org.categories;
+    const spend = (spentOn: string, amount: string, categoryId: ExpenseCategoryId, more: Partial<NewExpense> = {}) =>
+      recorded(org, { spentOn, amount, categoryId, assetCode: 'CAM-01', ...more });
+    await spend('2026-01-05', '100', fuel, { kmValue: '10000', litres: '4' });
+    await spend('2026-01-10', '2900', fuel, { litres: '100.5' });
+    await spend('2026-01-15', '100', fuel);
+    await spend('2026-01-20', '1000', parts, { kmValue: '12000' });
+    const [dinars] = (await costs(org, '2026-01-01', '2026-01-31')).currencies;
+    expect(dinars?.assets[0]?.perUse.find(({ kind }) => kind === 'KM')).toMatchObject({
+      result: { status: 'COMPUTED', usage: '2000', cost: '2' },
+      categories: [
+        { categoryId: fuel, amount: '3000', cost: '1.5', litres: '100.5', litresCount: 1 },
+        { categoryId: parts, amount: '1000', cost: '0.5', litres: null, litresCount: 0 },
+      ],
+    });
+    const proof = await list(org, { asset: assetId, categoryId: fuel, from: '2026-01-06', to: '2026-01-20' });
+    expect(proof.totals).toEqual([{ currency: 'DZD', amount: '3000', count: 2 }]);
+    expect(dinars?.categories.map(({ litres, litresCount }) => [litres, litresCount])).toEqual([['104.5', 2], [null, 0]]);
+  });
+
+  it('n’annonce aucun usage quand un relevé et une dépense se contredisent, et montre les deux', async () => {
+    const org = await company();
+    const assetId = await truck(org, 'CAM-01');
+    const spend = (spentOn: string, kmValue: string) => recorded(org, { spentOn, amount: '10', assetCode: 'CAM-01', kmValue });
+    await spend('2026-01-05', '10000');
+    await spend('2026-01-20', '14000');
+    const use = async () =>
+      (await costs(org, '2026-01-01', '2026-01-31')).currencies[0]?.assets[0]?.perUse.find(({ kind }) => kind === 'KM');
+    expect(await use()).toMatchObject({ conflict: null, result: { usage: '4000' } });
+    // Un relevé ne se juge que parmi les relevés : celui-ci est valide, mais saute de 76 000 km en un jour.
+    await as(org, org.admin, (t, { assets }) =>
+      recordReading(t, assets, { assetId, kind: 'KM', value: '90000', readAt: new Date('2026-01-21T10:00:00Z') }),
+    );
+    expect(await use()).toMatchObject({
+      from: null,
+      to: null,
+      conflict: {
+        before: { day: '2026-01-20', value: '14000', origin: 'EXPENSE' },
+        after: { day: '2026-01-21', value: '90000', origin: 'READING' },
+      },
+      result: { status: 'INSUFFICIENT_DATA', missing: 'CONSISTENT_READINGS' },
+      categories: [],
+    });
+  });
+
+  it('l’usage ne vient ni d’une dépense annulée, ni d’un relevé en quarantaine, et suit le jour du client', async () => {
+    const org = await company();
+    const assetId = await truck(org, 'CAM-01');
+    const reading = (value: string, readAt: string) =>
+      as(org, org.admin, (t, { assets }) => recordReading(t, assets, { assetId, kind: 'KM', value, readAt: new Date(readAt) }));
+    // 23:30 UTC le 9 : déjà le 10 à Alger.
+    await reading('1000', '2026-01-09T23:30:00Z');
+    await reading('500', '2026-01-12T10:00:00Z'); // en baisse : quarantaine
+    const cancelled = await recorded(org, { spentOn: '2026-01-20', amount: '10', assetCode: 'CAM-01', kmValue: '3000' });
+    await recorded(org, { spentOn: '2026-01-15', amount: '10', assetCode: 'CAM-01', kmValue: '2000' });
+    await as(org, org.admin, (t, { assets }) => cancelExpense(t, assets, cancelled, 'Erreur'));
+    const use = (await costs(org, '2026-01-01', '2026-01-31')).currencies[0]?.assets[0]?.perUse.find(({ kind }) => kind === 'KM');
+    expect(use).toMatchObject({ first: { day: '2026-01-10', value: '1000' }, last: { day: '2026-01-15', value: '2000' }, conflict: null });
+  });
+
+  it('dit quand la liste des équipements est coupée', async () => {
+    const org = await company();
+    for (const code of ['CAM-01', 'CAM-02']) {
+      await truck(org, code);
+      await recorded(org, { spentOn: '2026-01-10', amount: code === 'CAM-01' ? '1' : '2', assetCode: code });
+    }
+    const read = (assetLimit: number) =>
+      as(org, org.admin, (t, { assets }) => readCosts(t, assets, { from: '2026-01-01', to: '2026-01-31', assetLimit }));
+    expect((await read(1)).currencies[0]).toMatchObject({ assetsTruncated: true, assets: [{ assetCode: 'CAM-02' }] });
+    expect((await read(2)).currencies[0]?.assetsTruncated).toBe(false);
   });
 
   it('écarte de l’usage un compteur en baisse ou en saut, garde la dépense et le montre', async () => {
@@ -749,6 +924,7 @@ describe('coûts, part renseignée et preuves', () => {
     expect(expenses.map(({ kmValue, kmIssue }) => [kmValue, kmIssue])).toEqual([['17001', 'JUMP'], ['15000', null], ['10000', null]]);
     const summary = await costs(org, '2026-01-01', '2026-01-31');
     expect(summary.coverage.setAsideMeters).toBe(1);
+    expect((await list(org, { setAside: true })).expenses.map(({ kmValue }) => kmValue)).toEqual(['17001']);
     expect(summary.currencies[0]?.assets[0]?.perUse).toMatchObject([{ kind: 'HOURS' }, { kind: 'KM', result: { usage: '5000', cost: '0.002' } }]);
     expect(expenses).toHaveLength(3);
   });
@@ -768,6 +944,7 @@ describe('coûts, part renseignée et preuves', () => {
     await truck(org, 'CAM-02');
     await retire(org, await truck(org, 'CAM-03'), '2025-06-01');
     await retire(org, await truck(org, 'CAM-04'), '2026-01-15');
+    await truck(org, 'CAM-05', { commissionedOn: '2026-02-01' }); // mis en service après la période
     await recorded(org, { spentOn: '2026-01-10', amount: '10', assetCode: 'CAM-01' });
     expect((await costs(org, '2026-01-01', '2026-01-31')).coverage).toMatchObject({ assets: 3, assetsWithExpense: 1 });
     expect((await costs(org, '2024-01-01', '2024-01-31')).currencies).toEqual([]);
@@ -919,6 +1096,33 @@ describe('règles tenues par la base seule', () => {
     expect(await attempt(org, { km_value: '10' })).toBe('23514 expense_meter_asset_check');
     // Une annulée à la naissance, ou un motif posé par l'appelant, n'existe pas.
     expect(await attempt(org, { cancel_reason: 'X' })).toBe('23514 expense_cancelled_check');
+  });
+
+  it('une saisie ne se dit pas importée, et un import vient d’une ligne publiée de sa source', async () => {
+    const org = await company();
+    expect(await attempt(org, { source_level: 'N3' })).toBe('23514 expense_entry_level_check');
+    const { records } = await prepared(org, [{ spent_on: '05/01/2026', category: 'Gasoil', amount: '10' }]);
+    const from = { source_id: org.sourceId, source_record_id: records[0]?.id };
+    expect(await attempt(org, { ...from, source_level: 'N1' })).toBe('23514 expense_source_record');
+  });
+
+  it('un prix au litre se refuse sur un poste non payé au litre', async () => {
+    const org = await company();
+    const given = (category_id: ExpenseCategoryId) =>
+      refusal(() =>
+        inTenant(owner, org.tenant, () =>
+          insert(owner, 'assets.expense_reference_price', {
+            tenant_id: org.tenant,
+            category_id,
+            currency: 'DZD',
+            valid_from: '2026-01-01',
+            unit_price: '29',
+            tolerance_percent: '5',
+          }),
+        ),
+      );
+    expect(await given(org.categories.parts)).toBe('23514 expense_reference_price_nature');
+    expect(await given(org.categories.fuel)).toBe('accepté');
   });
 
   it('un compteur que l’actif n’a pas est refusé', async () => {

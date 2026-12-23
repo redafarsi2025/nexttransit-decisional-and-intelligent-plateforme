@@ -104,12 +104,21 @@ export class ExpensesController {
     @CurrentSession() session: Session,
     @Query(new Valid(expensesQuery)) query: z.infer<typeof expensesQuery>,
   ) {
-    const { from, to, currency, category, node, asset, contract, noContract, after } = query;
+    const { from, to, currency, category, node, asset, contract, noContract, setAside, after } = query;
     const { expenses, totals, cancelledCount } = await this.backend.inActiveTenant(session, (transaction, actor) =>
       listExpenses(
         transaction,
         readers(transaction, actor).assets,
-        { from, to, currency, categoryId: category, nodeId: node, asset, contractCode: noContract ? null : contract },
+        {
+          from,
+          to,
+          currency,
+          categoryId: category,
+          nodeId: node,
+          asset,
+          contractCode: noContract ? null : contract,
+          setAside: setAside === '1',
+        },
         { limit: pageSize + 1, after },
       ),
     );

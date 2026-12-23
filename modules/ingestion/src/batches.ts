@@ -25,6 +25,8 @@ import {
 import {
   checkRows,
   compareRows,
+  rankedKey,
+  rankRepeats,
   sameValues,
   statusOf,
   validateMapping,
@@ -32,6 +34,7 @@ import {
   type Issue,
   type Mapping,
   type Published,
+  type PublishedRank,
 } from './check.js';
 import { kinds } from './kinds.js';
 import { readCsv, type FileLimits } from './csv.js';
@@ -443,6 +446,51 @@ async function withRegistry(
   });
 }
 
+/** Valeurs publiées par la source, par clé en hexadécimal. */
+async function publishedValues(transaction: TenantTransaction, sourceId: SourceSystemId, keys: string[]) {
+  const found = new Map<string, { recordId: SourceRecordId; values: Record<string, string> }>();
+  for (let start = 0; start < keys.length; start += 1000) {
+    const rows = await transaction
+      .selectFrom('ingest.idempotency_ledger as l')
+      .innerJoin('ingest.source_record as r', (join) =>
+        join.onRef('r.tenant_id', '=', 'l.tenant_id').onRef('r.id', '=', 'l.result_ref'),
+      )
+      .select(['l.key', 'r.id', 'r.normalized'])
+      .where('l.source_id', '=', sourceId)
+      .where('l.key', 'in', keys.slice(start, start + 1000).map((hex) => Buffer.from(hex, 'hex')))
+      .execute();
+    for (const { key, id, normalized } of rows) {
+      if (normalized) found.set(key.toString('hex'), { recordId: id, values: normalized });
+    }
+  }
+  return found;
+}
+
+/** Lignes déjà publiées de chaque identité, dans l'ordre de leur rang. Un rang publié suit toujours le précédent. */
+async function publishedRanks(
+  transaction: TenantTransaction,
+  batch: BatchRow,
+  identities: string[],
+  registry: Registry,
+): Promise<Map<string, PublishedRank[]>> {
+  const found = new Map<string, { recordId: SourceRecordId; values: Record<string, string> }[]>();
+  let open = identities;
+  for (let rank = 1; open.length > 0; rank += 1) {
+    const keyOf = new Map(open.map((hex) => [hex, rankedKey(Buffer.from(hex, 'hex'), rank).toString('hex')]));
+    const values = await publishedValues(transaction, batch.source_id, [...keyOf.values()]);
+    open = open.filter((hex) => {
+      const one = values.get(keyOf.get(hex) ?? '');
+      if (one) found.set(hex, [...(found.get(hex) ?? []), one]);
+      return one !== undefined;
+    });
+  }
+  const records = [...found.values()].flat().map(({ recordId }) => recordId);
+  const standing = await registry.standing(transaction, batch.kind, records);
+  return new Map(
+    [...found].map(([hex, rows]) => [hex, rows.map(({ recordId, values }) => (standing.has(recordId) ? values : null))]),
+  );
+}
+
 /** Contrôle les lignes encore ouvertes et écrit le résultat de chacune. */
 async function runCheck(transaction: TenantTransaction, batch: BatchRow, registry: Registry): Promise<CheckedRow[]> {
   if (batch.mapping_version === null) refuse('import.batch_received');
@@ -465,26 +513,21 @@ async function runCheck(transaction: TenantTransaction, batch: BatchRow, registr
     .where('status', 'not in', closedRecords)
     .orderBy('row_number')
     .execute();
-  const checked = checkRows(
+  let checked = checkRows(
     batch.kind,
     batch.headers,
     mapping.mapping as Mapping,
     records.map(({ row_number, raw }) => ({ rowNumber: row_number, cells: raw })),
-    { now, timeZone: timezone },
+    { now, timeZone: timezone, place: batch.node },
   );
   const published: Published = { byKey: new Map(), identifiers: new Map() };
   const keys = [...new Set(checked.flatMap(({ key }) => (key ? [key.toString('hex')] : [])))];
-  for (let start = 0; start < keys.length; start += 1000) {
-    const found = await transaction
-      .selectFrom('ingest.idempotency_ledger as l')
-      .innerJoin('ingest.source_record as r', (join) =>
-        join.onRef('r.tenant_id', '=', 'l.tenant_id').onRef('r.id', '=', 'l.result_ref'),
-      )
-      .select(['l.key', 'r.normalized'])
-      .where('l.source_id', '=', batch.source_id)
-      .where('l.key', 'in', keys.slice(start, start + 1000).map((hex) => Buffer.from(hex, 'hex')))
-      .execute();
-    for (const { key, normalized } of found) if (normalized) published.byKey.set(key.toString('hex'), normalized);
+  if (kinds[batch.kind].repeats) {
+    const ranked = rankRepeats(checked, await publishedRanks(transaction, batch, keys, registry));
+    checked = ranked.rows;
+    published.byKey = ranked.published;
+  } else {
+    for (const [key, { values }] of await publishedValues(transaction, batch.source_id, keys)) published.byKey.set(key, values);
   }
   // Un identifiant unique se cherche chez tout le client, quelle que soit la source.
   const identifierFields = kinds[batch.kind].uniqueIdentifiers ?? [];
@@ -852,5 +895,21 @@ export async function listRecords(
     .where('row_number', '>', afterRow);
   if (statuses) query = query.where('status', 'in', statuses);
   const rows = await query.orderBy('row_number').limit(limit).execute();
-  return rows.map((row) => ({ ...row, issues: row.issues as Issue[] }));
+  // Un avertissement vu par une autre personne peut viser un lieu que celle-ci ne lit pas : elle sait qu'il existe,
+  // sans ce qu'il dit.
+  const readable = new Map<string, boolean>();
+  const shown = async (issue: Issue): Promise<Issue> => {
+    const place = issue.details?.['place'];
+    if (place === undefined) return issue;
+    const known = readable.get(place) ?? (await caller.can('expense.read', place as OrgNodeId));
+    readable.set(place, known);
+    return known ? issue : { code: 'RESTRICTED', severity: issue.severity };
+  };
+  const records: RecordSummary[] = [];
+  for (const row of rows) {
+    const issues: Issue[] = [];
+    for (const issue of row.issues as Issue[]) issues.push(await shown(issue));
+    records.push({ ...row, issues });
+  }
+  return records;
 }

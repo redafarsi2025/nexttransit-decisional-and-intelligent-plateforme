@@ -119,6 +119,8 @@ export const expensesQuery = z.strictObject({
   contract: z.string().max(64).optional(),
   /** `1` : sans contrat ni chantier. Un code de contrat, lui, peut s'écrire de n'importe quelle façon. */
   noContract: z.literal('1').optional(),
+  /** `1` : seulement celles dont un compteur est écarté du calcul de l'usage. */
+  setAside: z.literal('1').optional(),
   /** Dernière dépense de la page précédente. */
   after: id<ExpenseId>().optional(),
 });
@@ -168,6 +170,9 @@ export const expensesResponse = z.strictObject({
 
 export const expenseSummaryQuery = z.strictObject({ from: day, to: day });
 const amount = { amount: z.string(), count: z.number() };
+/** `null` : aucune dépense ne dit de litres, ce qui n'est pas zéro. */
+const litres = { litres: z.string().nullable(), litresCount: z.number() };
+const meterProof = z.strictObject({ day, value: z.string(), origin: z.enum(['READING', 'EXPENSE']) });
 export const expenseSummaryResponse = z.strictObject({
   from: day,
   to: day,
@@ -176,10 +181,10 @@ export const expenseSummaryResponse = z.strictObject({
       currency: z.string(),
       ...amount,
       categories: z.array(
-        z.strictObject({ ...amount, categoryId: id<ExpenseCategoryId>(), name: z.string(), nature, share: z.string() }),
+        z.strictObject({ ...amount, ...litres, categoryId: id<ExpenseCategoryId>(), name: z.string(), nature, share: z.string() }),
       ),
-      nodes: z.array(z.strictObject({ ...amount, nodeId: id<OrgNodeId>(), name: z.string() })),
-      contracts: z.array(z.strictObject({ ...amount, contractCode: z.string().nullable() })),
+      nodes: z.array(z.strictObject({ ...amount, nodeId: id<OrgNodeId>(), name: z.string(), monthsFilled: z.number() })),
+      contracts: z.array(z.strictObject({ ...amount, contractCode: z.string().nullable(), monthsFilled: z.number() })),
       /** `amount: null` : aucune dépense renseignée ce mois-là, ce qui n'est pas zéro. */
       months: z.array(z.strictObject({ month: z.string(), amount: z.string().nullable(), count: z.number() })),
       assets: z.array(
@@ -194,11 +199,20 @@ export const expenseSummaryResponse = z.strictObject({
               /** Dates des dépenses comptées ; `null` si le coût n'est pas calculable. */
               from: day.nullable(),
               to: day.nullable(),
+              /** Les deux compteurs dont l'écart est l'usage. */
+              first: meterProof.nullable(),
+              last: meterProof.nullable(),
+              /** Deux compteurs voisins qui se contredisent : rien n'est calculé. */
+              conflict: z.strictObject({ before: meterProof, after: meterProof }).nullable(),
+              /** Le même coût, poste par poste, entre ces deux compteurs. */
+              categories: z.array(
+                z.strictObject({ ...litres, categoryId: id<ExpenseCategoryId>(), name: z.string(), amount: z.string(), cost: z.string() }),
+              ),
               result: z.discriminatedUnion('status', [
                 z.strictObject({ status: z.literal('COMPUTED'), usage: z.string(), cost: z.string() }),
                 z.strictObject({
                   status: z.literal('INSUFFICIENT_DATA'),
-                  missing: z.enum(['TWO_READINGS', 'USAGE', 'EXPENSES']),
+                  missing: z.enum(['TWO_READINGS', 'CONSISTENT_READINGS', 'USAGE', 'EXPENSES']),
                 }),
               ]),
             }),

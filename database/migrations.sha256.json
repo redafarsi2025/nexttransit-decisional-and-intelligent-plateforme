@@ -17,5 +17,5 @@
   "database/migrations/socle/20261221140000_ordres_de_travail.sql": "3bd3c25e8dde74a309084ec498316d8139612c3e8697ad6ad83390d8d6d47559",
   "database/migrations/socle/20261222220000_corrections_des_ordres_de_travail.sql": "f13bbe2926b5c30682153121506fd52327d7a5d90d12945cad8e3e2de2f7b257",
   "database/migrations/socle/20261223000000_dossiers_et_decisions.sql": "076cce37c21290c4a0ea9e3787b3a1f122b7011d7a374793de71c07bdcdb4f17",
-  "database/migrations/socle/20261223060000_depenses.sql": "e5d0b059b34b539ede6c4ad6292757bad66580684185c54c9686138f29bd9905"
+  "database/migrations/socle/20261223060000_depenses.sql": "c3d198ae81de03076fe5ff2e0393315c646e0dc6daee1892ba7e9dca42ccc3db"
 }

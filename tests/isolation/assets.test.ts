@@ -531,6 +531,7 @@ describe("import branché sur le registre", () => {
         const registry = assetImportRegistry(callers.assets);
         return publishBatch(transaction, callers.import, batchId, { acceptedWarnings: 0 }, {
           review: registry.review,
+          standing: registry.standing,
           apply: async (...args) => {
             await registry.apply(...args);
             throw new RuleViolation('essai.panne');

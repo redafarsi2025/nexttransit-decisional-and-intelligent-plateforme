@@ -90,11 +90,14 @@
       "SITE_MISMATCH": "L'équipement n'est pas rattaché à ce site. Corrigez l'un des deux, ou laissez le site vide.",
       "PAYROLL_NOT_GLOBAL": "Les salaires se saisissent en montant global : ce champ doit rester vide, pour ne désigner personne. Champ : {field}.",
       "EXPENSE_EXISTS": "Une dépense identique est déjà enregistrée au {date}. À vérifier : la même facture saisie deux fois ?",
+      "EXPENSE_SAME_IN_FILE": "Même dépense que la ligne {row} de ce fichier. Publiées, les deux comptent : excluez celle-ci si c'est la même dépense écrite deux fois.",
       "EXPENSE_TWICE": "Même fournisseur et même montant qu'une dépense du {date}. À vérifier : la même dépense saisie deux fois ?",
+      "EXPENSE_TWICE_ELSEWHERE": "Même fournisseur et même montant qu'une dépense du {date}, dans un autre lieu. À vérifier : la même dépense saisie deux fois ?",
       "EXPENSE_TWICE_IN_FILE": "Même fournisseur et même montant que la ligne {row} de ce fichier. À vérifier : la même dépense saisie deux fois ?",
       "EXPENSE_AFTER_EXIT": "Cet équipement est sorti du parc le {date}, avant cette dépense.",
       "EXPENSE_EXIT_UNKNOWN": "Cet équipement est sorti du parc à une date inconnue. Vérifiez que la dépense est antérieure.",
-      "LITRE_PRICE_UNUSUAL": "Prix au litre inhabituel : {price} au lieu de {reference} attendu (écart permis : {tolerance} %). Vérifiez les litres et le montant."
+      "LITRE_PRICE_UNUSUAL": "Prix au litre inhabituel : {price} au lieu de {reference} attendu (écart permis : {tolerance} %). Vérifiez les litres et le montant.",
+      "RESTRICTED": "Un avertissement concerne un lieu que vous ne pouvez pas consulter. Une personne qui y a accès peut le vérifier."
     },
     "refusal": {
       "file_too_large": "Le fichier dépasse la taille permise.",
@@ -1041,7 +1044,7 @@
       "monthsCovered": "Mois avec au moins une dépense",
       "assetsCovered": "Équipements avec au moins une dépense",
       "ofTotal": "{part} sur {total}",
-      "setAside": "Compteurs écartés du calcul (baisse ou saut)",
+      "setAside": "Dépenses dont un compteur est écarté du calcul (baisse ou saut)",
       "empty": "Aucune dépense renseignée sur cette période",
       "emptyLead": "Rien n'est affiché plutôt qu'un zéro. Importez un fichier ou saisissez une dépense.",
       "total": "Total renseigné",
@@ -1068,6 +1071,7 @@
       "insufficient": "Données insuffisantes",
       "missing": {
         "TWO_READINGS": "il faut deux relevés à deux dates",
+        "CONSISTENT_READINGS": "deux compteurs voisins se contredisent",
         "USAGE": "le compteur n'a pas avancé",
         "EXPENSES": "aucune dépense entre les deux relevés"
       },
@@ -1078,7 +1082,17 @@
       "node": "Site ou entité",
       "byContract": "Par contrat ou chantier",
       "contract": "Contrat ou chantier",
-      "noContract": "Sans contrat ni chantier"
+      "noContract": "Sans contrat ni chantier",
+      "litres": "Litres",
+      "litresFrom": "{count, plural, one {écrits sur # dépense} other {écrits sur # dépenses}}",
+      "noLitres": "Non renseignés",
+      "less": "moins de {value}",
+      "useDetail": "Détail du calcul",
+      "meters": "Compteurs utilisés",
+      "reading": "relevé",
+      "fromExpense": "écrit sur une dépense",
+      "perCategory": "Par poste, entre ces deux compteurs",
+      "conflictHint": "L'un des deux est faux : annulez la dépense qui porte le mauvais, puis saisissez-la de nouveau."
     },
     "list": {
       "title": "Dépenses",
@@ -1091,6 +1105,7 @@
       "onlyAsset": "Un seul équipement",
       "onlyAssetCode": "Équipement {code}",
       "withoutAsset": "Sans équipement",
+      "setAsideOnly": "Compteur écarté du calcul",
       "counted": "{count, plural, one {# dépense comptée} other {# dépenses comptées}}",
       "cancelledCount": "{count, plural, one {# dépense annulée, affichée mais non comptée.} other {# dépenses annulées, affichées mais non comptées.}}",
       "empty": "Aucune dépense renseignée pour ce choix.",
@@ -1111,7 +1126,9 @@
       "acceptedIssues": "Gardée après vérification :",
       "issue": {
         "EXPENSE_EXISTS": "dépense identique déjà enregistrée",
+        "EXPENSE_SAME_IN_FILE": "identique à une autre ligne du fichier",
         "EXPENSE_TWICE": "ressemble à une autre dépense",
+        "EXPENSE_TWICE_ELSEWHERE": "ressemble à une dépense d'un autre lieu",
         "EXPENSE_TWICE_IN_FILE": "ressemble à une autre ligne du fichier",
         "EXPENSE_AFTER_EXIT": "équipement déjà sorti du parc",
         "EXPENSE_EXIT_UNKNOWN": "équipement sorti à une date inconnue",

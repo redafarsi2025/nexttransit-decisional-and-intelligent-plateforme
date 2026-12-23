@@ -18,6 +18,8 @@ export interface UnitCostInput {
   /** Premier et dernier relevés retenus de la période ; `null` : aucun. */
   readonly first: MeterPoint | null;
   readonly last: MeterPoint | null;
+  /** Deux relevés voisins qui se contredisent (baisse, ou saut au-delà de l'usage possible) ; absent : aucun. */
+  readonly conflict?: { readonly before: MeterPoint; readonly after: MeterPoint } | null;
 }
 
 export interface UnitCost {
@@ -25,7 +27,7 @@ export interface UnitCost {
   readonly input: UnitCostInput;
   readonly outcome:
     /** Un coût n'est jamais zéro par défaut : ce qui manque est nommé. */
-    | { readonly status: 'INSUFFICIENT_DATA'; readonly missing: 'TWO_READINGS' | 'USAGE' | 'EXPENSES' }
+    | { readonly status: 'INSUFFICIENT_DATA'; readonly missing: 'TWO_READINGS' | 'CONSISTENT_READINGS' | 'USAGE' | 'EXPENSES' }
     | { readonly status: 'COMPUTED'; readonly usage: string; readonly cost: string };
 }
 
@@ -43,13 +45,15 @@ function format(value: bigint, scale: number): string {
 }
 
 export function unitCost(input: UnitCostInput): UnitCost {
-  const { spent, first, last } = input;
-  const missing = (what: 'TWO_READINGS' | 'USAGE' | 'EXPENSES'): UnitCost => ({
+  const { spent, first, last, conflict } = input;
+  const missing = (what: 'TWO_READINGS' | 'CONSISTENT_READINGS' | 'USAGE' | 'EXPENSES'): UnitCost => ({
     formula,
     input,
     outcome: { status: 'INSUFFICIENT_DATA', missing: what },
   });
   if (first === null || last === null || first.day >= last.day) return missing('TWO_READINGS');
+  // L'un des deux est faux, sans savoir lequel : aucun usage n'est annoncé.
+  if (conflict) return missing('CONSISTENT_READINGS');
   const usage = parseDecimal(last.value, 'last') - parseDecimal(first.value, 'first');
   if (usage <= 0n) return missing('USAGE');
   if (spent === null) return missing('EXPENSES');

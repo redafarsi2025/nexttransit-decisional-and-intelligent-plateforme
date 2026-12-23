@@ -12,7 +12,7 @@ import {
   type SourceRecordId,
 } from '@nexttransit/domain';
 import type { Caller } from './caller.js';
-import { applyExpenseRows, reviewExpenseRows } from './expenses.js';
+import { applyExpenseRows, reviewExpenseRows, standingExpenses } from './expenses.js';
 import { placeOf } from './places.js';
 import { insertReadings } from './readings.js';
 import { registerAsset } from './register.js';
@@ -356,6 +356,8 @@ export function assetImportRegistry(caller: Caller): ImportRegistry<TenantTransa
   };
   return {
     review: (transaction, batch, rows) => steps[batch.kind].review(transaction, caller, batch, rows),
+    standing: async (transaction, kind, records) =>
+      kind === 'EXPENSE' ? standingExpenses(transaction, caller, records) : new Set(records),
     apply: (transaction, batch, rows) => steps[batch.kind].apply(transaction, caller, batch, rows),
   };
 }

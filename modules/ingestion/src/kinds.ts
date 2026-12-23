@@ -21,6 +21,11 @@ export interface KindDefinition {
    * (clé d'idempotence). Deux lignes de même identité et de valeurs différentes se contredisent.
    */
   identity: string[];
+  /**
+   * Deux lignes de même identité peuvent être deux faits distincts (deux pleins le même jour) : chacune garde son
+   * rang, aucune ne contredit l'autre. Sans aucun champ de `placedBy`, le lieu du lot fait partie de l'identité.
+   */
+  repeats?: { placedBy: string[] };
   /** Identifiants qui ne désignent qu'un seul objet : portés par deux identités, ils sont montrés à une personne. */
   uniqueIdentifiers?: string[];
   /** Groupes dont au moins un champ doit être rempli. */
@@ -93,6 +98,7 @@ export const kinds: Record<ImportKind, KindDefinition> = {
       'supplier',
       'invoice_number',
     ],
+    repeats: { placedBy: ['asset_code', 'site_code'] },
     requiredWith: [{ when: ['km_value', 'hours_value'], then: 'asset_code' }],
   },
 };
