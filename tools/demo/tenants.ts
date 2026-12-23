@@ -37,18 +37,19 @@ export function targetFaults(env: NodeJS.ProcessEnv): string[] {
   const addresses = Object.entries(env).filter(([name]) => name === 'WEB_ORIGIN' || name.startsWith('DATABASE_URL_'));
   if (addresses.length < 2) faults.push('Réglages du poste absents : lancer « pnpm db:init ».');
   for (const [name, value] of addresses) {
-    const host = URL.parse(value ?? '')?.hostname;
-    // Le nom seul, jamais l'adresse : elle contient un mot de passe.
-    if (host !== '127.0.0.1' && host !== 'localhost' && host !== '[::1]') faults.push(`${name} ne désigne pas ce poste.`);
+    const url = URL.parse(value ?? '');
+    const host = url?.hostname;
+    // Le nom seul, jamais l'adresse : elle contient un mot de passe. Un paramètre peut désigner un autre serveur.
+    if (url?.search !== '' || (host !== '127.0.0.1' && host !== 'localhost' && host !== '[::1]')) faults.push(`${name} ne désigne pas ce poste.`);
   }
   return faults;
 }
 
-/** Un client de démonstration se reconnaît à son nom exact et à son administrateur fictif, jamais au nom seul. */
+/** Un client de démonstration se reconnaît à son nom exact et à son fondateur fictif, que personne n'a invité. */
 async function demoTenants(client: pg.Client): Promise<string[]> {
   const { rows } = await client.query<{ tenant_id: string }>(
     `SELECT DISTINCT t.tenant_id FROM iam.tenant t
-     JOIN iam.tenant_membership m USING (tenant_id)
+     JOIN iam.tenant_membership m ON m.tenant_id = t.tenant_id AND m.created_by IS NULL
      JOIN iam.user_identity u ON u.id = m.user_id
      JOIN unnest($1::text[], $2::text[]) AS demo(name, email) ON demo.name = t.name AND demo.email = u.email`,
     [sectors.map(({ tenantName }) => tenantName), sectors.map((sector) => emailOf(sector, 'admin'))],

@@ -51,7 +51,7 @@ export interface DemoSession {
 }
 
 /** Schémas dont les heures d'enregistrement se reculent. Ni les journaux ni les accès : ils disent la vérité. */
-const datedSchemas = ['assets', 'ingest', 'maintenance', 'decision'];
+const datedSchemas = ['org', 'assets', 'ingest', 'maintenance', 'decision'];
 
 const cookieName = '__Host-nexttransit';
 
@@ -60,7 +60,10 @@ function found<T>(what: string, value: T | null | undefined): T {
   return value;
 }
 
-/** Recule les heures posées par la base chez ce seul client. Les contraintes de la base restent vérifiées. */
+/**
+ * Recule les heures posées par la base chez ce seul client. Les contraintes CHECK et UNIQUE restent vérifiées ; les
+ * déclencheurs et les clés étrangères ne le sont pas, mais aucun identifiant ne change.
+ */
 async function backdate(admin: pg.Client, tenantId: TenantId, since: string, moment: string): Promise<void> {
   const { rows: tables } = await admin.query<{ name: string; columns: string[] }>(
     `SELECT format('%I.%I', c.table_schema, c.table_name) AS name,

@@ -81,7 +81,7 @@ async function* newcomer({ sector, ids, post, get }: Stage): Story {
   await post('parc', '/assets', {
     siteNodeId: idOf(ids.sites, model.site),
     classId: classes.find(({ code }) => code === model.classCode)?.id,
-    internalCode: `${model.code.slice(0, 2)}-NEUF`,
+    internalCode: `${model.code.slice(0, -2)}NEUF`,
     identifiers: { REGISTRATION: null, CHASSIS: null, SERIAL_NUMBER: null },
     make: demoMake,
     model: model.model,

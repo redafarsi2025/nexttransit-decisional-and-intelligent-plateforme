@@ -44,20 +44,23 @@ export const idOf = (ids: Map<string, string>, code: string): string => {
   return id;
 };
 
+const tenMinutesAfter = (moment: string) => new Date(Date.parse(`${moment}:00Z`) + 600_000).toISOString().slice(0, 16);
+
 export async function play(stories: readonly Story[], calendar: Calendar, at: OpenTenant['at']): Promise<void> {
   const waiting: { story: Story; moment: string }[] = [];
-  const queue = (story: Story, step: IteratorResult<Moment, void>) => {
+  const queue = (story: Story, step: IteratorResult<Moment, void>, previous = '') => {
     if (step.done) return;
-    // Personne ne travaille le jour de repos : le geste a lieu la veille.
+    // Personne ne travaille le jour de repos : le geste a lieu la veille, mais jamais avant celui qui le précède.
     const [day, time] = step.value;
-    waiting.push({ story, moment: calendar.moment(calendar.isRest(day) ? day + 1 : day, time) });
+    const wanted = calendar.moment(calendar.isRest(day) ? day + 1 : day, time);
+    waiting.push({ story, moment: wanted > previous ? wanted : tenMinutesAfter(previous) });
   };
   for (const story of stories) queue(story, await story.next());
   for (;;) {
     waiting.sort((one, other) => (one.moment < other.moment ? -1 : one.moment > other.moment ? 1 : 0));
     const next = waiting.shift();
     if (!next) return;
-    queue(next.story, await at(next.moment, () => next.story.next()));
+    queue(next.story, await at(next.moment, () => next.story.next()), next.moment);
   }
 }
 

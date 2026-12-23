@@ -44,6 +44,23 @@ async function fingerprints(withDemo: boolean): Promise<Map<string, string>> {
   return result;
 }
 
+/** Ce qui se raconterait à l'envers, ou semblerait saisi le jour du chargement. */
+async function misplaced(): Promise<unknown[]> {
+  const { rows } = await admin.query<{ what: string }>(
+    `SELECT 'anomalie ' || description AS what FROM maintenance.defect
+       WHERE observed_at > reported_at OR triaged_at <= reported_at OR reported_at > now() - interval '6 hours'
+     UNION ALL SELECT 'ordre ' || o.number FROM maintenance.work_order o JOIN maintenance.work_order p
+         ON p.tenant_id = o.tenant_id AND p.number = o.number - 1
+       WHERE o.proposed_at < p.proposed_at OR o.closed_at <= o.proposed_at
+     UNION ALL SELECT 'dossier ' || c.number FROM decision.control_case c
+       JOIN decision.case_transition s ON s.tenant_id = c.tenant_id AND s.case_id = c.id
+       WHERE s.at < c.opened_at OR (s.from_status IS NOT NULL AND s.at = c.opened_at) OR c.opened_at > now() - interval '6 hours'
+     UNION ALL SELECT 'site ' || n.name FROM org.org_node n JOIN assets.asset a ON a.tenant_id = n.tenant_id
+       WHERE n.name LIKE '%(démo)' AND n.created_at > a.activated_at`,
+  );
+  return rows;
+}
+
 beforeAll(async () => {
   product = await startProduct();
   const { database, valkey } = product;
@@ -127,19 +144,46 @@ describe('Données de démonstration', () => {
     }
   });
 
-  it('raconte dans l’ordre : rien n’est daté du chargement, sauf les journaux', async () => {
-    const { rows } = await admin.query<{ late: number; first: number }>(
-      `SELECT (count(*) FILTER (WHERE proposed_at > now() - interval '12 hours'))::integer AS late,
-         (SELECT count(*)::integer FROM (
-           SELECT proposed_at < lag(proposed_at) OVER (PARTITION BY tenant_id ORDER BY number) AS back FROM maintenance.work_order
-         ) o WHERE back) AS first
-       FROM maintenance.work_order`,
-    );
-    expect(rows).toEqual([{ late: 0, first: 0 }]);
+  it('raconte dans l’ordre : les faits datent d’avant le chargement', async () => {
+    expect(await misplaced()).toEqual([]);
   });
 
   it('ne se charge pas deux fois', async () => {
     await expect(loadDemo(target, password)).rejects.toThrow('déjà chargée');
+  });
+
+  it('garde un vrai client du même nom, où l’administrateur fictif n’est qu’invité, et la personne invitée ici', async () => {
+    const sector = sectors[0];
+    if (!sector) throw new Error('Aucun secteur');
+    const names = (await admin.query<{ id: string; name: string }>(`SELECT id, name FROM iam.tenant WHERE name NOT LIKE 'DÉMO %'`)).rows;
+    const [real] = names;
+    if (!real) throw new Error('Aucun vrai client');
+    const asSuperuser = async (sql: string, values: unknown[]) => {
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      await admin.query(sql, values);
+      await admin.query('COMMIT');
+    };
+    await asSuperuser('UPDATE iam.tenant SET name = $1 WHERE id = $2', [sector.tenantName, real.id]);
+    await asSuperuser(
+      `INSERT INTO iam.tenant_membership (tenant_id, user_id, status, created_by)
+       SELECT $1, u.id, 'ACTIVE', (SELECT id FROM iam.tenant_membership WHERE tenant_id = $1 AND created_by IS NULL LIMIT 1)
+       FROM iam.user_identity u WHERE u.email = $2`,
+      [real.id, emailOf(sector, 'admin')],
+    );
+    await expect(removeDemo(target.adminDatabaseUrl)).rejects.toThrow('Rien n’a été retiré');
+    await asSuperuser(
+      `DELETE FROM iam.tenant_membership WHERE tenant_id = $1 AND user_id = (SELECT id FROM iam.user_identity WHERE email = $2)`,
+      [real.id, emailOf(sector, 'admin')],
+    );
+    await asSuperuser('UPDATE iam.tenant SET name = $1 WHERE id = $2', [real.name, real.id]);
+    // Une vraie personne invitée dans la démonstration : l'essai du retrait vérifie que son compte reste intact.
+    await asSuperuser(
+      `INSERT INTO iam.tenant_membership (tenant_id, user_id, status, created_by)
+       SELECT t.tenant_id, m.user_id, 'ACTIVE', m.id FROM iam.tenant t, iam.tenant_membership m
+       WHERE t.name = $1 AND m.tenant_id = $2 AND m.created_by IS NULL`,
+      [sector.tenantName, real.id],
+    );
   });
 
   it('refuse de retirer un compte de démonstration entré chez un vrai client', async () => {
@@ -180,6 +224,7 @@ describe('Données de démonstration', () => {
   // chez un client n'est pas celui où un chapitre a été écrit.
   it.each([0, 1, 2, 3, 4, 5, 6])('se charge quel que soit le jour de la semaine (repos décalé : %i)', async (restDay) => {
     await expect(loadDemo(target, password, { only: sectors.slice(restDay % 3, (restDay % 3) + 1), restDay })).resolves.toHaveLength(1);
+    expect(await misplaced()).toEqual([]);
     expect(await removeDemo(target.adminDatabaseUrl)).toBe(1);
   });
 
@@ -191,5 +236,6 @@ describe('Données de démonstration', () => {
     expect(targetFaults({ ...local, WEB_ORIGIN: 'https://client.invalid' })).toEqual(['WEB_ORIGIN ne désigne pas ce poste.']);
     const remote = targetFaults({ ...local, DATABASE_URL_APP: `postgresql://nt_app:${password}@db.invalid/nexttransit` });
     expect(remote).toEqual(['DATABASE_URL_APP ne désigne pas ce poste.']);
+    expect(targetFaults({ ...local, DATABASE_URL_APP: `${local.DATABASE_URL_APP}?host=db.invalid` })).toEqual(remote);
   });
 });
