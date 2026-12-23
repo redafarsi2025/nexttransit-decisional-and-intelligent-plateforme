@@ -406,6 +406,7 @@
       "moved": "Status saved.",
       "labour": "Labour time",
       "noLabour": "No time recorded.",
+      "labourReserved": "Time spent is visible to the workshop only.",
       "labourStart": "Start",
       "labourEnd": "End",
       "labourSubmit": "Record my time",

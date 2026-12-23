@@ -5,6 +5,9 @@ import {
   assetsResponse,
   batchesResponse,
   contractsResponse,
+  downtimeCostsResponse,
+  downtimeRatesResponse,
+  downtimeSteps,
   expenseSummaryResponse,
   thirdPartiesResponse,
   unregisteredContractsResponse,
@@ -65,7 +68,8 @@ async function misplaced(): Promise<unknown[]> {
        JOIN decision.case_transition s ON s.tenant_id = c.tenant_id AND s.case_id = c.id
        WHERE s.at < c.opened_at OR (s.from_status IS NOT NULL AND s.at = c.opened_at) OR c.opened_at > now() - interval '6 hours'
      UNION ALL SELECT 'site ' || n.name FROM org.org_node n JOIN assets.asset a ON a.tenant_id = n.tenant_id
-       WHERE n.name LIKE '%(démo)' AND n.created_at > a.activated_at`,
+       WHERE n.name LIKE '%(démo)' AND n.created_at > a.activated_at
+     UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
   return rows;
 }
@@ -142,6 +146,31 @@ describe('Données de démonstration', () => {
 
     const availability = availabilityResponse.parse(await get(`/availability?from=${from}&to=${to}`));
     expect(JSON.stringify(availability)).toContain(sector.cast.repeat);
+
+    // Les jours d'arrêt en dinars pour les finances ; l'atelier voit les mêmes jours, sans l'argent.
+    const costsOfStops = async (as: string) => downtimeCostsResponse.parse(await call(product, as, 'GET', `/downtime-costs?from=${from}&to=${to}`));
+    const finances = await product.logIn(emailOf(sector, 'finances'), password);
+    const stops = await costsOfStops(finances);
+    expect(stops.steps.map(({ step }) => step)).toEqual(downtimeSteps);
+    expect(stops.total.costs.map(({ currency }) => currency)).toEqual(['DZD']);
+    expect(stops.total.hidden).toBe(0);
+    // Écrit en dur : une seule classe, au BTPH, montre ce que dit l'écran quand un coût manque.
+    const unset = sector.slug === 'btph' ? ['Compacteur'] : [];
+    expect(stops.withoutCost.map(({ className }) => className)).toEqual(unset);
+    const withoutMoney = await costsOfStops(await product.logIn(emailOf(sector, 'atelier'), password));
+    expect(withoutMoney.total).toMatchObject({ unplanned: stops.total.unplanned, costs: [] });
+    expect(withoutMoney.total.hidden).toBeGreaterThan(0);
+
+    const rates = downtimeRatesResponse.parse(await call(product, finances, 'GET', '/downtime-rates'));
+    expect(rates.classes.filter(({ history }) => history.length === 0).map(({ name }) => name)).toEqual(unset);
+    const costOf = (amount: number) => [{ cost: { amount: String(amount), currency: 'DZD' } }];
+    for (const { name, dailyStop } of sector.classes) {
+      if (dailyStop !== null) expect(rates.classes.find((one) => one.name === name)?.history, name).toMatchObject(costOf(dailyStop));
+    }
+    expect(rates.assets).toMatchObject([{ internalCode: sector.cast.repeat, history: costOf(sector.amounts.repeatStop) }]);
+    // Déjà en vigueur : un coût à venir ne chiffrerait aucun arrêt.
+    const starts = [...rates.classes, ...rates.assets].flatMap(({ history }) => history.map(({ validFrom }) => validFrom));
+    expect(starts.every((start) => start < rates.today)).toBe(true);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED', 'PREPARED']);
