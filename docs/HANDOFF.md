@@ -22,7 +22,7 @@
 | 3.1 Coût des jours d'arrêt (FL-20) | Fusionnée dans `main` (demande 28, le 23/12/2026) ; fiche `docs/missions/3.1-jours-d-arret.md` |
 | 3.2 Fichier de dépenses de l'entreprise | Fusionnée dans `main` (demande 24, le 23/12/2026) ; fiche `docs/missions/3.2-fichier-de-depenses.md`. Suite : 3.24, puis 3.37 |
 | 3.24 Clients, fournisseurs, contrats et chantiers | Fusionnée dans `main` (demande 29, le 23/12/2026) ; fiche `docs/missions/3.24-clients-contrats-chantiers.md` |
-| 3.37 Registre des indicateurs et panneau de preuves | Écrite et contrôlée, en attente de fusion ; fiche `docs/missions/3.37-registre-des-indicateurs.md`. Suite : 3.25 |
+| 3.37 Registre des indicateurs et panneau de preuves | Fusionnée dans `main` (demande 36, le 23/12/2026) ; fiche `docs/missions/3.37-registre-des-indicateurs.md`. Suite : 3.25 |
 
 ## Ce qu'apporte la 1.3b
 
@@ -48,8 +48,8 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 
 ## Conventions
 
-- Référence du produit : `docs/reference/`. Elle ne change plus d'édition : un écart s'écrit dans `docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md`.
-- Une mission : une fiche courte dans `docs/missions/`, une branche, un agent qui écrit, un contrôle séparé, une demande de fusion. Méthode : `docs/agents.md`.
+- Référence du produit : `docs/reference/`, édition 8 du 23/12/2026. Un écart apparu ensuite s'écrit dans `docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md`, partie 5 ; une nouvelle édition ne se fait qu'à la demande du porteur.
+- Une mission : une fiche courte dans `docs/missions/`, une branche, un agent qui écrit, un contrôle séparé, une demande de fusion. Méthode et consignes communes aux agents : `docs/agents.md`.
 - Lire la fiche et les sections citées, pas tout le document maître.
 - Essai d'abord pour une règle de sécurité ; retirer ensuite la règle et voir l'essai échouer.
 - Aucune donnée, valeur par défaut ou témoignage inventé. Textes en français, arabe et anglais, français par défaut.
