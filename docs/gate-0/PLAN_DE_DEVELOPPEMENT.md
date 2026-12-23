@@ -6,7 +6,7 @@
 | Date | 19 décembre 2026 ; révisé le 22 décembre 2026 (étapes 3 à 5, fonctions pour convaincre) |
 | Référence | Document maître v1.0 – 12.2027, édition 7 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
-| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord** |
+| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord** |
 | Avancement | Étapes 0 et 1 finies. Étape 2 : missions 2.1 à 2.4 fusionnées, 2.5 en cours, 2.6 ensuite |
 
 ---
@@ -174,7 +174,7 @@ Aucun ne dépend de la flotte ou de la maintenance. Un nouveau domaine (finance,
 | **A. Actifs** | `modules/assets` et ses écrans | Registre, import complet, documents, compteurs, transferts, conducteurs affectés, dépenses par équipement, gasoil, pneus et chenilles |
 | **B. Maintenance** | `modules/maintenance` et ses écrans | Plans, échéances, système touché, inspections mesurées, remplacement de pièce, récidive, garanties |
 | **C. Décision** | Moteurs de règles et de calcul, indicateurs, salle de contrôle | Six règles CAE, règles du catalogue et règles croisées, alertes, indicateurs, rapports, jours d'arrêt, prix de l'attente, données qui manquent, passeport |
-| **D. Terrain et interface** | `packages/ui`, saisie mobile, synchronisation | Nouveau logo « NextTransit » à faire approuver, couleurs et polices Cadran, arabe de droite à gauche, hors ligne |
+| **D. Terrain et interface** | `packages/ui`, saisie mobile, synchronisation | Nouveau logo « NextTransit » à faire approuver, couleurs et polices Cadran, arabe de droite à gauche, hors ligne, application du chauffeur |
 | **E. Console de la plateforme** | Écrans et routes de l'administrateur du SaaS | Création et suspension des clients, abonnements, choix de la source télématique, supervision |
 | **F. Opérations** | `modules/operations` et ses écrans | Missions, tournées et rotations ; distances et carte |
 | **G. Gestion** | `modules/inventory` (achats, stocks), `modules/management-control` (marge, budget, trésorerie) ; module des factures clients et des obligations à nommer avec Redha | Factures et retards de paiement, marge observée, achats, stocks, budget, trésorerie, obligations |
@@ -213,6 +213,8 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.6 Inspections mesurées | Maintenance | Mesure comparée à la limite du client | 3.3 |
 | | 3.7 Registre complet : documents, transferts, conducteurs affectés | Actifs | Échéances d'assurance, de vignette et de contrôle technique ; qui conduit quoi, et où est l'équipement | 3.36 pour les fichiers |
 | | 3.8 Interface commune, saisie hors ligne et code QR sur l'actif | Terrain | Signaler une panne depuis le téléphone, sans réseau | Contrats de 2.3 à 3.6 |
+| | 3.41 Application du chauffeur | Terrain, avec Socle pour les comptes | Installée sur le téléphone, en trois langues : son véhicule, puis compteur, panne, plein, contrôle avant départ et mission, saisis même sans réseau ; ses envois en attente, reçus ou refusés | 3.7, 3.8 ; chaque bouton attend sa mission : 3.4, 3.6, 3.26, 3.36 pour les photos |
+| | 3.42 Application publiée pour Android | Terrain | La même application, trouvée et mise à jour par le Play Store | 3.41 ; adresse Internet définitive du produit ; compte Google au nom de l'entreprise, accord séparé |
 | **5. Ce qui coûte deux fois** | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
 | | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés | 3.2, 3.6 |
 | | 3.11 La réparation qui n'a pas tenu | Maintenance | Même système en panne sous 30 jours : cause, pièce, fournisseur (M-09, CAE-03) | 3.3, 3.9 |
@@ -234,9 +236,9 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 - **Fin de la vague 1, démonstration partielle** : équipements, arrêts et dépenses.
 - **Fin de la vague 2, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire, avec des coûts saisis par le client. Le calcul de ces coûts par le produit vient avec la 3.13. Un second dossier, plus ancien, montre l'action faite et le résultat constaté (3.35). En BTPH, le contrat devient un chantier.
 
-Les vagues 3 et 4 n'écrivent pas dans les mêmes modules : elles peuvent avancer en parallèle, avec l'accord séparé pour plusieurs agents. Avant tout vrai client, il faut aussi l'entretien préventif (3.5), les documents (3.7), la saisie hors ligne (3.8) et les six règles CAE (3.12).
+Les vagues 3 et 4 n'écrivent pas dans les mêmes modules : elles peuvent avancer en parallèle, avec l'accord séparé pour plusieurs agents. Avant tout vrai client, il faut aussi l'entretien préventif (3.5), les documents (3.7), la saisie hors ligne (3.8), l'application du chauffeur (3.41) si ses conducteurs saisissent eux-mêmes, et les six règles CAE (3.12).
 
-**À retirer d'abord si le délai se tend** : 3.40 et 3.39, puis 3.21, puis 3.15, 3.16 et 3.14. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
+**À retirer d'abord si le délai se tend** : 3.42, puis 3.40 et 3.39, puis 3.21, puis 3.15, 3.16 et 3.14. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
 
 Le calcul de la 3.20 ne lit ni la base ni les écrans : il peut être écrit et testé à part, avant les missions qui lui fournissent des mesures.
 
@@ -303,6 +305,71 @@ Demandées par le porteur le 23/12/2026. Étude, sources et essai : [Valhalla da
 - **Un écart avec le compteur est à expliquer**, il n'accuse personne. Sa limite est réglée par le client.
 - Valhalla n'est pas ouvert sur Internet, ne reçoit aucun nom de client ou de conducteur, et ne garde aucune position dans ses journaux. S'il s'arrête, les missions continuent.
 - La mention « © OpenStreetMap », avec son lien, s'affiche sur chaque carte et dans chaque rapport qui en montre une.
+
+### Application Android du chauffeur
+
+Demandée par le porteur le 23/12/2026 : le chauffeur transmet les données à la main quand c'est nécessaire, faute de boîtier ou quand le boîtier ne répond plus.
+
+**Ce qui existe et ce qui s'ajoute**
+
+| Besoin | Aujourd'hui | Ajout |
+|---|---|---|
+| Relevé de compteur, en km ou en heures | Oui, dans la fiche de l'actif (2.2) | Un écran court, sans la fiche complète |
+| Signaler une panne, immobiliser le véhicule | Oui (2.3) | Le même écran court ; photo après la 3.36 |
+| Saisie sans réseau, code QR sur le véhicule | Non ; prévue en 3.8 | La 3.41 s'appuie dessus |
+| Le chauffeur trouve son véhicule | Non : il voit tous les actifs de son site | Le sien d'abord (affectation, 3.7), sinon par le code QR ou la liste du site |
+| Plein : litres, montant, plein complet | Le conducteur n'a aucun droit sur les dépenses (3.2) | Plein déclaré, à vérifier par le responsable de parc |
+| Contrôle avant départ ; départ, arrivée et motif de retard | Prévus en 3.6 et 3.26, sans écran propre au chauffeur | Un bouton chacun |
+| Compte du chauffeur | Une adresse e-mail est obligatoire | Compte ouvert par le responsable et activé par un code QR, sans e-mail |
+
+**Quelle forme**
+
+| Forme | Pour | Contre |
+|---|---|---|
+| Application web installable (ADR-019) | Un seul code, trois langues et arabe déjà en place, mise à jour immédiate, aucun magasin, marche aussi sur iPhone | Installation depuis le navigateur, peu connue des chauffeurs |
+| **Enveloppe Android de cette application** (Trusted Web Activity), recommandée en second temps | Même code, vraie application du Play Store | Compte Google et règles du magasin ; [Chrome ou un navigateur compatible](https://developer.chrome.com/docs/android/trusted-web-activity) reste nécessaire |
+| Application native | Position suivie en continu, téléphone éteint ou application fermée ; Bluetooth | Un second produit à écrire, traduire, sécuriser et corriger, pour des formulaires que le web sait faire |
+
+**Recommandation : l'application web installable d'abord (3.41), la même dans une enveloppe Android ensuite (3.42), pas d'application native.** Le seul vrai avantage du natif, la position en continu, revient aux boîtiers et à Traccar. Une enveloppe qui embarque nos écrans (Capacitor) est écartée : elle demanderait une autre façon de se connecter, car la session actuelle est liée à l'adresse du site.
+
+**Sans réseau**
+
+- La première ouverture et la connexion demandent le réseau. Ensuite, les écrans et la liste des véhicules restent sur le téléphone.
+- Chaque saisie porte un identifiant créé par le téléphone : un double envoi ne crée pas de doublon. L'heure de saisie et l'heure de réception sont gardées toutes les deux, car l'horloge d'un téléphone peut être fausse.
+- L'envoi part au retour du réseau. Android peut le retarder si l'application est fermée : le nombre d'envois en attente reste affiché, et rouvrir l'application les envoie.
+- Une session expirée ne supprime rien : les saisies attendent que la même personne se reconnecte. Se déconnecter avec des envois en attente demande une confirmation, car cela les efface (§9.6).
+- Le navigateur peut effacer ses données si le téléphone manque de place, [sauf stockage dit « persistant »](https://web.dev/articles/persistent-storage?hl=en), que Chrome accorde ou non. L'application le demande et prévient si elle ne l'obtient pas.
+- **La 3.41 commence par un essai** sur au moins trois téléphones courants chez les chauffeurs : mode avion, application fermée de force, téléphone redémarré, mémoire presque pleine, un jour sans réseau. Aucune perte ni doublon (M-11).
+
+**Avec ou sans boîtier**
+
+- Le client choisit les boutons affichés. Aucun n'est obligatoire par défaut.
+- La source reste visible : saisie du chauffeur ou mesure du boîtier. Une saisie n'écrase jamais une mesure ; l'écart est montré (O-25).
+- Un compteur en baisse ou impossible part en quarantaine, comme aujourd'hui. Le chauffeur voit pourquoi un envoi est refusé.
+
+**Loi 18-07**
+
+- **Aucune position dans cette application** : elle n'en demande pas l'autorisation, et la position cachée dans une photo est retirée. Utiliser le téléphone comme GPS serait une autre décision, avec les conditions du suivi par conducteur.
+- Même sans position, une panne ou un plein signé par un chauffeur est une donnée personnelle, avec un profilage possible (D-04, D-05). Avant tout vrai chauffeur : formalité ANPDP du client, information du chauffeur dans sa langue, durée de conservation.
+- Aucun classement, aucun calcul du temps de travail. Le chauffeur voit ses propres saisies.
+- Pas de notification poussée dans la première version : elle passerait par les serveurs de Google, hors d'Algérie. Les données transmises à Google par une publication sur le Play Store sont à examiner par le juriste avant la 3.42.
+
+**Publier sur Android (3.42), vérifié le 23/12/2026**
+
+- L'[Algérie est acceptée](https://support.google.com/googleplay/android-developer/answer/9306917) pour ouvrir un compte de développeur. L'inscription se paie une fois.
+- Un compte d'entreprise [exige un numéro D-U-N-S](https://support.google.com/googleplay/android-developer/answer/13628312) et affiche le nom et l'adresse légale. Un compte personnel récent [exige un essai fermé de 14 jours avec 12 testeurs](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en).
+- Envoyer le fichier de l'application sans passer par le Play Store n'évite pas Google : la vérification des développeurs s'étend [à tous les pays à partir de janvier 2027, puis à toutes les sources d'installation](https://developer.android.com/blog/posts/android-developer-verification-2027). La 3.41, installée depuis le navigateur, ne demande pas de compte de développeur.
+
+**À trancher avant la 3.41**
+
+| Question | Proposition | Qui |
+|---|---|---|
+| Compte sans e-mail | Identifiant donné par le client, activation par code QR valable une fois, code personnel ensuite, blocage à distance d'un téléphone perdu ; aucun droit privilégié | Redha |
+| Un plein déclaré compte-t-il tout de suite dans les coûts ? | Non : seulement après accord du responsable de parc ; affiché « à vérifier » en attendant | Akram |
+| Panne déclarée sans réseau : quand commence l'arrêt ? Aujourd'hui, à l'envoi | À l'heure où le chauffeur a validé sur son téléphone, avec l'heure de réception à côté ; une grande différence est à vérifier | Akram |
+| Quels téléphones et quelles versions d'Android ont les chauffeurs ? | Liste à demander à un premier client | Akram |
+
+**Pour la montrer plus tôt.** Les boutons « Compteur » et « Panne » ne dépendent que des missions 2.2 et 2.3, déjà livrées. La 3.8 et la 3.41 peuvent commencer par eux, avant la démonstration complète, si le porteur le demande.
 
 ### Règles du moteur
 
@@ -396,7 +463,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 # 4. Délai et coût
 
 - **Étape 0 :** quelques heures de travail de ma part, hors téléchargements, avis juridique et vos relectures.
-- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 40 missions : ses vagues permettent de montrer le produit avant la fin.
+- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 42 missions : ses vagues permettent de montrer le produit avant la fin.
 - **Ce qui décidera du délai :** votre temps de relecture, les formalités ANPDP et la relecture en arabe et en anglais. Ajouter des agents n'y change rien.
 - **Coût :** aucun logiciel payant n'est prévu. Les agents consomment l'usage de votre abonnement Claude, davantage à l'étape 3.
 
@@ -418,6 +485,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Une marge ou une trésorerie prise pour un résultat comptable | Mot « observée » ou « prévue » à l'écran, part non rattachée affichée |
 | Dépenses incomplètes prises pour un coût réel | Part renseignée affichée à côté de chaque coût ; aucun total sans cette mention |
 | Suivi par conducteur activé sans formalité | Fonction éteinte tant que le récépissé et l'information des conducteurs ne sont pas enregistrés ; avis d'un juriste demandé par Akram |
+| Saisie perdue sur le téléphone du chauffeur avant l'envoi | Nombre d'envois en attente toujours visible ; essai sur de vrais téléphones avant de généraliser (3.41) |
 | Démonstration prise pour le produit final | Données marquées « démonstration » et aucun client réel sur l'ancien MVP |
 
 ---
@@ -430,8 +498,9 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.40 une par une, après la 2.6, une fois cette révision fusionnée | Oui |
+| Lancer les missions 3.1 à 3.42 une par une, après la 2.6, une fois cette révision fusionnée | Oui |
 | Télécharger dans le cloud, pour l'essai de la 3.39, la carte de l'Algérie, le fond de carte et l'image de Valhalla (environ 1,2 Go) | Oui |
+| Ouvrir un compte de développeur Google, payer son inscription et publier l'application (3.42) | **Non : accord séparé** |
 | Télécharger d'autres images lourdes, lancer quatre agents à l'étape 3, fusionner, déployer, supprimer, payer | **Non : accord séparé** |
 
 **Fin du plan de développement.**

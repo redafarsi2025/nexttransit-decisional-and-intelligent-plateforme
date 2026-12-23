@@ -35,4 +35,10 @@ Les 24 décisions du §39.2, rédigées pour signature. « Proposée » : la rec
 |---|---|---|---|
 | 025 | TypeScript 6.0 au départ, 7 quand NestJS et `typescript-eslint` l'accepteront | Incompatibilités déclarées par les éditeurs | Acceptée |
 
+**Révision proposée le 23/12/2026** (la fusion vaut accord)
+
+| ADR | Ce qui change | Ce qui ne change pas |
+|---|---|---|
+| 019 | La même application web peut aussi être publiée pour Android dans une enveloppe (Trusted Web Activity), mission 3.42. Motif : application Android du chauffeur, demandée par le porteur | Un seul code ; l'installation sans magasin reste possible ; identifiant créé par le téléphone ; conflit montré ; pas d'application native |
+
 Signature : accord du 20/12/2026 sur l'ensemble, sauf ADR-009, qui attend l'essai de SeaweedFS (voir `docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md`, partie 6).
