@@ -15,7 +15,7 @@ export interface ProductDatabase {
   /** Connexion réelle du rôle, ou du superutilisateur sans rôle. Fermée par `stop`. */
   connect: (role?: LoginRole | 'nt_definer') => Promise<pg.Client>;
   /** Adresse pour ouvrir la base comme le fait l'application. */
-  urlOf: (role: LoginRole) => string;
+  urlOf: (role: LoginRole | 'postgres') => string;
   stop: () => Promise<void>;
 }
 

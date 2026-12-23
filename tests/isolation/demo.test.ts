@@ -1,0 +1,241 @@
+// La démonstration se charge à côté des vrais clients, montre des écrans remplis, puis se retire sans laisser de trace.
+import { availabilityResponse, decisionCasesResponse, assetsResponse, batchesResponse, expenseSummaryResponse } from '@nexttransit/contracts';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sectors } from '../../tools/demo/sectors.ts';
+import type { DemoTarget } from '../../tools/demo/session.ts';
+import { emailOf, loadDemo, persons, removeDemo, targetFaults } from '../../tools/demo/tenants.ts';
+import { call, fleetOf } from './fleet.ts';
+import { newSecondFactorKey, newSecret, startProduct, webOrigin, type Product } from './product.ts';
+
+let product: Product;
+let admin: pg.Client;
+let target: DemoTarget;
+let before: Map<string, string>;
+let during: Map<string, string>;
+const password = newSecret();
+
+/** L'empreinte de chaque table, avec ou sans les lignes de la démonstration : une ligne changée la change. */
+async function fingerprints(withDemo: boolean): Promise<Map<string, string>> {
+  const { rows: tables } = await admin.query<{ name: string; owned: boolean; person: boolean }>(
+    `SELECT format('%I.%I', t.table_schema, t.table_name) AS name,
+       bool_or(c.column_name = 'tenant_id') AS owned, bool_or(c.column_name = 'user_id') AS person
+     FROM information_schema.tables t JOIN information_schema.columns c USING (table_schema, table_name)
+     WHERE t.table_type = 'BASE TABLE' AND t.table_schema NOT IN ('pg_catalog', 'information_schema')
+     GROUP BY 1 ORDER BY 1`,
+  );
+  const demo = `SELECT id FROM iam.user_identity WHERE email LIKE '%.demo.invalid'`;
+  const result = new Map<string, string>();
+  for (const { name, owned, person } of tables) {
+    const filter = withDemo
+      ? 'true'
+      : owned
+        ? `t.tenant_id NOT IN (SELECT tenant_id FROM iam.tenant WHERE name LIKE 'DÉMO %')`
+        : name === 'iam.user_identity' || name === 'iam.account_token'
+          ? `t.email NOT LIKE '%.demo.invalid'`
+          : person
+            ? `t.user_id NOT IN (${demo})`
+            : 'true';
+    const { rows } = await admin.query<{ print: string }>(
+      `SELECT count(*)::text || ':' || coalesce(md5(string_agg(t::text, '|' ORDER BY t::text)), '') AS print FROM ${name} t WHERE ${filter}`,
+    );
+    result.set(name, rows[0]?.print ?? '');
+  }
+  return result;
+}
+
+/** Ce qui se raconterait à l'envers, ou semblerait saisi le jour du chargement. */
+async function misplaced(): Promise<unknown[]> {
+  const { rows } = await admin.query<{ what: string }>(
+    `SELECT 'anomalie ' || description AS what FROM maintenance.defect
+       WHERE observed_at > reported_at OR triaged_at <= reported_at OR reported_at > now() - interval '6 hours'
+     UNION ALL SELECT 'ordre ' || o.number FROM maintenance.work_order o JOIN maintenance.work_order p
+         ON p.tenant_id = o.tenant_id AND p.number = o.number - 1
+       WHERE o.proposed_at < p.proposed_at OR o.closed_at <= o.proposed_at
+     UNION ALL SELECT 'dossier ' || c.number FROM decision.control_case c
+       JOIN decision.case_transition s ON s.tenant_id = c.tenant_id AND s.case_id = c.id
+       WHERE s.at < c.opened_at OR (s.from_status IS NOT NULL AND s.at = c.opened_at) OR c.opened_at > now() - interval '6 hours'
+     UNION ALL SELECT 'site ' || n.name FROM org.org_node n JOIN assets.asset a ON a.tenant_id = n.tenant_id
+       WHERE n.name LIKE '%(démo)' AND n.created_at > a.activated_at`,
+  );
+  return rows;
+}
+
+beforeAll(async () => {
+  product = await startProduct();
+  const { database, valkey } = product;
+  // Un vrai client, avec son parc et son fichier, que rien ne doit toucher.
+  const owner = await product.signUp();
+  await fleetOf(product, owner.cookie);
+  await product.colleague(owner, 'FLEET_MANAGER');
+  await product.stopWorker();
+  admin = await database.connect();
+  target = {
+    api: {
+      appDatabaseUrl: database.urlOf('nt_app'),
+      authDatabaseUrl: database.urlOf('nt_auth'),
+      valkeyUrl: valkey.url,
+      webOrigin,
+      secondFactorKey: newSecondFactorKey(),
+      importLimits: { maxBytes: 1024 * 1024, maxRows: 1000 },
+    },
+    workerDatabaseUrl: database.urlOf('nt_worker'),
+    adminDatabaseUrl: database.urlOf('postgres'),
+  };
+  before = await fingerprints(true);
+  await loadDemo(target, password);
+  during = await fingerprints(false);
+  // Avec des statistiques à jour, comme après quelques minutes : PostgreSQL choisit alors d'autres plans.
+  await admin.query('ANALYZE');
+}, 300_000);
+
+afterAll(async () => {
+  await product.stop();
+});
+
+describe('Données de démonstration', () => {
+  it('ne change aucune ligne d’un autre client', () => {
+    expect(before.size).toBeGreaterThan(40);
+    expect(during).toEqual(before);
+  });
+
+  it.each(sectors.map((sector) => [sector.slug, sector] as const))('%s : chaque écran montre des faits', async (_slug, sector) => {
+    const cookie = await product.logIn(emailOf(sector, 'parc'), password);
+    const get = (url: string) => call(product, cookie, 'GET', url);
+
+    const assets = assetsResponse.parse(await get('/assets')).items;
+    // Un parc entier, dont un équipement sorti et un brouillon.
+    expect(assets).toHaveLength(sector.vehicles.length + 1);
+
+    const { from, to } = (() => {
+      const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+      return { from: day(150), to: day(1) };
+    })();
+    const costs = expenseSummaryResponse.parse(await get(`/expense-summary?from=${from}&to=${to}`));
+    const [dinars, ...others] = costs.currencies;
+    expect(others).toEqual([]);
+    expect(dinars?.currency).toBe('DZD');
+    expect(dinars?.categories.length).toBeGreaterThan(8);
+    expect(dinars?.contracts.length).toBeGreaterThan(1);
+    expect(dinars?.assets.every(({ perUse }) => perUse.every(({ conflict }) => conflict === null))).toBe(true);
+
+    const availability = availabilityResponse.parse(await get(`/availability?from=${from}&to=${to}`));
+    expect(JSON.stringify(availability)).toContain(sector.cast.repeat);
+
+    const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
+    expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED']);
+
+    const batches = batchesResponse.parse(await get('/import/batches'));
+    expect(batches.filter(({ status }) => status === 'CHECKED')).toHaveLength(1);
+    expect(batches.filter(({ status }) => status === 'PUBLISHED').length).toBeGreaterThan(10);
+  });
+
+  it('porte sa marque : le client et chaque personne sont dits fictifs, aucune adresse ne peut recevoir d’e-mail', async () => {
+    const { rows } = await admin.query<{ tenant: string; person: string; email: string }>(
+      `SELECT t.name AS tenant, u.display_name AS person, u.email FROM iam.tenant t
+       JOIN iam.tenant_membership m USING (tenant_id) JOIN iam.user_identity u ON u.id = m.user_id
+       WHERE t.name LIKE 'DÉMO %'`,
+    );
+    expect(rows).toHaveLength(sectors.length * persons.length);
+    for (const { tenant, person, email } of rows) {
+      expect(tenant).toMatch(/\(données fictives\)$/);
+      expect(person).toMatch(/\(fictif\)$/);
+      expect(email).toMatch(/\.demo\.invalid$/);
+    }
+  });
+
+  it('raconte dans l’ordre : les faits datent d’avant le chargement', async () => {
+    expect(await misplaced()).toEqual([]);
+  });
+
+  it('ne se charge pas deux fois', async () => {
+    await expect(loadDemo(target, password)).rejects.toThrow('déjà chargée');
+  });
+
+  it('garde un vrai client du même nom, où l’administrateur fictif n’est qu’invité, et la personne invitée ici', async () => {
+    const sector = sectors[0];
+    if (!sector) throw new Error('Aucun secteur');
+    const names = (await admin.query<{ id: string; name: string }>(`SELECT id, name FROM iam.tenant WHERE name NOT LIKE 'DÉMO %'`)).rows;
+    const [real] = names;
+    if (!real) throw new Error('Aucun vrai client');
+    const asSuperuser = async (sql: string, values: unknown[]) => {
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      await admin.query(sql, values);
+      await admin.query('COMMIT');
+    };
+    await asSuperuser('UPDATE iam.tenant SET name = $1 WHERE id = $2', [sector.tenantName, real.id]);
+    await asSuperuser(
+      `INSERT INTO iam.tenant_membership (tenant_id, user_id, status, created_by)
+       SELECT $1, u.id, 'ACTIVE', (SELECT id FROM iam.tenant_membership WHERE tenant_id = $1 AND created_by IS NULL LIMIT 1)
+       FROM iam.user_identity u WHERE u.email = $2`,
+      [real.id, emailOf(sector, 'admin')],
+    );
+    await expect(removeDemo(target.adminDatabaseUrl)).rejects.toThrow('Rien n’a été retiré');
+    await asSuperuser(
+      `DELETE FROM iam.tenant_membership WHERE tenant_id = $1 AND user_id = (SELECT id FROM iam.user_identity WHERE email = $2)`,
+      [real.id, emailOf(sector, 'admin')],
+    );
+    await asSuperuser('UPDATE iam.tenant SET name = $1 WHERE id = $2', [real.name, real.id]);
+    // Une vraie personne invitée dans la démonstration : l'essai du retrait vérifie que son compte reste intact.
+    await asSuperuser(
+      `INSERT INTO iam.tenant_membership (tenant_id, user_id, status, created_by)
+       SELECT t.tenant_id, m.user_id, 'ACTIVE', m.id FROM iam.tenant t, iam.tenant_membership m
+       WHERE t.name = $1 AND m.tenant_id = $2 AND m.created_by IS NULL`,
+      [sector.tenantName, real.id],
+    );
+  });
+
+  it('refuse de retirer un compte de démonstration entré chez un vrai client', async () => {
+    const sector = sectors[0];
+    if (!sector) throw new Error('Aucun secteur');
+    await admin.query('BEGIN');
+    await admin.query('SET LOCAL session_replication_role = replica');
+    const { rows } = await admin.query<{ id: string }>(
+      `INSERT INTO iam.tenant_membership (tenant_id, user_id, status)
+       SELECT t.tenant_id, u.id, 'ACTIVE' FROM iam.tenant t, iam.user_identity u
+       WHERE t.name NOT LIKE 'DÉMO %' AND u.email = $1 RETURNING id`,
+      [emailOf(sector, 'parc')],
+    );
+    await admin.query('COMMIT');
+    expect(rows).toHaveLength(1);
+    await expect(removeDemo(target.adminDatabaseUrl)).rejects.toThrow('Rien n’a été retiré');
+    const { rows: kept } = await admin.query(`SELECT FROM iam.tenant WHERE name LIKE 'DÉMO %'`);
+    expect(kept).toHaveLength(sectors.length);
+    await admin.query('BEGIN');
+    await admin.query('SET LOCAL session_replication_role = replica');
+    await admin.query('DELETE FROM iam.tenant_membership WHERE id = $1', [rows[0]?.id]);
+    await admin.query('COMMIT');
+  });
+
+  it('se retire sans laisser une ligne, et sans en changer une seule', async () => {
+    expect(await removeDemo(target.adminDatabaseUrl)).toBe(sectors.length);
+    expect(await fingerprints(true)).toEqual(before);
+    expect(await removeDemo(target.adminDatabaseUrl)).toBe(0);
+  });
+
+  it('un chargement interrompu ne laisse rien', async () => {
+    const small = { ...target, api: { ...target.api, importLimits: { maxBytes: 1024 * 1024, maxRows: 20 } } };
+    await expect(loadDemo(small, password, { only: sectors.slice(0, 1) })).rejects.toThrow('/import/batches');
+    expect(await fingerprints(true)).toEqual(before);
+  });
+
+  // L'histoire évite le jour de repos : selon le jour du chargement, ses gestes se décalent. Le jour d'un rendez-vous
+  // chez un client n'est pas celui où un chapitre a été écrit.
+  it.each([0, 1, 2, 3, 4, 5, 6])('se charge quel que soit le jour de la semaine (repos décalé : %i)', async (restDay) => {
+    await expect(loadDemo(target, password, { only: sectors.slice(restDay % 3, (restDay % 3) + 1), restDay })).resolves.toHaveLength(1);
+    expect(await misplaced()).toEqual([]);
+    expect(await removeDemo(target.adminDatabaseUrl)).toBe(1);
+  });
+
+  it('ne se charge que sur la base d’un poste', () => {
+    const local = { WEB_ORIGIN: 'http://127.0.0.1:3100', DATABASE_URL_APP: 'postgresql://nt_app@127.0.0.1:5442/nexttransit' };
+    expect(targetFaults(local)).toEqual([]);
+    expect(targetFaults({})).toHaveLength(1);
+    expect(targetFaults({ ...local, NODE_ENV: 'production' })).toHaveLength(1);
+    expect(targetFaults({ ...local, WEB_ORIGIN: 'https://client.invalid' })).toEqual(['WEB_ORIGIN ne désigne pas ce poste.']);
+    const remote = targetFaults({ ...local, DATABASE_URL_APP: `postgresql://nt_app:${password}@db.invalid/nexttransit` });
+    expect(remote).toEqual(['DATABASE_URL_APP ne désigne pas ce poste.']);
+    expect(targetFaults({ ...local, DATABASE_URL_APP: `${local.DATABASE_URL_APP}?host=db.invalid` })).toEqual(remote);
+  });
+});
