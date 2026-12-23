@@ -1,9 +1,10 @@
 // Les chapitres du jeu de démonstration. Une mission qui ajoute un écran ajoute ici son chapitre, et rien d'autre.
 import type { Chapter } from '../story.ts';
+import { contracts } from './contracts.ts';
 import { decisions } from './decisions.ts';
 import { expenses } from './expenses.ts';
 import { park } from './park.ts';
 import { workshop } from './workshop.ts';
 
 /** `park` d'abord : il crée les lieux et les équipements que les autres nomment. */
-export const chapters: readonly Chapter[] = [park, expenses, workshop, decisions];
+export const chapters: readonly Chapter[] = [park, contracts, expenses, workshop, decisions];

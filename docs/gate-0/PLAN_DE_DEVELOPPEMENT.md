@@ -6,8 +6,8 @@
 | Date | 19 décembre 2026 ; révisé le 22 décembre 2026 (étapes 3 à 5, fonctions pour convaincre) |
 | Référence | Document maître v1.0 – 12.2027, édition 7 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
-| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord** |
-| Avancement | Étapes 0 et 1 finies. Étape 2 : missions 2.1 à 2.4 fusionnées, 2.5 en cours, 2.6 ensuite |
+| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord.** **Le même jour, il a demandé pourquoi un client nous choisirait ; la fusion de cette révision (nouvel ordre des vagues 2 à 7, aucune mission ajoutée ni retirée) vaut accord** |
+| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 23/12/2026 : 3.1, 3.2 et le calcul de la 3.20 fusionnés ; 3.24 en relecture ; 3.37 lancée |
 
 ---
 
@@ -182,6 +182,26 @@ Aucun ne dépend de la flotte ou de la maintenance. Un nouveau domaine (finance,
 
 Pas plus de quatre agents écrivent en même temps. Les définitions des agents F et G dans `.claude/agents/` sont écrites avant leur première mission. Le propriétaire de la table des dépenses (Actifs, proposé) est à confirmer par Redha.
 
+### Ce qui nous distingue passe devant
+
+Comparaison du 23/12/2026, avec les pages lues et ce qui n'a pas pu être vérifié : [Pourquoi un client nous choisirait](https://claude.ai/artifact/TRY6nFYsbFsM9vfWg4fE6h).
+
+Parc, entretiens, dépenses, stock et coût par chantier existent déjà, y compris chez des éditeurs algériens. Aucune de nos fonctions n'est unique prise seule : l'usure des pneus et le choix entre réparer et remplacer existent à l'étranger. Ce que les pages lues ne montrent pas ensemble, c'est la chaîne complète, sans boîtier : un fait contradictoire signalé avec ses preuves, quatre choix chiffrés dont « reporter » et « ne rien faire », puis le résultat réel comparé à ce qui était prévu. Les vagues 2 à 4 livrent cette chaîne. Ne pas écrire « seuls en Algérie » : les produits n'ont pas été essayés.
+
+| Promesse | Rang dans l'ancien ordre | Rang dans le nouvel ordre |
+|---|---|---|
+| « Déclaré à l'arrêt, mais il roule » (3.23, première partie) | 33e | 6e |
+| « Avions-nous raison ? » (3.35) | 10e | 7e |
+| « Réparer, reporter, remplacer ou ne rien faire » (3.13) | 34e | 8e |
+| « Ce pneu atteindra sa limite entre… et… » (3.10, avec le calcul de la 3.20) | 39e | 11e |
+| « Ce contrat perd de l'argent, voici pourquoi » (3.28) | 8e | **14e** |
+
+**Ce qui recule** : les factures, les missions, la marge et l'accueil par rôle (de cinq à sept places) ; les achats, les stocks, le budget, la trésorerie et les obligations (treize places) ; l'apprentissage, les cartes et les distances (treize places) ; les pièces jointes et la garantie des pièces (cinq places) ; la publication sur le Play Store (quatorze places). Rien n'est retiré.
+
+**La 3.13 avant la 3.12.** Sa première version n'attend pas les six règles CAE. Elle compare ce que le client saisit (devis, prix de remplacement, valeur de reprise, jours d'arrêt prévus) et ce que le produit sait déjà (coût d'une journée d'arrêt, dépenses passées). Pour un équipement déjà à l'arrêt, reporter coûte ses journées d'arrêt. Pour un équipement qui roule encore, le risque de panne s'affiche « non chiffré » : aucune probabilité n'est inventée. La période d'usure s'y ajoute après la 3.10, les alertes de coût et de panne répétée après la 3.12. Méthode à confirmer par Akram.
+
+**La 3.23 en deux parties.** Les règles 1, 3, 4 et 5 lisent des données qui existent déjà : immobilisations, compteurs, dépenses, ordres et dossiers. Les règles 2 et 6 attendent les documents (3.7) et les échéances (3.5). La jonction de la règle 1 avec DQ-ODO-01 vient avec la 3.22.
+
 ### Ordre des missions
 
 Une mission, une branche, un contrôle séparé, une demande de fusion. Les missions d'une même vague peuvent avancer en parallèle si elles n'ont aucun fichier en commun.
@@ -192,14 +212,27 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.2 Fichier de dépenses | Socle, puis Actifs | Coût par équipement, par km ou par heure, et part de chaque poste ; dépense rattachée aussi, si le client le sait, à un site, un contrat ou un chantier ; à l'import, dépense peut-être saisie deux fois, dépense sur un actif sorti du parc, prix au litre anormal | Import (1.6) |
 | | 3.24 Clients, fournisseurs, contrats et chantiers | Socle | Les fiches communes, saisies ou importées ; dépenses et recettes s'y rattachent ; un dossier de décision s'ouvre depuis un contrat ou un chantier | Import (1.6), 2.5 |
 | | 3.37 Registre des indicateurs et panneau de preuves | Socle, puis Décision | Une définition par indicateur, versionnée ; un résultat figé quand un rapport ou un dossier s'en sert ; le panneau commun qui ouvre un chiffre sur ses lignes, comptées et écartées | 2.6, 3.2 |
-| **2. Toute l'entreprise** | 3.25 Moteur d'alertes commun | Décision | Une alerte, un responsable, un délai, une suite, pour tous les domaines ; registre des exceptions ; bouton « Décider » qui ouvre un dossier prérempli ; rapprochement écrit et affiché de plusieurs alertes | 2.5, 2.6, 3.37 |
-| | 3.26 Missions, tournées et rotations | Opérations | Prévu et réel, motif de retard saisi, part à vide, travail fait mais non facturé | 3.24, 3.25 ; règle du non facturé après la 3.27 |
-| | 3.27 Factures clients et retards de paiement | Gestion | Recettes, créances et retards par client et par contrat | 3.24, 3.25 |
+| **2. Le moteur parle, et répond de ses décisions** | 3.25 Moteur d'alertes commun | Décision | Une alerte, un responsable, un délai, une suite, pour tous les domaines ; registre des exceptions ; bouton « Décider » qui ouvre un dossier prérempli ; rapprochement écrit et affiché de plusieurs alertes | 2.5, 2.6, 3.37 |
+| | 3.23 Règles croisées, première partie | Décision | Actif à l'arrêt mais utilisé, aucun plein, réparation sans ordre, dossier sans décideur (règles 1, 3, 4 et 5) | 2.3 à 2.5, 3.2, 3.25 |
+| | 3.35 De la décision au résultat | Décision | Action, responsable et délai ; preuve d'exécution (un enregistrement ; un fichier après la 3.36) ; revue à la date dite avec valeur de référence : confirmé, non confirmé ou non mesurable ; leçon écrite ; plafonds de montant ; solidité de la décision ; alertes d'action et de revue en retard | 2.5, 3.25 |
+| | 3.13 Le prix de l'attente | Décision | Réparer, reporter, remplacer ou ne rien faire, chacun avec son coût calculé ; à la revue, coût prévu comparé au coût réel | 2.5, 3.1, 3.2, 3.35 ; voir « La 3.13 avant la 3.12 » |
+| **3. L'usure annoncée** | 3.3 Système touché | Socle, puis Maintenance | Chaque panne nomme son système | 2.5, 2.6 |
+| | 3.6 Inspections mesurées | Maintenance | Mesure comparée à la limite du client | 3.3 |
+| | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés ; **écran de tendance d'usure du pneu**, avec le calcul de la 3.20 | 3.2, 3.6, calcul 3.20 |
+| **4. Le contrat expliqué** | 3.27 Factures clients et retards de paiement | Gestion | Recettes, créances et retards par client et par contrat | 3.24, 3.25 |
+| | 3.26 Missions, tournées et rotations | Opérations | Prévu et réel, motif de retard saisi, part à vide, travail fait mais non facturé | 3.24, 3.25, 3.27 |
 | | 3.28 Marge observée par contrat ou chantier | Gestion | Recettes moins dépenses rattachées ; dépenses non rattachées affichées à part ; arrêts des équipements affectés à ses missions ; dossier ouvert depuis le contrat, avec des options chiffrées par le client et prérempli avec la marge et ses preuves | 2.5, 3.1, 3.2, 3.24, 3.26, 3.27 |
 | | 3.29 Accueil par rôle et page de la direction | Décision | Ce que chacun doit traiter dans son périmètre ; pour la direction, les arbitrages en attente, puis argent, activité, équipements et clients ; chaque chiffre s'ouvre sur ses preuves | 3.1, 3.25 à 3.28 |
-| | 3.35 De la décision au résultat | Décision | Action, responsable et délai ; preuve d'exécution (un enregistrement ; un fichier après la 3.36) ; revue à la date dite avec valeur de référence : confirmé, non confirmé ou non mesurable ; leçon écrite ; plafonds de montant ; solidité de la décision ; alertes d'action et de revue en retard | 2.5, 3.25 |
-| **3. Acheter, stocker, prévoir** | 3.36 Pièces jointes et photos | Socle | Facture scannée, contrat signé ou photo joints à un enregistrement et servant de preuve ; position et appareil retirés des photos | ADR-009 (stockage) et antivirus, à choisir avec Redha |
-| | 3.30 Achats et fournisseurs | Gestion | Commandes, réceptions et factures fournisseurs importées, avec leur échéance ; prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | 3.2, 3.24, 3.25 |
+| **5. Prêt pour un vrai client** | 3.36 Pièces jointes et photos | Socle | Facture scannée, contrat signé ou photo joints à un enregistrement et servant de preuve ; position et appareil retirés des photos | ADR-009 (stockage) et antivirus, à choisir avec Redha |
+| | 3.5 Plans préventifs et échéances | Maintenance | Premier seuil atteint en km, heures ou jours | 3.3 |
+| | 3.7 Registre complet : documents, transferts, conducteurs affectés | Actifs | Échéances d'assurance, de vignette et de contrôle technique ; qui conduit quoi, et où est l'équipement | 3.36 pour les fichiers |
+| | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer ; ensuite CUSUM entre pleins, en observation | 3.2 |
+| | 3.12 Six règles CAE et indicateurs | Décision | Les six règles et les indicateurs du premier lot, posés sur le moteur d'alertes | 3.2 à 3.7, 3.25 |
+| | 3.22 Règles du catalogue déjà prévues | Décision | Onze règles de la première version, chacune avec un responsable et un délai : freins, pneus, gasoil, ordre trop long, décision en retard | 2.5, 3.2, 3.4, 3.6, 3.12 |
+| | 3.23 Règles croisées, seconde partie | Décision | Utilisé avec un document expiré, deux entretiens en un seul arrêt (règles 2 et 6) | 3.5, 3.7, 3.12, 3.22 |
+| | 3.8 Interface commune, saisie hors ligne et code QR sur l'actif | Terrain | Signaler une panne depuis le téléphone, sans réseau | Contrats de 2.3 à 3.6 |
+| | 3.41 Application du chauffeur | Terrain, avec Socle pour les comptes | Installée sur le téléphone, en trois langues : son véhicule, puis compteur, panne, plein, contrôle avant départ et mission, saisis même sans réseau ; ses envois en attente, reçus ou refusés | 3.7, 3.8 ; chaque bouton attend sa mission : 3.4, 3.6, 3.26, 3.36 pour les photos |
+| **6. Acheter, stocker, prévoir** | 3.30 Achats et fournisseurs | Gestion | Commandes, réceptions et factures fournisseurs importées, avec leur échéance ; prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | 3.2, 3.24, 3.25 |
 | | 3.31 Stocks | Gestion | Rupture probable avec une fourchette, article qui dort, sortie sans ordre de travail | 3.25, 3.30 |
 | | 3.32 Budget et engagements | Gestion | Budget, dépensé et engagé, par poste et par mois | 3.2, 3.25, 3.30 |
 | | 3.33 Trésorerie prévue | Gestion | Encaissements et paiements attendus, par semaine, avec une fourchette : factures, et charges fixes saisies par le client (salaires en montant global, loyers, crédits, impôts). Une charge fixe non renseignée est signalée, car la prévision serait trop favorable | 3.27, 3.30 |
@@ -207,36 +240,27 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.38 Ce que les résultats nous apprennent | Décision | Par règle : alertes confirmées, écartées ou non mesurables ; changement de seuil proposé, approuvé par une autre personne, gardé comme nouvelle version | 3.25, 3.35 |
 | | 3.39 Distances par la route (Valhalla) | Opérations, avec Socle pour la position des sites | Distance prévue entre deux sites, kilomètres à vide, coût estimé d'une mission avant de l'accepter, écart avec le compteur ; commence par un essai mesuré | 3.2, 3.24, 3.26 ; accord de Redha |
 | | 3.40 Carte des sites et des missions | Opérations | Sites, chantiers et missions sur une carte de l'Algérie, en trois langues ; pointer un lieu sur la carte | 3.39 |
-| **4. Preuves du quotidien** | 3.3 Système touché | Socle, puis Maintenance | Chaque panne nomme son système | 2.5, 2.6 |
-| | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer ; ensuite CUSUM entre pleins, en observation | 3.2 |
-| | 3.5 Plans préventifs et échéances | Maintenance | Premier seuil atteint en km, heures ou jours | 3.3 |
-| | 3.6 Inspections mesurées | Maintenance | Mesure comparée à la limite du client | 3.3 |
-| | 3.7 Registre complet : documents, transferts, conducteurs affectés | Actifs | Échéances d'assurance, de vignette et de contrôle technique ; qui conduit quoi, et où est l'équipement | 3.36 pour les fichiers |
-| | 3.8 Interface commune, saisie hors ligne et code QR sur l'actif | Terrain | Signaler une panne depuis le téléphone, sans réseau | Contrats de 2.3 à 3.6 |
-| | 3.41 Application du chauffeur | Terrain, avec Socle pour les comptes | Installée sur le téléphone, en trois langues : son véhicule, puis compteur, panne, plein, contrôle avant départ et mission, saisis même sans réseau ; ses envois en attente, reçus ou refusés | 3.7, 3.8 ; chaque bouton attend sa mission : 3.4, 3.6, 3.26, 3.36 pour les photos |
-| | 3.42 Application publiée pour Android | Terrain | La même application, trouvée et mise à jour par le Play Store | 3.41 ; adresse Internet définitive du produit ; compte Google au nom de l'entreprise, accord séparé |
-| **5. Ce qui coûte deux fois** | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
-| | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés | 3.2, 3.6 |
+| **7. Aller plus loin** | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
 | | 3.11 La réparation qui n'a pas tenu | Maintenance | Même système en panne sous 30 jours : cause, pièce, fournisseur (M-09, CAE-03) | 3.3, 3.9 |
-| | 3.12 Six règles CAE et indicateurs | Décision | Les six règles et les indicateurs du premier lot, posés sur le moteur d'alertes | 3.2 à 3.7, 3.25 |
-| | 3.22 Règles du catalogue déjà prévues | Décision | Onze règles de la première version, chacune avec un responsable et un délai : freins, pneus, gasoil, ordre trop long, décision en retard | 2.5, 3.2, 3.4, 3.6, 3.12 |
-| | 3.23 Règles croisées | Décision | Actif à l'arrêt mais utilisé, document expiré, aucun plein, réparation sans ordre, dossier sans décideur, deux entretiens en un seul arrêt | 2.5, 3.2, 3.5, 3.7, 3.12, 3.22 |
-| **6. Décider et prouver** | 3.13 Le prix de l'attente | Décision | Réparer, reporter, remplacer ou ne rien faire, chacun avec son coût calculé ; à la revue, coût prévu comparé au coût réel | 2.5, 3.1, 3.2, 3.12, 3.35 |
+| | 3.20 Tendance d'usure, suite | Décision | La même tendance pour les plaquettes et la batterie ; l'écran des pneus est livré avec la 3.10 | 3.6, 3.9, 3.10 |
 | | 3.14 Ce que vous ne voyez pas encore | Décision | La prochaine donnée à saisir pour répondre à une question | 3.12 |
 | | 3.15 État de santé par système | Maintenance | Critique, à surveiller, contrôlé sans anomalie ou inconnu ; aucun score | 3.5, 3.6, 3.9 |
 | | 3.16 Passeport de l'équipement | Décision | Historique vérifiable par code QR, à montrer à un acheteur ou à un donneur d'ordre | 3.9 ; contrôle de sécurité de l'accès externe |
 | | 3.17 Gasoil par conducteur | Actifs | Litres et consommation par conducteur | 3.4, 3.7, conditions ci-dessous |
-| | 3.20 Tendance d'usure sans boîtier | Décision | Usure en mm par 1 000 km ou par 100 heures, usure irrégulière d'un pneu, et période où la limite du client serait atteinte, toujours avec une fourchette. Pneus d'abord, puis plaquettes et batterie | Calcul : aucune. Écrans : 3.6, 3.9, 3.10 |
 | | 3.21 Appoints anormaux | Décision | Huile, liquide de refroidissement ou huile hydraulique ajoutés plus souvent qu'avant sur le même équipement | 3.2, 3.5 |
+| | 3.42 Application publiée pour Android | Terrain | La même application, trouvée et mise à jour par le Play Store | 3.41 ; adresse Internet définitive du produit ; compte Google au nom de l'entreprise, accord séparé |
 | **Hors vague** | 3.18 Console de la plateforme | Console | Gestion des clients et des abonnements | Socle |
 | | 3.19 Rapport mensuel, export Excel et dossier PDF | Décision | Indicateurs, exceptions, décisions, actions et résultats du mois, en trois langues, relus et approuvés avant envoi (§16.8) ; dossier de décision en PDF traçable | 3.25, 3.29, 3.35, 3.37 ; complété après la 3.12 ; outils PDF et Excel à choisir avec Redha |
 
 **Démonstrations possibles**, avec des données fictives marquées comme telles. Aucune date n'est promise.
 
-- **Fin de la vague 1, démonstration partielle** : équipements, arrêts et dépenses.
-- **Fin de la vague 2, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire, avec des coûts saisis par le client. Le calcul de ces coûts par le produit vient avec la 3.13. Un second dossier, plus ancien, montre l'action faite et le résultat constaté (3.35). En BTPH, le contrat devient un chantier.
+- **Fin de la vague 1** : équipements, arrêts, dépenses et contrats, chaque chiffre ouvert sur ses lignes.
+- **Fin de la vague 2, première démonstration qui nous distingue** : un camion déclaré à l'arrêt a pris du gasoil ; l'alerte montre les deux preuves ; « Décider » ouvre un dossier avec quatre choix chiffrés ; un dossier plus ancien montre le coût prévu à côté du coût réel. Le même dossier, de la décision au résultat, s'ouvre aussi depuis un contrat, avec des coûts saisis par le client.
+- **Fin de la vague 3** : l'usure d'un pneu mesurée à la main, et la période où il atteindrait la limite du client.
+- **Fin de la vague 4, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire. Le coût de l'équipement vient de la 3.13, les autres sont saisis par le client. En BTPH, le contrat devient un chantier.
+- **Fin de la vague 5** : le produit peut recevoir un vrai client, une fois l'étape 5 et les formalités ANPDP faites.
 
-Les vagues 3 et 4 n'écrivent pas dans les mêmes modules : elles peuvent avancer en parallèle, avec l'accord séparé pour plusieurs agents. Avant tout vrai client, il faut aussi l'entretien préventif (3.5), les documents (3.7), la saisie hors ligne (3.8), l'application du chauffeur (3.41) si ses conducteurs saisissent eux-mêmes, et les six règles CAE (3.12).
+Les vagues 3 et 4 n'écrivent pas dans les mêmes modules et ne dépendent pas l'une de l'autre : elles peuvent s'échanger, ou avancer en parallèle avec l'accord séparé pour plusieurs agents. Avant tout vrai client, il faut l'entretien préventif (3.5), les documents (3.7), la saisie hors ligne (3.8), l'application du chauffeur (3.41) si ses conducteurs saisissent eux-mêmes, et les six règles CAE (3.12) : c'est la vague 5.
 
 **À retirer d'abord si le délai se tend** : 3.42, puis 3.40 et 3.39, puis 3.21, puis 3.15, 3.16 et 3.14. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
 
@@ -270,7 +294,7 @@ Avec la 2.5, un dossier s'ouvre à l'écran depuis une anomalie seulement, et sa
 - la route et le bouton qui ouvrent le dossier ;
 - **ce qui confirme ses enregistrements**, par exemple un contrat signé ou une facture vérifiée par une autre personne. À fixer par Akram dans la fiche de mission.
 
-La 3.24 le fait la première, pour le contrat et le chantier. Sans elle, la démonstration de la vague 2 ne peut pas aller jusqu'à la décision.
+La 3.24 le fait la première, pour le contrat et le chantier. Sans elle, la démonstration de la vague 4 ne peut pas aller jusqu'à la décision.
 
 ### Limites des nouveaux domaines
 
@@ -479,7 +503,8 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Trois secteurs qui deviennent trois produits | Aucun code propre à un secteur, vérifié au contrôle |
 | PostgreSQL 19 trop récent | Essai à l'étape 0 ; repli sur la version 18 |
 | L'ancien MVP porte encore le nom « DocteurFlotte » | À dire pendant la démonstration ; l'ancien dépôt n'est pas renommé sans votre demande |
-| Trop de fonctions avant la première démonstration | Vagues dans l'ordre ; démonstration partielle à la fin de la vague 1, complète à la fin de la vague 2 |
+| Trop de fonctions avant la première démonstration | Vagues dans l'ordre ; ce qui nous distingue dès la fin de la vague 2, démonstration complète à la fin de la vague 4 |
+| Un client prend le produit pour un logiciel de maintenance, car l'équipement passe avant les contrats | Dossier, décision et résultat montrés aussi sur un contrat dès la vague 2 ; vagues 3 et 4 interchangeables |
 | Huit domaines qui deviennent huit logiciels | Trois règles au plus par domaine, pièces communes, limites écrites ci-dessus ; un ajout attend un nouvel accord |
 | Le client n'a pas de fichier de contrats, de factures ou de missions | Chaque domaine marche seul ; un domaine sans donnée affiche « non renseigné » et n'entre pas dans les calculs |
 | Une marge ou une trésorerie prise pour un résultat comptable | Mot « observée » ou « prévue » à l'écran, part non rattachée affichée |

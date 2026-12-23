@@ -162,6 +162,16 @@ async function placesNamed(
   return found;
 }
 
+/** Parmi ces codes, ceux qui ont une fiche de contrat ou de chantier que la personne peut lire, ouverte ou fermée. */
+async function contractsNamed(transaction: TenantTransaction, caller: Caller, codes: string[]): Promise<Set<string>> {
+  if (codes.length === 0) return new Set();
+  const { rows } = await sql<{ code: string }>`
+    SELECT k.code FROM commercial.contract k
+    JOIN org.operational_entity e ON e.tenant_id = k.tenant_id AND e.id = k.entity_id
+    WHERE k.code = ANY(${codes}::text[]) AND e.org_node_id IN ${caller.visibleNodes('contract.read')}`.execute(transaction);
+  return new Set(rows.map(({ code }) => code));
+}
+
 interface Verdict {
   index: number;
   same_day: string | null;
@@ -335,6 +345,7 @@ export async function reviewExpenses(
   const categories = await categoriesNamed(transaction, unique(({ category }) => category));
   const assets = await assetsNamed(transaction, caller, scope, unique(({ asset_code }) => asset_code));
   const places = await placesNamed(transaction, caller, scope, new Set(unique(({ site_code }) => site_code)));
+  const contracts = await contractsNamed(transaction, caller, unique(({ contract_code }) => contract_code));
   const ownCurrency = await tenantCurrency(transaction);
   const reviewed = lines.map((line): ReviewedExpense => {
     const issues: RegistryIssue[] = [];
@@ -358,16 +369,18 @@ export async function reviewExpenses(
       if (line.asset_code !== undefined) red('PAYROLL_NOT_GLOBAL', 'asset_code');
       if (line.supplier !== undefined) red('PAYROLL_NOT_GLOBAL', 'supplier');
     }
+    // Un code sans fiche : ambre, la fiche peut venir après la dépense. Rouge pour des salaires : un code libre
+    // pourrait nommer quelqu'un.
+    const unregistered = line.contract_code !== undefined && !contracts.has(line.contract_code);
+    if (unregistered && category?.nature === 'PAYROLL') red('UNKNOWN_CONTRACT', 'contract_code');
     const node = asset?.site ?? place ?? scope.defaultNode;
     // Sans lieu, c'est l'actif ou le site nommé qui est inconnu : son problème le dit déjà.
-    return {
-      line,
-      issues,
-      target:
-        issues.length > 0 || !category || node === null
-          ? null
-          : { categoryId: category.id, node, assetId: asset?.id ?? null, currency: line.currency ?? ownCurrency },
-    };
+    const target =
+      issues.length > 0 || !category || node === null
+        ? null
+        : { categoryId: category.id, node, assetId: asset?.id ?? null, currency: line.currency ?? ownCurrency };
+    if (unregistered && target !== null) issues.push({ code: 'UNKNOWN_CONTRACT', severity: 'AMBER', field: 'contract_code' });
+    return { line, issues, target };
   });
   for (const verdict of await judge(transaction, caller, reviewed)) {
     reviewed[verdict.index]?.issues.push(...warnings(verdict));

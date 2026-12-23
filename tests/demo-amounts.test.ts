@@ -103,4 +103,23 @@ describe.each(sectors.map((sector) => [sector.slug, sector] as const))('Montants
     between('assurance', sum('INSURANCE') / total, [0.01, 0.05]);
     between('total par équipement et par mois', total / 6 / sector.vehicles.length, [350_000, 650_000]);
   });
+
+  it('les contrats paient l’activité : un peu plus que toutes les dépenses, et chacun plus que les siennes', () => {
+    // Montant convenu ramené aux six mois de dépenses, au prorata des jours du contrat.
+    const inHistory = sector.contracts.map(({ code, amount, startedAgo, endsIn }) => ({
+      code,
+      due: (amount * historyDays) / (startedAgo + endsIn),
+      spent: lines.filter(({ contract }) => contract === code).reduce((sumOf, line) => sumOf + line.amount, 0),
+    }));
+    between('contrats rapportés aux dépenses', inHistory.reduce((all, { due }) => all + due, 0) / total, [1.05, 1.35]);
+    for (const { code, due, spent } of inHistory) between(`dépenses rattachées à ${code}`, spent / due, [0.01, 0.6]);
+  });
+
+  it('un contrat de transport se vend entre 60 et 130 dinars par kilomètre', () => {
+    const carried = sector.contracts.filter(({ code }) => sector.vehicles.some(({ contract, km }) => contract === code && km));
+    for (const { code, amount, startedAgo, endsIn } of slug === 'btph' ? [] : carried) {
+      const perDay = sector.vehicles.filter(({ contract }) => contract === code).reduce((all, { km }) => all + (km?.perDay ?? 0), 0);
+      between(code, amount / (((startedAgo + endsIn) * 6) / 7) / perDay, [60, 130]);
+    }
+  });
 });

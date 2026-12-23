@@ -6,11 +6,13 @@ import {
   AccessDenied,
   normalizeCode,
   type AssetId,
+  type ContractId,
   type ExpenseCategoryId,
   type ExpenseId,
   type IngestionBatchId,
   type OrgNodeId,
   type SourceRecordId,
+  type ThirdPartyId,
 } from '@nexttransit/domain';
 import { refuse, translated, type Caller, type Reader } from './caller.js';
 import { legalEntityNode, reviewExpenses, type ExpenseLine, type ReviewedExpense } from './expense-review.js';
@@ -258,6 +260,8 @@ export interface ExpenseFilter {
   contractCode?: string | null | undefined;
   /** Seulement les dépenses dont un compteur est écarté du calcul de l'usage. */
   setAside?: boolean | undefined;
+  /** Un fournisseur, par sa fiche : les dépenses qui portent son nom, accents, majuscules et espaces ignorés. */
+  supplierId?: ThirdPartyId | undefined;
 }
 
 export interface ExpenseSummary {
@@ -271,6 +275,8 @@ export interface ExpenseSummary {
   assetId: AssetId | null;
   assetCode: string | null;
   contractCode: string | null;
+  /** Fiche du contrat ou du chantier ; `null` : aucune que la personne puisse lire. */
+  contractId: ContractId | null;
   amount: string;
   currency: string;
   quantity: string | null;
@@ -297,7 +303,7 @@ export interface ExpenseSummary {
 
 /** Ce que compte un critère, écrit une seule fois pour la liste et pour les coûts. `e` : la dépense. */
 export function countedBy(reader: Reader, filter: ExpenseFilter) {
-  const { from, to, currency, categoryId, nodeId, asset, contractCode, setAside } = filter;
+  const { from, to, currency, categoryId, nodeId, asset, contractCode, setAside, supplierId } = filter;
   return sql.join(
     [
       sql`e.org_node_id IN ${reader.visibleNodes('expense.read')}`,
@@ -310,11 +316,20 @@ export function countedBy(reader: Reader, filter: ExpenseFilter) {
       ...(contractCode === undefined
         ? []
         : [contractCode === null ? sql`e.contract_code IS NULL` : sql`e.contract_code = ${contractCode}`]),
+      ...(supplierId === undefined
+        ? []
+        : [sql`e.supplier_key = (SELECT p.name_key FROM commercial.third_party p WHERE p.id = ${supplierId})`]),
       ...(setAside === true ? [sql`(e.km_issue IS NOT NULL OR e.hours_issue IS NOT NULL)`] : []),
     ],
     sql` AND `,
   );
 }
+
+/** Les fiches de contrats et de chantiers que la personne lit, par le code que citent les dépenses. */
+export const readableContracts = (reader: Reader) => sql`
+  SELECT k.id, k.code, k.title FROM commercial.contract k
+  JOIN org.operational_entity o ON o.tenant_id = k.tenant_id AND o.id = k.entity_id
+  WHERE o.org_node_id IN ${reader.visibleNodes('contract.read')}`;
 
 export interface ExpensePage {
   /** De la plus récente à la plus ancienne. */
@@ -337,7 +352,7 @@ export async function listExpenses(
   const { rows: expenses } = await sql<ExpenseSummary>`
     SELECT e.id, to_char(e.spent_on, 'YYYY-MM-DD') AS "spentOn", e.category_id AS "categoryId", c.name AS "categoryName",
       c.nature, e.org_node_id AS "nodeId", n.name AS "nodeName", e.asset_id AS "assetId", a.internal_code AS "assetCode",
-      e.contract_code AS "contractCode", e.amount::text AS amount, e.currency, e.quantity::text AS quantity,
+      e.contract_code AS "contractCode", contract.id AS "contractId", e.amount::text AS amount, e.currency, e.quantity::text AS quantity,
       e.litres::text AS litres, e.full_tank AS "fullTank", e.periodic, e.km_value::text AS "kmValue",
       e.km_issue AS "kmIssue", e.hours_value::text AS "hoursValue", e.hours_issue AS "hoursIssue", e.supplier,
       e.invoice_number AS "invoiceNumber",
@@ -352,6 +367,7 @@ export async function listExpenses(
     JOIN assets.expense_category c ON c.tenant_id = e.tenant_id AND c.id = e.category_id
     JOIN org.org_node n ON n.tenant_id = e.tenant_id AND n.id = e.org_node_id
     LEFT JOIN assets.asset a ON a.tenant_id = e.tenant_id AND a.id = e.asset_id
+    LEFT JOIN (${readableContracts(reader)}) contract ON contract.code = e.contract_code
     LEFT JOIN ingest.source_record r ON r.tenant_id = e.tenant_id AND r.id = e.source_record_id
     LEFT JOIN ingest.ingestion_batch b ON b.tenant_id = r.tenant_id AND b.id = r.batch_id
     LEFT JOIN iam.tenant_member_view author ON author.tenant_id = e.tenant_id AND author.membership_id = e.created_by
@@ -374,4 +390,34 @@ export async function listExpenses(
     totals: totals.flatMap(({ currency, amount, count }) => (amount === null ? [] : [{ currency, amount, count }])),
     cancelledCount: totals.reduce((sum, { cancelled }) => sum + cancelled, 0),
   };
+}
+
+/** Un code de contrat que des dépenses citent, sans fiche que la personne puisse lire. */
+export interface UnregisteredContract {
+  code: string;
+  count: number;
+  firstOn: string;
+  lastOn: string;
+  totals: { currency: string; amount: string }[];
+}
+
+/** Les codes sans fiche des dépenses qui comptent, du plus cité au moins cité : de quoi créer les fiches qui manquent. */
+export async function listUnregisteredContracts(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { limit }: { limit: number },
+): Promise<UnregisteredContract[]> {
+  const { rows } = await sql<UnregisteredContract>`
+    SELECT s.code, sum(s.count)::integer AS count, min(s.first_on) AS "firstOn", max(s.last_on) AS "lastOn",
+      json_agg(json_build_object('currency', s.currency, 'amount', s.amount) ORDER BY s.currency) AS totals
+    FROM (
+      SELECT e.contract_code AS code, e.currency, count(*) AS count, trim_scale(sum(e.amount))::text AS amount,
+        to_char(min(e.spent_on), 'YYYY-MM-DD') AS first_on, to_char(max(e.spent_on), 'YYYY-MM-DD') AS last_on
+      FROM assets.expense e
+      WHERE e.cancelled_at IS NULL AND ${countedBy(reader, {})}
+        AND e.contract_code IS NOT NULL AND e.contract_code NOT IN (SELECT r.code FROM (${readableContracts(reader)}) r)
+      GROUP BY e.contract_code, e.currency
+    ) s
+    GROUP BY s.code ORDER BY count DESC, s.code LIMIT ${limit}`.execute(transaction);
+  return rows;
 }
