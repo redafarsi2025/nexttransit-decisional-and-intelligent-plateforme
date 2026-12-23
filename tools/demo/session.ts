@@ -1,0 +1,183 @@
+// Ce que le chargement utilise du produit : l'API réelle, appelée comme le fait l'écran, et les fonctions de compte.
+// Aucune règle n'est contournée pour écrire un fait. Seules les heures d'enregistrement sont ensuite reculées
+// (`at`), sinon tout l'historique fictif semblerait saisi à la minute du chargement.
+import { openDatabase, withTenant, type Database } from '@nexttransit/database';
+import type { AssignableRole, TenantId } from '@nexttransit/domain';
+import {
+  acceptInvitation,
+  completeSignup,
+  confirmSecondFactor,
+  inviteMember,
+  issueAccountToken,
+  issueInvitationToken,
+  login,
+  readSession,
+  secondFactorKey,
+  startSecondFactor,
+  type Session,
+} from '@nexttransit/identity';
+import pg from 'pg';
+import { createApp } from '../../apps/api/dist/app.js';
+import type { ApiConfig } from '../../apps/api/dist/config.js';
+import { fromBase32, hotp, stepAt } from '../../modules/identity/dist/second-factor.js';
+import { timezone } from './calendar.ts';
+
+export interface DemoTarget {
+  api: ApiConfig;
+  /** Connexion de nt_worker, qui seule pose le jeton d'une invitation. */
+  workerDatabaseUrl: string;
+  /** Superutilisateur de la base du poste, sur la base du produit : heures reculées et retrait. */
+  adminDatabaseUrl: string;
+}
+
+export interface NewTenant {
+  name: string;
+  admin: { email: string; displayName: string };
+  members: { email: string; displayName: string; role: AssignableRole }[];
+}
+
+export interface OpenTenant {
+  /** Envoie une requête au nom d'une personne du client, connue par son adresse. */
+  call: <T = null>(email: string, method: 'GET' | 'POST', url: string, body?: unknown) => Promise<T>;
+  /** Exécute `work`, puis recule à cette heure locale tout ce que la base a daté pendant ce temps. */
+  at: <T>(moment: string, work: () => Promise<T>) => Promise<T>;
+  /** Pour que l'administrateur puisse se connecter : sa clé d'application d'authentification et ses codes de secours. */
+  secondFactor: { secret: string; recoveryCodes: string[] };
+}
+
+export interface DemoSession {
+  openTenant: (tenant: NewTenant, password: string) => Promise<OpenTenant>;
+  close: () => Promise<void>;
+}
+
+/** Schémas dont les heures d'enregistrement se reculent. Ni les journaux ni les accès : ils disent la vérité. */
+const datedSchemas = ['assets', 'ingest', 'maintenance', 'decision'];
+
+const cookieName = '__Host-nexttransit';
+
+function found<T>(what: string, value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error(`Démonstration : ${what}`);
+  return value;
+}
+
+/** Recule les heures posées par la base chez ce seul client. Les contraintes de la base restent vérifiées. */
+async function backdate(admin: pg.Client, tenantId: TenantId, since: string, moment: string): Promise<void> {
+  const { rows: tables } = await admin.query<{ name: string; columns: string[] }>(
+    `SELECT format('%I.%I', c.table_schema, c.table_name) AS name,
+       array_agg(quote_ident(c.column_name) ORDER BY c.ordinal_position)::text[] AS columns
+     FROM information_schema.columns c
+     JOIN information_schema.tables t USING (table_schema, table_name)
+     WHERE c.table_schema = ANY($1) AND t.table_type = 'BASE TABLE' AND c.data_type = 'timestamp with time zone'
+       AND EXISTS (SELECT FROM information_schema.columns k
+         WHERE k.table_schema = c.table_schema AND k.table_name = c.table_name AND k.column_name = 'tenant_id')
+     GROUP BY 1`,
+    [datedSchemas],
+  );
+  await admin.query('BEGIN');
+  try {
+    // Sans les déclencheurs : ils refusent de réécrire un historique, et dateraient de nouveau à maintenant.
+    await admin.query('SET LOCAL session_replication_role = replica');
+    const { rows: [clock] } = await admin.query<{ now: string }>('SELECT clock_timestamp()::text AS now');
+    const values = [tenantId, since, found('heure de la base absente', clock).now, moment, timezone];
+    // Un dossier ouvert dans le passé avait son échéance à ce moment-là : elle recule d'autant de jours que l'ouverture.
+    await admin.query(
+      `UPDATE decision.control_case SET due_at = due_at
+         - (($3::timestamptz AT TIME ZONE $5)::date - ($4::timestamp)::date) * interval '1 day'
+       WHERE tenant_id = $1 AND opened_at BETWEEN $2::timestamptz AND $3::timestamptz`,
+      values,
+    );
+    for (const { name, columns } of tables) {
+      const isRecent = (column: string) => `${column} BETWEEN $2::timestamptz AND $3::timestamptz`;
+      await admin.query(
+        `UPDATE ${name} SET ${columns
+          .map((column) => `${column} = CASE WHEN ${isRecent(column)} THEN $4::timestamp AT TIME ZONE $5 ELSE ${column} END`)
+          .join(', ')} WHERE tenant_id = $1 AND (${columns.map(isRecent).join(' OR ')})`,
+        values,
+      );
+    }
+    await admin.query('COMMIT');
+  } catch (error) {
+    await admin.query('ROLLBACK');
+    throw error;
+  }
+}
+
+export async function openDemoSession(target: DemoTarget): Promise<DemoSession> {
+  const open = (url: string): Database =>
+    openDatabase(url, {
+      maxConnections: 2,
+      onError: (error) => {
+        console.error(error.message);
+      },
+    });
+  const [auth, app, worker] = [target.api.authDatabaseUrl, target.api.appDatabaseUrl, target.workerDatabaseUrl].map(open) as [
+    Database,
+    Database,
+    Database,
+  ];
+  const key = secondFactorKey(target.api.secondFactorKey);
+  const admin = new pg.Client({ connectionString: target.adminDatabaseUrl });
+  await admin.connect();
+  const server = await createApp(target.api);
+  await server.init();
+
+  const enter = async (email: string, password: string): Promise<Session> => {
+    const { token } = found(`connexion refusée à ${email}`, await login(auth, email, password));
+    return found(`session absente pour ${email}`, await readSession(auth, token));
+  };
+
+  async function openTenant({ name, admin: founder, members }: NewTenant, password: string): Promise<OpenTenant> {
+    // Les fonctions du produit, sans passer par l'envoi d'e-mails : ces adresses n'existent pas (RFC 2606).
+    const signup = found(`compte ${founder.email} déjà présent`, await issueAccountToken(auth, 'SIGNUP', founder.email));
+    const organization = { name, countryCode: 'DZ', timezone, currency: 'DZD' };
+    const tenantId = found(
+      'inscription refusée',
+      await completeSignup(auth, signup, { displayName: founder.displayName, password }, organization),
+    );
+
+    const first = await enter(founder.email, password);
+    const { secret } = found('second facteur refusé', await startSecondFactor(auth, key, first));
+    const code = hotp(found('clé illisible', fromBase32(secret)), stepAt(Date.now()));
+    const factor = found('code refusé', await confirmSecondFactor(auth, key, first, password, code));
+    const tokens = new Map([[founder.email, factor.token]]);
+    const { actor } = found('administrateur sans accès', (await readSession(auth, factor.token))?.access);
+
+    for (const { email, displayName, role } of members) {
+      const invitation = await withTenant(app, tenantId, (tx) => inviteMember(tx, actor, { email, role, node: null }), actor);
+      const message = await withTenant(worker, tenantId, (tx) => issueInvitationToken(tx, invitation));
+      const { token } = found(`invitation de ${email} refusée`, message);
+      const outcome = await acceptInvitation({ auth, api: app }, token, null, { displayName, password });
+      if (outcome !== 'ACCEPTED') throw new Error(`Démonstration : invitation de ${email} : ${outcome}`);
+      tokens.set(email, (await enter(email, password)).token);
+    }
+
+    const call: OpenTenant['call'] = async <T>(email: string, method: 'GET' | 'POST', url: string, body?: unknown) => {
+      const token = found(`personne inconnue ${email}`, tokens.get(email));
+      const answer = await server.inject({
+        method,
+        url,
+        headers: { origin: target.api.webOrigin, 'content-type': 'application/json', cookie: `${cookieName}=${token}` },
+        ...(method === 'POST' && { payload: JSON.stringify(body ?? {}) }),
+      });
+      if (answer.statusCode >= 300) {
+        throw new Error(`Démonstration : ${email}, ${method} ${url} : ${String(answer.statusCode)} ${answer.body}`);
+      }
+      return (answer.body === '' ? null : answer.json()) as T;
+    };
+    const at: OpenTenant['at'] = async (moment, work) => {
+      const { rows: [clock] } = await admin.query<{ now: string }>('SELECT clock_timestamp()::text AS now');
+      const result = await work();
+      await backdate(admin, tenantId, found('heure de la base absente', clock).now, moment);
+      return result;
+    };
+    return { call, at, secondFactor: { secret, recoveryCodes: factor.recoveryCodes } };
+  }
+
+  return {
+    openTenant,
+    close: async () => {
+      await server.close();
+      await Promise.all([auth.close(), app.close(), worker.close(), admin.end()]);
+    },
+  };
+}

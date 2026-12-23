@@ -34,6 +34,7 @@ pnpm range ses paquets sur le disque du dépôt. Son cache va sur C : pour l'év
 |---|---|
 | `pnpm verify` | Tous les contrôles, avec un résumé. Docker doit tourner. Obligatoire avant toute livraison |
 | `pnpm test` | Les essais seuls, sur la version déjà construite (`pnpm build`) |
+| `pnpm demo:load`, `demo:reset`, `demo:remove` | Ajoute, remet à neuf ou retire trois clients fictifs pour montrer les écrans ([mode d'emploi](docs/missions/donnees-de-demonstration.md)) |
 | `pnpm db:migrate` | Applique les migrations en attente |
 | `pnpm db:seal` | Enregistre l'empreinte d'une nouvelle migration. Une migration publiée ne change plus |
 
