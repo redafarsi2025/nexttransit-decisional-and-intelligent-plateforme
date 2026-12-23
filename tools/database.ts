@@ -65,7 +65,7 @@ export async function prepareDatabase(
 }
 
 /** La même adresse, sur la base du produit et, au besoin, avec un autre rôle. */
-export function databaseUrl(adminUrl: string, role?: LoginRole, password?: string): string {
+export function databaseUrl(adminUrl: string, role?: LoginRole | 'postgres', password?: string): string {
   const url = new URL(adminUrl);
   url.pathname = `/${databaseName}`;
   if (role) url.username = role;
