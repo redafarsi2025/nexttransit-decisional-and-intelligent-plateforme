@@ -511,7 +511,8 @@ export interface WorkOrderDetail extends WorkOrderSummary {
   noPartsReason: string | null;
   defects: { id: DefectId; severity: DefectSeverity; status: DefectStatus; description: string }[];
   history: { fromStatus: WorkOrderStatus | null; toStatus: WorkOrderStatus; at: Date; reason: string | null; byMe: boolean }[];
-  labour: { startedAt: Date; endedAt: Date; byMe: boolean }[];
+  /** `null` : réservé à l'atelier, et la personne qui lit n'en est pas. */
+  labour: { startedAt: Date; endedAt: Date; byMe: boolean }[] | null;
   parts: { designation: string; quantity: string; supplier: string | null; at: Date }[];
   findings: { cause: string; confidence: CausalConfidence; at: Date }[];
   missing: ClosureElement[];
@@ -519,7 +520,10 @@ export interface WorkOrderDetail extends WorkOrderSummary {
   release: { signedAt: Date; byMe: boolean; exceptionReason: string | null; note: string | null } | null;
 }
 
-/** Un ordre et tout ce qui le compose. La lecture du temps des autres est inscrite au carnet (loi 18-07). */
+/**
+ * Un ordre et tout ce qui le compose. Le temps passé, donnée personnelle, ne se lit que par l'atelier du site
+ * (`work_order_labour.read`, décision du 23/12/2026). Sa lecture est inscrite au carnet (loi 18-07).
+ */
 export async function readWorkOrder(
   transaction: TenantTransaction,
   reader: Reader,
@@ -527,11 +531,12 @@ export async function readWorkOrder(
 ): Promise<WorkOrderDetail> {
   const row = await visible(transaction, reader)
     .select(summaryColumns)
-    .select(['a.internal_code', 'w.proposed_by', 'w.no_parts_reason'])
+    .select(['a.internal_code', 'e.org_node_id', 'w.proposed_by', 'w.no_parts_reason'])
     .select(sql<ClosureElement[]>`maintenance.work_order_missing(w.tenant_id, w.id)`.as('missing'))
     .where('w.id', '=', workOrderId)
     .executeTakeFirst();
   if (!row) throw new AccessDenied();
+  const workshop = await reader.can('work_order_labour.read', row.org_node_id);
   const [defects, history, labour, parts, findings, release] = await Promise.all([
     transaction
       .selectFrom('maintenance.defect')
@@ -551,6 +556,8 @@ export async function readWorkOrder(
       .selectFrom('maintenance.labour_entry')
       .select(['started_at', 'ended_at', 'recorded_by'])
       .where('work_order_id', '=', workOrderId)
+      // Hors de l'atelier, seul le temps de la personne est lu, pour savoir si elle a travaillé sur l'ordre.
+      .$if(!workshop, (query) => query.where('recorded_by', '=', reader.self))
       .orderBy('started_at')
       .orderBy('id')
       .execute(),
@@ -595,7 +602,9 @@ export async function readWorkOrder(
       reason: one.reason,
       byMe: me(one.actor_id),
     })),
-    labour: labour.map((one) => ({ startedAt: one.started_at, endedAt: one.ended_at, byMe: me(one.recorded_by) })),
+    labour: workshop
+      ? labour.map((one) => ({ startedAt: one.started_at, endedAt: one.ended_at, byMe: me(one.recorded_by) }))
+      : null,
     parts: parts.map((one) => ({
       designation: one.designation,
       quantity: one.quantity,

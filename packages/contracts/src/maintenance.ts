@@ -188,7 +188,8 @@ export const workOrderResponse = z.strictObject({
       byMe: z.boolean(),
     }),
   ),
-  labour: z.array(z.strictObject({ startedAt: instant, endedAt: instant, byMe: z.boolean() })),
+  /** `null` : le temps est réservé à l'atelier, et la personne n'en est pas. Une liste vide : aucun temps saisi. */
+  labour: z.array(z.strictObject({ startedAt: instant, endedAt: instant, byMe: z.boolean() })).nullable(),
   parts: z.array(
     z.strictObject({ designation: z.string(), quantity: z.string(), supplier: z.string().nullable(), at: instant }),
   ),

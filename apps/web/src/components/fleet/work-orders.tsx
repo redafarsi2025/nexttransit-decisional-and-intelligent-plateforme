@@ -293,7 +293,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
       </div>
 
       <div className="grid-2 align-start">
-        <LabourPanel order={data} active={active} canRecord={working && can('work_order.execute')} onChanged={reload} />
+        <LabourPanel order={data} active={active} canRecord={working && data.labour !== null && can('work_order.execute')} onChanged={reload} />
         <PartsPanel order={data} canRecord={partsOpen && can('work_order.execute')} canDeclare={data.status === 'IN_PROGRESS' && can('work_order.execute')} onChanged={reload} />
       </div>
       <FindingsPanel order={data} active={active} canRecord={working && can('work_order.execute')} onChanged={reload} />
@@ -363,7 +363,9 @@ function LabourPanel({ order, active, canRecord, onChanged }: { order: Detail; a
   return (
     <section className="panel" aria-labelledby="labour-title">
       <h2 id="labour-title">{t('labour')}</h2>
-      {order.labour.length === 0 ? (
+      {order.labour === null ? (
+        <p className="muted">{t('labourReserved')}</p>
+      ) : order.labour.length === 0 ? (
         <p className="muted">{t('noLabour')}</p>
       ) : (
         <ul className="history">
