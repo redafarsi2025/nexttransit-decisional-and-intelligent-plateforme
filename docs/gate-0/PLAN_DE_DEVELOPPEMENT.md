@@ -4,10 +4,10 @@
 | Champ | Valeur |
 |---|---|
 | Date | 19 décembre 2026 ; révisé le 22 décembre 2026 (étapes 3 à 5, fonctions pour convaincre) |
-| Référence | Document maître v1.0 – 12.2027, édition 7 |
+| Référence | Document maître v1.0 – 12.2027, édition 8 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
 | État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord.** **Le même jour, il a demandé pourquoi un client nous choisirait ; fusion de la demande 33 (nouvel ordre des vagues 2 à 7).** **Le même jour, il a accepté d'ajouter quatre points (hors ligne, mesure des prédictions, restauration testée, pilote mesuré) et une feuille de route « après le MVP » ; la fusion de cette révision vaut accord, sans mission ajoutée** |
-| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 23/12/2026 : 3.1, 3.2, 3.24 et le calcul de la 3.20 fusionnés ; 3.37 lancée |
+| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 23/12/2026 : 3.1, 3.2, 3.24, 3.37 et le calcul de la 3.20 fusionnés ; 3.25 lancée |
 
 ---
 
@@ -180,7 +180,7 @@ Aucun ne dépend de la flotte ou de la maintenance. Un nouveau domaine (finance,
 | **G. Gestion** | `modules/inventory` (achats, stocks), `modules/management-control` (marge, budget, trésorerie) ; module des factures clients et des obligations à nommer avec Redha | Factures et retards de paiement, marge observée, achats, stocks, budget, trésorerie, obligations |
 | **Contrôleur** | N'écrit aucun code de module | Relit, cherche à casser l'isolation et les calculs, accepte ou refuse |
 
-Pas plus de quatre agents écrivent en même temps. Les définitions des agents F et G dans `.claude/agents/` sont écrites avant leur première mission. Le propriétaire de la table des dépenses (Actifs, proposé) est à confirmer par Redha.
+Pas plus de quatre agents écrivent en même temps. Les définitions des agents sont dans `.claude/agents/`, celles de E, F et G comprises (`console.md`, `operations.md`, `gestion.md`). Le propriétaire de la table des dépenses (Actifs, proposé) est à confirmer par Redha.
 
 ### Ce qui nous distingue passe devant
 

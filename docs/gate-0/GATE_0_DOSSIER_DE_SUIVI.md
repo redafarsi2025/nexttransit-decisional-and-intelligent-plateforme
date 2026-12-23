@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Ouvert le | 19 décembre 2026, après l'approbation du document maître (chapitre 43) |
-| Référence | `NEXTTRANSIT_DOCUMENT_REFERENCE_MAITRE_v1.0_12.2027.md`, édition 7 |
+| Référence | `NEXTTRANSIT_DOCUMENT_REFERENCE_MAITRE_v1.0_12.2027.md`, édition 8 du 23/12/2026 |
 | Rôle de ce fichier | Suivre le travail du Gate 0. **Ce n'est pas une référence** : en cas d'écart, le document maître fait foi. Toute décision prise ici y est reportée |
 | Porteur, métier pilote, juridique, comptable et fiscal | Farsi Mohamed Akram |
 | Technique, sécurité et exploitation | Farsi Mohamed Redha |
@@ -242,7 +242,7 @@ Le document est approuvé : une correction passe par une nouvelle édition daté
 
 Les cinq corrections sont faites dans l'édition 6.
 
-**Depuis l'édition 7**, les écarts s'ajoutent ici, sans nouvelle édition (règle d'économie du 20/12/2026) :
+**Entre l'édition 7 et l'édition 8**, les écarts se sont ajoutés ici, sans nouvelle édition (règle d'économie du 20/12/2026). L'édition 8, demandée par le porteur le 23/12/2026, reporte les écarts n° 6 à 17 et la partie 4.6 (décisions ARB-59 à ARB-77). Le détail technique reste ici. **Un écart apparu ensuite s'ajoute ici, à partir du n° 18.**
 
 | N° | Passage | Écart | Accord |
 |---|---|---|---|
@@ -275,6 +275,7 @@ Les cinq corrections sont faites dans l'édition 6.
 | 20/12/2026 | Mission 1.1 livrée, puis contrôlée par un agent séparé : 5 trous d'isolation et 10 défauts mineurs. Mission 1.1b : tous fermés. Les attaques du contrôleur ont été rejouées par l'orchestrateur sur une base neuve : toutes refusées |
 | 20/12/2026 | Demande de fusion 1 (missions 1.1 et 1.1b) fusionnée par le porteur |
 | 20/12/2026 | Mission 1.2 livrée, puis contrôlée par un agent séparé : aucune fuite entre clients ; un défaut important (droit vérifié avant le verrou dans l'arbre d'organisation) et des défauts latents ou mineurs. Corrigés ; ce qui reste est écrit dans `docs/security/matrice-isolation.md`, « Limites connues ». Les attaques du contrôleur ont été rejouées par l'orchestrateur |
+| 23/12/2026 | Édition 8 du document maître, demandée par le porteur (« Mettez à jour voir enrichissez le document de référence avec les nouveautés inscrites ainsi que l'amélioration des agents de code »). Consignes des agents de développement revues. Sa fusion vaut accord |
 
 **Restent ouverts après cet accord :** O-04 et la matrice légale (professionnel du droit), O-35 (relecteurs arabe et anglais), O-05 (temps de relecture), ADR-009 (essai de SeaweedFS). Aucun ne bloque l'étape 1 ; les deux premiers bloquent toute donnée réelle.
 
