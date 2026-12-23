@@ -859,9 +859,9 @@ export function FollowUpRegister() {
               <thead>
                 <tr>
                   <th scope="col">{t('summary')}</th>
-                  <th scope="col">{c('case')}</th>
-                  <th scope="col">{t('owner')}</th>
                   <th scope="col">{t('dueOn')}</th>
+                  <th scope="col">{t('owner')}</th>
+                  <th scope="col">{c('case')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -871,14 +871,14 @@ export function FollowUpRegister() {
                       <bdi>{one.summary}</bdi>
                     </td>
                     <td>
-                      <CaseLink one={one.case} />
+                      <CalendarDate value={one.dueOn} />
+                      {one.overdue && <span className="reason">{t('overdue')}</span>}
                     </td>
                     <td>
                       <Person one={one.owner} mine={one.mine} />
                     </td>
                     <td>
-                      <CalendarDate value={one.dueOn} />
-                      {one.overdue && <span className="reason">{t('overdue')}</span>}
+                      <CaseLink one={one.case} />
                     </td>
                   </tr>
                 ))}
@@ -931,13 +931,17 @@ export function FollowUpRegister() {
           <ul className="defect-list">
             {data.lessons.map((one) => (
               <li key={one.case.id + one.reviewedAt}>
-                <ResultBadge result={one.result} />
+                <div className="defect-head">
+                  <ResultBadge result={one.result} />
+                </div>
                 <p className="description">
                   <strong>
                     <bdi>{one.lesson}</bdi>
                   </strong>
                 </p>
-                <CaseLink one={one.case} />
+                <div>
+                  <CaseLink one={one.case} />
+                </div>
               </li>
             ))}
           </ul>
