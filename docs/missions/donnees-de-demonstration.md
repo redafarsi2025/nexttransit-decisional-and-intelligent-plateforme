@@ -8,6 +8,7 @@ Trois clients fictifs, à côté de ceux de la base du poste, chacun avec six mo
 
 - « DÉMO Transport (données fictives) », « DÉMO Logistique (données fictives) » et « DÉMO BTPH (données fictives) » ;
 - sept comptes chacun, d'adresse `<fonction>@<transport|logistique|btph>.demo.invalid` : `admin`, `direction`, `finances`, `parc`, `atelier`, `technicien`, `conducteur` (en arabe) ;
+- ses clients, fournisseurs, contrats ou chantiers, auxquels les dépenses se rattachent ;
 - dix équipements actifs ou sortis, un brouillon, un relevé par semaine, les pleins, les salaires, les loyers et les réparations.
 
 Tout est inventé et le dit : nom du client, des personnes, des sites, des fournisseurs, des fichiers, et code de chaque équipement (`DEMO-TR-03`), que presque chaque écran affiche. Aucune marque réelle, aucun nom de personne (loi 18-07). Le domaine `.invalid` n'existe pas : aucun e-mail ne peut partir vers quelqu'un. Les montants sont des exemples, calés sur les prix algériens de décembre 2026 (voir « Montants et sources »).
@@ -37,10 +38,10 @@ Un compte n'a qu'un client : pour changer de secteur, se déconnecter et prendre
 
 | Compte | À montrer |
 |---|---|
-| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire). Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Disponibilité |
+| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Disponibilité |
 | `parc` | Parc, relevés (un relevé impossible en quarantaine), équipement sorti, brouillon. Import : `depenses-a-controler-demo.csv` attend, avec une dépense écrite deux fois, un prix au litre anormal, une dépense sur un équipement sorti et une ligne bloquante |
 | `atelier` | Une anomalie signalée en arabe à trier, un ordre de travail à signer (n° 8). Les mêmes jours d'arrêt, sans l'argent |
-| `finances` | Jours d'arrêt : à quelle étape ils partent et leur coût en dinars ; coût d'une journée réglé par classe, et un coût propre à l'équipement qui tombe toujours en panne. Au BTPH, les compacteurs restent « en attente de réglage ». Dépenses de toute l'entreprise, réglages |
+| `finances` | Jours d'arrêt : à quelle étape ils partent et leur coût en dinars ; coût d'une journée réglé par classe, et un coût propre à l'équipement qui tombe toujours en panne. Au BTPH, les compacteurs restent « en attente de réglage ». Dépenses de toute l'entreprise, réglages. Contrats : fiches, dépenses rattachées, un code sans fiche (`DEMO-CT-SANS-FICHE`) à créer |
 | `conducteur` | Les mêmes écrans en arabe, de droite à gauche |
 
 Au début d'un mois, « Mois en cours » est presque vide : choisir « Mois dernier ». Pour les jours d'arrêt et la disponibilité, saisir plutôt des dates qui couvrent les six mois : une panne n'arrive pas tous les mois.
@@ -58,7 +59,7 @@ Au début d'un mois, « Mois en cours » est presque vide : choisir « Mois dern
 
 **Ajouter un écran à la démonstration** (chaque mission qui apporte un écran) : un fichier dans `tools/demo/chapters/`, ajouté à `chapters/index.ts`. Un chapitre rend des histoires ; chaque `yield [jours, heure]` date les gestes qui le suivent. Les valeurs propres à un secteur vont dans `sectors.ts`. Compléter l'essai `tests/isolation/demo.test.ts` (« chaque écran montre des faits »). Si une mission ajoute un schéma dont les heures se voient à l'écran, l'ajouter à `datedSchemas` (`session.ts`).
 
-Prochain chapitre : clients, fournisseurs, contrats et chantiers (3.24). Les dépenses portent déjà des codes de contrat et de chantier (`DEMO-CT-…`, `DEMO-CHT-…`), que la 3.24 pourra relier.
+Clients, fournisseurs, contrats et chantiers (3.24) : `chapters/contracts.ts`. Coût des jours d'arrêt (3.1) : `chapters/downtime.ts`.
 
 **Contrôle séparé, 23/12/2026 :** aucun point bloquant, trois importants et quatre mineurs, tous corrigés. L'histoire se charge et reste dans l'ordre pour les sept jours de la semaine (essai).
 
@@ -90,15 +91,16 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 | Sous-traitance, par mois | 390 000 DA (transport), 310 000 (logistique), 720 000 (BTPH) | Estimation |
 | Pièces du mois | 350 000 DA, 200 000, 360 000 | Estimation |
 | Frais généraux, par mois | 420 000 DA, 260 000, 320 000 | Estimation |
+| Contrats | 33, 20,5 et 11,6 millions de DA (transport), 26, 11,6 et 22 millions (logistique), 48 et 27 millions (BTPH) | Estimation : montants convenus pour toute la durée, calculés pour couvrir les dépenses du parc fictif avec 12 à 25 % de plus. Transport : 70 à 97 DA par kilomètre |
 | Contrôle périodique d'un compacteur | 12 000 DA | Estimation |
 | Petites dépenses du dernier jour et du fichier à contrôler | 9 500 à 61 800 DA | Estimation. Le plein à 1,6 fois le prix du litre est faux exprès |
 | Coût d'une journée d'arrêt | Tracteur 26 000 DA, porteur 12 000, porteur frigorifique 18 000, utilitaire 7 000, chariot 6 000, pelle 30 000, chargeuse 24 000, camion benne 20 000, groupe électrogène 8 000. L'équipement qui tombe toujours en panne : 34 000, 26 000 et 42 000 DA | Estimation, sans source algérienne trouvée. Porteur et utilitaire : la recette perdue à 61 DA par kilomètre (grille ci-dessous), moins le gasoil non brûlé, arrondie. Davantage pour un tracteur, dont la semi-remorque porte plus, pour un porteur frigorifique, qu'il faut remplacer par un autre camion froid, et pour une benne, dont l'arrêt fait attendre la pelle. Engins : supposé proche du prix d'un engin de remplacement |
 
-**Cohérence.** Six mois de dépenses donnent environ 4,6 millions de dinars par mois pour le transport (69 DA par kilomètre roulé, toutes dépenses comprises), 4,4 pour la logistique et 5,3 pour le BTPH, avec dix équipements chacun. Une [grille de prix de vente non datée](https://seltygo.com/le-prix-du-transport-en-algerie/) donne 22 000 DA pour 359 km en camion de 10 tonnes, soit 61 DA par kilomètre : même ordre de grandeur. Le parc fictif roule surtout avec des semi-remorques, qui portent plus et se vendent plus cher ; la démonstration ne montre aucune recette. La consommation des bennes (42 à 44 litres aux 100 km) suit [une référence française](https://cnr.fr/download/file/publications/R%C3%A9f%C3%A9rentiel%20Benne%20TP%2040%20T%20d%C3%A9c%202021%20-%20derni%C3%A8re%20actualisation%20publi%C3%A9e.pdf) de 42,7 litres ; les autres consommations sont des estimations.
+**Cohérence.** Six mois de dépenses donnent environ 4,6 millions de dinars par mois pour le transport (69 DA par kilomètre roulé, toutes dépenses comprises), 4,4 pour la logistique et 5,3 pour le BTPH, avec dix équipements chacun. Une [grille de prix de vente non datée](https://seltygo.com/le-prix-du-transport-en-algerie/) donne 22 000 DA pour 359 km en camion de 10 tonnes, soit 61 DA par kilomètre : même ordre de grandeur. Le parc fictif roule surtout avec des semi-remorques, qui portent plus et se vendent plus cher ; la démonstration ne montre aucune recette, seulement le montant convenu des contrats. La consommation des bennes (42 à 44 litres aux 100 km) suit [une référence française](https://cnr.fr/download/file/publications/R%C3%A9f%C3%A9rentiel%20Benne%20TP%2040%20T%20d%C3%A9c%202021%20-%20derni%C3%A8re%20actualisation%20publi%C3%A9e.pdf) de 42,7 litres ; les autres consommations sont des estimations.
 
 **Ce qui n'allait pas.** Les pneus étaient trop bon marché et n'étaient achetés qu'une fois en six mois. La plupart des compteurs étaient environ deux fois trop bas pour l'âge des véhicules et leur usage de chaque jour. Des pleins dépassaient le réservoir. Loyers et salaires étaient trop bas, la pelle neuve trop chère.
 
-`tests/demo-amounts.test.ts` garde ces ordres de grandeur : prix du litre, d'un pneu et de l'huile, salaires par personne, loyers, réparations, assurance, compteur selon l'âge, plein dans le réservoir, part de chaque poste. Quand un prix officiel change, le changer dans `sectors.ts` ou `chapters/expenses.ts`, et ici.
+`tests/demo-amounts.test.ts` garde ces ordres de grandeur : prix du litre, d'un pneu et de l'huile, salaires par personne, loyers, réparations, assurance, compteur selon l'âge, plein dans le réservoir, part de chaque poste, contrats rapportés aux dépenses. Quand un prix officiel change, le changer dans `sectors.ts` ou `chapters/expenses.ts`, et ici.
 
 **Contrôle séparé des montants, 23/12/2026 :** aucun point bloquant, trois importants et huit mineurs, tous corrigés. Le contrôle n'a pas ouvert les pages web citées.
 

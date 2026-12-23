@@ -4,10 +4,13 @@ import {
   decisionCasesResponse,
   assetsResponse,
   batchesResponse,
+  contractsResponse,
   downtimeCostsResponse,
   downtimeRatesResponse,
   downtimeSteps,
   expenseSummaryResponse,
+  thirdPartiesResponse,
+  unregisteredContractsResponse,
 } from '@nexttransit/contracts';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -129,6 +132,18 @@ describe('Données de démonstration', () => {
     expect(dinars?.contracts.length).toBeGreaterThan(1);
     expect(dinars?.assets.every(({ perUse }) => perUse.every(({ conflict }) => conflict === null))).toBe(true);
 
+    // Chaque contrat a sa fiche et ses dépenses ; une seule fiche attend sa confirmation, un seul code sa fiche.
+    const { items: contracts } = contractsResponse.parse(await get('/contracts'));
+    expect(contracts.map(({ code }) => code).sort()).toEqual(sector.contracts.map(({ code }) => code).sort());
+    expect(contracts.filter(({ confirmed }) => !confirmed).map(({ code }) => code)).toEqual([sector.contracts.at(-1)?.code]);
+    const spentOn = new Set(dinars?.contracts.flatMap(({ contractId }) => contractId ?? []));
+    expect(contracts.every(({ id }) => spentOn.has(id))).toBe(true);
+    const { items: parties } = thirdPartiesResponse.parse(await get('/third-parties'));
+    expect(parties).toHaveLength(sector.customers.length + 6);
+    expect(parties.every(({ name }) => name.endsWith('(fictif)'))).toBe(true);
+    const missing = unregisteredContractsResponse.parse(await get('/unregistered-contract-codes'));
+    expect(missing.items.map(({ code }) => code)).toEqual(['DEMO-CT-SANS-FICHE']);
+
     const availability = availabilityResponse.parse(await get(`/availability?from=${from}&to=${to}`));
     expect(JSON.stringify(availability)).toContain(sector.cast.repeat);
 
@@ -158,7 +173,7 @@ describe('Données de démonstration', () => {
     expect(starts.every((start) => start < rates.today)).toBe(true);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
-    expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED']);
+    expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED', 'PREPARED']);
 
     const batches = batchesResponse.parse(await get('/import/batches'));
     expect(batches.filter(({ status }) => status === 'CHECKED')).toHaveLength(1);

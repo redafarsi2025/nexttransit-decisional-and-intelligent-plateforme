@@ -1,6 +1,8 @@
 // Centre d'import (§9.8) : sources, dépôt d'un fichier CSV, colonnes, contrôle, exclusion, publication, rejet.
-// Les règles sont dans modules/ingestion ; le registre des actifs reçoit les lignes publiées (modules/assets).
+// Les règles sont dans modules/ingestion ; le registre de leur nature reçoit les lignes publiées :
+// modules/assets pour les actifs, les relevés et les dépenses, modules/commercial pour les tiers et les contrats.
 import { assetImportRegistry } from '@nexttransit/assets';
+import { commercialImportRegistry } from '@nexttransit/commercial';
 import {
   depositRequest,
   mappingRequest,
@@ -8,7 +10,10 @@ import {
   reasonRequest,
   recordsQuery,
   sourceRequest,
+  type ImportRegistry,
+  type RegistryBatch,
 } from '@nexttransit/contracts';
+import type { TenantTransaction } from '@nexttransit/database';
 import type { IngestionBatchId, SourceRecordId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
 import {
@@ -39,6 +44,18 @@ const uuid = new Valid(z.uuid());
 /** Seule route qui reçoit un fichier : son corps peut dépasser la limite des formulaires. */
 export const depositRoute = { method: 'POST', url: '/import/batches' } as const;
 
+/** Chaque nature de fichier va au registre de son module. */
+function registryOf(caller: ReturnType<typeof writers>): ImportRegistry<TenantTransaction> {
+  const assets = assetImportRegistry(caller.assets);
+  const commercial = commercialImportRegistry(caller.contracts);
+  const of = (kind: RegistryBatch['kind']) => (kind === 'THIRD_PARTY' || kind === 'CONTRACT' ? commercial : assets);
+  return {
+    review: (transaction, batch, rows) => of(batch.kind).review(transaction, batch, rows),
+    standing: (transaction, kind, records) => of(kind).standing(transaction, kind, records),
+    apply: (transaction, batch, rows) => of(batch.kind).apply(transaction, batch, rows),
+  };
+}
+
 @Controller('import')
 export class ImportsController {
   constructor(@Inject(Backend) private readonly backend: Backend) {}
@@ -68,7 +85,7 @@ export class ImportsController {
   batches(@CurrentSession() session: Session) {
     return this.backend.inActiveTenant(session, (transaction, actor) => {
       const { authorization } = readers(transaction, actor);
-      return listBatches(transaction, authorization.visibleNodes('import.read'), authorization.visibleNodes('expense.read'));
+      return listBatches(transaction, authorization.visibleNodes);
     });
   }
 
@@ -121,7 +138,7 @@ export class ImportsController {
   check(@CurrentSession() session: Session, @Param('id', uuid) id: string) {
     return this.backend.inActiveTenant(session, (transaction, actor) => {
       const caller = writers(transaction, actor, session);
-      return checkBatch(transaction, caller.imports, id as IngestionBatchId, assetImportRegistry(caller.assets));
+      return checkBatch(transaction, caller.imports, id as IngestionBatchId, registryOf(caller));
     });
   }
 
@@ -166,7 +183,7 @@ export class ImportsController {
         caller.imports,
         id as IngestionBatchId,
         { acceptedWarnings },
-        assetImportRegistry(caller.assets),
+        registryOf(caller),
       );
     });
     return {

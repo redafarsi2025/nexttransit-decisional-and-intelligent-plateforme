@@ -32,15 +32,21 @@ async function open({ ids, calendar, post }: Stage, { asset, defectId, question,
   return `/decision-cases/${caseId}`;
 }
 
-async function weigh({ post }: Stage, url: string, statement: string, options: readonly Option[]): Promise<void> {
-  await post('parc', `${url}/evidence`, { kind: 'STATEMENT', statement });
+export async function weigh(
+  { post }: Stage,
+  url: string,
+  statement: string,
+  options: readonly Option[],
+  person: Person = 'parc',
+): Promise<void> {
+  await post(person, `${url}/evidence`, { kind: 'STATEMENT', statement });
   for (const option of options) {
     const { estimatedCost } = option;
-    await post('parc', `${url}/options`, { ...option, estimatedCost: estimatedCost === null ? null : String(estimatedCost) });
+    await post(person, `${url}/options`, { ...option, estimatedCost: estimatedCost === null ? null : String(estimatedCost) });
   }
 }
 
-const submit = ({ post }: Stage, person: Person, url: string, reliability: 'LOW' | 'MEDIUM') =>
+export const submit = ({ post }: Stage, person: Person, url: string, reliability: 'LOW' | 'MEDIUM') =>
   post(person, `${url}/status`, { to: 'PREPARED', reason: null, reliability });
 
 /** Trois fois la même panne : réparer encore, remplacer, ou ne rien faire. Le dossier attend la direction. */

@@ -1,6 +1,6 @@
 # Passation
 
-État au 22/12/2026, 22 h, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 23/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
@@ -19,8 +19,9 @@
 | 2.5 Dossier et décision | Fusionnée dans `main` (demande 18) ; fiche `docs/missions/2.5-dossier-et-decision.md` |
 | 2.6 Disponibilité du parc (FL-01, FL-02) | Fusionnée dans `main` (demande 23, le 23/12/2026) ; fiche `docs/missions/2.6-disponibilite.md`. Fin de l'étape 2 |
 | 3.20 Calcul de la tendance d'usure | Fusionnée dans `main` (demande 19) ; fiche `docs/missions/3.20-calcul-tendance-usure.md`. Écrans avec les 3.6, 3.9 et 3.10 |
-| 3.1 Coût des jours d'arrêt (FL-20) | Demande 28, contrôlée ; fusion par le porteur ; fiche `docs/missions/3.1-jours-d-arret.md` |
+| 3.1 Coût des jours d'arrêt (FL-20) | Fusionnée dans `main` (demande 28, le 23/12/2026) ; fiche `docs/missions/3.1-jours-d-arret.md` |
 | 3.2 Fichier de dépenses de l'entreprise | Fusionnée dans `main` (demande 24, le 23/12/2026) ; fiche `docs/missions/3.2-fichier-de-depenses.md`. Suite : 3.24, puis 3.37 |
+| 3.24 Clients, fournisseurs, contrats et chantiers | Écrite et contrôlée, en attente de fusion ; fiche `docs/missions/3.24-clients-contrats-chantiers.md`. Suite : 3.37 |
 
 ## Ce qu'apporte la 1.3b
 
@@ -82,6 +83,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Dossiers et décisions (2.5) : un dossier vise un actif ou un nœud de l'organisation, avec ou sans anomalie d'origine ; un module qui apporte une autre origine (contrat, chantier) ajoute sa colonne facultative à `decision.control_case` et à `decision.case_item`, sans réécrire la table. « Décidé » et « Abstention » ne s'écrivent que par l'insertion d'une décision (`decision.decision`), qui fige les données d'entrée et leur empreinte ; un dossier décidé ne change plus, un autre choix est un autre dossier. Hors du module `decision`, tout texte `decision.mot` est lu comme une table : les permissions s'appellent `decision_case.*`, et une variable ne s'appelle pas `decision` si l'on en lit un champ. `DecisionApproved` ne part que pour un choix : une abstention se lit dans l'historique.
 - Disponibilité (2.6) : le suivi d'un actif va de `activated_at` à la fin du jour `exited_on` dit par le client, sinon à `retired_at` ; `listTracking` rend cette fin sous le nom `retiredAt`. `activated_at` et `retired_at` sont posés par la base ; un essai qui a besoin d'une activation ancienne l'écrit en superutilisateur, sans déclencheur (`tests/isolation/availability.test.ts`). Une période en jours du client se lit par `tenantPeriod`. Aucun registre d'indicateurs (`kpi_*`) n'existe : le chiffre se calcule à la lecture. Une variable `assets` suivie d'un point est lue comme une table hors du module Actifs.
 - Jours d'arrêt (3.1) : l'étape d'un arrêt se déduit des historiques `defect_transition` et `work_order_transition` ; une nouvelle étape d'ordre ou d'anomalie doit recevoir son étape dans `modules/maintenance/src/downtime-costs.ts` (le compilateur la réclame). L'ordre annulé d'une anomalie se retrouve par l'heure exacte commune aux deux historiques : les écrire dans la même commande. Le temps sans coût (`uncosted`) et le temps dont la personne ne lit pas le coût (`hidden`) ne se confondent pas. Une permission `xxx_yyy.read` se trie autrement dans PostgreSQL et en JavaScript : trier du même côté.
+- Contrats et chantiers (3.24) : une dépense rejoint sa fiche par le code (`assets.expense.contract_code` = `commercial.contract.code`), jamais par un identifiant ; le code ne change pas. Un essai qui écrit une dépense avec un contrat crée d'abord la fiche, sinon la dépense s'arrête sur l'avertissement `UNKNOWN_CONTRACT`. `confirmed_at`, `closed_at` et `written_by` sont posés par la base. Le nom d'un tiers peut être celui d'une personne : ne pas le copier dans un événement, une preuve ou le journal d'audit ; toute lecture passe par `modules/commercial`, qui l'inscrit au carnet. Un dossier de contrat a la forme `case_inputs/2`. Hors du module, un texte `commercial.mot` est lu comme une table.
 - Démonstration (`tools/demo/`) : une mission qui apporte un écran ajoute son chapitre, voir `docs/missions/donnees-de-demonstration.md`. Une requête qui convertit un texte en `uuid` dans une jointure (`x = g.id::uuid`) peut échouer selon le plan de PostgreSQL, même si une autre condition écarte la ligne : comparer en texte, et essayer après `ANALYZE`.
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 

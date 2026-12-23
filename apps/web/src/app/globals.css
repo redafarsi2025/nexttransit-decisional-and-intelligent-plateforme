@@ -322,7 +322,7 @@ th .badge.hypothesis { display: block; inline-size: fit-content; margin-block-st
 .block { display: block; }
 form.period { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 0.75rem 1rem; }
 form.period .field { inline-size: 12rem; }
-.hint + .table-wrap { margin-block-start: 0.5rem; }
+.hint + .table-wrap, .hint + .counts { margin-block-start: 0.5rem; }
 th .hint { font-weight: 400; }
 .use-detail > summary { cursor: pointer; font-size: 0.875rem; }
 .meters-used { list-style: none; margin-block: 0.25rem 0.5rem; padding: 0; }
@@ -346,3 +346,7 @@ tr.cancelled { color: var(--muted); }
   .facts { grid-template-columns: 1fr; gap: 0.125rem; }
   .facts dd { margin-block-end: 0.5rem; }
 }
+
+/* Contrats et chantiers */
+.page-head .actions > .badge { align-self: center; }
+.record-code { white-space: nowrap; }

@@ -19,5 +19,6 @@
   "database/migrations/socle/20261223000000_dossiers_et_decisions.sql": "076cce37c21290c4a0ea9e3787b3a1f122b7011d7a374793de71c07bdcdb4f17",
   "database/migrations/socle/20261223010000_suivi_des_actifs.sql": "d924745c0af0b722998ecf7123ce278f1e52ff133296653d125313dd0e012224",
   "database/migrations/socle/20261223060000_depenses.sql": "c3d198ae81de03076fe5ff2e0393315c646e0dc6daee1892ba7e9dca42ccc3db",
-  "database/migrations/socle/20261223120000_cout_des_arrets.sql": "a6dbd00f94b17627c9ea2270dd391edbff189eb7eb0e95abaa7778e075bf7a0e"
+  "database/migrations/socle/20261223120000_cout_des_arrets.sql": "a6dbd00f94b17627c9ea2270dd391edbff189eb7eb0e95abaa7778e075bf7a0e",
+  "database/migrations/socle/20261223180000_tiers_et_contrats.sql": "57bda59e302c3eeb5b8532d25c3fc3dadd4871439da268e0313e67c81564abbc"
 }

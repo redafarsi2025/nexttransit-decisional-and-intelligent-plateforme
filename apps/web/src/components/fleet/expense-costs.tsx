@@ -282,9 +282,24 @@ function Costs({
       </Breakdown>
 
       <Breakdown id={id('contract')} title={t('byContract')} heads={[t('contract'), t('amount'), t('count'), t('monthsFilled')]}>
-        {costs.contracts.map(({ contractCode, amount, count, monthsFilled }) => (
+        {costs.contracts.map(({ contractCode, contractId, title, amount, count, monthsFilled }) => (
           <tr key={contractCode ?? ''}>
-            <th scope="row">{contractCode === null ? t('noContract') : <bdi>{contractCode}</bdi>}</th>
+            <th scope="row">
+              {contractCode === null ? (
+                t('noContract')
+              ) : contractId === null ? (
+                <bdi>{contractCode}</bdi>
+              ) : (
+                <Link href={`/contracts/${contractId}`}>
+                  <bdi>{contractCode}</bdi>
+                </Link>
+              )}
+              {title !== null && (
+                <span className="sub">
+                  <bdi>{title}</bdi>
+                </span>
+              )}
+            </th>
             <td className="number-cell">
               {opened(contractCode === null ? { noContract: '1' } : { contract: contractCode }, amount)}
             </td>

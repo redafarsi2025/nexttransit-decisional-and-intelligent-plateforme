@@ -20,6 +20,7 @@
     "assets": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "maintenance": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "decision": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "commercial": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
@@ -369,6 +370,28 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "commercial.third_party": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, code, name, is_customer, is_supplier, legal_nature, source_record_id, created_by)",
+          "UPDATE (name, is_customer, is_supplier, legal_nature, closed_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "commercial.contract": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, entity_id, kind, code, title, customer_id, supplier_id, starts_on, ends_on, agreed_amount, currency, signed_on, document_ref, source_record_id, created_by)",
+          "UPDATE (kind, title, customer_id, supplier_id, starts_on, ends_on, agreed_amount, currency, signed_on, document_ref, updated_by, confirmed_by, closed_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "maintenance.defect": {
       "scope": "TENANT_SCOPED",
       "rights": {
@@ -462,7 +485,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by)",
+          "INSERT (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by, contract_id)",
           "UPDATE (status, status_by, status_reason, reliability)"
         ],
         "nt_worker": ["SELECT"]
@@ -483,7 +506,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, case_id, asset_id, kind, defect_id, downtime_id, statement, added_by)"
+          "INSERT (tenant_id, case_id, asset_id, kind, defect_id, downtime_id, statement, added_by, contract_id)"
         ],
         "nt_worker": ["SELECT"]
       }
