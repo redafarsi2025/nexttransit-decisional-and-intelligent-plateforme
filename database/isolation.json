@@ -413,7 +413,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, kpi_code, kpi_version, entity_id, org_node_id, first_day, last_day, period_from, period_to, currency, meter, status, missing, value, numerator, denominator, target, gaps, line_count, computed_by)"
+          "INSERT (tenant_id, kpi_code, kpi_version, entity_id, org_node_id, first_day, last_day, period_from, period_to, currency, per_unit, status, missing, value, numerator, denominator, target, gaps, line_count, computed_by)"
         ],
         "nt_worker": ["SELECT"]
       }
