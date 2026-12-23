@@ -1,0 +1,352 @@
+'use client';
+// Ce que coûte l'entreprise sur une période, d'après les dépenses renseignées. Chaque montant s'ouvre sur les dépenses
+// qu'il compte, et la part renseignée reste à côté : ce qui n'a pas été saisi n'est jamais montré comme un zéro.
+import type { ExpenseSettingsResponse, ExpenseSummaryResponse } from '@nexttransit/contracts';
+import { useLocale, useTranslations } from 'next-intl';
+import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { Link, useRouter } from '../../i18n/navigation';
+import { Failed, Labeled, Loading, Money, PageHead, useActive, useLoad, type Active } from './common';
+import { listHref, type Criteria } from './expense-criteria';
+
+type Currency = ExpenseSummaryResponse['currencies'][number];
+type PerUse = Currency['assets'][number]['perUse'][number];
+
+/** Douze mois : le mois du jour donné et les onze d'avant. Une période proposée, que la personne change. */
+function lastTwelveMonths(today: string): { from: string; to: string } {
+  const [year, month] = today.split('-').map(Number) as [number, number];
+  const first = new Date(Date.UTC(year, month - 12, 1));
+  return { from: first.toISOString().slice(0, 10), to: today };
+}
+
+export function ExpenseLinks({ active, current }: { active: Active; current: 'costs' | 'list' | 'new' | 'settings' }) {
+  const t = useTranslations('Expenses.nav');
+  const can = (permission: string) => active.permissions.includes(permission);
+  const links = [
+    { name: 'costs', href: '/expenses', shown: true },
+    { name: 'list', href: '/expenses/list', shown: true },
+    { name: 'new', href: '/expenses/new', shown: can('expense.manage') },
+    { name: 'import', href: '/imports', shown: can('expense.manage') && can('import.manage') },
+    { name: 'settings', href: '/expenses/settings', shown: true },
+  ] as const;
+  return links
+    .filter(({ name, shown }) => shown && name !== current)
+    .map(({ name, href }) => (
+      <Link key={name} className="button secondary" href={href}>
+        {t(name)}
+      </Link>
+    ));
+}
+
+export function ExpenseCosts(asked: { from: string | null; to: string | null }) {
+  const t = useTranslations('Expenses.costs');
+  const { active, failure } = useActive();
+  const settings = useLoad<ExpenseSettingsResponse>(active ? '/expense-settings' : null);
+  const today = settings.data?.today;
+  const proposed = today === undefined ? null : lastTwelveMonths(today);
+  const period = asked.from !== null && asked.to !== null ? { from: asked.from, to: asked.to } : proposed;
+  const costs = useLoad<ExpenseSummaryResponse>(period && today ? `/expense-summary?${new URLSearchParams(period).toString()}` : null);
+  const refused = failure ?? settings.failure;
+  if (refused) return <Failed failure={refused} />;
+  if (!active || !period || !today) return <Loading />;
+  const { data } = costs;
+  // Une autre période demandée : l'ancienne réponse ne s'affiche pas sous les nouvelles dates.
+  const summary = data?.from === period.from && data.to === period.to ? data : null;
+
+  return (
+    <div className="stack">
+      <PageHead title={t('title')} lead={t('lead')}>
+        <ExpenseLinks active={active} current="costs" />
+      </PageHead>
+      <Period key={`${period.from}/${period.to}`} {...period} today={today} />
+      {costs.failure && <Failed failure={costs.failure} />}
+      {!summary && !costs.failure && <Loading />}
+      {summary && <Coverage coverage={summary.coverage} />}
+      {summary?.currencies.length === 0 && (
+        <div className="empty">
+          <h2>{t('empty')}</h2>
+          <p>{t('emptyLead')}</p>
+        </div>
+      )}
+      {summary && summary.currencies.length > 1 && <p className="hint">{t('currencies')}</p>}
+      {summary?.currencies.map((one) => (
+        <Costs key={one.currency} costs={one} coverage={summary.coverage} period={period} several={summary.currencies.length > 1} />
+      ))}
+    </div>
+  );
+}
+
+function Period({ from, to, today }: { from: string; to: string; today: string }) {
+  const t = useTranslations('Expenses.costs');
+  const router = useRouter();
+  const [first, setFirst] = useState(from);
+  const [last, setLast] = useState(to);
+  const [invalid, setInvalid] = useState(false);
+  const show = (event: SyntheticEvent) => {
+    event.preventDefault();
+    setInvalid(first > last);
+    if (first <= last) router.push(`/expenses?${new URLSearchParams({ from: first, to: last }).toString()}`);
+  };
+  return (
+    <form className="period" onSubmit={show}>
+      <Labeled id="costs-from" label={t('from')}>
+        <input id="costs-from" type="date" required dir="ltr" max={today} value={first} onChange={(event) => { setFirst(event.target.value); }} />
+      </Labeled>
+      <Labeled id="costs-to" label={t('to')}>
+        <input id="costs-to" type="date" required dir="ltr" value={last} onChange={(event) => { setLast(event.target.value); }} />
+      </Labeled>
+      <button type="submit">{t('show')}</button>
+      {invalid && (
+        <p className="problem" role="alert">
+          {t('periodInvalid')}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function Coverage({ coverage }: { coverage: ExpenseSummaryResponse['coverage'] }) {
+  const t = useTranslations('Expenses.costs');
+  return (
+    <section className="panel" aria-labelledby="coverage-title">
+      <h2 id="coverage-title">{t('coverage')}</h2>
+      <dl className="facts">
+        <dt>{t('monthsCovered')}</dt>
+        <dd>{t('ofTotal', { part: coverage.monthsWithExpense, total: coverage.months })}</dd>
+        <dt>{t('assetsCovered')}</dt>
+        <dd>{t('ofTotal', { part: coverage.assetsWithExpense, total: coverage.assets })}</dd>
+        {coverage.setAsideMeters > 0 && (
+          <>
+            <dt>{t('setAside')}</dt>
+            <dd>{coverage.setAsideMeters}</dd>
+          </>
+        )}
+      </dl>
+      <p className="hint">{t('coverageHint')}</p>
+    </section>
+  );
+}
+
+function Costs({
+  costs,
+  coverage,
+  period,
+  several,
+}: {
+  costs: Currency;
+  coverage: ExpenseSummaryResponse['coverage'];
+  period: { from: string; to: string };
+  several: boolean;
+}) {
+  const t = useTranslations('Expenses.costs');
+  const locale = useLocale();
+  const { currency } = costs;
+  const id = (name: string) => `${name}-${currency}`;
+  const opened = (query: Criteria, amount: string) => (
+    <Link href={listHref({ ...period, currency, ...query })}>
+      <Money amount={amount} currency={currency} />
+    </Link>
+  );
+  const monthName = (month: string) =>
+    new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
+  // Les bornes d'un mois, sans sortir de la période : le lien ouvre exactement ce que le montant compte.
+  const monthBounds = (month: string) => {
+    const [year, number] = month.split('-').map(Number) as [number, number];
+    const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+    const first = `${month}-01`;
+    return { from: first < period.from ? period.from : first, to: last > period.to ? period.to : last };
+  };
+  const highest = Math.max(...costs.months.map(({ amount }) => Number(amount ?? 0)));
+  // Une colonne de coût n'apparaît que si un équipement a ce compteur.
+  const kinds = (['KM', 'HOURS'] as const).filter((kind) => costs.assets.some(({ perUse }) => perUse.some((one) => one.kind === kind)));
+
+  return (
+    <>
+      <section className="panel" aria-labelledby={id('total')}>
+        <h2 id={id('total')}>{several ? t('totalIn', { currency }) : t('total')}</h2>
+        <p className="total">{opened({}, costs.amount)}</p>
+        <p className="hint">
+          {t('basis', { count: costs.count, part: costs.months.filter(({ amount }) => amount !== null).length, total: coverage.months })}
+        </p>
+      </section>
+
+      <Breakdown id={id('category')} title={t('byCategory')} heads={[t('category'), t('amount'), t('share'), t('count')]}>
+        {costs.categories.map(({ categoryId, name, amount, share, count }) => (
+          <tr key={categoryId}>
+            <th scope="row">
+              <bdi>{name}</bdi>
+            </th>
+            <td className="number-cell">{opened({ category: categoryId }, amount)}</td>
+            <td>
+              <Bar percent={Number(share)} />
+              <bdi dir="ltr" className="number">{`${share} %`}</bdi>
+            </td>
+            <td className="number-cell">{count}</td>
+          </tr>
+        ))}
+      </Breakdown>
+
+      <Breakdown id={id('month')} title={t('byMonth')} heads={[t('month'), t('amount'), t('count')]}>
+        {costs.months.map(({ month, amount, count }) => (
+          <tr key={month}>
+            <th scope="row">{monthName(month)}</th>
+            {amount === null ? (
+              <td className="muted">{t('noExpense')}</td>
+            ) : (
+              <td>
+                <Bar percent={(Number(amount) / highest) * 100} />
+                {opened(monthBounds(month), amount)}
+              </td>
+            )}
+            <td className="number-cell">{amount !== null && count}</td>
+          </tr>
+        ))}
+      </Breakdown>
+
+      <Breakdown
+        id={id('asset')}
+        title={t('byAsset')}
+        lead={kinds.length > 0 ? t('perUseHint') : undefined}
+        foot={costs.assetsTruncated ? t('assetsTruncated', { count: costs.assets.length }) : undefined}
+        heads={[
+          t('asset'),
+          t('amount'),
+          t('count'),
+          t('monthsFilled'),
+          ...kinds.map((kind) => t(kind === 'KM' ? 'perKm' : 'perHour')),
+        ]}
+      >
+        {costs.assets.map(({ assetId, assetCode, amount, count, months, perUse }) => (
+          <tr key={assetId}>
+            <th scope="row">
+              <bdi>{assetCode}</bdi>
+            </th>
+            <td className="number-cell">{opened({ asset: assetId }, amount)}</td>
+            <td className="number-cell">{count}</td>
+            <td className="number-cell">{t('ofTotal', { part: months, total: coverage.months })}</td>
+            {kinds.map((kind) => (
+              <td key={kind}>
+                <CostPerUse
+                  use={perUse.find((one) => one.kind === kind)}
+                  currency={currency}
+                  href={(from, to) => listHref({ from, to, currency, asset: assetId })}
+                />
+              </td>
+            ))}
+          </tr>
+        ))}
+        {costs.withoutAsset && (
+          <tr>
+            <th scope="row">
+              {t('withoutAsset')}
+              <p className="hint">{t('withoutAssetHint')}</p>
+            </th>
+            <td className="number-cell">{opened({ asset: 'none' }, costs.withoutAsset.amount)}</td>
+            <td className="number-cell">{costs.withoutAsset.count}</td>
+            <td colSpan={1 + kinds.length} />
+          </tr>
+        )}
+      </Breakdown>
+
+      <Breakdown id={id('node')} title={t('byNode')} heads={[t('node'), t('amount'), t('count')]}>
+        {costs.nodes.map(({ nodeId, name, amount, count }) => (
+          <tr key={nodeId}>
+            <th scope="row">
+              <bdi>{name}</bdi>
+            </th>
+            <td className="number-cell">{opened({ node: nodeId }, amount)}</td>
+            <td className="number-cell">{count}</td>
+          </tr>
+        ))}
+      </Breakdown>
+
+      <Breakdown id={id('contract')} title={t('byContract')} heads={[t('contract'), t('amount'), t('count')]}>
+        {costs.contracts.map(({ contractCode, amount, count }) => (
+          <tr key={contractCode ?? ''}>
+            <th scope="row">{contractCode === null ? t('noContract') : <bdi>{contractCode}</bdi>}</th>
+            <td className="number-cell">
+              {opened(contractCode === null ? { noContract: '1' } : { contract: contractCode }, amount)}
+            </td>
+            <td className="number-cell">{count}</td>
+          </tr>
+        ))}
+      </Breakdown>
+    </>
+  );
+}
+
+function Breakdown({
+  id,
+  title,
+  lead,
+  foot,
+  heads,
+  children,
+}: {
+  id: string;
+  title: string;
+  lead?: string | undefined;
+  foot?: string | undefined;
+  heads: string[];
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {lead && <p className="hint">{lead}</p>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {heads.map((head) => (
+                <th scope="col" key={head}>
+                  {head}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{children}</tbody>
+        </table>
+      </div>
+      {foot && <p className="hint">{foot}</p>}
+    </section>
+  );
+}
+
+/** Un repère visuel seulement : la valeur exacte est écrite à côté. */
+function Bar({ percent }: { percent: number }) {
+  return (
+    <span className="bar" aria-hidden="true">
+      <span style={{ inlineSize: `${String(percent)}%` }} />
+    </span>
+  );
+}
+
+function CostPerUse({
+  use,
+  currency,
+  href,
+}: {
+  use: PerUse | undefined;
+  currency: string;
+  href: (from: string, to: string) => string;
+}) {
+  const t = useTranslations('Expenses.costs');
+  if (!use) return <span className="muted">{t('noMeter')}</span>;
+  const { result, from, to } = use;
+  if (result.status === 'INSUFFICIENT_DATA' || from === null || to === null) {
+    return (
+      <span className="muted">
+        {t('insufficient')}
+        {result.status === 'INSUFFICIENT_DATA' && <span className="hint block">{t(`missing.${result.missing}`)}</span>}
+      </span>
+    );
+  }
+  return (
+    <>
+      <Link href={href(from, to)}>
+        <Money amount={result.cost} currency={currency} />
+      </Link>
+      <span className="hint block">{t(use.kind === 'KM' ? 'usageKm' : 'usageHours', { usage: result.usage })}</span>
+    </>
+  );
+}

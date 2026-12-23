@@ -69,7 +69,7 @@ type Dynamic = { (key: string, values?: Values): string; has: (key: string) => b
  * catalogue ne la connaît pas : l'écran montre alors un texte générique, jamais le code.
  */
 export function useDynamic(
-  namespace: 'Assets' | 'Import' | 'Assets.refusal' | 'Import.refusal' | 'Fleet.refusal' | 'Maintenance.refusal' | 'Decision.refusal',
+  namespace: 'Assets' | 'Import' | 'Expenses' | 'Assets.refusal' | 'Import.refusal' | 'Fleet.refusal' | 'Maintenance.refusal' | 'Decision.refusal',
 ) {
   const t = useTranslations(namespace) as unknown as Dynamic;
   return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
@@ -97,6 +97,27 @@ export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | nu
       {text}
     </p>
   );
+}
+
+/** Un problème de ligne ou de saisie, tel que l'API le rend. */
+export interface Issue {
+  code: string;
+  field?: string | undefined;
+  details?: Record<string, string> | undefined;
+}
+
+/** Le texte d'un problème, avec ses faits (date, ligne, prix). Un code inconnu du catalogue : un texte générique. */
+export function useIssueText(): (issue: Issue) => string {
+  const locale = useLocale();
+  const dynamic = useDynamic('Import');
+  const errors = useTranslations('Auth.errors');
+  return ({ code, field, details }) => {
+    const label = field ? (dynamic(`field.${field}`) ?? '') : '';
+    const values = { ...details, ...(details?.['date'] && { date: dateText(locale, details['date']) }), field: label };
+    const text = dynamic(`issue.${code}`, values) ?? errors('rule_violated');
+    // Ce texte vaut pour plusieurs champs : le champ se dit devant.
+    return code === 'VALUE_REFUSED' && label !== '' ? `${label} : ${text}` : text;
+  };
 }
 
 export function Failed({ failure }: { failure: Failure }) {
@@ -130,14 +151,28 @@ export function Instant({ value, timeZone }: { value: string | null; timeZone: s
   return <time dateTime={value}>{instantText(locale, value, timeZone)}</time>;
 }
 
-/** Une date calendaire « AAAA-MM-JJ », sans fuseau : elle ne se décale pas. */
+/** Une date calendaire « AAAA-MM-JJ » en texte, sans fuseau : elle ne se décale pas. */
+export function dateText(locale: string, value: string): string {
+  const [year, month, day] = value.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 export function CalendarDate({ value }: { value: string }) {
   const locale = useLocale();
-  const [year, month, day] = value.split('-').map(Number) as [number, number, number];
-  const text = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, month - 1, day)),
+  return <time dateTime={value}>{dateText(locale, value)}</time>;
+}
+
+/** Un montant exact avec sa devise. La décimale reste un texte jusqu'à l'affichage : aucun arrondi, tous ses chiffres. */
+export function Money({ amount, currency }: { amount: string; currency: string }) {
+  const locale = useLocale();
+  const format = new Intl.NumberFormat(locale, { numberingSystem: 'latn', minimumFractionDigits: 2, maximumFractionDigits: 6 });
+  return (
+    <bdi dir="ltr" className="number">
+      {format.format(amount as Intl.StringNumericLiteral)}
+      {'\u00a0'}
+      {currency}
+    </bdi>
   );
-  return <time dateTime={value}>{text}</time>;
 }
 
 /** Valeur de compteur exacte, avec son unité traduite ; de gauche à droite même en arabe. */

@@ -37,16 +37,19 @@ export function ImportCenter() {
   const sources = useLoad<SourcesResponse>(active ? '/import/sources' : null);
   const batches = useLoad<BatchesResponse>(active ? '/import/batches' : null);
   const places = useLoad<PlacesResponse>(active ? '/places?for=import.manage' : null);
-  const problem = failure ?? sources.failure ?? batches.failure ?? places.failure;
+  // Un fichier de dépenses demande en plus le droit d'écrire des dépenses au lieu choisi.
+  const canSpend = active?.permissions.includes('expense.manage') ?? false;
+  const spending = useLoad<PlacesResponse>(canSpend ? '/places?for=expense.manage' : null);
+  const problem = failure ?? sources.failure ?? batches.failure ?? places.failure ?? spending.failure;
   if (problem) return <Failed failure={problem} />;
-  if (!active || !sources.data || !batches.data || !places.data) return <Loading />;
+  if (!active || !sources.data || !batches.data || !places.data || (canSpend && !spending.data)) return <Loading />;
   const canManage = active.permissions.includes('import.manage');
   const sourceName = new Map(sources.data.map(({ id, name }) => [id, name]));
 
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
-      {canManage && <Deposit sources={sources.data} places={places.data} />}
+      {canManage && <Deposit sources={sources.data} places={places.data} spending={spending.data ?? []} />}
       {canManage && <NewSource onCreated={sources.reload} />}
       <section aria-labelledby="batches-title">
         <h2 id="batches-title">{t('batchesTitle')}</h2>
@@ -97,7 +100,7 @@ export function ImportCenter() {
   );
 }
 
-function Deposit({ sources, places }: { sources: SourcesResponse; places: PlacesResponse }) {
+function Deposit({ sources, places, spending }: { sources: SourcesResponse; places: PlacesResponse; spending: PlacesResponse }) {
   const t = useTranslations('Fleet.imports');
   const fleet = useTranslations('Fleet');
   const imports = useTranslations('Import');
@@ -109,10 +112,13 @@ function Deposit({ sources, places }: { sources: SourcesResponse; places: Places
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Answer<unknown> | null>(null);
-  const entities = places.filter(({ type, closed, legalEntityId: entity }) => type === 'LEGAL_ENTITY' && !closed && entity);
-  const sites = places.filter(({ type, closed, legalEntityId: entity }) => type === 'SITE' && !closed && entity === legalEntityId);
+  const kinds = importKinds.filter((one) => one !== 'EXPENSE' || spending.length > 0);
+  const spendable = new Set(spending.map(({ id }) => id));
+  const allowed = kind === 'EXPENSE' ? places.filter(({ id }) => spendable.has(id)) : places;
+  const entities = allowed.filter(({ type, closed, legalEntityId: entity }) => type === 'LEGAL_ENTITY' && !closed && entity);
+  const sites = allowed.filter(({ type, closed, legalEntityId: entity }) => type === 'SITE' && !closed && entity === legalEntityId);
 
-  if (sources.length === 0 || entities.length === 0) {
+  if (sources.length === 0 || (kind === '' && entities.length === 0)) {
     return (
       <section className="panel" aria-labelledby="deposit-title">
         <h2 id="deposit-title">{t('depositTitle')}</h2>
@@ -166,9 +172,18 @@ function Deposit({ sources, places }: { sources: SourcesResponse; places: Places
             </select>
           </Labeled>
           <Labeled id="deposit-kind" label={t('kind')}>
-            <select id="deposit-kind" required value={kind} onChange={(event) => { setKind(event.target.value as ImportKindCode); }}>
+            <select
+              id="deposit-kind"
+              required
+              value={kind}
+              onChange={(event) => {
+                setKind(event.target.value as ImportKindCode);
+                setEntity('');
+                setSite('');
+              }}
+            >
               <option value="">{fleet('choose')}</option>
-              {importKinds.map((one) => (
+              {kinds.map((one) => (
                 <option key={one} value={one}>
                   {imports(`kind.${one}`)}
                 </option>
@@ -193,7 +208,7 @@ function Deposit({ sources, places }: { sources: SourcesResponse; places: Places
               ))}
             </select>
           </Labeled>
-          <Labeled id="deposit-site" label={t('site')} hint={kind === 'ASSET_REGISTER' ? t('siteRequired') : t('siteOptional')}>
+          <Labeled id="deposit-site" label={t('site')} hint={t(kind === 'ASSET_REGISTER' ? 'siteRequired' : kind === 'EXPENSE' ? 'siteOptionalExpense' : 'siteOptional')}>
             <select
               id="deposit-site"
               required={kind === 'ASSET_REGISTER'}
