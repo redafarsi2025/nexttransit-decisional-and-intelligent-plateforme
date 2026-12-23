@@ -98,6 +98,6 @@ Ces modules entrent à l'étape 3 en aide à la décision (missions 3.24 à 3.34
 
 Règle 25 : avis d'un juriste d'abord, jamais de donnée médicale.
 
-**Ajoutée par la mission 3.25, en attente de l'accord d'Akram :** CN-END-01, contrat ou chantier encore ouvert après sa date de fin. Elle lit la date écrite par le client, sans seuil, et reste en observation tant qu'il ne l'active pas. Les quatre autres règles automatiques de la 3.25 ne sont pas des règles de domaine : cible fixée par le client, dossier en retard, import bloqué, relevés en quarantaine.
+**Ajoutée par la mission 3.25, acceptée par le porteur le 23/12/2026 :** CN-END-01, contrat ou chantier encore ouvert après sa date de fin. Elle lit la date écrite par le client, sans seuil, et reste en observation tant qu'il ne l'active pas. Les quatre autres règles automatiques de la 3.25 ne sont pas des règles de domaine : cible fixée par le client, dossier en retard, import bloqué, relevés en quarantaine.
 
 **Écartées :** note ou classement de conducteurs, score de fraude, accusation automatique, toute règle qui demande une position GPS avant Traccar.

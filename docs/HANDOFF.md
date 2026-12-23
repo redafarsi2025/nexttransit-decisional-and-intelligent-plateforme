@@ -49,8 +49,8 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 
 ## Conventions
 
-- Référence du produit : `docs/reference/`. Elle ne change plus d'édition : un écart s'écrit dans `docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md`.
-- Une mission : une fiche courte dans `docs/missions/`, une branche, un agent qui écrit, un contrôle séparé, une demande de fusion. Méthode : `docs/agents.md`.
+- Référence du produit : `docs/reference/`, édition 8 du 23/12/2026. Un écart apparu ensuite s'écrit dans `docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md`, partie 5 ; une nouvelle édition ne se fait qu'à la demande du porteur.
+- Une mission : une fiche courte dans `docs/missions/`, une branche, un agent qui écrit, un contrôle séparé, une demande de fusion. Méthode et consignes communes aux agents : `docs/agents.md`.
 - Lire la fiche et les sections citées, pas tout le document maître.
 - Essai d'abord pour une règle de sécurité ; retirer ensuite la règle et voir l'essai échouer.
 - Aucune donnée, valeur par défaut ou témoignage inventé. Textes en français, arabe et anglais, français par défaut.
