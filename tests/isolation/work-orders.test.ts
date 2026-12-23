@@ -35,6 +35,7 @@ import {
   type Caller,
   type WorkOrderMove,
 } from '@nexttransit/maintenance';
+import { endNode } from '@nexttransit/organization';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
@@ -792,6 +793,50 @@ describe('règles tenues par la base, en SQL direct', () => {
 });
 
 describe('droits et isolation', () => {
+  it('le temps passé se lit par l’atelier du site seulement ; hors de l’atelier, rien ne s’inscrit au carnet', async () => {
+    const org = await organization();
+    const technician = await memberWith(org, 'TECHNICIAN', org.site);
+    const workOrderId = await readyToVerify(org, technician, await assetOf(org));
+    const readings = () =>
+      inTenant(owner, org.tenant, async () => {
+        const { rows } = await owner.query<{ count: string }>(
+          "SELECT count(*) FROM privacy.processing_activity_log WHERE purpose = 'work_order_follow_up'",
+        );
+        return Number(rows[0]?.count);
+      });
+    for (const role of ['OPERATOR', 'FLEET_MANAGER']) {
+      const detail = await read(org, await memberWith(org, role, org.site), workOrderId);
+      expect([role, detail.labour, detail.workedByMe]).toEqual([role, null, false]);
+    }
+    // Technicien sur un autre site, opérateur sur celui-ci : l'atelier d'ailleurs n'est pas celui de l'actif.
+    const visitor = await memberWith(org, 'OPERATOR', org.site);
+    await make.role(org.tenant, visitor.id, 'TECHNICIAN', org.otherSite);
+    expect((await read(org, visitor, workOrderId)).labour).toBeNull();
+    expect(await readings()).toBe(0);
+    for (const role of ['TECHNICIAN', 'WORKSHOP_MANAGER', 'TENANT_ADMIN']) {
+      const detail = await read(org, await memberWith(org, role, org.site), workOrderId);
+      expect([role, detail.labour?.length, detail.labour?.[0]?.byMe]).toEqual([role, 1, false]);
+    }
+    expect(await readings()).toBe(3);
+    expect(await read(org, technician, workOrderId)).toMatchObject({ workedByMe: true, labour: [{ byMe: true }] });
+    // Sorti de l'atelier, le technicien ne lit plus le temps, mais l'ordre dit encore qu'il y a travaillé.
+    await inTenant(owner, org.tenant, () =>
+      owner.query('UPDATE iam.role_assignment SET valid_to = now() WHERE membership_id = $1', [technician.id]),
+    );
+    await make.role(org.tenant, technician.id, 'OPERATOR', org.site);
+    expect(await read(org, technician, workOrderId)).toMatchObject({ workedByMe: true, labour: null });
+  });
+
+  it('sur un site fermé, l’atelier lit encore le temps passé ; l’opérateur, toujours pas', async () => {
+    const org = await organization();
+    const chief = await memberWith(org, 'WORKSHOP_MANAGER', org.site);
+    const operator = await memberWith(org, 'OPERATOR', org.site);
+    const workOrderId = await readyToVerify(org, org.admin, await assetOf(org));
+    await as(org, org.admin, (t, c) => endNode(t, c as never, org.site));
+    expect((await read(org, chief, workOrderId)).labour).toHaveLength(1);
+    expect((await read(org, operator, workOrderId)).labour).toBeNull();
+  });
+
   it('suit les rôles et la portée du site de l’actif', async () => {
     const org = await organization();
     const assetId = await assetOf(org);

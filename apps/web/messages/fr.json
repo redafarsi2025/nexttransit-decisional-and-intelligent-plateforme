@@ -406,6 +406,7 @@
       "moved": "État enregistré.",
       "labour": "Temps passé",
       "noLabour": "Aucun temps saisi.",
+      "labourReserved": "Le temps passé est réservé à l'atelier.",
       "labourStart": "Début",
       "labourEnd": "Fin",
       "labourSubmit": "Saisir mon temps",

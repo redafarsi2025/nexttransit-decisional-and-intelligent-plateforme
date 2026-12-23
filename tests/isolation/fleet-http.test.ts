@@ -658,11 +658,15 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
       status: 'CLOSED',
       missing: [],
       workedByMe: false,
-      labour: [{ startedAt: '2026-12-11T07:00:00.000Z', endedAt: '2026-12-11T09:30:00.000Z', byMe: false }],
+      // Le temps passé est réservé à l'atelier : l'opérateur sait qu'il ne le voit pas.
+      labour: null,
       parts: [{ designation: 'Plaquettes', quantity: '4.000', supplier: null }],
       defects: [{ id: reported.defectId, status: 'RESOLVED' }],
       release: { byMe: false, exceptionReason: null, note: 'Essai routier fait' },
     });
+    expect(workOrderResponse.parse(await call(product, chief.cookie, 'GET', order)).labour).toEqual([
+      { startedAt: '2026-12-11T07:00:00.000Z', endedAt: '2026-12-11T09:30:00.000Z', byMe: false },
+    ]);
     expect(workOrdersResponse.parse(await call(product, operator.cookie, 'GET', orders)).items).toHaveLength(1);
     const [downtime] = downtimesResponse.parse(await call(product, operator.cookie, 'GET', `/assets/${fleet.assetId}/downtimes`)).items;
     expect(downtime?.endedAt).toBe(detail.release?.signedAt);
