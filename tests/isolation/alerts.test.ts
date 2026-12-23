@@ -135,7 +135,7 @@ function as<T>({ tenant }: Company, member: Member, work: (t: TenantTransaction,
   return withTenant(api, tenant, (t) => work(t, readers(t, actor), writers(t, actor, { userId: member.userId } as Session)), actor);
 }
 /** Ce que l'API rend, vérifié par son contrat : les instants y sont du texte. */
-const sent = <T>(value: T): unknown => JSON.parse(JSON.stringify(value));
+const sent = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 async function memberWith({ tenant }: Company, role: string, node: OrgNodeId | null = null): Promise<Member> {
   const member = await make.member(tenant);

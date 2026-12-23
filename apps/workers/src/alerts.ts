@@ -15,6 +15,7 @@ import {
   sql,
   tenantCurrency,
   tenantPeriod,
+  tenantToday,
   type Database,
   type TenantTransaction,
 } from '@nexttransit/database';
@@ -99,12 +100,11 @@ async function indicatorsBelowTarget(transaction: TenantTransaction): Promise<Ru
   const targets = (await listTargets(transaction)).filter(({ code }) => targeted[code] !== undefined);
   if (targets.length === 0) return report;
   const followed = await followedPeriods(transaction, 'KP-TGT-01');
-  const { rows } = await sql<{ month: string }>`
-    SELECT to_char(date_trunc('month', statement_timestamp() AT TIME ZONE t.timezone) - interval '1 month', 'YYYY-MM') AS month
-    FROM iam.tenant t`.execute(transaction);
+  const [year, month] = (await tenantToday(transaction)).split('-').map(Number) as [number, number];
+  const lastMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
   for (const target of targets) {
     const mine = followed.filter((key) => key.startsWith(`${target.code}:`)).map((key) => key.slice(target.code.length + 1));
-    for (const month of new Set([...rows.map((row) => row.month), ...mine])) await judgeMonth(transaction, target, month, report);
+    for (const month of new Set([lastMonth, ...mine])) await judgeMonth(transaction, target, month, report);
   }
   return report;
 }
@@ -116,9 +116,9 @@ async function judgeMonth(
   report: RuleReport & { periods: string[] },
 ): Promise<void> {
   const source = targeted[target.code];
-  const { rows } = await sql<{ from: string; to: string }>`
-    SELECT ${month} || '-01' AS "from", to_char((${month} || '-01')::date + interval '1 month - 1 day', 'YYYY-MM-DD') AS "to"`.execute(transaction);
-  const period = await tenantPeriod(transaction, rows[0] ?? null);
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  const to = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
+  const period = await tenantPeriod(transaction, { from: `${month}-01`, to });
   if (!source || !period) return;
   const periodKey = `${target.code}:${month}`;
   report.periods.push(periodKey);

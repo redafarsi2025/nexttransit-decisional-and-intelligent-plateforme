@@ -213,8 +213,8 @@ export function MeterValue({ value, unitCode }: { value: string | null; unitCode
   );
 }
 
-/** L'heure locale du client maintenant, au format d'un champ « date et heure » (« 2026-12-21T08:30 »). */
-export function nowIn(timeZone: string): string {
+/** L'heure locale du client, maintenant par défaut, au format d'un champ « date et heure » (« 2026-12-21T08:30 »). */
+export function nowIn(timeZone: string, instant = new Date()): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-GB', {
       timeZone,
@@ -225,7 +225,7 @@ export function nowIn(timeZone: string): string {
       minute: '2-digit',
       hourCycle: 'h23',
     })
-      .formatToParts(new Date())
+      .formatToParts(instant)
       .map(({ type, value }) => [type, value]),
   ) as Record<string, string>;
   return `${parts['year'] ?? ''}-${parts['month'] ?? ''}-${parts['day'] ?? ''}T${parts['hour'] ?? ''}:${parts['minute'] ?? ''}`;

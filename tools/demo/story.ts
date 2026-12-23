@@ -27,6 +27,8 @@ export interface Stage {
   usage: Usage;
   post: <T = null>(person: Person, url: string, body?: unknown) => Promise<T>;
   get: <T>(person: Person, url: string) => Promise<T>;
+  /** Un passage du moteur d'alertes. Il juge à la date du chargement : à placer dans les derniers jours. */
+  watch: OpenTenant['watch'];
   ids: {
     entity: { nodeId: string; legalEntityId: string };
     source: string;

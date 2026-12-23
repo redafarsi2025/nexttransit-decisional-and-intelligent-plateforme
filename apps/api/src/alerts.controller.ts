@@ -45,7 +45,6 @@ import { instantOf } from './maintenance.controller.js';
 import { Valid } from './valid.pipe.js';
 
 const uuid = new Valid(z.uuid());
-const engineRules = ruleCodes.filter((code): code is EngineRuleCode => code !== observationRule);
 
 /** Les impacts connus que le registre sait calculer pour ce que vise le dossier. */
 const impactsOf = ({ assetId, contractId }: Target): readonly IndicatorCode[] =>
@@ -183,7 +182,7 @@ export class AlertsController {
   @HttpCode(204)
   async rule(
     @CurrentSession() session: Session,
-    @Param('code', new Valid(z.enum(engineRules))) code: EngineRuleCode,
+    @Param('code', new Valid(z.enum(ruleCodes).exclude([observationRule]))) code: EngineRuleCode,
     @Body(new Valid(ruleSettingRequest)) body: z.infer<typeof ruleSettingRequest>,
   ): Promise<void> {
     await this.backend.inActiveTenant(session, (transaction, actor) =>

@@ -629,7 +629,8 @@
       "DOWNTIME": "Downtime",
       "STATEMENT": "Written statement",
       "CONTRACT": "Contract or worksite record",
-      "INDICATOR": "Calculated indicator"
+      "INDICATOR": "Calculated indicator",
+      "ALERT": "Alert"
     },
     "optionKind": {
       "INSPECT": "Inspect",
@@ -651,14 +652,14 @@
       "asset_retired": "This asset has left the fleet.",
       "origin_not_triaged": "A case starts from a triaged defect that is not closed.",
       "origin_rejected": "The original defect was rejected: abstain or drop the case.",
-      "case_already_open": "A case is already in progress for this defect, contract or worksite.",
+      "case_already_open": "A case is already in progress for this defect, alert, contract or worksite.",
       "due_past": "The deadline must be in the future.",
       "case_closed": "This case is decided or dropped: it no longer changes.",
       "case_transition": "This status change is not allowed from the current status.",
       "case_not_open": "The case is no longer open: it accepts no evidence or option.",
       "case_incomplete": "A piece of evidence or an option is missing: inspect or act, and “do nothing”.",
       "reliability_required": "Judge the reliability of the evidence before submitting.",
-      "not_corroborated": "No one else confirmed the original defect: reliability stays low.",
+      "not_corroborated": "No one else confirmed the original defect or alert: reliability stays low.",
       "evidence_state": "Only a triaged defect that is not rejected can be evidence.",
       "evidence_exists": "This record, in its current state, is already in the case.",
       "case_not_prepared": "The case is not awaiting a decision in its current status.",
@@ -669,7 +670,18 @@
       "needless_exception": "You did not prepare this case: no exception is needed.",
       "contract_closed": "This record is closed: reopen it to open a case.",
       "contract_unconfirmed": "No one confirmed the record against the signed document: reliability stays low.",
-      "contract_changed": "The record changed since it was last captured in the case: add it again as evidence before concluding."
+      "contract_changed": "The record changed since it was last captured in the case: add it again as evidence before concluding.",
+      "alert_closed": "This alert is closed.",
+      "alert_transition": "This action is not allowed in the alert’s current status.",
+      "alert_owner": "This person cannot handle this alert at this place.",
+      "alert_future": "The observation cannot be dated in the future.",
+      "alert_snooze_date": "The snooze date must be in the future.",
+      "alert_snooze_critical": "A critical alert cannot be snoozed beyond one full deadline, nor before the deadlines are confirmed.",
+      "alert_outcome": "This follow-up does not match the answer: a false alarm or a data error is never a confirmed fact.",
+      "alert_subject": "This alert is about another subject and is not related to the original alert.",
+      "rule_policy": "First confirm your organisation’s deadlines.",
+      "rule_raises": "This rule fills the exception register, without alerts for now.",
+      "rule_responsible": "An active rule needs a responsible person who can handle it."
     },
     "case": {
       "originRejected": "The original defect has since been rejected: you can only abstain or drop the case.",
@@ -741,7 +753,7 @@
       "decidedByMe": "You",
       "decidedByOther": "Another person",
       "inputsHash": "Fingerprint",
-      "inputsHint": "SHA-256 fingerprint of the case when deciding: evidence, options and state of the original defect or record. No automatic rule, calculation or model was used.",
+      "inputsHint": "SHA-256 fingerprint of the case at decision time: evidence, options, state of the original defect, alert or record, and version of the rules and formulas cited. No automatic model chose for you.",
       "otherMoves": "Other steps",
       "moveReason": "Reason for the change",
       "moveReasonHint": "Required. It stays in the history.",
@@ -764,14 +776,27 @@
       "indicatorFrom": "From",
       "indicatorTo": "To (inclusive)",
       "indicatorCurrency": "Currency (three-letter code)",
-      "indicatorCurrencyHint": "Empty: your organisation's currency."
+      "indicatorCurrencyHint": "Empty: your organisation's currency.",
+      "originAlert": "Original alert, now",
+      "alertHidden": "You cannot read this alert’s data.",
+      "alertAgain": "The original alert, as it is now",
+      "hypotheses": "Possible causes",
+      "hypothesesHint": "Leads to check. They never count as evidence.",
+      "noHypothesis": "No cause suggested.",
+      "hypothesisAdd": "Add a possible cause",
+      "hypothesisSubmit": "Add the cause",
+      "hypothesisDone": "Cause added.",
+      "reliabilityHintAlert": "Low: only “inspect” or abstain. Medium: the original alert’s fact was checked.",
+      "reliabilityLowAlert": "No one has confirmed the original alert’s fact yet, or no one other than the person who reported it: only “low” is possible. Once the fact is confirmed in the alert, add it again as evidence.",
+      "alertCorroborated": "✓ Fact confirmed by a person",
+      "alertNotCorroborated": "Fact not confirmed yet, or only by the person who reported it"
     },
     "cases": {
       "title": "Decision cases",
       "lead": "A question, its evidence, its options, and a person’s decision. Most urgent first.",
       "list": "Open and decided cases",
       "empty": "No case within your scope.",
-      "emptyHint": "A case is opened from a triaged defect, a contract or a worksite.",
+      "emptyHint": "A case is opened from an alert, a triaged defect, a contract or a worksite.",
       "none": "No case for this asset.",
       "case": "Case",
       "status": "Status",
@@ -816,7 +841,8 @@
       "settings": "Fleet settings",
       "account": "My account",
       "expenses": "Expenses",
-      "contracts": "Contracts"
+      "contracts": "Contracts",
+      "alerts": "Alerts"
     },
     "refusal": {
       "code_in_use": "This code is already used by another place."
@@ -1870,6 +1896,384 @@
     "subject": {
       "asset": "Indicators for this equipment",
       "contract": "Indicators for this record"
+    }
+  },
+  "Alerts": {
+    "title": "Alerts",
+    "lead": "A fact to check, a person who answers for it, a deadline and a follow-up, across the whole company. An alert never starts anything by itself.",
+    "numbered": "#{number} · {name}",
+    "number": "Alert #{number}",
+    "ruleVersion": "Rule {code}, version {version}",
+    "openIndicator": "See the calculation and its lines",
+    "since": "Since <from></from>",
+    "period": "From <from></from> to <to></to>",
+    "formerMember": "Former member",
+    "snoozedUntil": "Snoozed until <date></date>",
+    "noDue": "No deadline: for information",
+    "overdue": "Overdue",
+    "cleared": "No longer true, to close",
+    "mine": "Mine",
+    "about": "About",
+    "owner": "Responsible",
+    "unowned": "No one responsible",
+    "ended": "Outcome",
+    "dueAt": "Handle before",
+    "case": "Case in progress",
+    "caseNumber": "Case #{number}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "triage": "Triage needed.",
+    "triageText": "<place></place> has {critical} open critical alerts, for a budget of {budget}. None is hidden: say which ones really matter.",
+    "summary": "Right now",
+    "count": {
+      "total": "Open alerts",
+      "unowned": "No one responsible",
+      "overdue": "Overdue",
+      "critical": "Critical",
+      "mine": "For me to follow"
+    },
+    "zeroHint": "No open alert does not mean all is well: only active rules raise alerts. The exception register says what was checked.",
+    "openList": "Alerts to handle",
+    "closedList": "Closed alerts",
+    "empty": "No alert for this choice.",
+    "filter": {
+      "all": "All",
+      "mine": "For me to follow",
+      "closed": "Closed",
+      "domain": "Domain",
+      "everyDomain": "Every domain",
+      "severity": "Severity",
+      "everySeverity": "Every severity"
+    },
+    "severity": {
+      "CRITICAL": "● Critical",
+      "HIGH": "▲ High",
+      "MEDIUM": "◆ Medium",
+      "INFO": "○ Information"
+    },
+    "status": {
+      "RAISED": "New",
+      "ACKNOWLEDGED": "Taken on",
+      "SNOOZED": "Snoozed",
+      "CLOSED": "Closed"
+    },
+    "domain": {
+      "EQUIPMENT": "Equipment",
+      "CONTRACT": "Contracts and worksites",
+      "OPERATION": "Operations",
+      "PURCHASE": "Purchasing and suppliers",
+      "STOCK": "Stock",
+      "SPENDING": "Spending and costs",
+      "OBLIGATION": "Obligations",
+      "DECISION": "Decisions",
+      "DATA": "Data quality",
+      "OTHER": "Other"
+    },
+    "verdict": {
+      "CONFIRMED": "Fact confirmed",
+      "NOT_CONFIRMED": "Fact not confirmed",
+      "UNKNOWN": "Unknown"
+    },
+    "outcome": {
+      "ACTION_DONE": "Action done",
+      "RISK_ACCEPTED": "Risk accepted",
+      "FALSE_ALARM": "False alarm",
+      "DATA_ERROR": "Data error",
+      "DUPLICATE": "Duplicate",
+      "REPLACED": "Replaced by another follow-up"
+    },
+    "event": {
+      "RAISED": "Alert raised",
+      "CLEARED": "Fact no longer true",
+      "RETURNED": "Fact returned",
+      "ACKNOWLEDGED": "Taken on",
+      "ASSIGNED": "Assigned",
+      "UNASSIGNED": "No longer assigned",
+      "SNOOZED": "Snoozed",
+      "RESUMED": "Resumed",
+      "ESCALATED": "Escalated, overdue",
+      "VERIFIED": "Verified",
+      "CLOSED": "Closed"
+    },
+    "link": {
+      "SAME_SUBJECT": "Same equipment, contract or place, over the same period",
+      "SAME_PLACE": "Same place, over the same period"
+    },
+    "subject": {
+      "ASSET": "Equipment",
+      "CONTRACT": "Contract or worksite",
+      "ENTITY": "Subject",
+      "NODE": "Place"
+    },
+    "record": {
+      "ORG_NODE": "Place",
+      "CONTRACT": "Contract or worksite",
+      "DECISION_CASE": "Case #",
+      "IMPORT_BATCH": "Imported batch",
+      "ASSET": "Equipment"
+    },
+    "rule": {
+      "KP-TGT-01": {
+        "name": "Indicator below target",
+        "meaning": "Compares a registry indicator with the target you set, per site, over a finished month."
+      },
+      "CN-END-01": {
+        "name": "Contract or worksite open after its end",
+        "meaning": "The recorded end date has passed and the record is not closed."
+      },
+      "DC-OPN-01": {
+        "name": "Case without follow-up",
+        "meaning": "The deadline passed without a decision, or the review date of an abstention passed without resuming."
+      },
+      "DQ-IMP-01": {
+        "name": "Import blocked by refused rows",
+        "meaning": "A checked file contains invalid rows and is not published: its data is missing everywhere else."
+      },
+      "DQ-RDG-01": {
+        "name": "Meter readings in quarantine",
+        "meaning": "Readings contradict earlier ones: they count in no calculation until someone looks at them."
+      },
+      "HU-OBS-01": {
+        "name": "Observation by a person",
+        "meaning": "A person wrote what they saw. Another can confirm it."
+      }
+    },
+    "facts": {
+      "INDICATOR_BELOW_TARGET": "{indicator}: {value} against a target of {target}, from {from} to {to}.",
+      "CONTRACT_PAST_END": "End planned on {date}, record still open.",
+      "CASE_OVERDUE": "Case #{number}: deadline passed on {date}.",
+      "IMPORT_BLOCKED": "{count, plural, one {# refused row} other {# refused rows}}, import not published.",
+      "READINGS_QUARANTINED": "{count, plural, one {# reading in quarantine} other {# readings in quarantine}}, the latest on {date}."
+    },
+    "nav": {
+      "alerts": "Alerts",
+      "exceptions": "Exception register",
+      "rules": "Rules and deadlines",
+      "observe": "Report an observation"
+    },
+    "observe": {
+      "back": "Back to alerts",
+      "title": "Report an observation",
+      "lead": "A delay, a gap, a doubt, in any domain. For a breakdown or a defect, use the defects on the equipment page.",
+      "section": "Your observation",
+      "place": "Place concerned",
+      "placeHint": "For equipment or a contract, start from its page.",
+      "statement": "What you saw",
+      "statementHint": "A fact, without naming or accusing anyone.",
+      "day": "Seen on",
+      "ownerHint": "You answer for it until you assign it to someone.",
+      "submit": "Report",
+      "sent": "Observation recorded."
+    },
+    "detail": {
+      "back": "Back to alerts",
+      "finding": "The fact",
+      "factsNow": "The fact has changed since the alert. Now:",
+      "window": "Period",
+      "escalation": "Escalates, when overdue, to",
+      "escalatedTo": "Escalated to",
+      "nobody": "No one",
+      "verdict": "Is the fact true?",
+      "notJudged": "No one has said yet",
+      "corroborated": "✓ Checked by someone other than the person who reported it",
+      "notCorroborated": "No one else has checked it",
+      "raisedBy": "Reported by",
+      "recurrences": "Times it returned",
+      "rule": "Rule",
+      "checkedAt": "Last checked",
+      "clearedText": "The fact stopped being true on <date></date>. The alert stays open until a person says what it was.",
+      "related": "Related alerts",
+      "relatedHint": "Brought together by a written rule: same subject or place, and same period. No cause is claimed and nothing is merged.",
+      "noRelated": "No related alert.",
+      "history": "History",
+      "engine": "NextTransit, automatic rule"
+    },
+    "act": {
+      "title": "Follow-up",
+      "caseOpen": "A decision is being prepared:",
+      "closed": "This alert is closed: it no longer changes.",
+      "notAllowed": "You can read this alert, not handle it.",
+      "acknowledge": "Take it on",
+      "resume": "Resume now",
+      "assign": "Assign",
+      "assignHint": "Only people allowed to handle it at this place.",
+      "assignSubmit": "Assign the alert",
+      "choose": "Choose…",
+      "snooze": "Snooze",
+      "until": "Until",
+      "untilHint": "Local time ({timeZone}). The deadline pauses, then resumes.",
+      "untilCritical": "Local time ({timeZone}). A critical alert cannot be snoozed beyond one full deadline.",
+      "reason": "Reason",
+      "snoozeSubmit": "Snooze the alert",
+      "verify": "Say whether the fact is true",
+      "isTrue": "The fact",
+      "verifyHint": "After seeing or checking it yourself. The alert stays open.",
+      "noteOptional": "Note (optional)",
+      "verifySubmit": "Save",
+      "close": "Close",
+      "outcome": "Follow-up given",
+      "finalHint": "This answer will be used to measure the rule’s false alarms.",
+      "closeHint": "A closed alert does not reopen. If the fact returns, a new alert is raised.",
+      "closeSubmit": "Close the alert",
+      "cannotPrepare": "A person who prepares cases can open a decision from this alert."
+    },
+    "decide": {
+      "title": "Decide",
+      "lead": "Opens a case pre-filled with what NextTransit already knows. You review and correct everything before opening it.",
+      "start": "Prepare the decision",
+      "gap": "Observed gap",
+      "gapHint": "The alert, as it is now, becomes the first evidence.",
+      "impacts": "Known impacts",
+      "impact": {
+        "ASSET": "Will be looked up and added to the case, over the same period: unplanned downtime, its cost, the equipment’s expenses. Missing data will be said to be missing.",
+        "CONTRACT": "Will be looked up and added to the case: the expenses entered on this contract or worksite. Missing data will be said to be missing.",
+        "NODE": "Will be looked up and added to the case, over the same period and place: availability and the cost of unplanned downtime. Missing data will be said to be missing."
+      },
+      "related": "Related alerts to attach",
+      "causes": "Possible causes",
+      "causesHint": "Leads to check, never evidence. Untick those that do not apply.",
+      "noCause": "This rule knows no cause: write yours if you see one.",
+      "ownCause": "Another possible cause (optional)",
+      "options": "Actions and risks",
+      "optionsHint": "Suggested by the rule, to adapt. Cost and delay are not known: add them in the case.",
+      "keep": "Keep this option",
+      "approvals": "Approvals required",
+      "approvalsText": "The decision belongs to a person allowed to decide. If that person also prepared the case, they must write an exception reason.",
+      "nothingStarts": "Opening the case authorises and starts no action.",
+      "submit": "Open the case",
+      "openedTitle": "Case opened",
+      "opened": "Case #{number} opened with the alert as first evidence.",
+      "openCase": "Continue in the case",
+      "indicator": {
+        "CITED": "added to the case",
+        "NO_DATA": "added to the case, which says the data is missing",
+        "NOT_READABLE": "not added: your role cannot read this data",
+        "TOO_LONG": "not added: too many lines, add it over a shorter period"
+      }
+    },
+    "prefill": {
+      "KP-TGT-01": {
+        "question": "What should be done to bring {subject} back to its availability target?",
+        "cause": {
+          "a": "A few pieces of equipment break down often",
+          "b": "Repairs are waiting for a part or a decision",
+          "c": "Planned stops are too many or too long",
+          "d": "Finished stops were not closed in NextTransit"
+        },
+        "INSPECT": {
+          "summary": "Check the period’s stops, one by one",
+          "consequences": "Tells whether the figure is right before spending anything. Takes the team’s time, and the gap may continue meanwhile."
+        },
+        "ACT": {
+          "summary": "Deal first with the equipment stopped the longest",
+          "consequences": "May reduce the gap. Uses the workshop and parts; other work may have to wait."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No new spending. Unavailability may continue and disrupt operations."
+        }
+      },
+      "CN-END-01": {
+        "question": "What should be done about {subject}, now past its end date?",
+        "cause": {
+          "a": "Work continues without a signed amendment",
+          "b": "Work is finished and the record was not closed",
+          "c": "The recorded date is not the one in the signed document"
+        },
+        "INSPECT": {
+          "summary": "Check the date in the signed document and the actual progress",
+          "consequences": "Tells whether the contract is really past its end. Requires finding the document and calling the site."
+        },
+        "ACT": {
+          "summary": "Ask for an amendment, or stop the services",
+          "consequences": "Puts the work back under a written agreement. The other party may refuse or renegotiate."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No action. Work done after the end may be disputed or left unpaid."
+        }
+      },
+      "other": {
+        "question": "What should be done after this observation about {subject}?",
+        "INSPECT": {
+          "summary": "Have another person check the observation",
+          "consequences": "Tells whether the observation is right before spending anything. Requires a visit or a check."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No spending. The reported fact may continue or get worse."
+        }
+      }
+    },
+    "exceptions": {
+      "title": "Exception register",
+      "lead": "What is not in order now: failed checks, inconsistent data, thresholds exceeded, cases without follow-up. An exception asks nothing of anyone; an alert does.",
+      "checks": "What was checked",
+      "checksHint": "A rule never checked, or that failed, says nothing: an empty list then does not mean all is well.",
+      "rule": "Rule",
+      "checkedAt": "Last successful check",
+      "insufficient": "Not judged, for lack of data",
+      "never": "Never",
+      "failed": "Last run failed",
+      "open": "Ongoing",
+      "ended": "Ended",
+      "place": "Place",
+      "everyPlace": "Every place",
+      "everyone": "Everyone",
+      "empty": "No exception for this choice.",
+      "openedAt": "Found on",
+      "endedAt": "Ended on",
+      "end": {
+        "PASS": "Back in order",
+        "NO_LONGER_CHECKED": "No longer checked, not corrected"
+      },
+      "alert": "Linked alert",
+      "noAlert": "None",
+      "scopeHint": "Only exceptions whose data you can read are shown."
+    },
+    "rules": {
+      "title": "Rules and deadlines",
+      "lead": "Who is alerted, about what, and how quickly. Nothing raises an alert until you decide so.",
+      "policy": "Your organisation’s deadlines",
+      "unconfirmed": "These values are suggestions. No automatic rule raises alerts and no alert has a deadline until you confirm them.",
+      "confirmedBy": "Confirmed on <date></date> by <name></name>.",
+      "someone": "a former member",
+      "criticalHours": "Critical alert, in hours",
+      "criticalHoursHint": "Continuous hours, day and night, rest days included.",
+      "highDays": "High alert, in working days",
+      "highDaysHint": "Rest days do not count.",
+      "mediumDays": "Medium alert, in working days",
+      "mediumDaysHint": "Rest days do not count.",
+      "criticalBudget": "Open critical alerts per place",
+      "criticalBudgetHint": "Beyond this, the screen asks for triage. No alert is hidden.",
+      "restDays": "Rest days",
+      "noRest": "None",
+      "policyConfirm": "Confirm these deadlines",
+      "policySave": "Save",
+      "policySaved": "Deadlines saved. They apply to upcoming alerts.",
+      "list": "Rules",
+      "listHint": "Under observation, a rule fills the exception register without alerting anyone.",
+      "person": "Written by a person",
+      "registerOnly": "Register only",
+      "active": "Active: raises alerts",
+      "observation": "Under observation",
+      "openExceptions": "Ongoing exceptions",
+      "nobody": "No one",
+      "verdicts": "Recorded outcomes",
+      "verdictCounts": "{confirmed} confirmed, {notConfirmed} not confirmed, {unknown} unknown, {open} still open",
+      "verdictHint": "Counts, not yet a false alarm rate.",
+      "setBy": "Set on <date></date> by <name></name>.",
+      "set": "Set this rule",
+      "mode": "Mode",
+      "modePolicy": "First confirm the deadlines, at the top of the page.",
+      "modeHint": "When active, it raises one alert per exception.",
+      "willRaise": "{count, plural, one {# exception is already ongoing: it will become an alert.} other {# exceptions are already ongoing: they will become alerts.}}",
+      "waitDays": "Wait before the alert, in days",
+      "waitDaysHint": "0: as soon as the exception is found.",
+      "responsibleHint": "Used when the record has no responsible person of its own.",
+      "escalationHint": "Sees the alert in their list when the deadline has passed.",
+      "save": "Save",
+      "saved": "Rule saved."
     }
   }
 }

@@ -1,7 +1,7 @@
 // Le registre des exceptions (§14.12) : ce que les règles trouvent non conforme, par domaine, lieu et responsable, avec
 // l'alerte liée s'il y en a une. Une exception ne demande rien à personne : c'est l'alerte qui le fait.
 import { ongoing, type AlertDomain, type ExceptionsResponse, type RuleFinding } from '@nexttransit/contracts';
-import { sql, type TenantTransaction } from '@nexttransit/database';
+import { sql, tenantTimeZone, type TenantTransaction } from '@nexttransit/database';
 import type { MembershipId, OrgNodeId } from '@nexttransit/domain';
 import { memberJson, readableRow, subjectJoins, subjectJson, windowJson } from './alerts.js';
 import type { Reader } from './caller.js';
@@ -60,6 +60,7 @@ export async function listExceptions(
  * Cette règle lit les dossiers, que ce module possède ; les autres viennent de leur module.
  */
 export async function findOverdueCases(transaction: TenantTransaction): Promise<RuleFinding[]> {
+  const timeZone = await tenantTimeZone(transaction);
   const { rows } = await sql<{
     id: string;
     number: number;
@@ -70,15 +71,14 @@ export async function findOverdueCases(transaction: TenantTransaction): Promise<
     onContract: boolean;
     ownerId: MembershipId;
   }>`
-    SELECT c.id, c.number, d.at AS "dueAt", to_char(d.at AT TIME ZONE t.timezone, 'YYYY-MM-DD') AS day,
+    SELECT c.id, c.number, d.at AS "dueAt", to_char(d.at AT TIME ZONE ${timeZone}::text, 'YYYY-MM-DD') AS day,
       coalesce(a.entity_id, k.entity_id) AS "entityId", c.org_node_id AS "nodeId", k.id IS NOT NULL AS "onContract", c.owner_id AS "ownerId"
     FROM decision.control_case c
-    JOIN iam.tenant t ON t.tenant_id = c.tenant_id
     LEFT JOIN assets.asset a ON a.tenant_id = c.tenant_id AND a.id = c.asset_id
     LEFT JOIN commercial.contract k ON k.tenant_id = c.tenant_id AND k.id = c.contract_id
     CROSS JOIN LATERAL (
       SELECT CASE WHEN c.status = 'ABSTAINED' THEN (
-        SELECT (x.review_on + 1)::timestamp AT TIME ZONE t.timezone FROM decision.decision x
+        SELECT (x.review_on + 1)::timestamp AT TIME ZONE ${timeZone}::text FROM decision.decision x
         WHERE x.tenant_id = c.tenant_id AND x.case_id = c.id ORDER BY x.id DESC LIMIT 1
       ) ELSE c.due_at END AS at
     ) d

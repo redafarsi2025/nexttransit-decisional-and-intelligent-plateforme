@@ -135,6 +135,7 @@ export async function loadDemo(
           usage: usageOf(sector, calendar),
           post: (person, url, body) => tenant.call(emailOf(sector, person), 'POST', url, body),
           get: (person, url) => tenant.call(emailOf(sector, person), 'GET', url),
+          watch: tenant.watch,
           ids: { entity: { nodeId: '', legalEntityId: '' }, source: '', sites: new Map(), assets: new Map() },
         };
         // Un même parc en français et en arabe : le conducteur lit et écrit dans sa langue.

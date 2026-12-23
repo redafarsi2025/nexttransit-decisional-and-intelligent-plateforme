@@ -629,7 +629,8 @@
       "DOWNTIME": "Immobilisation",
       "STATEMENT": "Déclaration écrite",
       "CONTRACT": "Fiche du contrat ou du chantier",
-      "INDICATOR": "Indicateur calculé"
+      "INDICATOR": "Indicateur calculé",
+      "ALERT": "Alerte"
     },
     "optionKind": {
       "INSPECT": "Inspecter",
@@ -651,14 +652,14 @@
       "asset_retired": "Cet actif est sorti du parc.",
       "origin_not_triaged": "Un dossier part d’une anomalie triée et non close.",
       "origin_rejected": "L’anomalie d’origine a été rejetée : abstenez-vous ou classez le dossier.",
-      "case_already_open": "Un dossier est déjà en cours pour cette anomalie, ce contrat ou ce chantier.",
+      "case_already_open": "Un dossier est déjà en cours pour cette anomalie, cette alerte, ce contrat ou ce chantier.",
       "due_past": "L’échéance doit être à venir.",
       "case_closed": "Ce dossier est décidé ou classé : il ne change plus.",
       "case_transition": "Ce changement d’état n’est pas permis depuis l’état actuel.",
       "case_not_open": "Le dossier n’est plus ouvert : il ne reçoit ni preuve ni option.",
       "case_incomplete": "Il manque une preuve ou une option : inspecter ou agir, et « ne rien faire ».",
       "reliability_required": "Jugez la fiabilité des preuves avant de soumettre.",
-      "not_corroborated": "Personne d’autre n’a confirmé l’anomalie d’origine : la fiabilité reste basse.",
+      "not_corroborated": "Personne d’autre n’a confirmé l’anomalie ou l’alerte d’origine : la fiabilité reste basse.",
       "evidence_state": "Seule une anomalie triée et non rejetée peut servir de preuve.",
       "evidence_exists": "Cet enregistrement, dans son état actuel, est déjà dans le dossier.",
       "case_not_prepared": "Le dossier n’attend pas de décision dans son état actuel.",
@@ -669,7 +670,18 @@
       "needless_exception": "Vous n’avez pas instruit ce dossier : aucune exception n’est nécessaire.",
       "contract_closed": "Cette fiche est fermée : rouvrez-la pour ouvrir un dossier.",
       "contract_unconfirmed": "Personne n’a confirmé la fiche d’après le document signé : la fiabilité reste basse.",
-      "contract_changed": "La fiche a changé depuis son dernier relevé dans le dossier : ajoutez-la de nouveau comme preuve avant de conclure."
+      "contract_changed": "La fiche a changé depuis son dernier relevé dans le dossier : ajoutez-la de nouveau comme preuve avant de conclure.",
+      "alert_closed": "Cette alerte est close.",
+      "alert_transition": "Ce geste n’est pas permis dans l’état actuel de l’alerte.",
+      "alert_owner": "Cette personne ne peut pas traiter cette alerte sur ce lieu.",
+      "alert_future": "Le constat ne peut pas être daté du futur.",
+      "alert_snooze_date": "La date de report doit être à venir.",
+      "alert_snooze_critical": "Une alerte critique ne se reporte pas au-delà d’un délai entier, et jamais avant que les délais soient confirmés.",
+      "alert_outcome": "Cette suite ne va pas avec cette réponse : une fausse alerte ou une erreur de données n’est jamais un fait confirmé.",
+      "alert_subject": "Cette alerte porte sur un autre sujet et n’est pas rapprochée de l’alerte d’origine.",
+      "rule_policy": "Confirmez d’abord les délais de votre organisation.",
+      "rule_raises": "Cette règle remplit le registre des exceptions, sans alerte pour l’instant.",
+      "rule_responsible": "Une règle active a besoin d’un responsable qui peut la traiter."
     },
     "case": {
       "originRejected": "L’anomalie d’origine a été rejetée depuis : il ne reste qu’à s’abstenir ou à classer le dossier.",
@@ -741,7 +753,7 @@
       "decidedByMe": "Vous",
       "decidedByOther": "Une autre personne",
       "inputsHash": "Empreinte",
-      "inputsHint": "Empreinte SHA-256 du dossier au moment de décider : preuves, options et état de l’anomalie d’origine ou de la fiche. Aucune règle, aucun calcul ni modèle automatique n’a servi.",
+      "inputsHint": "Empreinte SHA-256 du dossier au moment de décider : preuves, options, état de l’anomalie, de l’alerte ou de la fiche d’origine, et version des règles et des formules citées. Aucun modèle automatique n’a choisi à votre place.",
       "otherMoves": "Autres suites",
       "moveReason": "Motif du changement",
       "moveReasonHint": "Obligatoire. Il reste dans l’historique.",
@@ -764,14 +776,27 @@
       "indicatorFrom": "Du",
       "indicatorTo": "Au (inclus)",
       "indicatorCurrency": "Devise (code à trois lettres)",
-      "indicatorCurrencyHint": "Vide : la devise de votre organisation."
+      "indicatorCurrencyHint": "Vide : la devise de votre organisation.",
+      "originAlert": "Alerte d’origine, maintenant",
+      "alertHidden": "Vous ne pouvez pas lire les données de cette alerte.",
+      "alertAgain": "L’alerte d’origine, telle qu’elle est maintenant",
+      "hypotheses": "Causes possibles",
+      "hypothesesHint": "Des pistes à vérifier. Elles ne comptent jamais comme des preuves.",
+      "noHypothesis": "Aucune cause proposée.",
+      "hypothesisAdd": "Ajouter une cause possible",
+      "hypothesisSubmit": "Ajouter la cause",
+      "hypothesisDone": "Cause ajoutée.",
+      "reliabilityHintAlert": "Basse : seulement « inspecter » ou s’abstenir. Moyenne : le fait de l’alerte d’origine a été vérifié.",
+      "reliabilityLowAlert": "Personne n’a encore confirmé le fait de l’alerte d’origine, ou pas une autre personne que celle qui l’a signalé : seule « basse » est possible. Une fois le fait confirmé dans l’alerte, ajoutez-la de nouveau comme preuve.",
+      "alertCorroborated": "✓ Fait confirmé par une personne",
+      "alertNotCorroborated": "Fait pas encore confirmé, ou seulement par la personne qui l’a signalé"
     },
     "cases": {
       "title": "Dossiers de décision",
       "lead": "Une question, ses preuves, ses options, et la décision d’une personne. Les plus urgents d’abord.",
       "list": "Dossiers ouverts et décidés",
       "empty": "Aucun dossier dans votre périmètre.",
-      "emptyHint": "Un dossier s’ouvre depuis une anomalie triée, un contrat ou un chantier.",
+      "emptyHint": "Un dossier s’ouvre depuis une alerte, une anomalie triée, un contrat ou un chantier.",
       "none": "Aucun dossier pour cet actif.",
       "case": "Dossier",
       "status": "État",
@@ -816,7 +841,8 @@
       "settings": "Réglages du parc",
       "account": "Mon compte",
       "expenses": "Dépenses",
-      "contracts": "Contrats"
+      "contracts": "Contrats",
+      "alerts": "Alertes"
     },
     "refusal": {
       "code_in_use": "Ce code est déjà utilisé par un autre lieu."
@@ -1870,6 +1896,384 @@
     "subject": {
       "asset": "Indicateurs de cet équipement",
       "contract": "Indicateurs de cette fiche"
+    }
+  },
+  "Alerts": {
+    "title": "Alertes",
+    "lead": "Un fait à vérifier, une personne qui en répond, un délai et une suite, pour toute l’entreprise. Une alerte ne lance jamais rien toute seule.",
+    "numbered": "N° {number} · {name}",
+    "number": "Alerte n° {number}",
+    "ruleVersion": "Règle {code}, version {version}",
+    "openIndicator": "Voir le calcul et ses lignes",
+    "since": "Depuis le <from></from>",
+    "period": "Du <from></from> au <to></to>",
+    "formerMember": "Ancien membre",
+    "snoozedUntil": "Reportée jusqu’au <date></date>",
+    "noDue": "Sans délai : pour information",
+    "overdue": "Délai dépassé",
+    "cleared": "Le fait a cessé, à clore",
+    "mine": "À moi",
+    "about": "Concerne",
+    "owner": "Responsable",
+    "unowned": "Sans responsable",
+    "ended": "Issue",
+    "dueAt": "À traiter avant le",
+    "case": "Dossier en cours",
+    "caseNumber": "Dossier n° {number}",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "triage": "Tri demandé.",
+    "triageText": "<place></place> a {critical} alertes critiques ouvertes, pour un budget de {budget}. Aucune n’est cachée : dites lesquelles comptent vraiment.",
+    "summary": "En ce moment",
+    "count": {
+      "total": "Alertes ouvertes",
+      "unowned": "Sans responsable",
+      "overdue": "Délai dépassé",
+      "critical": "Critiques",
+      "mine": "À suivre par moi"
+    },
+    "zeroHint": "Aucune alerte ouverte ne veut pas dire que tout va bien : seules les règles activées alertent. Le registre des exceptions dit ce qui a été vérifié.",
+    "openList": "Alertes à traiter",
+    "closedList": "Alertes closes",
+    "empty": "Aucune alerte pour ce choix.",
+    "filter": {
+      "all": "Toutes",
+      "mine": "À suivre par moi",
+      "closed": "Closes",
+      "domain": "Domaine",
+      "everyDomain": "Tous les domaines",
+      "severity": "Gravité",
+      "everySeverity": "Toutes les gravités"
+    },
+    "severity": {
+      "CRITICAL": "● Critique",
+      "HIGH": "▲ Haute",
+      "MEDIUM": "◆ Moyenne",
+      "INFO": "○ Information"
+    },
+    "status": {
+      "RAISED": "Nouvelle",
+      "ACKNOWLEDGED": "Prise en charge",
+      "SNOOZED": "Reportée",
+      "CLOSED": "Close"
+    },
+    "domain": {
+      "EQUIPMENT": "Équipements",
+      "CONTRACT": "Contrats et chantiers",
+      "OPERATION": "Opérations",
+      "PURCHASE": "Achats et fournisseurs",
+      "STOCK": "Stocks",
+      "SPENDING": "Dépenses et coûts",
+      "OBLIGATION": "Obligations",
+      "DECISION": "Décisions",
+      "DATA": "Qualité des données",
+      "OTHER": "Autre"
+    },
+    "verdict": {
+      "CONFIRMED": "Fait confirmé",
+      "NOT_CONFIRMED": "Fait non confirmé",
+      "UNKNOWN": "On ne sait pas"
+    },
+    "outcome": {
+      "ACTION_DONE": "Action faite",
+      "RISK_ACCEPTED": "Risque accepté",
+      "FALSE_ALARM": "Fausse alerte",
+      "DATA_ERROR": "Erreur de données",
+      "DUPLICATE": "Doublon",
+      "REPLACED": "Remplacée par une autre suite"
+    },
+    "event": {
+      "RAISED": "Alerte ouverte",
+      "CLEARED": "Le fait a cessé",
+      "RETURNED": "Le fait est revenu",
+      "ACKNOWLEDGED": "Prise en charge",
+      "ASSIGNED": "Confiée",
+      "UNASSIGNED": "Le responsable n’en répond plus",
+      "SNOOZED": "Reportée",
+      "RESUMED": "Reprise",
+      "ESCALATED": "Remontée, délai dépassé",
+      "VERIFIED": "Vérifiée",
+      "CLOSED": "Close"
+    },
+    "link": {
+      "SAME_SUBJECT": "Même équipement, contrat ou lieu, sur la même période",
+      "SAME_PLACE": "Même lieu, sur la même période"
+    },
+    "subject": {
+      "ASSET": "Équipement",
+      "CONTRACT": "Contrat ou chantier",
+      "ENTITY": "Sujet",
+      "NODE": "Lieu"
+    },
+    "record": {
+      "ORG_NODE": "Lieu",
+      "CONTRACT": "Contrat ou chantier",
+      "DECISION_CASE": "Dossier n°",
+      "IMPORT_BATCH": "Lot importé",
+      "ASSET": "Équipement"
+    },
+    "rule": {
+      "KP-TGT-01": {
+        "name": "Indicateur sous sa cible",
+        "meaning": "Compare un indicateur du registre à la cible que vous avez fixée, par site, sur un mois terminé."
+      },
+      "CN-END-01": {
+        "name": "Contrat ou chantier ouvert après sa fin",
+        "meaning": "La date de fin enregistrée est passée et la fiche n’est pas fermée."
+      },
+      "DC-OPN-01": {
+        "name": "Dossier sans suite",
+        "meaning": "L’échéance est passée sans décision, ou la date de revue d’une abstention est passée sans reprise."
+      },
+      "DQ-IMP-01": {
+        "name": "Import bloqué par des lignes refusées",
+        "meaning": "Un fichier contrôlé contient des lignes invalides et n’est pas publié : ses données manquent partout ailleurs."
+      },
+      "DQ-RDG-01": {
+        "name": "Relevés de compteur en quarantaine",
+        "meaning": "Des relevés contredisent les précédents : ils ne comptent dans aucun calcul tant que personne ne les a vus."
+      },
+      "HU-OBS-01": {
+        "name": "Constat d’une personne",
+        "meaning": "Une personne a écrit ce qu’elle a vu. Une autre peut le confirmer."
+      }
+    },
+    "facts": {
+      "INDICATOR_BELOW_TARGET": "{indicator} : {value} pour une cible de {target}, du {from} au {to}.",
+      "CONTRACT_PAST_END": "Fin prévue le {date}, fiche toujours ouverte.",
+      "CASE_OVERDUE": "Dossier n° {number} : échéance passée le {date}.",
+      "IMPORT_BLOCKED": "{count, plural, one {# ligne refusée} other {# lignes refusées}}, import non publié.",
+      "READINGS_QUARANTINED": "{count, plural, one {# relevé en quarantaine} other {# relevés en quarantaine}}, le dernier le {date}."
+    },
+    "nav": {
+      "alerts": "Alertes",
+      "exceptions": "Registre des exceptions",
+      "rules": "Règles et délais",
+      "observe": "Signaler un constat"
+    },
+    "observe": {
+      "back": "Retour aux alertes",
+      "title": "Signaler un constat",
+      "lead": "Un retard, un écart, un doute, dans n’importe quel domaine. Pour une panne ou un défaut, utilisez les anomalies de la fiche de l’équipement.",
+      "section": "Votre constat",
+      "place": "Lieu concerné",
+      "placeHint": "Pour un équipement ou un contrat, partez de sa fiche.",
+      "statement": "Ce que vous avez vu",
+      "statementHint": "Un fait, sans nom de personne ni accusation.",
+      "day": "Vu le",
+      "ownerHint": "Vous en répondez tant que vous ne le confiez pas à quelqu’un.",
+      "submit": "Signaler",
+      "sent": "Constat enregistré."
+    },
+    "detail": {
+      "back": "Retour aux alertes",
+      "finding": "Le fait",
+      "factsNow": "Le fait a changé depuis l’alerte. Maintenant :",
+      "window": "Période",
+      "escalation": "Remontée, si le délai passe, à",
+      "escalatedTo": "Remontée à",
+      "nobody": "Personne",
+      "verdict": "Le fait est-il vrai ?",
+      "notJudged": "Personne ne l’a encore dit",
+      "corroborated": "✓ Vérifié par une autre personne que celle qui l’a signalé",
+      "notCorroborated": "Personne d’autre ne l’a vérifié",
+      "raisedBy": "Signalé par",
+      "recurrences": "Retours du fait",
+      "rule": "Règle",
+      "checkedAt": "Dernière vérification",
+      "clearedText": "Le fait a cessé le <date></date>. L’alerte reste ouverte jusqu’à ce qu’une personne dise ce qu’il en était.",
+      "related": "Alertes rapprochées",
+      "relatedHint": "Rapprochées par une règle écrite : même sujet ou même lieu, et même période. Aucune cause n’est affirmée, et rien n’est fusionné.",
+      "noRelated": "Aucune alerte rapprochée.",
+      "history": "Historique",
+      "engine": "NextTransit, règle automatique"
+    },
+    "act": {
+      "title": "Suite à donner",
+      "caseOpen": "Une décision est en préparation :",
+      "closed": "Cette alerte est close : elle ne change plus.",
+      "notAllowed": "Vous pouvez lire cette alerte, pas la traiter.",
+      "acknowledge": "Prendre en charge",
+      "resume": "Reprendre maintenant",
+      "assign": "Confier",
+      "assignHint": "Seules les personnes qui ont le droit de la traiter sur ce lieu.",
+      "assignSubmit": "Confier l’alerte",
+      "choose": "Choisir…",
+      "snooze": "Reporter",
+      "until": "Jusqu’au",
+      "untilHint": "Heure locale ({timeZone}). Le délai s’arrête et reprend ensuite.",
+      "untilCritical": "Heure locale ({timeZone}). Une alerte critique ne se reporte pas au-delà d’un délai entier.",
+      "reason": "Motif",
+      "snoozeSubmit": "Reporter l’alerte",
+      "verify": "Dire si le fait est vrai",
+      "isTrue": "Le fait",
+      "verifyHint": "Après l’avoir vu ou contrôlé vous-même. L’alerte reste ouverte.",
+      "noteOptional": "Note (facultatif)",
+      "verifySubmit": "Enregistrer",
+      "close": "Clore",
+      "outcome": "Suite donnée",
+      "finalHint": "Cette réponse servira à mesurer les fausses alertes de la règle.",
+      "closeHint": "Une alerte close ne se rouvre pas. Si le fait revient, une nouvelle alerte s’ouvre.",
+      "closeSubmit": "Clore l’alerte",
+      "cannotPrepare": "Une personne qui prépare les dossiers peut ouvrir une décision depuis cette alerte."
+    },
+    "decide": {
+      "title": "Décider",
+      "lead": "Ouvre un dossier prérempli avec ce que NextTransit sait déjà. Vous relisez et corrigez tout avant de l’ouvrir.",
+      "start": "Préparer la décision",
+      "gap": "Écart constaté",
+      "gapHint": "L’alerte, telle qu’elle est maintenant, devient la première preuve.",
+      "impacts": "Impacts connus",
+      "impact": {
+        "ASSET": "Seront cherchés et versés au dossier, sur la même période : temps d’arrêt non planifié, coût de ces arrêts, dépenses de l’équipement. Une donnée absente sera dite absente.",
+        "CONTRACT": "Seront cherchées et versées au dossier : les dépenses renseignées sur ce contrat ou ce chantier. Une donnée absente sera dite absente.",
+        "NODE": "Seront cherchés et versés au dossier, sur la même période et ce lieu : la disponibilité et le coût des arrêts non planifiés. Une donnée absente sera dite absente."
+      },
+      "related": "Alertes rapprochées à joindre",
+      "causes": "Causes possibles",
+      "causesHint": "Des pistes à vérifier, jamais des preuves. Décochez celles qui ne s’appliquent pas.",
+      "noCause": "Cette règle ne connaît aucune cause : écrivez la vôtre si vous en voyez une.",
+      "ownCause": "Autre cause possible (facultatif)",
+      "options": "Actions et risques",
+      "optionsHint": "Proposés par la règle, à adapter. Le coût et le délai ne sont pas connus : ajoutez-les dans le dossier.",
+      "keep": "Garder cette option",
+      "approvals": "Validations requises",
+      "approvalsText": "La décision revient à une personne qui a le droit de décider. Si c’est aussi celle qui a préparé le dossier, elle devra écrire un motif d’exception.",
+      "nothingStarts": "Ouvrir le dossier n’autorise et ne lance aucune action.",
+      "submit": "Ouvrir le dossier",
+      "openedTitle": "Dossier ouvert",
+      "opened": "Dossier n° {number} ouvert avec l’alerte comme première preuve.",
+      "openCase": "Continuer dans le dossier",
+      "indicator": {
+        "CITED": "versé au dossier",
+        "NO_DATA": "versé au dossier, qui dit que la donnée manque",
+        "NOT_READABLE": "non versé : votre rôle ne lit pas ces données",
+        "TOO_LONG": "non versé : trop de lignes, ajoutez-le sur une période plus courte"
+      }
+    },
+    "prefill": {
+      "KP-TGT-01": {
+        "question": "Que faire pour ramener {subject} à sa cible de disponibilité ?",
+        "cause": {
+          "a": "Quelques équipements tombent souvent en panne",
+          "b": "Des réparations attendent une pièce ou une décision",
+          "c": "Des arrêts planifiés sont trop nombreux ou trop longs",
+          "d": "Des arrêts terminés n’ont pas été clos dans NextTransit"
+        },
+        "INSPECT": {
+          "summary": "Vérifier les arrêts de la période, un par un",
+          "consequences": "Dit si le chiffre est juste avant toute dépense. Demande du temps à l’équipe, et l’écart peut continuer pendant ce temps."
+        },
+        "ACT": {
+          "summary": "Traiter d’abord les équipements les plus arrêtés",
+          "consequences": "Peut réduire l’écart. Mobilise l’atelier et des pièces ; d’autres travaux peuvent attendre."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucune dépense nouvelle. L’indisponibilité peut continuer et gêner l’exploitation."
+        }
+      },
+      "CN-END-01": {
+        "question": "Que faire de {subject}, dont la date de fin est passée ?",
+        "cause": {
+          "a": "Le travail continue sans avenant signé",
+          "b": "Le travail est terminé et la fiche n’a pas été fermée",
+          "c": "La date enregistrée n’est pas celle du document signé"
+        },
+        "INSPECT": {
+          "summary": "Vérifier la date dans le document signé et l’avancement réel",
+          "consequences": "Dit si le contrat est vraiment dépassé. Demande de retrouver le document et d’appeler le site."
+        },
+        "ACT": {
+          "summary": "Demander un avenant, ou arrêter les prestations",
+          "consequences": "Remet le travail sous un accord écrit. L’autre partie peut refuser ou renégocier."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucune démarche. Des travaux faits après la fin peuvent être contestés ou non payés."
+        }
+      },
+      "other": {
+        "question": "Que faire après ce constat sur {subject} ?",
+        "INSPECT": {
+          "summary": "Faire vérifier le constat par une autre personne",
+          "consequences": "Dit si le constat est juste avant toute dépense. Demande un déplacement ou un contrôle."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucune dépense. Le fait signalé peut continuer ou s’aggraver."
+        }
+      }
+    },
+    "exceptions": {
+      "title": "Registre des exceptions",
+      "lead": "Ce qui n’est pas conforme maintenant : contrôles échoués, données incohérentes, seuils dépassés, dossiers sans suite. Une exception ne demande rien à personne ; une alerte, si.",
+      "checks": "Ce qui a été vérifié",
+      "checksHint": "Une règle jamais vérifiée, ou qui a échoué, ne dit rien : une liste vide ne veut alors pas dire que tout va bien.",
+      "rule": "Règle",
+      "checkedAt": "Dernière vérification réussie",
+      "insufficient": "Non jugés, faute de données",
+      "never": "Jamais",
+      "failed": "Dernier passage échoué",
+      "open": "En cours",
+      "ended": "Terminées",
+      "place": "Lieu",
+      "everyPlace": "Tous les lieux",
+      "everyone": "Tous les responsables",
+      "empty": "Aucune exception pour ce choix.",
+      "openedAt": "Trouvée le",
+      "endedAt": "Terminée le",
+      "end": {
+        "PASS": "Redevenu conforme",
+        "NO_LONGER_CHECKED": "Plus vérifié, sans être corrigé"
+      },
+      "alert": "Alerte liée",
+      "noAlert": "Aucune",
+      "scopeHint": "Seules les exceptions dont vous pouvez lire les données sont affichées."
+    },
+    "rules": {
+      "title": "Règles et délais",
+      "lead": "Qui est alerté, pour quoi, et en combien de temps. Rien n’alerte avant que vous l’ayez décidé.",
+      "policy": "Délais de votre organisation",
+      "unconfirmed": "Ces valeurs sont proposées. Aucune règle automatique n’alerte et aucune alerte n’a de délai tant que vous ne les avez pas confirmées.",
+      "confirmedBy": "Confirmés le <date></date> par <name></name>.",
+      "someone": "un ancien membre",
+      "criticalHours": "Alerte critique, en heures",
+      "criticalHoursHint": "Heures continues, jour et nuit, repos compris.",
+      "highDays": "Alerte haute, en jours travaillés",
+      "highDaysHint": "Les jours de repos ne comptent pas.",
+      "mediumDays": "Alerte moyenne, en jours travaillés",
+      "mediumDaysHint": "Les jours de repos ne comptent pas.",
+      "criticalBudget": "Alertes critiques ouvertes par lieu",
+      "criticalBudgetHint": "Au-delà, l’écran demande un tri. Aucune alerte n’est cachée.",
+      "restDays": "Jours de repos",
+      "noRest": "Aucun",
+      "policyConfirm": "Confirmer ces délais",
+      "policySave": "Enregistrer",
+      "policySaved": "Délais enregistrés. Ils valent pour les prochaines alertes.",
+      "list": "Règles",
+      "listHint": "En observation, une règle remplit le registre des exceptions sans alerter personne.",
+      "person": "Écrit par une personne",
+      "registerOnly": "Registre seulement",
+      "active": "Active : elle alerte",
+      "observation": "En observation",
+      "openExceptions": "Exceptions en cours",
+      "nobody": "Personne",
+      "verdicts": "Issues notées",
+      "verdictCounts": "{confirmed} confirmées, {notConfirmed} non confirmées, {unknown} inconnues, {open} encore ouvertes",
+      "verdictHint": "Des comptes, pas encore un taux de fausses alertes.",
+      "setBy": "Réglée le <date></date> par <name></name>.",
+      "set": "Régler cette règle",
+      "mode": "Mode",
+      "modePolicy": "Confirmez d’abord les délais, en haut de la page.",
+      "modeHint": "Activée, elle ouvre une alerte par exception.",
+      "willRaise": "{count, plural, one {# exception est déjà en cours : elle deviendra une alerte.} other {# exceptions sont déjà en cours : elles deviendront des alertes.}}",
+      "waitDays": "Attente avant l’alerte, en jours",
+      "waitDaysHint": "0 : dès que l’exception est trouvée.",
+      "responsibleHint": "Utilisé quand l’enregistrement n’a pas son propre responsable.",
+      "escalationHint": "Voit l’alerte dans sa liste quand le délai est dépassé.",
+      "save": "Enregistrer",
+      "saved": "Règle enregistrée."
     }
   }
 }
