@@ -32,3 +32,17 @@ export function textLine(text: string, max: number): string {
   if (value === '' || value.length > max || /\p{Cc}/u.test(value)) refuse('maintenance.text_invalid');
   return value;
 }
+
+/** Un jour du calendrier « AAAA-MM-JJ », qui existe. */
+export function calendarDay(text: string): string {
+  const [year = 0, month = 0, day = 0] = /^\d{4}-\d{2}-\d{2}$/.test(text) ? text.split('-').map(Number) : [];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.toISOString().slice(0, 10) !== text || year < 1900 || year >= 3000) refuse('maintenance.date_invalid');
+  return text;
+}
+
+/** Montant exact strictement positif, en texte. */
+export function moneyAmount(text: string): string {
+  if (!/^\d{1,12}(\.\d{1,6})?$/.test(text) || !/[1-9]/.test(text)) refuse('maintenance.amount_invalid');
+  return text;
+}

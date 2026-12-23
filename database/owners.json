@@ -25,6 +25,9 @@
       "decision": "Un dossier de décision vise un actif : modules/decision lit son code, son cycle de vie et son entité, sans les écrire",
       "maintenance": "Une anomalie, une immobilisation et un ordre de travail visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
     },
+    "assets.asset_class": {
+      "maintenance": "Un coût de journée d'arrêt vaut pour une classe d'actifs : modules/maintenance vérifie qu'elle existe chez le client, lecture seule"
+    },
     "org.operational_entity": {
       "decision": "Le site de l'actif décide qui peut lire, instruire et décider un dossier : lecture seule de son nœud",
       "assets": "Un actif est une entité opérationnelle rattachée à un site : le registre lit son nœud pour la portée, sans l'écrire. L'entité est créée par packages/database (createOperationalEntity), commune à tous les modules",
@@ -56,6 +59,7 @@
       "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client"
     },
     "iam.tenant": {
+      "maintenance": "Un coût de journée d'arrêt vaut à partir de minuit chez le client : lecture seule de timezone",
       "ingestion": "Les dates d'un fichier se lisent dans le fuseau du client : lecture seule de timezone"
     }
   }

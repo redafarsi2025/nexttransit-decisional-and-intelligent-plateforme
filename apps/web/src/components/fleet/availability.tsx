@@ -9,13 +9,13 @@ import { CalendarDate, Failed, Instant, Labeled, Loading, nowIn, PageHead, useAc
 
 const dayLength = 86_400_000;
 const parts = ['available', 'planned', 'unplanned'] as const;
-interface Days {
+export interface Days {
   from: string;
   to: string;
 }
 
 /** Une durée exacte affichée en jours (ARB-38) ; une durée trop courte pour le dixième de jour ne devient pas zéro. */
-function useDays() {
+export function useDays() {
   const locale = useLocale();
   const t = useTranslations('Availability');
   const format = new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'long', maximumFractionDigits: 1 });
@@ -63,7 +63,7 @@ export function FleetAvailability() {
   );
 }
 
-function PeriodChoice({ active, days, onChange }: { active: Active; days: Days | null; onChange: (days: Days | null) => void }) {
+export function PeriodChoice({ active, days, onChange }: { active: Active; days: Days | null; onChange: (days: Days | null) => void }) {
   const t = useTranslations('Availability.period');
   const today = nowIn(active.timeZone).slice(0, 10);
   const previous = lastMonth(today);
@@ -123,7 +123,7 @@ function PeriodChoice({ active, days, onChange }: { active: Active; days: Days |
 }
 
 /** O-03 décide de ce qui est planifié ou non : chaque valeur qui en dépend porte la marque. */
-function Hypothesis() {
+export function Hypothesis() {
   const t = useTranslations('Availability');
   return <span className="badge hypothesis">{t('hypothesis')}</span>;
 }
@@ -182,7 +182,7 @@ function Report({ data, active, onPage }: { data: AvailabilityResponse; active: 
   );
 }
 
-function Tile({ label, value, children }: { label: ReactNode; value: ReactNode; children: ReactNode }) {
+export function Tile({ label, value, children }: { label: ReactNode; value: ReactNode; children: ReactNode }) {
   return (
     <div className="tile">
       <dt>{label}</dt>

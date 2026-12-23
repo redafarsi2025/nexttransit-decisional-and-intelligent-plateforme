@@ -9,6 +9,7 @@ import { AvailabilityController } from './availability.controller.js';
 import { Backend } from './backend.js';
 import type { ApiConfig } from './config.js';
 import { DecisionsController } from './decisions.controller.js';
+import { DowntimeCostsController } from './downtime-costs.controller.js';
 import { ErrorsFilter } from './errors.filter.js';
 import { ExpensesController } from './expenses.controller.js';
 import { HealthController } from './health.controller.js';
@@ -40,6 +41,7 @@ class AppModule {
         MaintenanceController,
         DecisionsController,
         AvailabilityController,
+        DowntimeCostsController,
       ],
       providers: [
         { provide: Backend, useValue: backend },
