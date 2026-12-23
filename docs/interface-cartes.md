@@ -20,6 +20,8 @@ Demande du porteur, 23/12/2026 : « Chaque page doit contenir des cartes colori�
 | `organization` | ardoise | lieux, réglages, période et filtres |
 | `danger` | rouge | geste définitif (sortie du parc, rejet d'un lot) |
 
+Un indicateur prend la couleur de ce qu'il mesure ; sa méthode est en `evidence`.
+
 Un nouveau domaine (stocks, trésorerie…) ajoute son ton dans `card.ts`, sa couleur et son icône dans `globals.css`, et sa ligne ici. Rouge, vert et ambre restent réservés aux états ; seule exception, le rouge d'un geste définitif.
 
 ## Contrôle

@@ -1,8 +1,9 @@
-// Coût par unité d'usage (km ou heure moteur) : dépenses comptées entre deux relevés, divisées par l'usage entre eux.
+// FL-09, coût par unité d'usage (km ou heure moteur) : dépenses comptées entre deux relevés, divisées par l'usage entre eux.
 // Une dépense d'avant le premier relevé ou d'après le dernier n'est pas comptée : son usage n'est pas mesuré.
 import { parseDecimal } from './quantity.js';
 
-const formula = { id: 'UNIT_COST', version: 1 } as const;
+/** Coût par unité d'usage (FL-09). Change à chaque modification qui peut changer un résultat, comme au registre des indicateurs. */
+const formula = { id: 'FL-09', version: 1 } as const;
 /** Décimales du résultat, arrondi au plus proche. */
 const decimals = 4;
 

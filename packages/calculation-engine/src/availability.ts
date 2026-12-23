@@ -10,6 +10,8 @@ import { parseInstant } from './quantity.js';
  * Version 2, 23/12/2026 : le suivi s'arrête au jour de sortie dit par le client, plus à son enregistrement.
  */
 const formula = { id: 'FL-01', version: 2 } as const;
+/** FL-02 est le temps non planifié du même calcul : les deux changent de version ensemble. */
+export const unplannedFormula = { id: 'FL-02', version: 2 } as const;
 
 export interface Stop {
   readonly startedAt: string;

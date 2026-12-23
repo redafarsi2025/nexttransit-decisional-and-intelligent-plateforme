@@ -7,6 +7,7 @@ import type { Caller as DecisionCaller, Reader as DecisionReader } from '@nexttr
 import type { MembershipId } from '@nexttransit/domain';
 import { authorize, type Actor, type Session } from '@nexttransit/identity';
 import type { Caller as ImportCaller, Reader as ImportReader } from '@nexttransit/ingestion';
+import type { Caller as IndicatorCaller, Reader as IndicatorReader } from '@nexttransit/kpi';
 import type { Caller as MaintenanceCaller, Reader as MaintenanceReader } from '@nexttransit/maintenance';
 import type { Caller as OrganizationCaller } from '@nexttransit/organization';
 import { Refusal } from './refusal.js';
@@ -39,7 +40,11 @@ export function readers(transaction: TenantTransaction, actor: Actor) {
     can: (permission, node) => authorization.can(permission, node),
     self: actor.kind === 'MEMBER' ? actor.membershipId : null,
   };
-  return { authorization, assets, imports, maintenance, decisions, contracts };
+  const indicators: IndicatorReader = {
+    can: (permission, node) => authorization.can(permission, node),
+    somewhere: async () => new Set(await authorization.somewhere()),
+  };
+  return { authorization, assets, imports, maintenance, decisions, contracts, indicators };
 }
 
 export function writers(transaction: TenantTransaction, actor: Actor, session: Session) {
@@ -76,5 +81,10 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
     can: (permission, node) => authorization.can(permission, node),
     visibleNodes: (permission) => authorization.visibleNodes(permission),
   };
-  return { assets, imports, organization, maintenance, decisions, contracts };
+  const indicators: IndicatorCaller = {
+    membershipId,
+    can: (permission, node) => authorization.can(permission, node),
+    somewhere: async () => new Set(await authorization.somewhere()),
+  };
+  return { assets, imports, organization, maintenance, decisions, contracts, indicators };
 }

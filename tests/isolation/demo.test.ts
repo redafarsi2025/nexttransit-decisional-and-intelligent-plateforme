@@ -1,7 +1,10 @@
 // La démonstration se charge à côté des vrais clients, montre des écrans remplis, puis se retire sans laisser de trace.
 import {
   availabilityResponse,
+  decisionCaseResponse,
   decisionCasesResponse,
+  indicatorResponse,
+  indicatorsResponse,
   assetsResponse,
   batchesResponse,
   contractsResponse,
@@ -174,6 +177,19 @@ describe('Données de démonstration', () => {
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED', 'PREPARED']);
+
+    // Un registre réglé par la direction, et des chiffres figés dans le dossier d'un équipement et dans celui d'un contrat.
+    const { indicators } = indicatorsResponse.parse(await get('/indicators'));
+    expect(indicators.every(({ readable }) => readable)).toBe(true);
+    expect(indicators.find(({ code }) => code === 'FL-01')).toMatchObject({ target: '95', responsible: { name: 'Responsable de parc démo (fictif)' } });
+    // Le même montant dans le registre et sur l'écran des jours d'arrêt.
+    const stopCost = indicatorResponse.parse(await call(product, finances, 'GET', `/indicators/FL-20?from=${from}&to=${to}`));
+    expect(stopCost).toMatchObject({ currency: 'DZD', outcome: { status: 'COMPUTED', value: stops.total.costs[0]?.amount } });
+    const cited = await Promise.all(cases.map(async ({ id }) => decisionCaseResponse.parse(await get(`/decision-cases/${id}`))));
+    const figures = cited.flatMap(({ evidence }) => evidence.flatMap((one) => (one.kind === 'INDICATOR' ? [one.result] : [])));
+    expect(figures.map((result) => result?.code).sort()).toEqual(['DP-01', 'FL-02', 'FL-08']);
+    for (const result of figures) expect(result?.outcome).toMatchObject({ status: 'COMPUTED' });
+    expect(figures.map((result) => result?.outcome.status === 'COMPUTED' && Number(result.outcome.value) > 0)).toEqual([true, true, true]);
 
     const batches = batchesResponse.parse(await get('/import/batches'));
     expect(batches.filter(({ status }) => status === 'CHECKED')).toHaveLength(1);

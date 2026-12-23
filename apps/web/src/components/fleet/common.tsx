@@ -3,7 +3,7 @@
 // client, les valeurs de compteur telles qu'elles sont rangées (décimales exactes, jamais arrondies).
 import type { MeResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from '../../i18n/navigation';
 import { get, type Answer, type Failure } from '../../lib/api';
 
@@ -44,9 +44,12 @@ export function useLoad<T>(path: string | null): {
 } {
   const [data, setData] = useState<T | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const asked = useRef(path);
   const reload = useCallback(async () => {
     if (path === null) return null;
     const answer = await get<T>(path);
+    // Une réponse plus lente que la suivante ne la remplace pas.
+    if (asked.current !== path) return null;
     if (!answer.ok) {
       setFailure(answer.error);
       return null;
@@ -56,8 +59,9 @@ export function useLoad<T>(path: string | null): {
     return answer.data;
   }, [path]);
   useEffect(() => {
+    asked.current = path;
     void reload();
-  }, [reload]);
+  }, [reload, path]);
   return { data, failure, reload };
 }
 
@@ -73,7 +77,8 @@ export function useDynamic(
     | 'Assets'
     | 'Import'
     | 'Expenses'
-    | `${'Assets' | 'Import' | 'Fleet' | 'Maintenance' | 'Decision' | 'Contracts'}.refusal`,
+    | 'Indicators.formula'
+    | `${'Assets' | 'Import' | 'Fleet' | 'Maintenance' | 'Decision' | 'Contracts' | 'Indicators'}.refusal`,
 ) {
   const t = useTranslations(namespace) as unknown as Dynamic;
   return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
@@ -88,11 +93,12 @@ export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | nu
   const maintenance = useDynamic('Maintenance.refusal');
   const decisions = useDynamic('Decision.refusal');
   const contracts = useDynamic('Contracts.refusal');
+  const indicators = useDynamic('Indicators.refusal');
   if (!answer || answer.ok) return null;
   let text = errors(answer.error);
   const [module, name] = (answer.rule ?? '').split('.', 2);
   if (answer.error === 'rule_violated' && name) {
-    const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions, commercial: contracts }[module ?? ''];
+    const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions, commercial: contracts, kpi: indicators }[module ?? ''];
     text = catalog?.(name) ?? text;
   }
   // Un corps trop long est coupé par l'API avant tout contrôle : pour un fichier, c'est sa taille.

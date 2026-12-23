@@ -510,7 +510,7 @@
     "previousPage": "Page précédente",
     "nextPage": "Page suivante",
     "pages": "Page {page} sur {pages}. Les actifs inconnus sont à la fin de la liste.",
-    "method": "Formule {formula}, version {version} : temps disponible divisé par temps suivi, compté en heures et affiché en jours, taux arrondi vers le bas. Une immobilisation déclarée après coup change le résultat d'une période passée."
+    "method": "Une immobilisation déclarée après coup change le résultat d'une période passée."
   },
   "Downtime": {
     "title": "Où partent vos jours d'arrêt",
@@ -576,7 +576,7 @@
     "plannedPart": "dont planifié : {duration}",
     "reportDelay": "Constaté {duration} avant d'être signalé, non compté",
     "pages": "Page {page} sur {pages}",
-    "method": "Formule {formula}, version {version} : temps non planifié × coût d'une journée de 24 heures. L'étape vient de l'heure où chaque changement a été enregistré dans NextTransit, pas de l'heure réelle du geste. Quand plusieurs travaux sont ouverts, l'anomalie qui a causé l'arrêt décide de l'étape, puis le travail le plus avancé. Chaque montant est arrondi au centime : la somme des étapes peut différer du total de quelques centimes.",
+    "method": "L'étape vient de l'heure où chaque changement a été enregistré dans NextTransit, pas de l'heure réelle du geste. Quand plusieurs travaux sont ouverts, l'anomalie qui a causé l'arrêt décide de l'étape, puis le travail le plus avancé. La somme des étapes peut différer du total de quelques centimes.",
     "rate": {
       "title": "Coût d'une journée d'arrêt",
       "lead": "Ce que vous perdez quand un équipement est arrêté 24 heures sans que ce soit prévu. Aucun coût n'est proposé d'office : c'est votre entreprise qui le donne.",
@@ -628,7 +628,8 @@
       "DEFECT": "Anomalie",
       "DOWNTIME": "Immobilisation",
       "STATEMENT": "Déclaration écrite",
-      "CONTRACT": "Fiche du contrat ou du chantier"
+      "CONTRACT": "Fiche du contrat ou du chantier",
+      "INDICATOR": "Indicateur calculé"
     },
     "optionKind": {
       "INSPECT": "Inspecter",
@@ -756,7 +757,14 @@
       "contractSigned": "Document signé",
       "reliabilityHintContract": "Basse : seulement « inspecter » ou s’abstenir. Moyenne : une autre personne a confirmé la fiche d’après le document signé.",
       "reliabilityLowContract": "La fiche n’est pas confirmée d’après le document signé, ou elle a changé depuis son dernier relevé : seule « basse » est possible. On ne pourra qu’inspecter ou s’abstenir.",
-      "contractStale": "La fiche a changé depuis la soumission : renvoyez le dossier à l’instruction, ou abstenez-vous."
+      "contractStale": "La fiche a changé depuis la soumission : renvoyez le dossier à l’instruction, ou abstenez-vous.",
+      "indicatorHidden": "Vous ne pouvez pas lire les données de ce chiffre. Sa valeur reste masquée.",
+      "indicatorFrozen": "Calculé par NextTransit et figé avec ses lignes",
+      "indicatorHint": "Le chiffre est calculé sur le sujet du dossier, puis figé avec ses lignes.",
+      "indicatorFrom": "Du",
+      "indicatorTo": "Au (inclus)",
+      "indicatorCurrency": "Devise (code à trois lettres)",
+      "indicatorCurrencyHint": "Vide : la devise de votre organisation."
     },
     "cases": {
       "title": "Dossiers de décision",
@@ -800,6 +808,7 @@
     "nav": {
       "label": "Navigation principale",
       "assets": "Parc",
+      "indicators": "Indicateurs",
       "availability": "Disponibilité",
       "downtime": "Jours d'arrêt",
       "decisions": "Décisions",
@@ -1614,6 +1623,253 @@
       "already_confirmed": "Cette fiche est déjà confirmée.",
       "confirm_own": "Vous avez écrit cette fiche : une autre personne doit la confirmer.",
       "confirm_incomplete": "Il manque la date de signature, la référence du document ou, pour un contrat, le client ou le fournisseur."
+    }
+  },
+  "Indicators": {
+    "title": "Indicateurs",
+    "lead": "Une seule définition par indicateur, pour toute l'entreprise. Chaque chiffre s'ouvre sur les lignes qu'il compte et sur celles qu'il écarte.",
+    "back": "Tous les indicateurs",
+    "thisMonth": "Valeurs du mois en cours, sur tout ce que vous pouvez lire.",
+    "twelveMonths": "Douze derniers mois, mois en cours compris.",
+    "open": "Ouvrir le chiffre et ses preuves",
+    "definition": "Formule {code}, version {version}",
+    "definitionLink": "{definition} : définition et lignes comptées",
+    "notReadable": "Votre rôle ne donne pas accès aux données de ce chiffre.",
+    "oneByOne": "Se lit équipement par équipement.",
+    "oneByOneLink": "Choisir un équipement",
+    "domain": {
+      "EQUIPMENT": "Équipements",
+      "SPENDING": "Dépenses et coûts"
+    },
+    "steward": {
+      "ASSETS": "Parc et équipements",
+      "MAINTENANCE": "Maintenance",
+      "CONTROLLING": "Contrôle de gestion"
+    },
+    "nature": {
+      "ESTIMATED": "ESTIMATION",
+      "CALCULATED": "Calculé"
+    },
+    "natureHint": "ESTIMATION : ce montant dépend d'un coût que votre entreprise a donné.",
+    "direction": {
+      "UP": "Plus il est haut, mieux c'est",
+      "DOWN": "Plus il est bas, mieux c'est",
+      "NEUTRAL": "Ni bon ni mauvais en soi"
+    },
+    "aggregation": {
+      "SUM": "Deux périodes ou deux lieux s'additionnent",
+      "RATIO": "Ne s'additionne pas et ne se moyenne pas : il se recalcule sur ses deux termes"
+    },
+    "name": {
+      "FL-01": "Disponibilité",
+      "FL-02": "Immobilisation non planifiée",
+      "FL-20": "Coût des arrêts non planifiés",
+      "DP-01": "Dépenses renseignées",
+      "FL-08": "Coût d'un équipement",
+      "FL-09": "Coût par kilomètre ou par heure"
+    },
+    "meaning": {
+      "FL-01": "La part du temps où les équipements pouvaient servir.",
+      "FL-02": "Le temps d'arrêt que personne n'avait prévu.",
+      "FL-20": "Ce que les arrêts non prévus vous ont coûté, au coût d'une journée d'arrêt donné par votre entreprise.",
+      "DP-01": "Le total des dépenses enregistrées, pour un équipement ou non.",
+      "FL-08": "Le total des dépenses enregistrées pour un équipement.",
+      "FL-09": "Ce que coûte un équipement pour chaque kilomètre ou chaque heure d'usage."
+    },
+    "formula": {
+      "FL-01-v2": {
+        "text": "Temps disponible divisé par temps suivi.",
+        "source": "Registre des équipements (activation, sortie), arrêts déclarés, et derniers faits connus : relevés, anomalies, remises en service.",
+        "numerator": "Temps disponible : le temps suivi, moins tous les arrêts",
+        "denominator": "Temps suivi, 24 heures sur 24, depuis l'activation de chaque équipement et jusqu'à sa sortie",
+        "excluded": "Les équipements jamais activés, activés après la période, sortis avant, ou sans aucune information dans la période.",
+        "missing": "Sans relevé, anomalie ni immobilisation dans la période, un équipement est « inconnu », jamais « disponible ».",
+        "rounding": "Taux arrondi vers le bas, au dixième."
+      },
+      "FL-02-v2": {
+        "text": "Somme du temps d'arrêt non planifié.",
+        "source": "Arrêts déclarés et registre des équipements.",
+        "numerator": "Temps d'arrêt non planifié",
+        "excluded": "Les arrêts planifiés, jusqu'à leur fin prévue, et les équipements sans information dans la période.",
+        "missing": "Zéro veut dire : des équipements suivis, et aucun arrêt non planifié. Sans équipement suivi, aucun chiffre.",
+        "rounding": "Durée exacte, affichée en jours."
+      },
+      "FL-20-v1": {
+        "text": "Temps d'arrêt non planifié × coût d'une journée d'arrêt de 24 heures.",
+        "source": "Arrêts déclarés, et coût d'une journée d'arrêt donné par votre entreprise.",
+        "numerator": "Coût du temps non planifié de chaque arrêt",
+        "excluded": "Les arrêts planifiés, et les arrêts sans coût donné.",
+        "missing": "Un arrêt sans coût donné reste à côté, avec sa durée. Il ne compte jamais pour zéro.",
+        "rounding": "Le total et chaque arrêt sont arrondis au centième."
+      },
+      "DP-01-v1": {
+        "text": "Somme des dépenses enregistrées, dans une seule devise.",
+        "source": "Dépenses saisies ou importées.",
+        "numerator": "Montant des dépenses",
+        "excluded": "Les dépenses annulées, et celles d'une autre devise.",
+        "missing": "Sans dépense enregistrée, aucun chiffre : une dépense non saisie n'est pas une dépense nulle.",
+        "rounding": "Somme exacte, sans arrondi."
+      },
+      "FL-08-v1": {
+        "text": "Somme des dépenses enregistrées pour l'équipement, dans une seule devise.",
+        "source": "Dépenses saisies ou importées, rattachées à l'équipement.",
+        "numerator": "Montant des dépenses de l'équipement",
+        "excluded": "Les dépenses annulées, et celles d'une autre devise. Les dépenses communes ne sont jamais réparties.",
+        "missing": "Sans dépense enregistrée, aucun chiffre.",
+        "rounding": "Somme exacte, sans arrondi."
+      },
+      "FL-09-v1": {
+        "text": "Dépenses entre deux compteurs, divisées par l'usage entre ces deux compteurs.",
+        "source": "Dépenses de l'équipement, relevés de compteur et compteurs écrits sur les dépenses.",
+        "numerator": "Dépenses après le premier compteur, jusqu'au dernier",
+        "denominator": "Usage : dernier compteur moins premier compteur",
+        "excluded": "Les dépenses avant le premier compteur ou après le dernier, annulées, ou d'une autre devise.",
+        "missing": "Il faut deux compteurs à deux dates, qui avancent sans se contredire. Sinon, aucun chiffre.",
+        "rounding": "Arrondi à quatre décimales."
+      }
+    },
+    "assumption": {
+      "O-03": "HYPOTHÈSE (O-03) : un arrêt planifié qui dépasse sa fin prévue compte comme non planifié à partir de cette heure."
+    },
+    "missing": {
+      "TRACKED_ASSETS": "aucun équipement suivi avec une information dans cette période",
+      "DAILY_COST": "aucun coût d'une journée d'arrêt dans cette devise",
+      "EXPENSES": "aucune dépense à compter dans cette période et cette devise",
+      "TWO_READINGS": "il faut deux compteurs à deux dates",
+      "CONSISTENT_READINGS": "deux compteurs voisins se contredisent",
+      "USAGE": "le compteur n'a pas avancé"
+    },
+    "gap": {
+      "UNKNOWN_STATE": "{count, plural, one {# équipement sans aucune information dans la période : ni disponible, ni arrêté.} other {# équipements sans aucune information dans la période : ni disponibles, ni arrêtés.}}",
+      "NO_DAILY_COST": "{duration} d'arrêt sans coût donné, en attente de réglage.",
+      "COST_HIDDEN": "{duration} d'arrêt dont le coût ne vous est pas visible.",
+      "OTHER_CURRENCY": "{count, plural, one {# dépense dans une autre devise, jamais additionnée.} other {# dépenses dans une autre devise, jamais additionnées.}}",
+      "OTHER_COST_CURRENCY": "{count, plural, one {# arrêt dont le coût est donné dans une autre devise, jamais additionné.} other {# arrêts dont le coût est donné dans une autre devise, jamais additionnés.}}",
+      "MONTHS_WITHOUT_EXPENSE": "{count, plural, one {# mois de la période sans aucune dépense dans cette devise.} other {# mois de la période sans aucune dépense dans cette devise.}}",
+      "SET_ASIDE_METERS": "{count, plural, one {# dépense dont le compteur est écarté du calcul (baisse ou saut).} other {# dépenses dont le compteur est écarté du calcul (baisse ou saut).}}",
+      "READABLE_PLACES_ONLY": "Seulement les lieux que vous pouvez lire : d'autres lieux peuvent avoir des dépenses."
+    },
+    "gapFrozen": {
+      "COST_HIDDEN": "{duration} d'arrêt dont le coût n'était pas visible de la personne qui a fait ce calcul.",
+      "READABLE_PLACES_ONLY": "Chiffre partiel possible : seulement les lieux que pouvait lire la personne qui a fait ce calcul. D'autres lieux peuvent avoir des dépenses."
+    },
+    "record": {
+      "ASSET": "Équipement",
+      "DOWNTIME": "Arrêt",
+      "EXPENSE": "Dépense",
+      "METER_READING": "Relevé de compteur",
+      "EXPENSE_METER": "Compteur écrit sur une dépense"
+    },
+    "reason": {
+      "TRACKED_TIME": "Temps suivi",
+      "UNPLANNED": "Arrêt non planifié",
+      "PLANNED": "Arrêt planifié",
+      "SPENT": "Dépense de la période",
+      "FIRST_METER": "Premier compteur, retranché",
+      "LAST_METER": "Dernier compteur",
+      "UNKNOWN_STATE": "Aucune information dans la période",
+      "NOT_ACTIVATED": "Jamais activé",
+      "OUTSIDE_PERIOD": "Activé après la période, ou sorti avant",
+      "NO_DAILY_COST": "Aucun coût d'une journée d'arrêt donné",
+      "COST_HIDDEN": "Coût non visible pour ce calcul",
+      "OTHER_CURRENCY": "Autre devise",
+      "CANCELLED": "Dépense annulée",
+      "BEFORE_FIRST_METER": "Avant le premier compteur, ou le même jour",
+      "AFTER_LAST_METER": "Après le dernier compteur",
+      "NO_USAGE": "Usage impossible à calculer",
+      "NO_EXPENSE": "Aucune dépense entre les deux compteurs"
+    },
+    "origin": {
+      "ENTRY": "saisie",
+      "IMPORT": "fichier importé"
+    },
+    "perUse": {
+      "KM": "par km",
+      "HOURS": "par heure"
+    },
+    "use": {
+      "KM": "{value} km",
+      "HOURS": "{value} h"
+    },
+    "less": "moins de {value}",
+    "refusal": {
+      "too_many_lines": "Trop de lignes pour ouvrir ce chiffre : choisissez une période plus courte ou un seul lieu.",
+      "target_refused": "Cet indicateur n'a pas de cible : sa valeur dépend de la longueur de la période.",
+      "percent_invalid": "Une cible en pourcentage va de 0,1 à 100, avec une décimale au plus.",
+      "responsible_left": "Cette personne n'est plus un membre actif : choisissez quelqu'un d'autre.",
+      "subject_refused": "Cet indicateur ne se calcule pas sur ce sujet."
+    },
+    "panel": {
+      "choices": "Lieu, devise et compteur",
+      "subject": "Sujet",
+      "period": "Période",
+      "value": "Valeur",
+      "none": "Pas de chiffre : {missing}.",
+      "all": "Tout ce que vous pouvez lire",
+      "place": "Lieu, avec tout ce qu'il contient",
+      "currency": "Devise",
+      "meter": "Compteur",
+      "km": "Kilomètres",
+      "hours": "Heures",
+      "method": "Comment ce chiffre est calculé",
+      "formula": "Formule",
+      "source": "Source",
+      "numerator": "Numérateur",
+      "sum": "Ce qui est additionné",
+      "denominator": "Dénominateur",
+      "term": "{name} : <value></value>",
+      "excludedRule": "Ce qui n'entre pas",
+      "missingRule": "Donnée absente",
+      "rounding": "Arrondi",
+      "roundingGap": "La somme des lignes diffère du chiffre de <value></value>, à cause de l'arrondi de chaque ligne.",
+      "combine": "Réunir deux périodes",
+      "reading": "Lecture",
+      "version": "Version de la formule",
+      "versionValue": "{code}, version {version}, en vigueur depuis le <date></date>",
+      "steward": "Domaine responsable",
+      "responsible": "Responsable",
+      "nobody": "Personne n'est nommé",
+      "leftMember": "Une personne qui n'est plus membre",
+      "target": "Cible",
+      "noTarget": "Aucune cible fixée",
+      "reached": "✓ Cible atteinte",
+      "notReached": "✗ Cible non atteinte",
+      "gaps": "Ce que ce chiffre ne voit pas",
+      "live": "Calculé à l'instant, avec les données d'aujourd'hui. Une correction peut changer ce chiffre.",
+      "frozen": "Figé le <date></date> par <name></name>. Les données ont pu changer depuis, pas ce chiffre ni ses lignes.",
+      "someone": "une personne qui n'est plus membre",
+      "lines": "Les lignes de ce chiffre",
+      "countedLines": "Comptées ({count})",
+      "excludedLines": "Écartées ({count})",
+      "noCounted": "Aucune ligne comptée.",
+      "noExcluded": "Aucune ligne écartée.",
+      "line": "Enregistrement",
+      "date": "Date",
+      "why": "Raison",
+      "part": "Part",
+      "base": "Part du dénominateur",
+      "since": "depuis le <date></date>",
+      "until": "jusqu'au <date></date>",
+      "ongoing": "encore en cours",
+      "noPart": "Aucune",
+      "previousPage": "Page précédente",
+      "nextPage": "Page suivante",
+      "pages": "Page {page} sur {pages}"
+    },
+    "setting": {
+      "title": "Cible et responsable",
+      "target": "Cible, en pourcentage",
+      "targetHint": "Facultatif, une décimale au plus, avec un point. Aucune cible n'est proposée d'office.",
+      "noTarget": "Sa valeur dépend de la longueur de la période : il ne reçoit pas de cible.",
+      "responsible": "Responsable de l'indicateur",
+      "nobody": "Personne",
+      "save": "Enregistrer",
+      "saved": "Réglage enregistré.",
+      "setBy": "Réglé le <date></date> par <name></name>."
+    },
+    "subject": {
+      "asset": "Indicateurs de cet équipement",
+      "contract": "Indicateurs de cette fiche"
     }
   }
 }

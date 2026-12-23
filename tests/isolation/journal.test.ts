@@ -321,6 +321,7 @@ describe("journal d'audit", () => {
       'events.event_sequence': 'compteur technique du journal chaîné',
       'events.consumer_receipt': 'réception technique, en ajout seul',
       'events.dead_letter': "file d'exploitation, sans donnée métier",
+      'kpi.kpi_input_link': 'en ajout seul, écrite avec son résultat, dont le nombre de lignes est au journal',
     };
     const { tables } = readDeclaration(root);
     const tenantTables = Object.entries(tables)

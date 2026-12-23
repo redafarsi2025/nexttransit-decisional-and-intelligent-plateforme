@@ -101,6 +101,19 @@ const isClosed = sql<boolean>`EXISTS (
   SELECT FROM line WHERE valid_to <= statement_timestamp()
 )`;
 
+/** Le lieu et tout ce qu'il contient, terminés compris, lui-même d'abord ; vide : il n'existe pas chez ce client. */
+export async function nodesUnder(transaction: TenantTransaction, node: OrgNodeId): Promise<{ id: OrgNodeId; name: string }[]> {
+  const { rows } = await sql<{ id: OrgNodeId; name: string }>`
+    WITH RECURSIVE tree AS (
+      SELECT n.tenant_id, n.id, n.name, 0 AS depth FROM org.org_node n WHERE n.id = ${node}
+      UNION ALL
+      SELECT n.tenant_id, n.id, n.name, tree.depth + 1
+      FROM tree JOIN org.org_node n ON n.tenant_id = tree.tenant_id AND n.parent_id = tree.id
+    )
+    SELECT id, name FROM tree ORDER BY depth, name, id`.execute(transaction);
+  return rows;
+}
+
 export interface NodeSummary {
   id: OrgNodeId;
   type: OrgNodeType;

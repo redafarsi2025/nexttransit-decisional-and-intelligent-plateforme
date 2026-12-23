@@ -7,6 +7,7 @@ export type { CostedDowntime, DowntimeCostReport } from './downtime-costs.js';
 export type { StopStep, StopTime } from '@nexttransit/calculation-engine';
 export { listDowntimeRates, setDowntimeRate } from './downtime-rates.js';
 export type { DowntimeRates, NewDowntimeRate, RateChange } from './downtime-rates.js';
+export { downtimeIndicators } from './indicators.js';
 export { listDefects, rejectDefect, reportDefect, triageDefect } from './defects.js';
 export type { DefectChange, DefectSummary, NewDefect, ReportedDefect, Triage } from './defects.js';
 export { declareDowntime, endDowntime, listDowntimes } from './downtimes.js';

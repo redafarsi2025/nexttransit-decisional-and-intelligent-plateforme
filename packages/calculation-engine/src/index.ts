@@ -2,6 +2,7 @@
 // Aucune valeur par défaut non plus : limites, minimums et précisions viennent du client ou de son pack.
 export {
   fleetAvailability,
+  unplannedFormula,
   type AssetAvailability,
   type AssetState,
   type Availability,
@@ -23,6 +24,8 @@ export {
   type StopTrack,
   type TrackStep,
 } from './downtime-cost.js';
+export { recordedSpending, type RecordedSpending } from './spending.js';
+export { compareExact, subtractExact, sumExact } from './exact.js';
 export type { Fitting, MeterReading, UsageUnit } from './part-usage.js';
 export { unitCost, type MeterPoint, type UnitCost, type UnitCostInput } from './unit-cost.js';
 export { unevenWear, type TireZone, type UnevenWear, type UnevenWearInput } from './uneven-wear.js';

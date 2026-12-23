@@ -350,6 +350,13 @@ tr.cancelled { color: var(--muted); }
 .page-head .actions > .badge { align-self: center; }
 .record-code { white-space: nowrap; }
 
+/* Indicateurs */
+.figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin: 0; }
+.no-figure { font-size: 1rem; font-weight: 500; color: var(--ink-soft); }
+.defect-list h3 { margin: 0; }
+.defect-list details > summary { cursor: pointer; }
+.filters a[aria-current='true'] { background: var(--accent); color: #fff; }
+
 /* Cartes colorées (docs/interface-cartes.md) : une section, une carte. La couleur dit le sujet, jamais un état.
    Le titre (h2, summary ou legend, premier enfant direct) devient le bandeau, avec l'icône de son sujet. */
 .card { --pad: clamp(1rem, 3vw, 1.5rem); --wash: color-mix(in srgb, var(--tone) 5%, #fff); --soft: color-mix(in srgb, var(--tone) 12%, #fff); --edge: color-mix(in srgb, var(--tone) 32%, #fff); min-inline-size: 0; padding: 0 var(--pad) 1.25rem; border-color: var(--edge); background: var(--wash); box-shadow: 0 1px 2px color-mix(in srgb, var(--tone) 14%, transparent); }
@@ -385,6 +392,7 @@ details.card[open] > summary::after { transform: translateY(25%) rotate(-135deg)
 .card .tile, .card .count, .card .defect-list > li, .card .class-list > li { background: var(--surface); border-color: var(--edge); }
 .card fieldset:not(.card) { background: var(--surface); border-color: var(--edge); }
 .card .warning + form, .card .hint + .defect-list, .card .hint + .class-list, .card form + .defect-list, .card .hint + form, .card .hint + .actions, .card .counts + .table-wrap, .card .closure + .hint, .card .warning + .hint { margin-block-start: 0.75rem; }
+.card .tiles { grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); }
 .card .tile { padding: 0.75rem 1rem; border: 1px solid var(--edge); border-radius: var(--radius-sm); }
 .card .tile-value, .card .total { color: var(--tone); }
 .card .bar { background: var(--soft); }
