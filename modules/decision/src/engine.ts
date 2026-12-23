@@ -222,7 +222,7 @@ export async function followAlerts(transaction: TenantTransaction, engine: Engin
     .where('status', 'in', ['RAISED', 'ACKNOWLEDGED'])
     .where('due_at', 'is', null)
     .where('severity', '<>', 'INFO')
-    .where(({ exists, selectFrom }) => exists(selectFrom('decision.alert_policy').select('id')))
+    .where((eb) => eb.exists(eb.selectFrom('decision.alert_policy').select('id')))
     .execute();
   // Une personne agit peut-être en même temps : chaque écriture vérifie que l'alerte est encore telle qu'elle a été lue.
   const able = new Map<string, readonly MembershipId[]>();

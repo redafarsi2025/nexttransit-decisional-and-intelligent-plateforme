@@ -598,7 +598,7 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     SELECT r.source, r.raises, (SELECT max(v.version) FROM decision.rule_version v WHERE v.rule_code = r.code) AS version
     INTO catalogue FROM decision.rule r WHERE r.code = NEW.rule_code;
-    IF (catalogue.source = 'PERSON') IS DISTINCT FROM (NEW.raised_by IS NOT NULL) OR NEW.raised_by IS DISTINCT FROM actor THEN
+    IF (catalogue.source = 'PERSON') IS DISTINCT FROM (NEW.raised_by IS NOT NULL) OR (actor IS NOT NULL AND NEW.raised_by IS DISTINCT FROM actor) THEN
       RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'alert_actor';
     END IF;
     NEW.rule_version := catalogue.version;

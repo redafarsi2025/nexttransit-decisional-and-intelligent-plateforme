@@ -569,7 +569,7 @@
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": ["SELECT", "INSERT (tenant_id, rule_code, domain, entity_id, org_node_id, severity, statement, window_from, window_to, owner_id, raised_by)", "UPDATE (status, owner_id, snoozed_until, verdict, verified_by, outcome, changed_by, note)"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, exception_id, owner_id)", "UPDATE (status, owner_id, exception_id, cleared_at, escalated_at, changed_by)"]
+        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, exception_id, owner_id)", "UPDATE (status, owner_id, exception_id, cleared_at, due_at, escalated_at, escalation_id, changed_by)"]
       }
     },
     "decision.alert_event": {
