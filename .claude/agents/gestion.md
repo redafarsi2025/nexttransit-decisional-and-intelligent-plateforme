@@ -12,7 +12,7 @@ Règles propres :
 - Lire les dépenses et les contrats ; ne jamais les recopier ni les modifier.
 - « Marge observée » : recettes moins dépenses rattachées. La part non rattachée s'affiche à côté et ne se répartit jamais.
 - « Trésorerie prévue » : une fourchette, avec ce qui la compose. Une échéance passée sans paiement est en retard, pas encaissée.
-- Une facture sans date ou sans échéance le dit. Hors taxes et toutes taxes comprises ne se mélangent pas.
+- Une facture sans date ou sans échéance le dit. Hors taxes ou toutes taxes comprises : les dépenses et les contrats ne le disent pas aujourd'hui. Afficher la convention du client ; inconnue, la marge le dit (O-46).
 - Un engagement n'est pas une dépense, et ne compte pas deux fois quand la facture arrive.
 - Montants en décimales exactes, avec leur devise. Deux devises ne s'additionnent jamais.
 - Une obligation porte une échéance, un responsable et une preuve ; aucun montant n'est calculé.

@@ -7,7 +7,7 @@
 | Référence | Document maître v1.0 – 12.2027, édition 8 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
 | État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord.** **Le même jour, il a demandé pourquoi un client nous choisirait ; fusion de la demande 33 (nouvel ordre des vagues 2 à 7).** **Le même jour, il a accepté d'ajouter quatre points (hors ligne, mesure des prédictions, restauration testée, pilote mesuré) et une feuille de route « après le MVP » ; la fusion de cette révision vaut accord, sans mission ajoutée** |
-| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 23/12/2026 : 3.1, 3.2, 3.24, 3.37 et le calcul de la 3.20 fusionnés ; 3.25 lancée |
+| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 23/12/2026 : 3.1, 3.2, 3.24, 3.37 et le calcul de la 3.20 fusionnés ; 3.25 en cours |
 
 ---
 
@@ -172,8 +172,8 @@ Aucun ne dépend de la flotte ou de la maintenance. Un nouveau domaine (finance,
 | Agent | Domaine réservé | Contenu |
 |---|---|---|
 | **A. Actifs** | `modules/assets` et ses écrans | Registre, import complet, documents, compteurs, transferts, conducteurs affectés, dépenses par équipement, gasoil, pneus et chenilles |
-| **B. Maintenance** | `modules/maintenance` et ses écrans | Plans, échéances, système touché, inspections mesurées, remplacement de pièce, récidive, garanties |
-| **C. Décision** | Moteurs de règles et de calcul, indicateurs, salle de contrôle | Six règles CAE, règles du catalogue et règles croisées, alertes, indicateurs, rapports, jours d'arrêt, prix de l'attente, données qui manquent, passeport |
+| **B. Maintenance** | `modules/maintenance` et ses écrans | Plans, échéances, système touché, inspections mesurées, remplacement de pièce, récidive, garanties ; table et écran des jours d'arrêt |
+| **C. Décision** | Moteurs de règles et de calcul, indicateurs, salle de contrôle | Six règles CAE, règles du catalogue et règles croisées, alertes, indicateurs, rapports, calcul des jours d'arrêt, prix de l'attente, données qui manquent, passeport |
 | **D. Terrain et interface** | `packages/ui`, saisie mobile, synchronisation | Nouveau logo « NextTransit » à faire approuver, couleurs et polices Cadran, arabe de droite à gauche, hors ligne, application du chauffeur |
 | **E. Console de la plateforme** | Écrans et routes de l'administrateur du SaaS | Création et suspension des clients, abonnements, choix de la source télématique, supervision |
 | **F. Opérations** | `modules/operations` et ses écrans | Missions, tournées et rotations ; distances et carte |

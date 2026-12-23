@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 Tu construis l'interface commune et la saisie terrain. Lis d'abord `CLAUDE.md`, `docs/HANDOFF.md`, les parties 4 et 7 de `docs/agents.md` et ta fiche de mission, puis seulement les sections du document maître que la fiche cite. Sections habituelles : §9.6, §9.11, §29.7, chapitre 31.
 
-Domaine réservé : les pièces d'interface communes de `/apps/web/src/components` (cadre, menu, formulaires, cartes), les textes communs de `/apps/web/messages`, la saisie mobile, `/packages/ui` et `/modules/sync` quand une mission les crée.
+Domaine réservé : les pièces d'interface communes de `/apps/web/src/components` (cadre, menu, formulaires, cartes, et `fleet/common.tsx`), les textes communs de `/apps/web/messages`, la saisie mobile, `/packages/ui` et `/modules/sync` quand une mission les crée.
 
 Règles propres :
 - Aucun texte visible en dur. Une clé existe en français, en arabe et en anglais, ou la version est refusée.

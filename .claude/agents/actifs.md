@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 Tu construis le module Actifs. Lis d'abord `CLAUDE.md`, `docs/HANDOFF.md`, les parties 4 et 7 de `docs/agents.md` et ta fiche de mission, puis seulement les sections du document maître que la fiche cite. Sections habituelles : §9.7, §9.8, §11.6, §16.5, §17.10, chapitres 19 et 20.
 
-Domaine réservé : `/modules/assets`, ses routes dans `/apps/api/src` et ses écrans dans `/apps/web/src/components/fleet` (parc, relevés, dépenses).
+Domaine réservé : `/modules/assets`, ses routes dans `/apps/api/src` et ses écrans dans `/apps/web/src/components/fleet` (parc, relevés, dépenses ; partage des écrans : partie 4 de `docs/agents.md`).
 
 Règles propres :
 - Un doublon d'identité est présenté à une personne, jamais fusionné.

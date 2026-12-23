@@ -9,7 +9,7 @@
 | Sens de « 12.2027 » | Échéance visée pour le produit, **pas** une date de publication (O-21) |
 | Règle de gel | La signature du chapitre 43 fige cette édition comme base du Gate 0, pas jusqu'en décembre 2027. Le document est relu à la sortie de chaque gate ; toute évolution suit le §1.2 et crée une édition datée |
 | Contrôle de complétude | 43 chapitres et 16 annexes (A à P). La dernière ligne est « Fin du document de référence maître v1.0 – 12.2027 ». **Si elle manque, la copie est tronquée et ne doit pas être évaluée ni signée** |
-| Statut | **Édition 5 approuvée le 19/12/2026 (chapitre 43) ; les éditions 6 et 7 y reportent les décisions prises le même jour. L'édition 8 reporte celles du 20 au 23/12/2026 ; sa fusion par le porteur vaut accord (chapitre 43). Référence unique du projet. Cadrage accepté le 20/12/2026 ; développement en cours, dont l'avancement se lit dans `docs/HANDOFF.md`, jamais ici.** |
+| Statut | **Édition 5 approuvée le 19/12/2026 (chapitre 43) ; les éditions 6 et 7 y reportent les décisions prises le même jour. L'édition 8 reporte celles du 20 au 23/12/2026 ; sa fusion par le porteur vaut accord sur ce report (chapitre 43). Référence unique du projet. Cadrage accepté le 20/12/2026 ; développement en cours, dont l'avancement se lit dans `docs/HANDOFF.md`, jamais ici.** |
 | Sources consolidées | Référentiel maître Greenfield V1.1 (19/12/2026) ; documentation NextTransit : IT Developer Instructions v1 (10 documents, 05/12/2026), Building Architecture v1.0 (02/12/2026), Development Handoff v1.0 (04/11/2026), Platform Experience Specification v3.0 (31/10/2026) |
 | Effet après validation | Remplace toutes ces sources pour la conception et le développement |
 | Marché de départ | Algérie ; transport, logistique et BTPH |
@@ -28,7 +28,7 @@
 
 **Ce qu'on ne livre pas en H1.** Versions complètes des stocks, des opérations et du contrôle de gestion, écritures comptables, calcul fiscal, paie, audit, modèles physiques M1 à M6 actifs, agents IA. Traccar et Flespi suivent la première mise en service. Ces capacités sont spécifiées ici pour que le socle les accepte sans refonte.
 
-**Comment on saura que cela marche.** Un opérateur réel utilise le produit pendant 60 jours avec sa vraie flotte, sans boîtier GPS obligatoire. Six mesures, fixées avant le départ, disent si le pilote a réussi (§38.6).
+**Comment on saura que cela marche.** Un opérateur réel utilise le produit pendant 60 jours avec sa vraie flotte, sans boîtier GPS obligatoire. Huit mesures, fixées avant le départ, disent si le pilote a réussi (§38.6).
 
 **Où en sont les décisions de démarrage.** Le détail et les autres décisions ouvertes figurent au chapitre 40.
 
@@ -152,7 +152,7 @@ Toutes les sources se présentent comme des spécifications : aucune capacité d
 
 ## 1.6 Décisions déjà prises par le porteur
 
-Ces décisions ne viennent pas des sources consolidées. Elles ont été prises avant la rédaction de ce document et s'y appliquent.
+Ces décisions ne viennent pas des sources consolidées. Elles ont été prises avant la rédaction de ce document, sauf celles qui portent une date, et s'y appliquent.
 
 | Décision | Conséquence dans ce document |
 |---|---|
@@ -168,7 +168,7 @@ Ces décisions ne viennent pas des sources consolidées. Elles ont été prises 
 | **22/12/2026.** Une décision ne disparaît jamais après validation ; huit mécanismes servent tous les domaines | §5.8, §13.7 |
 | **23/12/2026.** Cartes et distances calculées sur notre serveur ; application du chauffeur sans aucune position | §9.11, §32.9 |
 | **23/12/2026.** Aucune donnée réelle avant une restauration réussie ; aucune promesse prédictive avant une précision vérifiée | §14.12, §33.11 |
-| Sans réponse d'Akram ou de Redha, l'équipe retient le choix le plus sain, l'écrit et le marque « à confirmer ». La fusion reste au porteur (21/12/2026) | §33.14 |
+| Sans réponse d'Akram ou de Redha, l'équipe retient le choix le plus sain, l'écrit et le marque « à confirmer », dans les limites du §33.14. La fusion reste au porteur (21/12/2026) | §33.14 |
 
 ## 1.7 Gates et lots en une page
 
@@ -226,10 +226,10 @@ Les sources concordent sur l'essentiel : monolithe modulaire, règles détermini
 | ARB-19 | Place d'une entité | Schéma où l'entité est rangée sous un processus | Entité liée à une organisation | La participation à un domaine ou à un processus est une **relation**. L'entité n'a qu'un rattachement de responsabilité |
 | ARB-20 | Chaînage et gros volumes | Séquence et hash par tenant sur les événements | Non traité | Seuls les événements significatifs sont chaînés. Les positions et mesures brutes sont scellées par lot (§8.6) |
 | ARB-21 | Secteurs | Un secteur pilote | Flotte et transport | Trois packs sectoriels en H1 : transport, logistique et BTPH. **Un seul parcours commun**, aucun code propre à un secteur. Chaque pack reste marqué « non validé par un client » jusqu'à son premier client réel |
-| ARB-22 | Industrialisation | Gate 7, après les modèles physiques | Non traité | Le chemin H1 est G0 à G5 puis G7. Le Gate 6 ne retarde jamais le premier client |
+| ARB-22 | Industrialisation | Gate 7, après les modèles physiques | Non traité | Le chemin H1 est G0, G1, G2, G3, G5, puis G7 ; G4 suit la mise en service (§38.2). Le Gate 6 ne retarde jamais le premier client |
 | ARB-23 | Ancien code | Aucune réutilisation | Non traité | Fiche de reprise individuelle (§1.3), conforme à la décision du porteur |
 | ARB-24 | Cabinets comptables et auditeurs | Tenant = entreprise cliente | Un comptable gère un portefeuille de dossiers clients | Un cabinet est un tenant ; chaque dossier est une organisation de ce tenant. L'accès d'un tiers au tenant d'un client passe par un partage explicite, daté et révocable. Le principe est à confirmer au Gate 0, car il touche le schéma des tenants ; le détail attend le lot V3 (O-12) |
-| ARB-25 | Extension TimescaleDB | Non mentionnée | Non mentionnée | **Non retenue pour H1.** Le cœur (hypertables, `time_bucket`) est sous licence Apache 2.0. La compression en colonnes, les agrégats continus et les politiques de rétention sont sous licence Timescale (TSL), plus restrictive. H1 n'a pas besoin de ces fonctions ; le partitionnement natif PostgreSQL suffit. Réexamen à partir de H2 si un test de charge montre qu'il ne suffit plus (chapitre 32) |
+| ARB-25 | Extension TimescaleDB | Non mentionnée | Non mentionnée | **Non retenue pour H1.** Le cœur (hypertables, `time_bucket`) est sous licence Apache 2.0. La compression en colonnes, les agrégats continus et les politiques de rétention sont sous licence Timescale (TSL), plus restrictive. H1 n'a pas besoin de ces fonctions. Aucune table n'est partitionnée au départ (ARB-76) ; le partitionnement natif PostgreSQL vient si une mesure le demande. Réexamen à partir de H2 si un test de charge montre qu'il ne suffit plus (chapitre 32) |
 | ARB-26 | Test comptable T7 | — | Absent des dix instructions, défini dans la spécification v3.0 | T7 est le test de **séparation des tâches**. L'Audit l'exécute (chapitres 24 et 27) |
 | ARB-27 | Ordre des modules après le premier lot | Hors périmètre | Trois ordres différents : Contrôle de gestion complet en vague 2 (spécification, handoff) ou en vague 4 (architecture) | Ordre V1 à V4 maintenu, Contrôle de gestion complet en V3, car il a besoin d'un réel comptable validé. Un client qui remplit la condition d'ouverture (§38.3) peut avancer un lot |
 | ARB-28 | Durée du cycle mensuel de gestion | — | J+1 à J+5, ou J+1 à J+6 | J+1 à J+5 pour le rapport. J+6 sert seulement à la revue de marge par contrat, en V3 |
@@ -285,7 +285,7 @@ Ces décisions datent du 20 au 23/12/2026. « Porteur » : demandée ou accepté
 | ARB-64 | Contrats, chantiers et tiers | Contrat et chantier sont le même objet. Module commun `commercial`. Une dépense rejoint sa fiche par le code du contrat | §19.1, §19.5 | Akram et Redha, 23/12/2026 |
 | ARB-65 | Coût des jours d'arrêt | Neuf étapes déduites des historiques. Seul le temps non planifié est chiffré, au coût saisi par le client | §16.5 | Fusion ; Akram et Redha |
 | ARB-66 | Fin du suivi d'un actif | À la fin du jour de sortie dit par le client ; jour inconnu : à l'heure de l'enregistrement | §11.6 | Porteur, 23/12/2026 |
-| ARB-67 | Temps des techniciens | Lu par l'atelier seulement, par une permission séparée | §29.7 | Porteur, 23/12/2026 |
+| ARB-67 | Temps des techniciens | Lu par l'atelier et l'administrateur du client seulement, par une permission séparée | §29.7 | Porteur, 23/12/2026 |
 | ARB-68 | Lieu fermé | Il reste lisible par ceux qui en ont le droit et ne se modifie plus | §6.7 | Porteur, 20/12/2026 |
 | ARB-69 | Suivi par conducteur | Permis pour le carburant, puis la conduite, mais livré éteint et sous conditions. Jamais de note globale | §29.7 | Porteur, 22/12/2026 ; régime : juriste |
 | ARB-70 | Pneus, chenilles et pièces mesurées | Suivis un par un. Tendance d'usure par mesures manuelles, en fourchette, dès H1 | §17.10 | Porteur, 22/12/2026 ; règles : Akram |
@@ -496,7 +496,7 @@ Aucun module ne reconstruit localement l'un de ces services.
 
 **Ce qu'un service partagé ne possède jamais.** Il fournit la mécanique ; le module garde le sens métier. Le service d'alertes ne possède ni l'anomalie ni le constat d'audit. Le registre des KPI exécute une formule, mais son propriétaire métier l'approuve. Le service de rapports ne modifie aucune valeur. Le journal technique ne remplace pas les tables métier.
 
-**Ne pas surconstruire.** H1 se limite à un petit ensemble de formules approuvées, sans constructeur générique de formules ; à des alertes avec propriétaire, délai et issue, sans échelle d'escalade complexe ; à l'export du rapport mensuel du pilote. La diffusion multi-canal, les statistiques par règle et les scénarios viennent ensuite.
+**Ne pas surconstruire.** H1 se limite à un petit ensemble de formules approuvées, sans constructeur générique de formules ; à des alertes avec propriétaire, délai et issue, sans échelle d'escalade complexe ; à l'export du rapport mensuel du pilote. La diffusion multi-canal, les statistiques par règle autres que celles du §14.12 et les scénarios viennent ensuite.
 
 ## 5.7 Frontières entre modules
 
@@ -819,7 +819,7 @@ Le schéma complet est livré comme ERD et migrations versionnées avant le Gate
 | Domaine | Tables principales | Principes |
 |---|---|---|
 | Outbox | `outbox_event`, `consumer_offset`, `dead_letter` | Même transaction que la table métier |
-| KPI | `kpi_definition`, `kpi_version`, `kpi_run`, `kpi_result`, `kpi_input_link` | Résultat relié aux lignes incluses et exclues |
+| KPI | `kpi_definition`, `kpi_version`, `kpi_setting`, `kpi_result`, `kpi_input_link` | Résultat relié aux lignes incluses et exclues |
 | Écarts | `variance_instance`, `variance_component`, `explanation_request`, `explanation` | L'explication ne modifie jamais le réel |
 | Droits de décision | `decision_right`, `delegation`, `approval_limit` | Seuils datés, par montant, criticité et portée |
 | Calendriers | `business_calendar`, `calendar_day`, `sla_clock`, `sla_clock_event` | Jours ouvrés, jours fériés, pauses d'horloge |
@@ -829,7 +829,7 @@ Le schéma complet est livré comme ERD et migrations versionnées avant le Gate
 | Formalités privacy | `authority_filing`, `dpo_designation`, `impact_study` | Voir chapitre 29 |
 | Abonnement | `offer`, `offer_version`, `subscription`, `entitlement` | Droits d'accès, sans donnée métier ; remplace `tenant_plan` |
 
-**Tables des modules.** Chaque module possède les entités listées dans son chapitre (20 à 27). Seules celles des modules Actifs et Maintenance sont créées en H1.
+**Tables des modules.** Chaque module possède les entités listées dans son chapitre (20 à 27). En H1 sont créées celles des Actifs, de la Maintenance et du module Commercial (§19.5), puis la part limitée des Opérations, des Stocks et de la Gestion décrite au §3.4.
 
 ## 8.4 Colonnes et contraintes communes
 
@@ -1156,7 +1156,7 @@ Il ne se limite pas à la visualisation 3D d'un véhicule. Il peut représenter 
 |---|---|---|
 | DT-0 — Registry Twin | Identité, structure, relations, propriétaire, site, type et statut | Socle H1 |
 | DT-1 — State Twin | Historique et état courant observé/déclaré, source, fraîcheur et qualité | H1 |
-| DT-2 — Analytical Twin | Tendances, corrélations et projections calculées, rattachées au jumeau. Les KPI du premier lot sont livrés dès H1 par le registre des KPI | H2 |
+| DT-2 — Analytical Twin | Tendances, corrélations et projections calculées, rattachées au jumeau. Les KPI du premier lot sont livrés dès H1 par le registre des KPI, et la tendance d'usure par le §17.10 | H2 |
 | DT-3 — Predictive Twin | Modèles physiques/statistiques, RUL et scénarios avec incertitude | H2 après calibration |
 | DT-4 — Simulation / What-if | Simulation d'options, contraintes et conséquences | H3 ou H2 ciblé selon valeur |
 
@@ -1210,7 +1210,7 @@ Un retard, une échéance proche ou un doute sur la donnée sont des **marqueurs
 
 **Période suivie (ARB-66).** Un actif est suivi de son activation à la fin du jour de sortie dit par le client. Si ce jour est inconnu, le suivi s'arrête à l'heure de l'enregistrement. Un actif ne sort pas du parc avec une immobilisation ou un ordre de travail ouvert.
 
-**« Inconnu ».** Un actif suivi sans aucun fait dans la période (relevé valide, anomalie non rejetée, immobilisation ou remise en service signée) est « inconnu ». Il ne compte pas dans le taux et son nombre s'affiche à côté.
+**« Inconnu ».** Un actif suivi sans aucun fait dans la période (relevé valide, anomalie non rejetée, immobilisation ou remise en service signée) est « inconnu ». Il ne compte pas dans le taux et son nombre s'affiche à côté. Cette définition est livrée, **à confirmer par Akram** : un seul fait suffit, sans limite de fraîcheur. Une limite de fraîcheur viendra avec AM-05.
 
 ---
 
@@ -1372,7 +1372,7 @@ Toute action issue d'une décision fixe dès le départ : l'effet attendu, la va
 | Maturité | Ce qui apprend | Horizon |
 |---|---|---|
 | 1 | Une personne lit l'issue et approuve un nouveau paramètre. Aucun réentraînement | H1 |
-| 2 | Statistiques simples, comparées à une référence naïve | H2 |
+| 2 | Statistiques simples, comparées à une référence naïve | H2, sauf la tendance d'usure (§17.10) |
 | 3 | Modèle évalué sur des issues étiquetées, en mode `SHADOW` d'abord | H2 ou H3 |
 | 4 | IA générative locale, pour des brouillons cités | H3 |
 
@@ -1603,7 +1603,7 @@ Une règle peut fixer un autre délai (annexe J). L'escalade a lieu **à l'éch�
 
 Un dossier sans motif, sans preuve ou sans approbateur est refusé : ce n'est pas un gestionnaire de tâches générique. La plateforme n'exécute jamais seule une action importante, comme retirer un véhicule, engager un achat ou clore une obligation.
 
-**Fonctions avancées, après H1 :** registre des décisions pour le sponsor, brief mensuel limité aux quelques sujets à trancher, mémo de décision, comparaison d'options sur coût complet et sensibilité. Elles n'ont de valeur que si une personne de la direction tient la revue mensuelle.
+**Fonctions avancées, après H1 :** registre des décisions pour le sponsor, brief mensuel limité aux quelques sujets à trancher, mémo de décision, comparaison d'options sur coût complet et sensibilité. La version simple, « réparer, reporter, remplacer ou ne rien faire » avec les coûts déjà connus, est en H1 (§13.7). Elles n'ont de valeur que si une personne de la direction tient la revue mensuelle.
 
 ---
 
@@ -1716,7 +1716,7 @@ Trois règles complètent ce contrat. Une formule modifiée crée une version da
 - Un indicateur se calcule à la lecture. Il est **figé avec toutes ses lignes**, comptées et écartées, quand un dossier ou un rapport le cite. Un chiffre figé ne sert qu'à ce qui l'a cité.
 - Un changement qui peut modifier un résultat crée une version. L'unité, le sens favorable et les droits ne sont pas versionnés : les changer demande un autre code.
 - Un chiffre partiel peut servir de preuve, avec sa réserve écrite.
-- Seuls l'administrateur du client, la direction et le contrôle de gestion fixent une cible. Aucune n'est proposée. La première version n'en admet que pour FL-01, avec une décimale au plus.
+- Seuls l'administrateur du client, la direction et le contrôle de gestion fixent une cible. Aucune n'est proposée. La première version n'en admet que pour FL-01, avec une décimale au plus. Rôles : HYPOTHÈSE jusqu'à l'accord du premier client (O-07).
 - Deux devises ne s'additionnent jamais.
 
 ## 16.2 Descente obligatoire dans le détail
@@ -2258,7 +2258,7 @@ Fiches communes à tous les domaines (ARB-64). Ce n'est pas une gestion commerci
 
 **Tests propres :** clôture refusée sans temps, pièces ou mention « non requises », photo après, constat et signature de remise en service ; l'attente de pièces est exclue de FL-14 ; une réparation répétée sous 30 jours est liée à la précédente mais reste un dossier distinct ; le conducteur ne peut pas abaisser la gravité.
 
-**Ajouts de l'édition 8.** Neuf étapes d'un arrêt et leur coût (§16.5). Le temps passé par un technicien se lit par l'atelier seulement (§29.7). La remise en service signée dit que l'actif a été vu, pas qu'il est disponible : seul l'arrêt terminé le dit. Prévus ensuite : système touché, inspections mesurées, remplacement de pièce avec sa garantie, état par système sans aucun score.
+**Ajouts de l'édition 8.** Neuf étapes d'un arrêt et leur coût (§16.5). Le temps passé par un technicien est réservé (§29.7). La remise en service signée dit que l'actif a été vu, pas qu'il est disponible : seul l'arrêt terminé le dit. Prévus ensuite : système touché, inspections mesurées, remplacement de pièce avec sa garantie, état par système sans aucun score.
 
 **KPI :** FL-03 à 07, 12 à 15, 20, 22 à 24 ; MT-01 à MT-05 PROPOSÉS. **Alertes :** P0-PM-01 et 02, P0-INS-02 et 03, P0-DEF-01, P0-WO-01 et 02, P2-REP-01, P2-COS-01 ; règles P1 en H2.
 
@@ -2292,7 +2292,7 @@ Fiches communes à tous les domaines (ARB-64). Ce n'est pas une gestion commerci
 
 **Flux.** Besoin → contrôle du disponible → réservation ou rupture → demande et devis → approbation → commande → réception partielle ou totale → mouvement → sortie → retour ou ajustement. Un comptage crée une **proposition** d'ajustement.
 
-**Périmètre minimal :** import des articles, sites et emplacements, registre des mouvements, réception et sortie manuelles, réservation depuis l'ordre de travail, liste des ruptures, suggestion simple de réapprovisionnement, ajustement approuvé, fournisseurs.
+**Périmètre minimal :** import des articles, sites et emplacements, registre des mouvements, réception et sortie manuelles, réservation depuis l'ordre de travail, liste des ruptures, suggestion simple de réapprovisionnement, ajustement approuvé, lien vers la fiche commune du fournisseur (§19.5).
 
 **Automatisations :** réservation atomique, couverture, rupture selon délai et marge, date promise, reliquat, file d'écarts de facture.
 
@@ -2692,7 +2692,7 @@ Aucun transfert international de données personnelles n'est activé avant analy
 
 La géolocalisation d'un véhicule peut devenir une donnée personnelle lorsqu'elle permet d'identifier ou de suivre un conducteur ou une personne. Les finalités, accès, information, durée de conservation, restrictions et éventuelles analyses d'impact doivent être définis.
 
-H1 ne développe pas de score comportemental des conducteurs par défaut. Les fonctions de télématique H1 servent d'abord aux positions, états techniques et événements opérationnels. Toute analyse de comportement individuel exige une analyse juridique, un usage justifié, une minimisation des données et une gouvernance spécifique.
+H1 ne développe pas de score comportemental des conducteurs par défaut. Les premières fonctions de télématique servent d'abord aux positions, états techniques et événements opérationnels. Toute analyse de comportement individuel exige une analyse juridique, un usage justifié, une minimisation des données et une gouvernance spécifique.
 
 **Suivi par conducteur (ARB-69).** La consommation par conducteur, puis la conduite après Traccar, sont permises à ces conditions :
 
@@ -2704,8 +2704,8 @@ H1 ne développe pas de score comportemental des conducteurs par défaut. Les fo
 
 **Autres personnes.**
 
-- Le temps passé par un technicien se lit par l'atelier seulement (ARB-67).
-- Un client ou un fournisseur peut être une personne physique. Une nature non précisée est traitée comme une personne. Son nom n'entre ni dans un événement, ni dans une preuve, ni dans le journal d'audit ; sa lecture s'inscrit au carnet.
+- Le temps passé par un technicien se lit par l'atelier et l'administrateur du client seulement (ARB-67). Rôles : HYPOTHÈSE jusqu'à l'accord du premier client (O-07).
+- Un client ou un fournisseur peut être une personne physique. Une nature non précisée est traitée comme une personne. Son nom n'entre ni dans un événement, ni dans une preuve, ni dans le journal d'audit ; la lecture de sa fiche s'inscrit au carnet. Limite connue : la lecture d'une dépense, qui montre le nom du fournisseur, ne s'y inscrit pas encore ; à régler avant toute donnée réelle (O-40).
 - Une ligne d'indicateur figée ne porte aucun nom.
 
 ## 29.8 Packs sectoriels
@@ -2914,7 +2914,7 @@ Chaque écran affiche la fraîcheur et la provenance lorsque cela influence une 
 | Auditeur, réviseur indépendant | Tests, preuves, constats | Web | Instantanés en lecture et ses travaux |
 | Invité | Déposer, confirmer, répondre | Lien expirant | Une seule demande |
 
-S'y ajoutent l'administrateur du tenant et l'administrateur SaaS (§31.1), puis, avec les modules concernés, le responsable comptable, l'associé de cabinet, le responsable conformité et le sponsor des décisions. Chaque rôle ajouté est relié à un jeu de droits avant d'être construit. Les rôles du client pilote sont confirmés au Gate 0 (O-07). H1 ouvre les rôles des modules Actifs et Maintenance, la direction, l'auditeur en lecture et les administrateurs.
+S'y ajoutent l'administrateur du tenant et l'administrateur SaaS (§31.1), puis, avec les modules concernés, le responsable comptable, l'associé de cabinet, le responsable conformité et le sponsor des décisions. Chaque rôle ajouté est relié à un jeu de droits avant d'être construit. Les rôles du client pilote sont confirmés au Gate 0 (O-07). H1 ouvre les rôles des modules Actifs et Maintenance, la direction, la direction financière, le contrôle de gestion, l'auditeur en lecture et les administrateurs, puis les rôles de chaque domaine du §3.4 avec son écran.
 
 ## 31.6 Menu et marque
 
@@ -3263,7 +3263,7 @@ Le produit est écrit par des agents de développement, relu par un autre agent 
 4. **Un chiffre s'essaie contre une autre source** : jeu calculé à la main, écran d'origine, somme de ses lignes.
 5. **Le parcours est essayé dans un navigateur**, dans les trois langues et à la largeur d'un téléphone, avec les données de démonstration.
 6. **Rien n'est fusionné, déployé ou supprimé sans l'accord écrit du porteur.** Un contrôle vert ne le remplace pas.
-7. **Une règle métier floue remonte à Akram**, une question technique ou de sécurité à Redha. Sans réponse, le choix le plus sain est retenu, écrit et marqué « à confirmer ».
+7. **Une règle métier floue remonte à Akram**, une question technique ou de sécurité à Redha. La question est d'abord posée. Sans réponse, un choix que l'on peut défaire est retenu, écrit et marqué « à confirmer ». Attendent toujours une réponse : une étape qui ne se défait pas, une nouvelle règle d'alerte d'un domaine (§3.4), un seuil métier et un nouvel usage de données personnelles.
 8. **Un compte rendu dit ce qui n'a pas été vérifié.**
 9. **Une leçon tirée d'un défaut entre dans les consignes** des agents, pour que le défaut ne revienne pas.
 
@@ -3567,10 +3567,10 @@ Estimations de la source V1.1, pour une équipe de 4 à 6 personnes à temps ple
 **Trois réserves à lire avant de promettre une date.**
 
 1. La V1.1 annonce 9 à 14 mois. Un départ en janvier 2027 mène donc entre octobre 2027 et mars 2028. Une livraison en décembre 2027 suppose le milieu ou le bas de la fourchette.
-2. Cette estimation a été faite **sans les modules métier**, que la V1.1 ne décrit pas. Le lot V1 ajoute du travail dans G1, G2 et G3. L'effort total est à réestimer au Gate 0.
+2. Cette estimation a été faite **sans les modules métier**, que la V1.1 ne décrit pas. Le lot V1 ajoute du travail dans G1, G2 et G3. L'effort total est à réestimer. L'aide à la décision des autres domaines (§3.4) n'y est pas comptée non plus.
 3. Le projet prévoit deux personnes et plusieurs agents de développement. Aucune durée n'est déduite de ce choix : elle sera estimée à partir du temps réel de la première tranche livrée. Les validations juridiques et les formalités ont leur propre délai, indépendant du développement.
 
-**Si le temps manque**, réduire dans cet ordre : G4 après la mise en service, V1B, fonctions avancées de la salle de contrôle, passation de quart. Ne jamais réduire : isolation, sauvegarde et restauration, formalités de données personnelles, preuve et traçabilité, parcours complet sans GPS.
+**Si le temps manque**, réduire dans cet ordre (G4 suit déjà la mise en service) : V1B, fonctions avancées de la salle de contrôle, passation de quart. Ne jamais réduire : isolation, sauvegarde et restauration, formalités de données personnelles, preuve et traçabilité, parcours complet sans GPS.
 
 ## 38.5 Critères de sortie du pilote
 
@@ -3698,7 +3698,7 @@ La comptabilité, la paie et les ressources humaines ne seront pas refaites : un
 
 ## 39.2 Décisions proposées à confirmer au Gate 0
 
-État au 23/12/2026 : toutes acceptées le 20/12/2026, sauf ADR-009, qui attend l'essai du stockage. Le registre signé est `docs/adr/README.md`.
+État au 23/12/2026 : toutes acceptées le 20/12/2026, sauf ADR-009, qui attend l'essai du stockage. ADR-019 a été révisée le 23/12/2026 (ARB-74), sa fusion valant accord. Le registre signé est `docs/adr/README.md`.
 
 | ID | Décision | Recommandation |
 |---|---|---|
@@ -3725,7 +3725,7 @@ La comptabilité, la paie et les ressources humaines ne seront pas refaites : un
 | ADR-021 | Portée du chaînage | Événements significatifs par tenant ; télématique scellée par lot |
 | ADR-022 | Registre des KPI | Formule unique, versionnée, propriétaire unique ; les autres modules affichent en lecture |
 | ADR-023 | Registre réglementaire | Commun aux règles légales et fiscales ; publication distincte de l'applicabilité |
-| ADR-024 | Extension de séries temporelles | Partitionnement natif PostgreSQL en H1 ; réexamen dès H2 sur résultat de test de charge, avec revue de la licence des fonctions utilisées (ARB-25) |
+| ADR-024 | Extension de séries temporelles | Pas de TimescaleDB en H1. Aucune table partitionnée au départ (ARB-76) ; partitionnement natif PostgreSQL si une mesure le demande ; réexamen dès H2 sur résultat de test de charge, avec revue de la licence des fonctions utilisées (ARB-25) |
 | ADR-025 | Version de TypeScript | 6.0 au départ ; 7 quand NestJS et `typescript-eslint` l'accepteront |
 
 ---
@@ -3764,7 +3764,7 @@ Les échéances sont données par gate ou par lot, car aucun calendrier n'est en
 |---|---|---|---|---|---|
 | **O-11** | Le pilote a-t-il des coûts et une activité mensuels fiables ? | Vérifier sur trois mois réels | Porteur et contrôleur du client | Après trois mois de données | Lot V1B seulement |
 | **O-17** | Durées de conservation | Tableau du §37.1 | Juriste | Avant toute donnée réelle | Import de données réelles (§29.9) |
-| **O-24** | Référence de départ et seuil de réussite du pilote | Les six mesures du §38.6 | Porteur et client pilote | Avant le premier jour du pilote | Démarrage du pilote |
+| **O-24** | Référence de départ et seuil de réussite du pilote | Les huit mesures du §38.6 : six d'origine, deux ajoutées par l'édition 8 | Porteur et client pilote | Avant le premier jour du pilote | Démarrage du pilote |
 | **O-26** | Canaux SMS et WhatsApp | Application et e-mail en H1. Un canal payant reste une option du client, jamais une dépendance (§4.2) ; coût, consentement et modèles de message à étudier | Porteur | Après H1, sauf demande du pilote | Rien en H1 |
 | **O-35** | Qui relit les termes métier en arabe et en anglais ? | Une personne du métier par langue ; liste des termes préparée avec le glossaire au Gate 0 | Porteur | Avant l'ouverture à un client réel | Livraison des parcours dans la langue non relue |
 
@@ -3804,9 +3804,11 @@ Les échéances sont données par gate ou par lot, car aucun calendrier n'est en
 | **O-39** | Suivi par conducteur : déclaration ou autorisation, et texte d'information | Fonction éteinte en attendant | Juriste, par Akram | Activation chez un client réel |
 | **O-40** | Effacement du nom d'une personne physique, cliente ou fournisseur | À écrire avec le juriste | Juriste, par Akram | Avant toute donnée réelle |
 | **O-41** | Licence LGPL d'une bibliothèque contenue dans Valhalla | Service séparé et non modifié | Redha | Essai et livraison des distances |
-| **O-42** | Gravité, responsable et délai des neuf règles croisées | Valeurs proposées en observation | Akram | Alertes au client |
+| **O-42** | Gravité, responsable et délai des neuf règles croisées ; sept règles de l'annexe J fondues dans les règles CAE | Valeurs proposées en observation | Akram | Alertes au client |
 | **O-43** | Accès d'un tiers au passeport de l'équipement | Contrôle de sécurité avant tout code | Redha | Passeport de l'équipement |
 | **O-44** | Stockage des fichiers, antivirus, lecteur XLSX, outils PDF et Excel | À choisir avant la mission concernée | Redha | Pièces jointes, import XLSX, rapports |
+| **O-45** | Module propriétaire des factures clients et des obligations de l'entreprise | À nommer avant la première mission | Redha | Missions 3.27 et 3.34 |
+| **O-46** | Marge observée : montants hors taxes ou toutes taxes comprises | Demander sa convention au client et l'afficher ; inconnue, la marge le dit | Akram | Marge par contrat ou chantier |
 
 Une décision prise est datée, signée et reportée dans la version suivante du document.
 
@@ -3965,7 +3967,7 @@ Elle ne vaut ni validation juridique, ni validation fiscale ou comptable des con
 
 **DOCUMENT APPROUVÉ COMME BASE DU GATE 0.** Les accords des deux valideurs ont été confirmés par écrit dans le fil du projet le 19/12/2026, par la personne qui le conduit. Ils ne ferment pas les décisions ouvertes du chapitre 40 : G1 ne commence pas tant que les décisions à échéance « sortie du Gate 0 » ne sont pas prises.
 
-**Édition 8.** Elle reporte des décisions déjà prises par le porteur et des choix livrés par des demandes de fusion qu'il a acceptées. La fusion de cette édition par le porteur vaut accord sur ARB-59 à ARB-77, avec les réserves écrites au §2.3. Elle ne ferme aucune décision du chapitre 40 et ne change pas les signatures ci-dessus.
+**Édition 8.** Elle reporte des décisions déjà prises par le porteur et des choix livrés par des demandes de fusion qu'il a acceptées. La fusion de cette édition par le porteur vaut accord sur le report de ARB-59 à ARB-77. ARB-75 reste **PROPOSÉ**. Ce que le §2.3 renvoie à Akram, à Redha ou à un juriste, ou marque « à confirmer », reste ouvert. Aucune décision du chapitre 40 n'est fermée. Les signatures ci-dessus ne changent pas ; les deux mesures ajoutées au §38.6 n'en faisaient pas partie.
 
 ---
 
@@ -4088,7 +4090,7 @@ Les journaux de traitement personnel ne remplacent pas les journaux de sécurit�
 
 ```text
 commande métier → table propriétaire + outbox_event (même transaction) → event_log → projections
-kpi_definition → kpi_version → kpi_run → kpi_result → kpi_input_link (inclus / exclus)
+kpi_definition → kpi_version → kpi_result → kpi_input_link (inclus / exclus)
 decision_right → approval_limit → delegation
 device_client → sync_operation → sync_conflict
 guest_link → guest_access_log
@@ -4132,7 +4134,7 @@ Contraintes propres : unicité d'un identifiant par tenant et par type tant qu'i
 
 # Annexe B — Catalogue des 134 indicateurs
 
-**Lecture.** 97 indicateurs viennent de la source et gardent leur identifiant et leur formule : 80 au titre des modules, 5 de qualité des données, 6 de décision, 6 de signaux externes. 37 sont des ajouts **PROPOSÉS** par la source elle-même : ils ne s'activent qu'après approbation (O-10). L'édition 8 en ajoute un, DP-01 (B.10), hors de ce compte. Les définitions tranchées sont au §16.4. « Offre » reprend le niveau de la source (Std, Pro, Max), à confirmer (O-14). Nature : C calculé (`DERIVED`), E estimé (`ESTIMATED`), G configuré (`CONFIGURED`).
+**Lecture.** 97 indicateurs viennent de la source et gardent leur identifiant et leur formule, sauf FL-08 et FL-09, précisés par l'édition 8 (ARB-62) : 80 au titre des modules, 5 de qualité des données, 6 de décision, 6 de signaux externes. 37 sont des ajouts **PROPOSÉS** par la source elle-même : ils ne s'activent qu'après approbation (O-10). L'édition 8 en ajoute un, DP-01 (B.10), hors de ce compte. Les définitions tranchées sont au §16.4. « Offre » reprend le niveau de la source (Std, Pro, Max), à confirmer (O-14). Nature : C calculé (`DERIVED`), E estimé (`ESTIMATED`), G configuré (`CONFIGURED`).
 
 Aucune cible par défaut n'est fournie. Les seuils présents dans une formule viennent de la source et restent configurables. Les seuils de revue et les réglages de départ sont regroupés à l'annexe P.
 
@@ -4147,8 +4149,8 @@ Aucune cible par défaut n'est fournie. Les seuils présents dans une formule vi
 | FL-05 | Anomalies ouvertes et âge | Signalements par gravité avec ancienneté | C | Signalements | Std | Maintenance | V1 |
 | FL-06 | Durée d'un ordre de travail | Médiane et 90e percentile de clôture − ouverture, par type ; attente de pièces à part | C | Ordres | Std | Maintenance | V1 |
 | FL-07 | Taux de réparation répétée | Correctifs sur le même actif et système sous 30 jours ÷ correctifs | C | Ordres avec code système | Std | Maintenance | V1 |
-| FL-08 | Coût par actif | Somme des dépenses enregistrées pour l'actif, dans une seule devise ; les dépenses communes ne sont jamais réparties. La main-d'œuvre interne y entre quand elle est chiffrée | C | Ordres, pièces, fichiers | Std | Actifs | V1 |
-| FL-09 | Coût par unité d'usage | Coût par actif ÷ km (ou heures, ARB-12) ; part répartie affichée | C | FL-08, compteur | Std | Actifs | V1 |
+| FL-08 | Coût par actif | Somme des dépenses enregistrées pour l'actif, dans une seule devise ; les dépenses communes ne sont jamais réparties. Version 1 : la main-d'œuvre interne n'y est pas ; l'ajouter demande une version 2 | C | Dépenses saisies ou importées | Std | Actifs | V1 |
+| FL-09 | Coût par unité d'usage | Dépenses de l'actif après le premier compteur et jusqu'au dernier ÷ km (ou heures, ARB-12) entre les deux. Sans deux compteurs : données insuffisantes | C | Dépenses, compteur | Std | Actifs | V1 |
 | FL-10 | Consommation de carburant | Litres ÷ distance × 100 entre deux pleins complets | C | Achats avec plein complet, compteur | Std | Actifs | V1 si carburant importé |
 | FL-11 | Coût des pneus par km | Achats et rechapages répartis à la pose ÷ km | C | Poses, compteur | Std | Actifs | V1 si pneus importés |
 | FL-12 | Part planifiée du travail | Heures planifiées ÷ heures totales | C | Ordres avec heures | Pro | Maintenance | V1 |
@@ -4301,7 +4303,7 @@ Aucune cible par défaut n'est fournie. Les seuils présents dans une formule vi
 | DC-02 | Décisions ouvertes par âge | Dossiers ouverts par âge et propriétaire ; actions en retard | C | Dossiers de décision | Std | Moteur de décision | V1 |
 | DC-03 | Revues de résultat faites | Décisions revues ÷ décisions à revoir | C | Dossiers de décision | Pro | Moteur de décision | V1 |
 | DC-04 | Marqueurs de qualité | Part des dossiers avec alternatives, fiabilité indiquée et abstention envisagée | C | Dossiers de décision | Pro | Moteur de décision | H2 |
-| DC-05 | Effet attendu et obtenu | Résultat obtenu − effet attendu saisi à l'approbation | C (attendu G) | Revue de résultat | Pro | Moteur de décision | H2 |
+| DC-05 | Effet attendu et obtenu | Résultat obtenu − effet attendu saisi à l'approbation | C (attendu G) | Revue de résultat | Pro | Moteur de décision | H2 ; écart de coût d'un dossier en H1 (§13.7) |
 | DC-06 | Suites du brief | Sujets du brief traités ÷ sujets du brief | C | Briefs, actions | Max | Moteur de décision | Futur |
 | SG-01 | Exposition d'une catégorie suivie | Quantité × prix courant × part exposée au marché | E | Dépenses, contrats, prix | Std | Signaux externes | Futur |
 | SG-02 | Mouvement de prix | (prix courant − prix de référence) ÷ prix de référence | C | Sources primaires de prix | Std | Signaux externes | Futur |
@@ -4402,7 +4404,7 @@ Enveloppe au §8.1. Les noms sont conservés de la source. Une correction publie
 | Contrat ou chantier | Ouvert → Confirmé → Fermé | Confirmation annulée par tout changement ; réouverture | Confirmé par une personne qui n'a ni écrit ni importé la fiche |
 | Dépense | Enregistrée | Annulée avec motif | Jamais modifiée |
 
-Les états d'actif, d'anomalie, de réservation, d'achat, de comptage, d'import, de clôture, d'explication et de dossier de décision sont déduits des flux décrits par les sources. Ils sont **PROPOSÉS** et à confirmer avant le lot concerné. Les autres chemins viennent directement des sources.
+Les états d'actif, d'anomalie, de réservation, d'achat, de comptage, d'import, de clôture, d'explication et de dossier de décision sont déduits des flux décrits par les sources. Ils sont **PROPOSÉS** et à confirmer avant le lot concerné. Contrat et Dépense viennent des missions 3.24 et 3.2. Les autres chemins viennent directement des sources.
 
 ---
 
@@ -4616,6 +4618,8 @@ Acceptées par le porteur le 22/12/2026 (ARB-71). Gravités et délais : HYPOTH�
 | 7 | Dépense peut-être saisie deux fois | Même fournisseur, même montant, dates proches | Contrôle à l'import et à la saisie |
 | 8 | Dépense sur un actif sorti du parc | Actif sorti ; dépense postérieure | Contrôle à l'import et à la saisie |
 | 9 | Prix au litre anormal | Montant et litres ; prix réglé par le client | Contrôle à l'import et à la saisie |
+
+**Pas deux alertes pour un même fait.** Sept règles de l'annexe J sont fondues dans les règles CAE, fusion à confirmer par Akram (O-42) : P0-PM-01 et P0-PM-02 dans CAE-01, P2-REP-01 dans CAE-03, P0-DOC-01 à P0-DOC-03 dans CAE-05, DQ-ODO-02 dans CAE-06.
 
 Une règle signale un fait à vérifier, jamais une faute. Sont écartés pour toujours : note ou classement de conducteurs, score de fraude, accusation automatique.
 
@@ -4883,7 +4887,7 @@ Aucune de ces alertes ne se déclenche sur une règle non publiée.
 | RP-FL-03 | Fiche de coût par véhicule | Mois ou demande | Responsable de parc, comptabilité | Coût par véhicule, par km et par composant ; part observée et répartie | Std | Aucune | V1 |
 | RP-FL-04 | Exposition des pièces | Semaine | Responsable pièces, achats | Ruptures possibles à 14 jours, suggestions d'achat, délais, intervalle de demande | Pro | Responsable pièces | V2 |
 | RP-FL-05 | Revue de performance des alertes | Trimestre | Responsable de parc, contrôleur | Alertes levées, confirmées et fausses par règle, délai d'action, règles à revoir | Pro | Responsable de parc et chef d'atelier | V1 |
-| RP-FL-06 | Dossier « réparer ou remplacer » | Demande | Direction, finance | Options, coût complet, hypothèses, sensibilité, approbation | Pro | Selon droits de décision | H2 |
+| RP-FL-06 | Dossier « réparer ou remplacer » | Demande | Direction, finance | Options, coût complet, hypothèses, sensibilité, approbation | Pro | Selon droits de décision | H2 ; version simple en H1 (§13.7) |
 | RP-FL-07 | Plan de suivi par classe de véhicules | Trimestre | Responsable de parc, finance | Niveau N0 à N3 par classe, coût, couverture, véhicules à équiper d'abord | Max | Responsable de parc | H2 |
 | RP-CT-01 | Dossier mensuel de gestion | 5e jour ouvré | Direction, finance, responsables de dépôt (leur partie) | Mois en une page, écarts et propriétaires, décisions et résultats, alertes, qualité des données | Std | Contrôleur, puis direction | V1B |
 | RP-CT-02 | Écarts et explications | Clôture + 3 jours ouvrés | Finance, responsables de budget | Pont activité, prix et usage ; contrôlabilité ; état des explications | Std | Contrôleur | V1B |
@@ -4947,7 +4951,7 @@ Le pilote n'a besoin que de RP-FL-01, RP-FL-02 et RP-FL-03, et du diagnostic de 
 | S-FL-11 | Pièces et stock (V2) | Magasinier, chef d'atelier | Pro |
 | S-FL-12 | Suggestions d'achat (V2) | Magasinier, achats, approbateur | Pro |
 | S-FL-13 | Dossiers de décision | Responsable de parc, chef d'atelier, finance | Pro |
-| S-FL-14 | Réparer ou remplacer (H2) | Responsable de parc, finance | Pro |
+| S-FL-14 | Réparer ou remplacer (H2 ; version simple en H1, §13.7) | Responsable de parc, finance | Pro |
 | S-FL-15 | Disponibilité et capacité (V2) | Responsable de parc, opérations | Pro |
 | S-FL-16 | Revue de la qualité des données | Responsable de parc, comptabilité | Pro |
 | S-FL-17 | Plan de suivi (H2) | Responsable de parc, finance | Max |
@@ -5073,7 +5077,7 @@ S-FL-13 et S-FL-16 sont classés « Pro » par la source. Une version minimale e
 
 | Code | Écran | Utilisateurs | Offre | Lot |
 |---|---|---|---|---|
-| S-DC-01 | Accueil de décision | Direction, sponsor | Std | H2 |
+| S-DC-01 | Accueil de décision | Direction, sponsor | Std | H2 ; page de la direction en H1 (§3.4) |
 | S-DC-02 | Registre des décisions | Sponsor, propriétaires | Std | V1 |
 | S-DC-03 | Dossier de décision | Proposant, approbateur | Std | V1 |
 | S-DC-04 | Carte des décisions et droits | Administrateur, sponsor | Std | V1 |
@@ -5204,7 +5208,7 @@ Du 23/12/2026, demandée par le porteur. Elle reporte les décisions du 20 au 23
 | Positionnement | Plateforme multi-activité | La même, jamais présentée comme un logiciel de maintenance ; ce qui nous distingue est écrit | §3.5 |
 | Architecture | Services partagés | Huit mécanismes universels et leurs quatre vérifications | §5.8 |
 | Dossier de décision | Né d'une anomalie ou d'une alerte | Sur un actif, un lieu ou un contrat ; données figées ; suivi jusqu'au résultat | §13.7, §14.9 |
-| Indicateurs | Contrat d'un indicateur | Registre commun, résultat figé, DP-01 | §16.1, annexe B |
+| Indicateurs | Contrat d'un indicateur | Registre commun, résultat figé, DP-01 ; FL-08 et FL-09 précisés tels que livrés | §16.1, annexe B |
 | Coûts | Coûts importés « si disponibles » | Fichier de dépenses ; neuf étapes d'un arrêt | §16.5 |
 | Contrats, clients, fournisseurs | Fournisseur aux Stocks | Fiches communes, module `commercial` | §19.5 |
 | Fin de suivi d'un actif | Non dite | Jour de sortie dit par le client | §11.6 |
@@ -5212,7 +5216,8 @@ Du 23/12/2026, demandée par le porteur. Elle reporte les décisions du 20 au 23
 | Règles | Six règles CAE | Neuf règles croisées en plus ; pannes manquées mesurées | §14.12, annexe H |
 | Terrain | Application web hors ligne | Règles de conflit détaillées ; application du chauffeur | §9.6, §9.11 |
 | Cartes | MapLibre | Valhalla pour les distances | §32.9 |
-| Personnes | Aucun score | Temps des techniciens réservé à l'atelier ; suivi par conducteur éteint et sous conditions | §29.7 |
+| Pilote | Six mesures | Huit mesures | §38.6 |
+| Personnes | Aucun score | Temps des techniciens réservé à l'atelier et à l'administrateur ; suivi par conducteur éteint et sous conditions | §29.7 |
 | Écrans | Statuts jamais par la couleur seule | Une carte colorée par section | §31.2 |
 | Développement | Règle courte au §38.1 | Neuf garanties exigées des agents | §33.14 |
 | GPS | G4 avant G5, ou après | G4 après la première mise en service | §38.2 |

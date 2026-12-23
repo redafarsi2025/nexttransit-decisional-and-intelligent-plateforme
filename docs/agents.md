@@ -7,7 +7,7 @@ Ce document dit qui écrit quoi, qui contrôle, et comment le travail est assemb
 | Rôle | Fait | Ne fait pas |
 |---|---|---|
 | **Orchestrateur** (Claude, dans le fil du projet) | Découpe, rédige les fiches de mission, lit les différences de code, relance les contrôles, assemble, rend compte | Fusionner sans accord, trancher une question métier |
-| **Socle** | Étapes 1 et 2, fichiers communs, base, contrats | Modules métier de l'étape 3 |
+| **Socle** | Étapes 1 et 2, fichiers communs, base, contrats | Modules métier de l'étape 3, sauf `commercial`, commun à tous |
 | **Actifs**, **Maintenance**, **Décision**, **Terrain et interface**, **Opérations**, **Gestion**, **Console** | Un domaine réservé chacun, à l'étape 3 | Écrire hors de leur domaine |
 | **Contrôleur** | Relit et cherche à casser | Écrire ou corriger |
 | **Akram** | Accepte les règles métier | — |
@@ -17,10 +17,10 @@ Les définitions sont dans `.claude/agents/`. Chacune ne dit que ce qui est prop
 
 ## 2. Le circuit d'une livraison
 
-1. L'orchestrateur lit le code concerné, puis rédige la fiche. Une question ouverte bloque la fiche : elle est posée avant, pas devinée pendant.
+1. L'orchestrateur lit le code concerné, puis rédige la fiche. Une question ouverte est posée avant, pas devinée pendant ; la partie 7 dit ce qui peut avancer sans réponse.
 2. L'agent travaille dans sa branche et sa copie de travail. Il écrit le test et le code.
 3. Il lance `pnpm verify` et rend compte.
-4. L'orchestrateur lit la différence complète et relance les contrôles qui ont échoué ou dont un fichier a changé depuis. Un essai déjà réussi sur le même code ne se relance pas.
+4. L'orchestrateur lit la différence complète et relance lui-même les contrôles du domaine touché. La suite complète réussit au moins une fois hors de la machine de l'auteur (contrôle « verify » de GitHub) avant toute annonce.
 5. Le contrôleur reçoit la livraison et le contrat, sans l'avis de l'auteur.
 6. Les points bloquants sont corrigés. Après trois tours sans accord, la question remonte à Redha ou à Akram.
 7. La demande de fusion s'ouvre en brouillon. Elle n'est annoncée au porteur qu'après le contrôle séparé et ses corrections, car il fusionne dès l'annonce. La fusion attend un accord écrit.
@@ -44,7 +44,9 @@ Compte rendu : résultat de chaque contrôle, résumé, fichiers changés,
 
 ## 4. Règles de parallélisme
 
-- Deux agents n'ont jamais un fichier en commun. Un besoin sur un fichier commun passe par l'agent Socle.
+- Deux agents n'ont jamais un fichier en commun, sauf la liste ci-dessous. Un autre besoin sur un fichier commun passe par l'agent Socle.
+- **Fichiers partagés, en ajout seulement, une ligne ou un bloc par mission :** `database/isolation.json`, `database/owners.json`, `database/migrations.sha256.json`, `packages/database/src/schema.ts`, `apps/web/messages/*.json`, `app-shell.tsx`, `app-nav.tsx`, `apps/api/src/indicator-sources.ts`, `tools/demo/chapters/index.ts`, `tests/isolation/{accounts,authorization,demo}.test.ts`. Modifier ce qu'un autre y a écrit passe par lui. Un conflit garde les deux ajouts.
+- **Un écran suit son module**, même dans le dossier commun `apps/web/src/components/fleet` : parc, relevés et dépenses à Actifs ; anomalies, ordres, disponibilité et jours d'arrêt à Maintenance ; dossiers et indicateurs à Décision ; import, contrats et tiers à Socle ; pièces communes (`common.tsx`, `app-nav.tsx`, `pages.ts`) à Terrain et interface.
 - **Propriété des paquets.** Socle possède `/packages` sauf `ui` (Terrain) et `rule-engine`, `calculation-engine`, `decision-engine` (Décision). Les traductions communes sont à Socle aux étapes 1 et 2, puis à Terrain.
 - **À l'étape 3**, Décision possède aussi l'API et la persistance des alertes, dossiers, indicateurs et rapports (`/modules/decision`, `/modules/kpi`, `/modules/reports`) ; Terrain, celles de la synchronisation (`/modules/sync`). Socle reste disponible pour les fichiers communs. **Opérations** possède `/modules/operations` ; **Gestion** possède `/modules/inventory`, `/modules/management-control` et le module des factures clients et des obligations, à nommer avec Redha. **Console** possède les écrans et les routes de l'administrateur du SaaS. Jamais plus de quatre agents écrivent en même temps.
 - Les dossiers `/modules/identity`, `organization`, `ingestion`, `events`, `decision`, `kpi`, `reports` et `sync` complètent la liste du §32.7, qui ne cite que les modules métier. `/modules/commercial` (clients, fournisseurs, contrats et chantiers, mission 3.24) s'y ajoute, à Socle : tous les domaines s'y rattachent. À confirmer par Redha.
@@ -87,7 +89,7 @@ Acceptée par le porteur le 20/12/2026, à condition que le développement reste
 - Vérifier dans le code ce que la fiche affirme : un chemin, un nom de table ou une permission ont pu changer.
 - Chercher la pièce commune avant d'en créer une : import (`modules/ingestion`), entité d'exploitation (`createOperationalEntity`), dépenses, contrats, dossier, registre des indicateurs. Un domaine n'a jamais son propre import, son propre dossier ni son propre calcul d'indicateur.
 - Se demander si la fonction marche **sans équipement** : sur un contrat, un lieu ou un achat. Le produit n'est pas un logiciel de maintenance.
-- Une question métier ouverte se note avec le choix le plus sain et la mention « à confirmer ». Une étape qui ne se défait pas attend la réponse.
+- Une question ouverte est d'abord posée. Sans réponse, un choix que l'on peut défaire est retenu, écrit et marqué « à confirmer ». Attendent toujours une réponse : une étape qui ne se défait pas, une nouvelle règle d'alerte d'un domaine (§3.4), un seuil métier et un nouvel usage de données personnelles.
 
 ### La base
 
@@ -111,7 +113,7 @@ Acceptée par le porteur le 20/12/2026, à condition que le développement reste
 
 - Les écrans sont dans `apps/web/src/components/fleet`, les pages dans `apps/web/src/app`, les textes dans `apps/web/messages/{fr,ar,en}.json`, les routes de l'API dans `apps/api/src`.
 - Une section de messages lue dans le navigateur s'ajoute à `app-shell.tsx`.
-- Chaque section d'un écran est une carte avec son bandeau de couleur (§31.2). La couleur dit le sujet, jamais un état.
+- Chaque section d'un écran est une carte avec son bandeau de couleur (§31.2), dès la fusion de la demande 37, qui apporte le composant et `docs/interface-cartes.md`. La couleur dit le sujet, jamais un état.
 - Le parcours s'essaie dans un navigateur, en français, en arabe et en anglais, et à 390 pixels de large.
 - Une mission qui apporte un écran ajoute son chapitre dans `tools/demo/chapters/` et complète `tests/isolation/demo.test.ts`. Un montant fictif passe par `tests/demo-amounts.test.ts`.
 
@@ -123,7 +125,8 @@ Acceptée par le porteur le 20/12/2026, à condition que le développement reste
 
 ### Les essais et la livraison
 
-- Après un échec, relancer seulement ce qui a échoué. La suite complète tourne une fois, à la fin, puis dans GitHub.
+- Après un échec, relancer seulement ce qui a échoué. La suite complète tourne une fois, à la fin, puis dans GitHub, où elle doit réussir avant l'annonce.
 - Ne jamais écrire qu'un essai a réussi s'il n'a pas tourné.
+- Le nom d'un essai dit exactement ce qu'il vérifie.
 - `git fetch origin main` avant la demande de fusion : reprendre `main`, régler les conflits, relancer les essais touchés.
 - Le compte rendu cite les preuves et dit ce qui n'a pas été vérifié.
