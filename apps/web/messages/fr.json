@@ -683,7 +683,35 @@
       "rule_raises": "Cette règle remplit le registre des exceptions, sans alerte pour l’instant.",
       "rule_responsible": "Une règle active a besoin d’un responsable qui peut la traiter.",
       "alert_refuted": "Le fait de l’alerte d’origine n’est plus confirmé : renvoyez le dossier, abstenez-vous ou classez-le.",
-      "rule_escalation": "Cette personne ne peut pas lire ces alertes dans toute l’entreprise : choisissez quelqu’un d’autre."
+      "rule_escalation": "Cette personne ne peut pas lire ces alertes dans toute l’entreprise : choisissez quelqu’un d’autre.",
+      "strength_required": "Dites la solidité de la décision et pourquoi avant de soumettre.",
+      "strength_above": "La solidité ne peut pas dépasser la fiabilité des preuves.",
+      "baseline_required": "Indiquez la situation de départ : sans elle, aucun résultat ne pourra être jugé.",
+      "baseline_indicator": "Le chiffre de départ doit être un indicateur calculé de ce dossier.",
+      "over_limit": "Le coût estimé dépasse votre plafond : une personne au plafond plus haut doit décider.",
+      "cost_unknown": "Le coût de cette option n’est pas estimé : une personne sans plafond doit décider, ou renvoyez le dossier.",
+      "not_decided": "Aucune option n’a encore été choisie dans ce dossier.",
+      "action_required": "Prévoyez une première action, avec un responsable et une date.",
+      "action_needless": "« Ne rien faire » ne demande aucune action.",
+      "action_owner": "Cette personne ne peut pas répondre d’une action de ce dossier.",
+      "action_due_past": "La date de l’action ne peut pas être passée.",
+      "action_changed": "L’action a changé depuis votre lecture : relisez-la.",
+      "action_same": "Rien ne change : choisissez une autre date ou une autre personne.",
+      "action_finished": "Cette action est faite ou abandonnée : elle ne change plus.",
+      "action_proof": "Cet enregistrement ne prouve pas l’action : il doit venir après la décision et concerner le sujet du dossier.",
+      "action_done_date": "L’action se fait entre la décision et aujourd’hui.",
+      "follow_up_closed": "Le suivi de cette décision est clos.",
+      "review_early": "La date de revue n’est pas encore arrivée.",
+      "review_action_open": "Une action est encore ouverte : finissez-la ou abandonnez-la d’abord.",
+      "review_no_action": "Aucune action n’a été faite : seul « non mesurable » est possible.",
+      "review_no_baseline": "Sans situation de départ, seul « non mesurable » est possible.",
+      "review_indicator": "Le chiffre de la revue doit être le même indicateur que celui de départ.",
+      "review_period": "La période de la revue commence le jour de la décision ou après.",
+      "review_not_measured": "Le chiffre ne peut pas être calculé sur cette période : changez de période, ou dites « non mesurable ».",
+      "review_next_past": "La prochaine revue doit venir après aujourd’hui.",
+      "lesson_required": "L’effet n’est pas confirmé : écrivez la leçon à en tirer.",
+      "limits_invalid": "Donnez un plafond, ou « sans plafond », pour chaque rôle qui décide.",
+      "limits_unlimited": "Au moins un rôle doit rester sans plafond."
     },
     "case": {
       "originRejected": "L’anomalie d’origine a été rejetée depuis : il ne reste qu’à s’abstenir ou à classer le dossier.",
@@ -791,7 +819,25 @@
       "reliabilityHintAlert": "Basse : seulement « inspecter » ou s’abstenir. Moyenne : le fait de l’alerte d’origine a été vérifié.",
       "reliabilityLowAlert": "Personne n’a encore confirmé le fait de l’alerte d’origine, ou pas une autre personne que celle qui l’a signalé : seule « basse » est possible. Une fois le fait confirmé dans l’alerte, ajoutez-la de nouveau comme preuve.",
       "alertCorroborated": "✓ Fait confirmé par une personne",
-      "alertNotCorroborated": "Fait pas encore confirmé, ou seulement par la personne qui l’a signalé"
+      "alertNotCorroborated": "Fait pas encore confirmé, ou seulement par la personne qui l’a signalé",
+      "strength": "Solidité de la décision",
+      "strengthUnsaid": "Non renseignée",
+      "strengthHint": "Jamais au-dessus de la fiabilité des preuves. « Forte » n’est pas encore possible : elle demande des preuves de fiabilité haute.",
+      "strengthReason": "Pourquoi cette solidité",
+      "strengthReasonHint": "Ce qui manque ou ce qui rassure : mesures, recul, avis.",
+      "baseline": "Situation de départ",
+      "baselineHint": "Le résultat sera comparé à ce point de départ. Un chiffre du dossier sera recalculé à la revue.",
+      "baselineHintNone": "Le résultat sera comparé à ce point de départ. Ce dossier n’a aucun indicateur calculé : décrivez la situation, ou renvoyez le dossier pour en ajouter un.",
+      "baselineWords": "La situation, décrite en mots",
+      "baselineStatement": "Où en est-on aujourd’hui ?",
+      "baselineStatementHint": "Un fait que l’on pourra vérifier à la revue, par exemple « deux arrêts le mois dernier ».",
+      "confounders": "Ce qui peut fausser la comparaison",
+      "confoundersHint": "Facultatif : saison, changement d’activité, autre décision au même moment.",
+      "firstAction": "Première action",
+      "yourLimit": "Votre plafond pour ce dossier : <amount></amount>.",
+      "noLimitForYou": "Avec les plafonds de ce dossier, votre rôle n’engage aucun montant : ne rien faire ou s’abstenir seulement.",
+      "overLimit": "Au-dessus de votre plafond : une personne au plafond plus haut peut décider.",
+      "costUnknown": "Coût non estimé : une personne sans plafond peut décider."
     },
     "cases": {
       "title": "Dossiers de décision",
@@ -820,6 +866,163 @@
       "noneContract": "Aucun dossier pour cette fiche.",
       "contractHint": "La fiche, telle qu’elle est maintenant, devient la première preuve.",
       "contractUnconfirmed": "Cette fiche n’est pas confirmée : le dossier restera de fiabilité basse, donc seulement inspecter ou s’abstenir."
+    },
+    "nav": {
+      "cases": "Dossiers",
+      "followUp": "Suivi des décisions",
+      "limits": "Plafonds"
+    },
+    "strength": {
+      "WEAK": "Faible",
+      "MEDIUM": "Moyenne",
+      "STRONG": "Forte"
+    },
+    "stage": {
+      "TO_PLAN": "Action à prévoir",
+      "IN_ACTION": "En action",
+      "TO_REVIEW": "À revoir",
+      "CLOSED": "Suivi clos"
+    },
+    "actionStatus": {
+      "OPEN": "À faire",
+      "DONE": "Faite",
+      "CANCELLED": "Abandonnée"
+    },
+    "actionEvent": {
+      "PLANNED": "Prévue",
+      "REASSIGNED": "Confiée à une autre personne",
+      "RESCHEDULED": "Reportée",
+      "DONE": "Dite faite",
+      "CANCELLED": "Abandonnée"
+    },
+    "proof": {
+      "WORK_ORDER": "Ordre de travail signé",
+      "EXPENSE": "Dépense enregistrée",
+      "CONTRACT": "Fiche du contrat, changée depuis la décision",
+      "STATEMENT": "Déclaration, sans enregistrement"
+    },
+    "result": {
+      "CONFIRMED": "Confirmé",
+      "NOT_CONFIRMED": "Non confirmé",
+      "NOT_MEASURABLE": "Non mesurable"
+    },
+    "role": {
+      "TENANT_ADMIN": "Administrateur",
+      "EXECUTIVE": "Direction",
+      "FINANCE_EXECUTIVE": "Direction financière",
+      "FLEET_MANAGER": "Responsable de parc",
+      "WORKSHOP_MANAGER": "Chef d’atelier",
+      "TECHNICIAN": "Technicien",
+      "OPERATOR": "Conducteur ou opérateur",
+      "CONTROLLER": "Contrôle de gestion",
+      "AUDITOR": "Auditeur"
+    },
+    "follow": {
+      "title": "Suivi des décisions",
+      "lead": "Ce qui a été décidé, qui doit le faire, et ce que cela a vraiment donné.",
+      "you": "vous",
+      "formerMember": "Ancien membre",
+      "number": "n° {number}",
+      "actions": "Actions",
+      "actionsHint": "Une action faite ne prouve pas encore que l’effet attendu est là : le résultat se juge à la date de revue.",
+      "nothingToDo": "L’option choisie est de ne rien faire : aucune action à mener. Le résultat se revoit quand même.",
+      "noAction": "Aucune action prévue.",
+      "plan": "Prévoir une autre action",
+      "planSubmit": "Ajouter l’action",
+      "planned": "Action ajoutée.",
+      "summary": "Action",
+      "summaryHint": "Une seule chose à faire. Elle ne change plus ensuite.",
+      "owner": "Responsable",
+      "ownerHint": "Une personne qui peut lire ce dossier et dire l’action faite.",
+      "dueOn": "À faire avant le",
+      "dueHint": "Dernier jour compris.",
+      "overdue": "En retard",
+      "done": "Dire que l’action est faite",
+      "doneOn": "Faite le",
+      "proof": "Preuve",
+      "proofHint": "Un enregistrement fait depuis la décision, sur le sujet du dossier. Les fichiers et photos ne sont pas encore possibles.",
+      "declared": "Déclaré, sans enregistrement",
+      "expenseHidden": "Vous ne pouvez pas lire cette dépense.",
+      "statement": "Ce qui a été fait",
+      "statementHint": "Un fait, dans vos mots. Il sera montré comme une déclaration.",
+      "doneHint": "Une action dite faite ne se modifie plus.",
+      "doneSubmit": "Enregistrer comme faite",
+      "change": "Reporter, confier ou abandonner",
+      "changeKind": "Changement",
+      "newDueOn": "Nouvelle date",
+      "newOwner": "Nouveau responsable",
+      "note": "Motif",
+      "noteRequired": "Obligatoire. Il reste dans l’historique.",
+      "noteOptional": "Facultatif. Il reste dans l’historique.",
+      "changeSubmit": "Enregistrer le changement",
+      "history": "Historique de l’action",
+      "results": "Résultat",
+      "expected": "Effet attendu",
+      "baseline": "Situation de départ",
+      "noBaseline": "Aucune : cette décision date d’avant le suivi des résultats.",
+      "reviewComing": "Revue le <date></date>.",
+      "reviewDue": "Revue attendue depuis le <date></date>.",
+      "reviewLater": "Le résultat se dira à la date de revue, pas avant : elle a été choisie sans connaître le résultat.",
+      "finishFirst": "La date de revue est arrivée, mais une action reste ouverte : dites-la faite, reportez-la ou abandonnez-la d’abord.",
+      "waitingReview": "La revue attend une personne qui a le droit de décider.",
+      "onlyNotDone": "Aucune action n’a été faite : l’effet de la décision n’est pas mesurable.",
+      "onlyNoBaseline": "Aucune situation de départ n’a été notée : l’effet de la décision n’est pas mesurable.",
+      "reviewTitle": "Dire le résultat",
+      "reviewLead": "Comparez ce que vous constatez à la situation de départ et à l’effet attendu.",
+      "verdict": "L’effet attendu est-il là ?",
+      "measureHint": "NextTransit recalcule le chiffre de départ sur cette période, d’après la décision, et le fige. Une durée proche de celle de départ se compare mieux.",
+      "observation": "Ce que vous constatez",
+      "observationHint": "Des faits, dans vos mots.",
+      "distortions": "Ce qui a pu fausser la comparaison",
+      "distortionsHint": "Facultatif : ce qui a changé en même temps que l’action.",
+      "lesson": "Leçon",
+      "lessonHint": "Facultatif : ce que vous ferez autrement la prochaine fois.",
+      "lessonRequired": "Obligatoire quand l’effet n’est pas confirmé : ce que vous ferez autrement.",
+      "nextReview": "Prochaine revue",
+      "nextHint": "Facultatif. Vide : le suivi se clôt.",
+      "finalHint": "Un résultat ne se modifie plus.",
+      "reviewSubmit": "Enregistrer le résultat",
+      "review": "Revue {position}",
+      "reviewedBy": "Revu par",
+      "byDecider": "La même personne a décidé et revu.",
+      "otherFormula": "La formule a changé entre les deux chiffres (version {before}, puis {after}) : la comparaison est fragile.",
+      "otherLength": "Les deux périodes n’ont pas la même durée : {before, plural, one {# jour} other {# jours}} au départ, {after, plural, one {# jour} other {# jours}} ici.",
+      "allResults": "Ce que les décisions ont donné",
+      "allResultsHint": "Le dernier résultat de chaque décision que vous pouvez lire.",
+      "noResult": "Aucun résultat pour l’instant : le premier viendra à une date de revue.",
+      "openActions": "Actions à faire",
+      "noOpenAction": "Aucune action à faire.",
+      "reviews": "Décisions suivies",
+      "noReview": "Aucune décision à suivre.",
+      "reviewOn": "Revue le",
+      "lessons": "Leçons écrites",
+      "noLesson": "Aucune leçon pour l’instant.",
+      "truncated": "Seules les {count} premières lignes sont affichées.",
+      "gesture": {
+        "RESCHEDULED": "Reporter la date",
+        "REASSIGNED": "Confier à une autre personne",
+        "CANCELLED": "Abandonner l’action"
+      },
+      "meaning": {
+        "CONFIRMED": "l’effet attendu est là",
+        "NOT_CONFIRMED": "l’effet attendu n’est pas là",
+        "NOT_MEASURABLE": "on ne peut pas le dire"
+      }
+    },
+    "limits": {
+      "title": "Plafonds de décision",
+      "lead": "Jusqu’à quel coût estimé chaque rôle peut choisir une option.",
+      "now": "Plafonds en vigueur",
+      "none": "Aucun plafond fixé : tout rôle qui décide peut choisir une option de n’importe quel coût.",
+      "unlimited": "Sans plafond",
+      "setBy": "Fixés le <date></date> par <name></name>.",
+      "someone": "un ancien membre",
+      "rules": "Un dossier garde les plafonds en vigueur à son ouverture. Un coût non estimé demande un rôle sans plafond. « Ne rien faire » et s’abstenir n’en dépendent pas.",
+      "set": "Fixer les plafonds",
+      "amount": "Plafond ({currency})",
+      "amountHint": "Point décimal, deux décimales au plus.",
+      "formHint": "Au moins un rôle reste sans plafond. Les nouveaux plafonds valent pour les dossiers ouverts ensuite.",
+      "save": "Enregistrer les plafonds"
     }
   },
   "Fleet": {
@@ -2015,7 +2218,8 @@
       "CONTRACT": "Contrat ou chantier",
       "DECISION_CASE": "Dossier n°",
       "IMPORT_BATCH": "Lot importé",
-      "ASSET": "Équipement"
+      "ASSET": "Équipement",
+      "DECISION_ACTION": "Action du dossier"
     },
     "rule": {
       "KP-TGT-01": {
@@ -2041,6 +2245,14 @@
       "HU-OBS-01": {
         "name": "Constat d’une personne",
         "meaning": "Une personne a écrit ce qu’elle a vu. Une autre peut le confirmer."
+      },
+      "DC-ACT-01": {
+        "name": "Action décidée en retard",
+        "meaning": "Une action décidée n’est ni faite ni reportée, et sa date est passée."
+      },
+      "DC-OUT-01": {
+        "name": "Résultat d’une décision non revu",
+        "meaning": "La date de revue d’une décision est passée et personne n’a dit son résultat."
       }
     },
     "facts": {
@@ -2048,7 +2260,9 @@
       "CONTRACT_PAST_END": "Fin prévue le {date}, fiche toujours ouverte.",
       "CASE_OVERDUE": "Dossier n° {number} : échéance passée le {date}.",
       "IMPORT_BLOCKED": "{count, plural, one {# ligne refusée} other {# lignes refusées}}, import non publié.",
-      "READINGS_QUARANTINED": "{count, plural, one {# relevé en quarantaine} other {# relevés en quarantaine}}, le dernier le {date}."
+      "READINGS_QUARANTINED": "{count, plural, one {# relevé en quarantaine} other {# relevés en quarantaine}}, le dernier le {date}.",
+      "ACTION_OVERDUE": "Action {position} du dossier n° {number} : à faire avant le {date}, toujours pas faite.",
+      "REVIEW_OVERDUE": "Dossier n° {number} : résultat à revoir le {date}, toujours pas dit."
     },
     "nav": {
       "alerts": "Alertes",
@@ -2284,6 +2498,7 @@
     },
     "noPolicy": "Délais non confirmés : pas encore d’échéance",
     "unchecked": "Le fait n’est plus vérifié",
-    "masked": "Masqué : vous ne lisez pas toutes ces données"
+    "masked": "Masqué : vous ne lisez pas toutes ces données",
+    "openCase": "Ouvrir le dossier"
   }
 }

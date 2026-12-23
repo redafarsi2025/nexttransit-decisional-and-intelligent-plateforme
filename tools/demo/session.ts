@@ -99,6 +99,19 @@ async function backdate(admin: pg.Client, tenantId: TenantId, since: string, mom
        WHERE tenant_id = $1 AND raised_at BETWEEN $2::timestamptz AND $3::timestamptz`,
       values,
     );
+    // Et les jours fixés pour la suite d'une décision : sa revue et ses actions, le jour où quelqu'un les fixe.
+    for (const [table, column, fixedAt] of [
+      ['decision', 'review_on', 'decided_at'],
+      ['outcome', 'next_review_on', 'reviewed_at'],
+      ['action', 'due_on', 'planned_at'],
+      ['action_event', 'due_on', `CASE WHEN kind = 'PLANNED' THEN at END`],
+    ] as const) {
+      await admin.query(
+        `UPDATE decision.${table} SET ${column} = ${column} - (($3::timestamptz AT TIME ZONE $5)::date - ($4::timestamp)::date)
+         WHERE tenant_id = $1 AND ${fixedAt} BETWEEN $2::timestamptz AND $3::timestamptz`,
+        values,
+      );
+    }
     for (const { name, columns } of tables) {
       const isRecent = (column: string) => `${column} BETWEEN $2::timestamptz AND $3::timestamptz`;
       await admin.query(

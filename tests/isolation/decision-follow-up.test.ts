@@ -196,7 +196,7 @@ const decide = (org: Company, member: Member, caseId: DecisionCaseId, choice: Ne
   as(org, member, (t, caller) => decideCase(t, caller, caseId, choice));
 
 /** Un dossier de contrat confirmé, instruit par `chief` ; le coût d'« agir » est donné. */
-async function prepared(org: Company, { cost = null, reliability = 'MEDIUM' as 'LOW' | 'MEDIUM' }: { cost?: string | null; reliability?: 'LOW' | 'MEDIUM' } = {}) {
+async function prepared(org: Company, { cost = null, reliability = 'MEDIUM' }: { cost?: string | null; reliability?: 'LOW' | 'MEDIUM' } = {}) {
   const chief = await memberWith(org, 'FLEET_MANAGER', org.site);
   const manager = await memberWith(org, 'EXECUTIVE');
   const contractId = await contractOf(org);
@@ -241,7 +241,7 @@ const now = async (org: Company, id: DecisionActionId) =>
 type Change = ActionChange extends infer C ? (C extends unknown ? Omit<C, 'version'> & { version?: number } : never) : never;
 const change = async (org: Company, member: Member, id: DecisionActionId, what: Change) => {
   const version = what.version ?? (await now(org, id))?.version ?? 0;
-  await as(org, member, (t, caller) => changeAction(t, caller, id, { ...what, version } as ActionChange));
+  await as(org, member, (t, caller) => changeAction(t, caller, id, { ...what, version }));
 };
 const said = (doneOn = dayIn(0)): Change => ({ to: 'DONE', proof: { kind: 'STATEMENT', statement: 'Avenant envoyé au client', doneOn } });
 const review = (org: Company, member: Member, caseId: DecisionCaseId, more: Partial<NewOutcome> = {}) =>

@@ -52,6 +52,10 @@ export function useFactsText(timeZone: string): (facts: RuleFacts) => string {
         return t(facts.kind, { date: dateText(locale, facts.endsOn) });
       case 'CASE_OVERDUE':
         return t(facts.kind, { number: String(facts.number), date: instantText(locale, facts.dueAt, timeZone) });
+      case 'ACTION_OVERDUE':
+        return t(facts.kind, { position: String(facts.position), number: String(facts.number), date: dateText(locale, facts.dueOn) });
+      case 'REVIEW_OVERDUE':
+        return t(facts.kind, { number: String(facts.number), date: dateText(locale, facts.reviewOn) });
       case 'IMPORT_BLOCKED':
         return t(facts.kind, { count: facts.invalid });
       case 'READINGS_QUARANTINED':
@@ -60,7 +64,7 @@ export function useFactsText(timeZone: string): (facts: RuleFacts) => string {
   };
 }
 
-/** Les faits, leur marque d'hypothèse, et pour un indicateur le lien vers son calcul. */
+/** Les faits, leur marque d'hypothèse ; pour un indicateur le lien vers son calcul, pour une action celui de son dossier. */
 export function Facts({ facts, nodeId, active }: { facts: RuleFacts; nodeId?: string; active: Active }) {
   const t = useTranslations('Alerts');
   const text = useFactsText(active.timeZone);
@@ -73,6 +77,12 @@ export function Facts({ facts, nodeId, active }: { facts: RuleFacts; nodeId?: st
         <>
           {' '}
           <Link href={indicatorHref(cited.indicator, { from: cited.firstDay, to: cited.lastDay, node: nodeId })}>{t('openIndicator')}</Link>
+        </>
+      )}
+      {facts.kind === 'ACTION_OVERDUE' && (
+        <>
+          {' '}
+          <Link href={`/decision-cases/${facts.caseId}`}>{t('openCase')}</Link>
         </>
       )}
     </p>
