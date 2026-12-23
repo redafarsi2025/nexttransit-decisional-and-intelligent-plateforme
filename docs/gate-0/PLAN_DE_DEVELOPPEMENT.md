@@ -6,7 +6,7 @@
 | Date | 19 décembre 2026 ; révisé le 22 décembre 2026 (étapes 3 à 5, fonctions pour convaincre) |
 | Référence | Document maître v1.0 – 12.2027, édition 7 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
-| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord |
+| État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord** |
 | Avancement | Étapes 0 et 1 finies. Étape 2 : missions 2.1 à 2.4 fusionnées, 2.5 en cours, 2.6 ensuite |
 
 ---
@@ -89,7 +89,7 @@ Chaque domaine montre ses faits, leur coût, trois règles au plus et un dossier
 | Domaine | Ce que le client voit | Décision aidée | Mission |
 |---|---|---|---|
 | **Clients, contrats et chantiers** | Recettes, dépenses rattachées, marge observée, factures en retard, contrats qui expirent | Renégocier, relancer, arrêter | 3.24, 3.27, 3.28, 3.34 |
-| **Opérations** | Missions ou rotations en retard et leur motif, retours à vide, travail fait mais non facturé | Réaffecter, regrouper, refuser | 3.26 |
+| **Opérations** | Missions ou rotations en retard et leur motif, retours à vide, travail fait mais non facturé ; kilomètres prévus et carte | Réaffecter, regrouper, refuser | 3.26, 3.39, 3.40 |
 | **Achats et fournisseurs** | Prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | Changer, négocier, grouper | 3.30 |
 | **Stocks** | Rupture probable, article qui dort, sortie sans ordre de travail | Commander, transférer, solder | 3.31 |
 | **Budget** | Dépensé et engagé, comparés au budget de chaque poste | Autoriser, reporter, réaffecter | 3.32 |
@@ -176,7 +176,7 @@ Aucun ne dépend de la flotte ou de la maintenance. Un nouveau domaine (finance,
 | **C. Décision** | Moteurs de règles et de calcul, indicateurs, salle de contrôle | Six règles CAE, règles du catalogue et règles croisées, alertes, indicateurs, rapports, jours d'arrêt, prix de l'attente, données qui manquent, passeport |
 | **D. Terrain et interface** | `packages/ui`, saisie mobile, synchronisation | Nouveau logo « NextTransit » à faire approuver, couleurs et polices Cadran, arabe de droite à gauche, hors ligne |
 | **E. Console de la plateforme** | Écrans et routes de l'administrateur du SaaS | Création et suspension des clients, abonnements, choix de la source télématique, supervision |
-| **F. Opérations** | `modules/operations` et ses écrans | Missions, tournées et rotations |
+| **F. Opérations** | `modules/operations` et ses écrans | Missions, tournées et rotations ; distances et carte |
 | **G. Gestion** | `modules/inventory` (achats, stocks), `modules/management-control` (marge, budget, trésorerie) ; module des factures clients et des obligations à nommer avec Redha | Factures et retards de paiement, marge observée, achats, stocks, budget, trésorerie, obligations |
 | **Contrôleur** | N'écrit aucun code de module | Relit, cherche à casser l'isolation et les calculs, accepte ou refuse |
 
@@ -205,6 +205,8 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.33 Trésorerie prévue | Gestion | Encaissements et paiements attendus, par semaine, avec une fourchette : factures, et charges fixes saisies par le client (salaires en montant global, loyers, crédits, impôts). Une charge fixe non renseignée est signalée, car la prévision serait trop favorable | 3.27, 3.30 |
 | | 3.34 Obligations de l'entreprise | Gestion | Assurances, licences, cautions, déclarations et contrats qui expirent : échéance, responsable et preuve ; aucun montant calculé | 3.24, 3.25, 3.36 |
 | | 3.38 Ce que les résultats nous apprennent | Décision | Par règle : alertes confirmées, écartées ou non mesurables ; changement de seuil proposé, approuvé par une autre personne, gardé comme nouvelle version | 3.25, 3.35 |
+| | 3.39 Distances par la route (Valhalla) | Opérations, avec Socle pour la position des sites | Distance prévue entre deux sites, kilomètres à vide, coût estimé d'une mission avant de l'accepter, écart avec le compteur ; commence par un essai mesuré | 3.2, 3.24, 3.26 ; accord de Redha |
+| | 3.40 Carte des sites et des missions | Opérations | Sites, chantiers et missions sur une carte de l'Algérie, en trois langues ; pointer un lieu sur la carte | 3.39 |
 | **4. Preuves du quotidien** | 3.3 Système touché | Socle, puis Maintenance | Chaque panne nomme son système | 2.5, 2.6 |
 | | 3.4 Gasoil sans boîtier | Actifs | Consommation entre deux pleins complets, plein plus grand que le réservoir, litres à expliquer ; ensuite CUSUM entre pleins, en observation | 3.2 |
 | | 3.5 Plans préventifs et échéances | Maintenance | Premier seuil atteint en km, heures ou jours | 3.3 |
@@ -234,7 +236,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 
 Les vagues 3 et 4 n'écrivent pas dans les mêmes modules : elles peuvent avancer en parallèle, avec l'accord séparé pour plusieurs agents. Avant tout vrai client, il faut aussi l'entretien préventif (3.5), les documents (3.7), la saisie hors ligne (3.8) et les six règles CAE (3.12).
 
-**À retirer d'abord si le délai se tend** : 3.21, puis 3.15, 3.16 et 3.14. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
+**À retirer d'abord si le délai se tend** : 3.40 et 3.39, puis 3.21, puis 3.15, 3.16 et 3.14. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
 
 Le calcul de la 3.20 ne lit ni la base ni les écrans : il peut être écrit et testé à part, avant les missions qui lui fournissent des mesures.
 
@@ -252,7 +254,7 @@ Un seul fichier suffit pour commencer : date, équipement ou site, contrat ou ch
 | Accidents, amendes | Montant | Prise en charge par l'assurance, après la mise en service |
 | Location d'engins | Montant | Engin loué alors qu'un engin à soi est libre, après la mise en service |
 | Équipement qui dort | — | Jours payés sans travail, après la mise en service : demande des relevés réguliers |
-| Kilomètres à vide | — | 3.26 (OPS-13) |
+| Kilomètres à vide | — | 3.26 (OPS-13), puis 3.39 |
 | Salaires | Montant global par site, contrat ou chantier, jamais par personne | — |
 | Sous-traitance, loyers, frais généraux | Montant par site, contrat ou chantier | 3.28, 3.32 |
 
@@ -272,7 +274,7 @@ La 3.24 le fait la première, pour le contrat et le chantier. Sans elle, la dém
 
 - **Comptabilité et fiscalité** : aucune écriture, aucun bilan, aucun impôt calculé, aucun avis juridique. Le logiciel du client reste la source légale.
 - **Stocks et achats** : lecture et décision. Aucune réservation de pièce, aucune commande envoyée.
-- **Opérations** : import, saisie et constat. Aucun calcul de tournée, aucune heure d'arrivée prédite, aucune performance individuelle. Un motif de retard est saisi, jamais déduit.
+- **Opérations** : import, saisie et constat. Une distance par la route peut être calculée (3.39). Aucun calcul de tournée, aucune heure d'arrivée prédite, aucune performance individuelle. Un motif de retard est saisi, jamais déduit.
 - **Budget** : comparaison budget, dépensé, engagé. La décomposition des écarts reste au lot V1B, avec sa condition (O-11).
 - **Marge observée** : une dépense commune n'est pas répartie. Le montant non rattaché s'affiche à côté de la marge ; sans clé approuvée par le client, aucune marge complète.
 - **Trésorerie et rupture** : une fourchette, ou « données insuffisantes ».
@@ -288,6 +290,19 @@ Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-m
 - **Suivi par conducteur** (décision du porteur du 22/12/2026) : livré éteint. Le client l'active avec son récépissé ANPDP, la date d'information des conducteurs et la durée de conservation. Rôles autorisés seulement, lectures journalisées, aucune note globale, « conducteur inconnu » si le véhicule est partagé. Démonstration avec des conducteurs fictifs.
 - **Le passeport prouve que l'historique n'a pas changé après la saisie**, pas que la saisie était vraie.
 - **Comparer deux marques ou deux fournisseurs** demande assez de cas ; sinon « données insuffisantes ».
+
+### Cartes et distances
+
+Demandées par le porteur le 23/12/2026. Étude, sources et essai : [Valhalla dans NextTransit](https://claude.ai/artifact/WQfXSPGdbJ7XW6aGKSsLcr).
+
+- **Valhalla calcule** les distances ; **MapLibre affiche** la carte. Les deux tournent sur notre serveur, avec les données OpenStreetMap de l'Algérie. Aucune position ne part chez un tiers, et le serveur public de Valhalla ne reçoit aucune donnée de client.
+- **L'essai passe avant le code** : mémoire, disque et temps mesurés dans le cloud ; vingt trajets connus comparés, pistes et chantiers compris ; carte lisible en arabe. S'il échoue, les distances restent saisies.
+- **La source reste visible** : distance saisie, calculée ou mesurée. Une distance calculée ne remplace jamais un compteur. Version du moteur, date de la carte et type de véhicule sont gardés avec elle.
+- **Lieu sans position ou loin de toute route connue** : « non calculable », jamais zéro.
+- **Aucun itinéraire « autorisé aux poids lourds »** : les limites de poids et de hauteur manquent presque partout en Algérie dans OpenStreetMap.
+- **Un écart avec le compteur est à expliquer**, il n'accuse personne. Sa limite est réglée par le client.
+- Valhalla n'est pas ouvert sur Internet, ne reçoit aucun nom de client ou de conducteur, et ne garde aucune position dans ses journaux. S'il s'arrête, les missions continuent.
+- La mention « © OpenStreetMap », avec son lien, s'affiche sur chaque carte et dans chaque rapport qui en montre une.
 
 ### Règles du moteur
 
@@ -333,13 +348,14 @@ Sauvegarde et restauration chronométrées, test de charge, contrôle de sécuri
 | Ordre | Travail | Condition |
 |---|---|---|
 | 1 | Traccar, avec Flespi pour les essais et le secours | Gate G4 |
-| 2 | Conduite : vitesse, freinages, accélérations, ralenti ; baisse brutale du niveau de carburant | Boîtier qui transmet ces mesures, conducteur identifié, conditions du suivi par conducteur |
-| 3 | Optimisation des intervalles, analyse de survie, consommation de pièces | Assez de pannes et de remplacements enregistrés |
-| 4 | Registre des modèles, puis premiers algorithmes : refroidissement et carburant | Mesures réelles d'un véhicule ; voir le tableau ci-dessous |
-| 5 | Batterie, huile, freins, filtre à particules, dans l'ordre des mesures disponibles | Pannes réelles constatées dans les ordres de travail |
-| 6 | Durée de vie restante et santé globale | Algorithmes précédents validés |
-| 7 | Accès d'un outil extérieur à l'API, par exemple Power BI | Demande d'un client et contrôle de sécurité |
-| 8 | Versions complètes des modules : contrôle de gestion (écarts, prévisions), stocks (réservation, commandes), planification des opérations, tests comptables, audit, fiscalité | Décision séparée pour chacun |
+| 2 | Trajets GPS replacés sur les routes par Valhalla, kilomètres mesurés, part de piste là où la surface est connue | Traccar ; un point toutes les 1 à 10 secondes ; missions 3.39 et 3.40 ; conditions du suivi par conducteur |
+| 3 | Conduite : vitesse, freinages, accélérations, ralenti ; baisse brutale du niveau de carburant | Boîtier qui transmet ces mesures, conducteur identifié, conditions du suivi par conducteur |
+| 4 | Optimisation des intervalles, analyse de survie, consommation de pièces | Assez de pannes et de remplacements enregistrés |
+| 5 | Registre des modèles, puis premiers algorithmes : refroidissement et carburant | Mesures réelles d'un véhicule ; voir le tableau ci-dessous |
+| 6 | Batterie, huile, freins, filtre à particules, dans l'ordre des mesures disponibles | Pannes réelles constatées dans les ordres de travail |
+| 7 | Durée de vie restante et santé globale | Algorithmes précédents validés |
+| 8 | Accès d'un outil extérieur à l'API, par exemple Power BI | Demande d'un client et contrôle de sécurité |
+| 9 | Versions complètes des modules : contrôle de gestion (écarts, prévisions), stocks (réservation, commandes), planification des opérations, tests comptables, audit, fiscalité | Décision séparée pour chacun |
 
 ### Les six algorithmes de maintenance intelligente
 
@@ -380,7 +396,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 # 4. Délai et coût
 
 - **Étape 0 :** quelques heures de travail de ma part, hors téléchargements, avis juridique et vos relectures.
-- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 portent l'étape 3 à 38 missions : ses vagues permettent de montrer le produit avant la fin.
+- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 40 missions : ses vagues permettent de montrer le produit avant la fin.
 - **Ce qui décidera du délai :** votre temps de relecture, les formalités ANPDP et la relecture en arabe et en anglais. Ajouter des agents n'y change rien.
 - **Coût :** aucun logiciel payant n'est prévu. Les agents consomment l'usage de votre abonnement Claude, davantage à l'étape 3.
 
@@ -414,7 +430,8 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.38 une par une, après la 2.6, une fois cette révision fusionnée | Oui |
-| Télécharger des images lourdes, lancer quatre agents à l'étape 3, fusionner, déployer, supprimer, payer | **Non : accord séparé** |
+| Lancer les missions 3.1 à 3.40 une par une, après la 2.6, une fois cette révision fusionnée | Oui |
+| Télécharger dans le cloud, pour l'essai de la 3.39, la carte de l'Algérie, le fond de carte et l'image de Valhalla (environ 1,2 Go) | Oui |
+| Télécharger d'autres images lourdes, lancer quatre agents à l'étape 3, fusionner, déployer, supprimer, payer | **Non : accord séparé** |
 
 **Fin du plan de développement.**
