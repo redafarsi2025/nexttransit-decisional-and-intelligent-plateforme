@@ -192,6 +192,9 @@ importers:
 
   modules/assets:
     dependencies:
+      '@nexttransit/calculation-engine':
+        specifier: workspace:*
+        version: link:../../packages/calculation-engine
       '@nexttransit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

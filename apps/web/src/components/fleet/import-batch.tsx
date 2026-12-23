@@ -14,7 +14,20 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link } from '../../i18n/navigation';
 import { get, post, type Answer } from '../../lib/api';
-import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useDynamic, useLoad, type Active } from './common';
+import {
+  Failed,
+  Instant,
+  Labeled,
+  Loading,
+  PageHead,
+  RefusalText,
+  useActive,
+  useDynamic,
+  useIssueText,
+  useLoad,
+  type Active,
+} from './common';
+import { ExpenseChecks } from './expense-settings';
 
 const openStatuses = ['RECEIVED', 'MAPPED', 'CHECKED'];
 const closedRecords: RecordStatusCode[] = ['EXCLUDED', 'PUBLISHED', 'DUPLICATE'];
@@ -77,7 +90,8 @@ export function ImportBatch({ id }: { id: string }) {
       )}
       {data.status !== 'RECEIVED' && <Counts counts={data.counts} />}
       {open && canManage && <Mapping batch={data} onSaved={reload} />}
-      {open && canManage && data.status !== 'RECEIVED' && <Check batchId={id} onChecked={reload} />}
+      {open && canManage && data.kind === 'EXPENSE' && <ExpenseChecks />}
+      {open && canManage && data.status !== 'RECEIVED' && <Check batch={data} onChecked={reload} />}
       {data.status !== 'RECEIVED' && <Records batch={data} round={round} canExclude={open && canManage} onChange={reload} />}
       {data.status === 'CHECKED' && canManage && <Publish batch={data} onDone={reload} />}
       {open && canManage && data.status !== 'RECEIVED' && <Reject batchId={id} onDone={reload} />}
@@ -205,7 +219,7 @@ function Mapping({ batch, onSaved }: { batch: BatchResponse; onSaved: () => Prom
   );
 }
 
-function Check({ batchId, onChecked }: { batchId: string; onChecked: () => Promise<void> }) {
+function Check({ batch, onChecked }: { batch: BatchResponse; onChecked: () => Promise<void> }) {
   const t = useTranslations('Fleet.batch');
   const fleet = useTranslations('Fleet');
   const [busy, setBusy] = useState(false);
@@ -214,7 +228,7 @@ function Check({ batchId, onChecked }: { batchId: string; onChecked: () => Promi
     if (busy) return;
     setBusy(true);
     setRefusal(null);
-    void post(`/import/batches/${batchId}/check`).then(async (answer) => {
+    void post(`/import/batches/${batch.id}/check`).then(async (answer) => {
       setBusy(false);
       if (answer.ok) await onChecked();
       else setRefusal(answer);
@@ -223,7 +237,7 @@ function Check({ batchId, onChecked }: { batchId: string; onChecked: () => Promi
   return (
     <section className="panel" aria-labelledby="check-title">
       <h2 id="check-title">{t('checkTitle')}</h2>
-      <p className="hint">{t('checkLead')}</p>
+      <p className="hint">{t(batch.kind === 'EXPENSE' ? 'checkLeadExpense' : 'checkLead')}</p>
       <RefusalText answer={refusal} />
       <div className="actions">
         <button type="button" onClick={check} disabled={busy} aria-busy={busy}>
@@ -278,12 +292,7 @@ function Records({
       setMore(answer.data.truncated);
     });
   };
-  const dynamic = useDynamic('Import');
-  const errors = useTranslations('Auth.errors');
-  const fieldLabel = (field: string) => dynamic(`field.${field}`) ?? field;
-  // Un problème inconnu du catalogue : un texte générique, jamais le code.
-  const issueText = (code: string, field?: string) =>
-    dynamic(`issue.${code}`, { field: field ? fieldLabel(field) : '' }) ?? errors('rule_violated');
+  const issueText = useIssueText();
 
   return (
     <section aria-labelledby="records-title">
@@ -333,7 +342,7 @@ function Records({
                         {record.issues.map((issue, index) => (
                           <li key={`${issue.code}-${String(index)}`} className={`issue-${issue.severity.toLowerCase()}`}>
                             <span className="visually-hidden">{imports(`severity.${issue.severity}`)}</span>
-                            {issueText(issue.code, issue.field)}
+                            {issueText(issue)}
                           </li>
                         ))}
                         {record.exclusionReason !== null && (
@@ -516,7 +525,11 @@ function PublishedNote({ active, batch }: { active: Active; batch: BatchResponse
   return (
     <p className="success">
       {t('publishedNote', { published: batch.counts.PUBLISHED, duplicates: batch.counts.DUPLICATE })}{' '}
-      {active.permissions.includes('asset.read') && <Link href="/assets">{t('openRegister')}</Link>}
+      {batch.kind === 'EXPENSE' ? (
+        <Link href="/expenses">{t('openExpenses')}</Link>
+      ) : (
+        active.permissions.includes('asset.read') && <Link href="/assets">{t('openRegister')}</Link>
+      )}
     </p>
   );
 }

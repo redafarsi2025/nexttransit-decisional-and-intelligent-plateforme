@@ -16,6 +16,8 @@ export const permissions = [
   'asset.read',
   'asset.manage',
   'meter.record',
+  'expense.read',
+  'expense.manage',
   'defect.report',
   'defect.triage',
   'downtime.declare',

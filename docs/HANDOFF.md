@@ -17,8 +17,9 @@
 | 2.3 Anomalies et immobilisations | Fusionnée dans `main` (demande 14) ; fiche `docs/missions/2.3-anomalies-et-immobilisations.md` |
 | 2.4 Ordre de travail et remise en service signée | Fusionnée dans `main` (demande 15), et sa correction après contrôle (demande 16, le 22/12/2026) ; fiche `docs/missions/2.4-ordre-de-travail.md` |
 | 2.5 Dossier et décision | Fusionnée dans `main` (demande 18) ; fiche `docs/missions/2.5-dossier-et-decision.md` |
-| 2.6 Disponibilité du parc (FL-01, FL-02) | Sur `claude/project-thread-g1zjh0`, contrôle séparé puis fusion par le porteur ; fiche `docs/missions/2.6-disponibilite.md`. Fin de l'étape 2 |
+| 2.6 Disponibilité du parc (FL-01, FL-02) | Fusionnée dans `main` (demande 23, le 23/12/2026) ; fiche `docs/missions/2.6-disponibilite.md`. Fin de l'étape 2 |
 | 3.20 Calcul de la tendance d'usure | Fusionnée dans `main` (demande 19) ; fiche `docs/missions/3.20-calcul-tendance-usure.md`. Écrans avec les 3.6, 3.9 et 3.10 |
+| 3.2 Fichier de dépenses de l'entreprise | Sur `claude/project-thread-mxprmf`, contrôle séparé puis fusion par le porteur ; fiche `docs/missions/3.2-fichier-de-depenses.md`. Suite : 3.24, puis 3.37 |
 
 ## Ce qu'apporte la 1.3b
 

@@ -291,7 +291,7 @@
         "nt_app": [
           "SELECT",
           "INSERT (tenant_id, entity_id, class_id, internal_code, make, model, model_year, commissioned_on, source_record_id, created_by)",
-          "UPDATE (lifecycle, version)"
+          "UPDATE (lifecycle, version, exited_on)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -322,6 +322,49 @@
         "nt_app": [
           "SELECT",
           "INSERT (tenant_id, asset_meter_id, unit_code, value, read_at, source_level, source_id, source_record_id, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.expense_category": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, nature, name, created_by)",
+          "UPDATE (closed_by, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.expense_reference_price": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, category_id, currency, valid_from, unit_price, tolerance_percent, created_by)",
+          "UPDATE (unit_price, tolerance_percent, version)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.expense_setting": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, duplicate_window_days, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.expense": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, spent_on, category_id, org_node_id, asset_id, contract_code, amount, currency, quantity, litres, full_tank, periodic, km_value, hours_value, supplier, invoice_number, source_level, source_id, source_record_id, accepted_issues, created_by)",
+          "UPDATE (cancelled_by, cancel_reason, version)"
         ],
         "nt_worker": ["SELECT"]
       }

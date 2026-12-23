@@ -25,6 +25,8 @@ import {
 import {
   checkRows,
   compareRows,
+  rankedKey,
+  rankRepeats,
   sameValues,
   statusOf,
   validateMapping,
@@ -32,11 +34,17 @@ import {
   type Issue,
   type Mapping,
   type Published,
+  type PublishedRank,
 } from './check.js';
 import { kinds } from './kinds.js';
 import { readCsv, type FileLimits } from './csv.js';
 
-export type ImportPermission = 'import.read' | 'import.manage';
+export type ImportPermission = 'import.read' | 'import.manage' | 'expense.read' | 'expense.manage';
+
+/** Un fichier de dépenses porte des montants : le droit d'importer ne suffit pas, à aucune étape. */
+const alsoDemanded: Partial<Record<ImportKind, Record<'import.read' | 'import.manage', ImportPermission>>> = {
+  EXPENSE: { 'import.read': 'expense.read', 'import.manage': 'expense.manage' },
+};
 
 /** Refus d'une étape du centre d'import, par un code stable traduit à l'écran. */
 export const stepRefusals = [
@@ -72,6 +80,17 @@ export type Registry = ImportRegistry<TenantTransaction>;
 
 async function demand(caller: Reader, permission: ImportPermission, node: OrgNodeId | null): Promise<void> {
   if (!(await caller.can(permission, node))) throw new AccessDenied();
+}
+
+async function demandForKind(
+  caller: Reader,
+  permission: 'import.read' | 'import.manage',
+  kind: ImportKind,
+  node: OrgNodeId,
+): Promise<void> {
+  await demand(caller, permission, node);
+  const also = alsoDemanded[kind]?.[permission];
+  if (also) await demand(caller, also, node);
 }
 
 // ————— Sources —————
@@ -163,7 +182,7 @@ const closedRecords: RecordStatus[] = ['EXCLUDED', 'PUBLISHED', 'DUPLICATE'];
 async function batchFor(
   transaction: TenantTransaction,
   caller: Reader,
-  permission: ImportPermission,
+  permission: 'import.read' | 'import.manage',
   batchId: IngestionBatchId,
   lock = false,
 ): Promise<BatchRow> {
@@ -181,7 +200,7 @@ async function batchFor(
     .where('b.id', '=', batchId)
     .executeTakeFirst();
   if (!found) throw new AccessDenied();
-  await demand(caller, permission, found.node);
+  await demandForKind(caller, permission, found.kind, found.node);
   return found;
 }
 
@@ -247,7 +266,7 @@ export async function depositFile(
     .where('id', '=', file.legalEntityId)
     .executeTakeFirst();
   if (!entity) throw new AccessDenied();
-  await demand(caller, 'import.manage', file.siteNodeId ?? entity.org_node_id);
+  await demandForKind(caller, 'import.manage', file.kind, file.siteNodeId ?? entity.org_node_id);
   // Un actif se rattache à un site (schéma du noyau, partie 4) : le registre ne se dépose pas sans lui.
   if (file.kind === 'ASSET_REGISTER' && file.siteNodeId === null) refuse('import.site_required');
   if (file.siteNodeId !== null) {
@@ -413,7 +432,7 @@ async function withRegistry(
     const hex = row.key.toString('hex');
     if (published.byKey.has(hex) || seen.has(hex)) continue;
     seen.add(hex);
-    fresh.push({ recordId, values: row.normalized });
+    fresh.push({ recordId, rowNumber: row.rowNumber, values: row.normalized });
   }
   if (fresh.length === 0) return rows;
   const found = await registry.review(transaction, await registryBatch(transaction, batch), fresh);
@@ -425,6 +444,51 @@ async function withRegistry(
     const status = statusOf(issues);
     return status === 'INVALID' ? { ...row, status, issues, normalized: null, key: null } : { ...row, status, issues };
   });
+}
+
+/** Valeurs publiées par la source, par clé en hexadécimal. */
+async function publishedValues(transaction: TenantTransaction, sourceId: SourceSystemId, keys: string[]) {
+  const found = new Map<string, { recordId: SourceRecordId; values: Record<string, string> }>();
+  for (let start = 0; start < keys.length; start += 1000) {
+    const rows = await transaction
+      .selectFrom('ingest.idempotency_ledger as l')
+      .innerJoin('ingest.source_record as r', (join) =>
+        join.onRef('r.tenant_id', '=', 'l.tenant_id').onRef('r.id', '=', 'l.result_ref'),
+      )
+      .select(['l.key', 'r.id', 'r.normalized'])
+      .where('l.source_id', '=', sourceId)
+      .where('l.key', 'in', keys.slice(start, start + 1000).map((hex) => Buffer.from(hex, 'hex')))
+      .execute();
+    for (const { key, id, normalized } of rows) {
+      if (normalized) found.set(key.toString('hex'), { recordId: id, values: normalized });
+    }
+  }
+  return found;
+}
+
+/** Lignes déjà publiées de chaque identité, dans l'ordre de leur rang. Un rang publié suit toujours le précédent. */
+async function publishedRanks(
+  transaction: TenantTransaction,
+  batch: BatchRow,
+  identities: string[],
+  registry: Registry,
+): Promise<Map<string, PublishedRank[]>> {
+  const found = new Map<string, { recordId: SourceRecordId; values: Record<string, string> }[]>();
+  let open = identities;
+  for (let rank = 1; open.length > 0; rank += 1) {
+    const keyOf = new Map(open.map((hex) => [hex, rankedKey(Buffer.from(hex, 'hex'), rank).toString('hex')]));
+    const values = await publishedValues(transaction, batch.source_id, [...keyOf.values()]);
+    open = open.filter((hex) => {
+      const one = values.get(keyOf.get(hex) ?? '');
+      if (one) found.set(hex, [...(found.get(hex) ?? []), one]);
+      return one !== undefined;
+    });
+  }
+  const records = [...found.values()].flat().map(({ recordId }) => recordId);
+  const standing = await registry.standing(transaction, batch.kind, records);
+  return new Map(
+    [...found].map(([hex, rows]) => [hex, rows.map(({ recordId, values }) => (standing.has(recordId) ? values : null))]),
+  );
 }
 
 /** Contrôle les lignes encore ouvertes et écrit le résultat de chacune. */
@@ -449,26 +513,21 @@ async function runCheck(transaction: TenantTransaction, batch: BatchRow, registr
     .where('status', 'not in', closedRecords)
     .orderBy('row_number')
     .execute();
-  const checked = checkRows(
+  let checked = checkRows(
     batch.kind,
     batch.headers,
     mapping.mapping as Mapping,
     records.map(({ row_number, raw }) => ({ rowNumber: row_number, cells: raw })),
-    { now, timeZone: timezone },
+    { now, timeZone: timezone, place: batch.node },
   );
   const published: Published = { byKey: new Map(), identifiers: new Map() };
   const keys = [...new Set(checked.flatMap(({ key }) => (key ? [key.toString('hex')] : [])))];
-  for (let start = 0; start < keys.length; start += 1000) {
-    const found = await transaction
-      .selectFrom('ingest.idempotency_ledger as l')
-      .innerJoin('ingest.source_record as r', (join) =>
-        join.onRef('r.tenant_id', '=', 'l.tenant_id').onRef('r.id', '=', 'l.result_ref'),
-      )
-      .select(['l.key', 'r.normalized'])
-      .where('l.source_id', '=', batch.source_id)
-      .where('l.key', 'in', keys.slice(start, start + 1000).map((hex) => Buffer.from(hex, 'hex')))
-      .execute();
-    for (const { key, normalized } of found) if (normalized) published.byKey.set(key.toString('hex'), normalized);
+  if (kinds[batch.kind].repeats) {
+    const ranked = rankRepeats(checked, await publishedRanks(transaction, batch, keys, registry));
+    checked = ranked.rows;
+    published.byKey = ranked.published;
+  } else {
+    for (const [key, { values }] of await publishedValues(transaction, batch.source_id, keys)) published.byKey.set(key, values);
   }
   // Un identifiant unique se cherche chez tout le client, quelle que soit la source.
   const identifierFields = kinds[batch.kind].uniqueIdentifiers ?? [];
@@ -651,7 +710,9 @@ export async function publishBatch(
         .where('id', 'in', published.slice(start, start + 1000))
         .execute();
       rows.push(
-        ...found.flatMap(({ id, normalized }) => (normalized ? [{ recordId: id, values: normalized }] : [])),
+        ...found.flatMap(({ id, normalized, row_number }) =>
+          normalized ? [{ recordId: id, rowNumber: row_number, values: normalized }] : [],
+        ),
       );
     }
     const order = new Map(records.map(({ id }, index) => [id, index]));
@@ -733,10 +794,14 @@ const summaryColumns = [
   'b.accepted_warnings as acceptedWarnings',
 ] as const;
 
-/** `visible` est le filtre du module identity : `authorize(…).visibleNodes('import.read')`. */
+/**
+ * Les filtres viennent du module identity : `authorize(…).visibleNodes('import.read')`, et le même pour
+ * `expense.read`, demandé en plus pour un fichier de dépenses.
+ */
 export async function listBatches(
   transaction: TenantTransaction,
   visible: Expression<OrgNodeId>,
+  visibleExpenses: Expression<OrgNodeId>,
 ): Promise<BatchSummary[]> {
   const rows = await transaction
     .selectFrom('ingest.ingestion_batch as b')
@@ -745,6 +810,7 @@ export async function listBatches(
     )
     .select(summaryColumns)
     .where(sql<OrgNodeId>`coalesce(b.site_node_id, le.org_node_id)`, 'in', visible)
+    .where(sql<boolean>`(b.kind <> 'EXPENSE' OR coalesce(b.site_node_id, le.org_node_id) IN ${visibleExpenses})`)
     .orderBy('b.created_at', 'desc')
     .orderBy('b.id', 'desc')
     .execute();
@@ -829,5 +895,21 @@ export async function listRecords(
     .where('row_number', '>', afterRow);
   if (statuses) query = query.where('status', 'in', statuses);
   const rows = await query.orderBy('row_number').limit(limit).execute();
-  return rows.map((row) => ({ ...row, issues: row.issues as Issue[] }));
+  // Un avertissement vu par une autre personne peut viser un lieu que celle-ci ne lit pas : elle sait qu'il existe,
+  // sans ce qu'il dit.
+  const readable = new Map<string, boolean>();
+  const shown = async (issue: Issue): Promise<Issue> => {
+    const place = issue.details?.['place'];
+    if (place === undefined) return issue;
+    const known = readable.get(place) ?? (await caller.can('expense.read', place as OrgNodeId));
+    readable.set(place, known);
+    return known ? issue : { code: 'RESTRICTED', severity: issue.severity };
+  };
+  const records: RecordSummary[] = [];
+  for (const row of rows) {
+    const issues: Issue[] = [];
+    for (const issue of row.issues as Issue[]) issues.push(await shown(issue));
+    records.push({ ...row, issues });
+  }
+  return records;
 }

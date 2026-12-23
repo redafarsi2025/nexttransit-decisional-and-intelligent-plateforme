@@ -66,9 +66,10 @@ export class ImportsController {
 
   @Get('batches')
   batches(@CurrentSession() session: Session) {
-    return this.backend.inActiveTenant(session, (transaction, actor) =>
-      listBatches(transaction, readers(transaction, actor).authorization.visibleNodes('import.read')),
-    );
+    return this.backend.inActiveTenant(session, (transaction, actor) => {
+      const { authorization } = readers(transaction, actor);
+      return listBatches(transaction, authorization.visibleNodes('import.read'), authorization.visibleNodes('expense.read'));
+    });
   }
 
   @Post('batches')

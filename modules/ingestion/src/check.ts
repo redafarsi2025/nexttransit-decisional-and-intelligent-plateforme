@@ -8,6 +8,7 @@ import type { CsvRow } from './csv.js';
 import { kinds, type FieldDefinition } from './kinds.js';
 import {
   isNegative,
+  readBoolean,
   readCode,
   readDate,
   readDecimal,
@@ -37,6 +38,7 @@ export const issueCodes = [
   'NEGATIVE',
   'NOT_A_DATE',
   'NOT_A_YEAR',
+  'NOT_A_BOOLEAN',
   'FUTURE_DATE',
   'NO_READING',
   'DUPLICATE_IN_FILE',
@@ -55,6 +57,8 @@ export interface Issue {
   severity: Severity;
   /** Champ attendu concerné, s'il y en a un. */
   field?: string;
+  /** Faits montrés avec le texte du problème. */
+  details?: Record<string, string>;
 }
 
 export type CheckedStatus = 'VALID' | 'WARNING' | 'INVALID';
@@ -90,6 +94,8 @@ export interface CheckContext {
   now: Date;
   /** Fuseau du client : une heure écrite sans décalage est une heure locale. */
   timeZone: string;
+  /** Lieu du lot : son site, sinon son entité juridique. */
+  place: string;
 }
 
 /** Une date future ambre garde sa valeur : la personne décide, la ligne peut être publiée. */
@@ -109,6 +115,10 @@ function readField(
       return { value: text.trim().replace(/\s+/g, ' ') };
     case 'year':
       return /^\d{4}$/.test(text.trim()) ? { value: text.trim() } : { issue: 'NOT_A_YEAR' };
+    case 'boolean': {
+      const value = readBoolean(text);
+      return value === null ? { issue: 'NOT_A_BOOLEAN' } : { value };
+    }
     case 'decimal': {
       const value = readDecimal(text, mapping.decimalSeparator);
       if (value === null) return { issue: 'NOT_A_NUMBER' };
@@ -146,10 +156,12 @@ export const statusOf = (issues: Issue[]): CheckedStatus =>
       : 'VALID';
 
 /** L'identité de la ligne, empreinte comprise : la même chez tous les clients, mais la clé est rangée par source. */
-const keyOf = (kind: ImportKind, normalized: Record<string, string>) =>
-  createHash('sha256')
-    .update(JSON.stringify([kind, ...kinds[kind].identity.map((field) => normalized[field] ?? null)]))
-    .digest();
+function keyOf(kind: ImportKind, normalized: Record<string, string>, place: string): Buffer {
+  const { identity, repeats } = kinds[kind];
+  const parts = [kind, ...identity.map((field) => normalized[field] ?? null)];
+  if (repeats && !repeats.placedBy.some((field) => field in normalized)) parts.push(place);
+  return createHash('sha256').update(JSON.stringify(parts)).digest();
+}
 
 /** Deux lignes disent la même chose si leurs valeurs canoniques sont égales, dans n'importe quel ordre. */
 export const sameValues = (a: Record<string, string>, b: Record<string, string>) =>
@@ -191,7 +203,7 @@ export function checkRows(
     const status = statusOf(issues);
     return status === 'INVALID'
       ? { rowNumber, status, normalized: null, issues, key: null }
-      : { rowNumber, status, normalized, issues, key: keyOf(kind, normalized) };
+      : { rowNumber, status, normalized, issues, key: keyOf(kind, normalized, context.place) };
   });
 }
 
@@ -211,6 +223,57 @@ export function agreement(a: Record<string, string>, b: Record<string, string>):
     else if (left !== right) return 'CONFLICT';
   }
   return partial ? 'PARTIAL' : 'SAME';
+}
+
+/** Clé de la énième ligne d'une identité, à partir de 1. */
+export const rankedKey = (key: Buffer, rank: number): Buffer =>
+  createHash('sha256').update(key).update(`:${String(rank)}`).digest();
+
+/** Une ligne déjà publiée d'une identité ; `null` : elle ne s'oppose plus à rien (annulée, ou illisible ici). */
+export type PublishedRank = Record<string, string> | null;
+
+/**
+ * Pour une nature dont l'identité se répète : rapproche chaque ligne d'une ligne déjà publiée qui dit la même chose,
+ * une seule fois chacune, et donne aux autres le rang suivant. `ranks` : les lignes publiées de chaque identité, par
+ * rang. Rend les lignes avec leur clé définitive, et les valeurs publiées des lignes rapprochées.
+ */
+export function rankRepeats(
+  rows: CheckedRow[],
+  ranks: ReadonlyMap<string, readonly PublishedRank[]>,
+): { rows: CheckedRow[]; published: Published['byKey'] } {
+  const published: Published['byKey'] = new Map();
+  const chosen = new Map<CheckedRow, number>();
+  const taken = new Map<string, Set<number>>();
+  // Les lignes identiques d'abord : une ligne moins complète ne prend pas la place d'une autre.
+  for (const wanted of ['SAME', 'PARTIAL'] as const) {
+    for (const row of rows) {
+      if (!row.key || !row.normalized || chosen.has(row)) continue;
+      const { normalized, key } = row;
+      const hex = key.toString('hex');
+      const used = taken.get(hex) ?? new Set<number>();
+      taken.set(hex, used);
+      const index = (ranks.get(hex) ?? []).findIndex(
+        (values, at) => values !== null && !used.has(at) && agreement(values, normalized) === wanted,
+      );
+      const values = ranks.get(hex)?.[index];
+      if (!values) continue;
+      used.add(index);
+      chosen.set(row, index + 1);
+      published.set(rankedKey(key, index + 1).toString('hex'), values);
+    }
+  }
+  const next = new Map<string, number>();
+  const ranked = rows.map((row) => {
+    if (!row.key) return row;
+    const hex = row.key.toString('hex');
+    let rank = chosen.get(row);
+    if (rank === undefined) {
+      rank = next.get(hex) ?? (ranks.get(hex)?.length ?? 0) + 1;
+      next.set(hex, rank + 1);
+    }
+    return { ...row, key: rankedKey(row.key, rank) };
+  });
+  return { rows: ranked, published };
 }
 
 /** Ce qui est déjà publié pour la même source et ce client, lu par l'appelant. */

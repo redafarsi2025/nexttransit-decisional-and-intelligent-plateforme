@@ -24,6 +24,22 @@ export const registryIssueCodes = [
   'METER_DECREASE',
   'METER_JUMP',
   'VALUE_REFUSED',
+  // Dépenses (docs/gate-0/08-regles-du-moteur.md, règles 7 à 9)
+  'UNKNOWN_CATEGORY',
+  'UNKNOWN_SITE',
+  'SITE_MISMATCH',
+  'PAYROLL_NOT_GLOBAL',
+  'EXPENSE_EXISTS',
+  'EXPENSE_SAME_IN_FILE',
+  'EXPENSE_TWICE',
+  // Le lieu de l'autre dépense est dans `details.place` : montré à qui peut y lire, sinon « RESTRICTED ».
+  'EXPENSE_TWICE_ELSEWHERE',
+  'EXPENSE_TWICE_IN_FILE',
+  'EXPENSE_AFTER_EXIT',
+  'EXPENSE_EXIT_UNKNOWN',
+  'LITRE_PRICE_UNUSUAL',
+  // À la lecture seulement : un avertissement vise un lieu hors des droits de la personne.
+  'RESTRICTED',
 ] as const;
 export type RegistryIssueCode = (typeof registryIssueCodes)[number];
 
@@ -32,11 +48,13 @@ export interface RegistryIssue {
   severity: 'RED' | 'AMBER';
   /** Champ attendu concerné, s'il y en a un. */
   field?: string;
+  /** Faits à montrer avec le texte du problème : la ligne ou la dépense comparée, le prix lu et le prix attendu. */
+  details?: Record<string, string>;
 }
 
 /** Le lot dont viennent les lignes, tel que le centre d'import l'a vérifié. */
 export interface RegistryBatch {
-  kind: 'ASSET_REGISTER' | 'METER_READING';
+  kind: 'ASSET_REGISTER' | 'METER_READING' | 'EXPENSE';
   batchId: IngestionBatchId;
   sourceId: SourceSystemId;
   sourceLevel: 'N0' | 'N1' | 'N2' | 'N3';
@@ -47,6 +65,8 @@ export interface RegistryBatch {
 /** Une ligne contrôlée : ses valeurs sous forme canonique (décimales et instants en texte), par champ attendu. */
 export interface RegistryRow {
   recordId: SourceRecordId;
+  /** Numéro de la ligne dans le fichier, pour la citer. */
+  rowNumber: number;
   values: Readonly<Record<string, string>>;
 }
 
@@ -61,5 +81,14 @@ export interface ImportRegistry<Transaction> {
     batch: RegistryBatch,
     rows: readonly RegistryRow[],
   ) => Promise<ReadonlyMap<SourceRecordId, readonly RegistryIssue[]>>;
+  /**
+   * Parmi des lignes déjà publiées, celles qui s'opposent encore à une ligne identique : ni annulées depuis, ni
+   * hors de ce que la personne lit. Demandé pour une nature dont l'identité se répète.
+   */
+  standing: (
+    transaction: Transaction,
+    kind: RegistryBatch['kind'],
+    records: readonly SourceRecordId[],
+  ) => Promise<ReadonlySet<SourceRecordId>>;
   apply: (transaction: Transaction, batch: RegistryBatch, rows: readonly RegistryRow[]) => Promise<void>;
 }

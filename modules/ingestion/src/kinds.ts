@@ -3,7 +3,7 @@
 // Les champs d'un actif suivent la partie 4 du schéma du noyau (O-08).
 import type { ImportKind } from '@nexttransit/database';
 
-export type FieldType = 'code' | 'text' | 'year' | 'date' | 'instant' | 'decimal';
+export type FieldType = 'code' | 'text' | 'year' | 'date' | 'instant' | 'decimal' | 'boolean';
 
 export interface FieldDefinition {
   type: FieldType;
@@ -21,6 +21,11 @@ export interface KindDefinition {
    * (clé d'idempotence). Deux lignes de même identité et de valeurs différentes se contredisent.
    */
   identity: string[];
+  /**
+   * Deux lignes de même identité peuvent être deux faits distincts (deux pleins le même jour) : chacune garde son
+   * rang, aucune ne contredit l'autre. Sans aucun champ de `placedBy`, le lieu du lot fait partie de l'identité.
+   */
+  repeats?: { placedBy: string[] };
   /** Identifiants qui ne désignent qu'un seul objet : portés par deux identités, ils sont montrés à une personne. */
   uniqueIdentifiers?: string[];
   /** Groupes dont au moins un champ doit être rempli. */
@@ -61,5 +66,39 @@ export const kinds: Record<ImportKind, KindDefinition> = {
     },
     identity: ['asset_code', 'read_at'],
     atLeastOne: [{ fields: ['km_value', 'hours_value'], issue: 'NO_READING' }],
+  },
+  // Toute dépense de l'entreprise. L'actif, le site et le contrat ou chantier ne sont donnés que si le client les sait.
+  EXPENSE: {
+    fields: {
+      spent_on: { type: 'date', required: true, future: 'RED' },
+      category: { type: 'text', required: true },
+      amount: { type: 'decimal', required: true, nonNegative: true },
+      // Sans devise écrite, celle du client.
+      currency: { type: 'code' },
+      asset_code: { type: 'code' },
+      site_code: { type: 'code' },
+      contract_code: { type: 'code' },
+      litres: reading,
+      full_tank: { type: 'boolean' },
+      quantity: reading,
+      km_value: reading,
+      hours_value: reading,
+      supplier: { type: 'text' },
+      invoice_number: { type: 'code' },
+      periodic: { type: 'boolean' },
+    },
+    identity: [
+      'spent_on',
+      'category',
+      'amount',
+      'currency',
+      'asset_code',
+      'site_code',
+      'contract_code',
+      'supplier',
+      'invoice_number',
+    ],
+    repeats: { placedBy: ['asset_code', 'site_code'] },
+    requiredWith: [{ when: ['km_value', 'hours_value'], then: 'asset_code' }],
   },
 };

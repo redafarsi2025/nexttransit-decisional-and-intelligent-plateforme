@@ -26,6 +26,7 @@ import {
   useLoad,
   type Active,
 } from './common';
+import { useSend } from './fleet-settings';
 
 export function AssetDetail({ id }: { id: string }) {
   const t = useTranslations('Fleet.asset');
@@ -79,6 +80,11 @@ export function AssetDetail({ id }: { id: string }) {
             {t('activate')}
           </button>
         )}
+        {can('expense.read') && (
+          <Link className="button secondary" href={`/expenses/list?asset=${id}`}>
+            {t('expenses')}
+          </Link>
+        )}
       </PageHead>
       <RefusalText answer={activation} />
       {data.lifecycle === 'DRAFT' && <p className="hint">{t('draftHint')}</p>}
@@ -110,6 +116,11 @@ export function AssetDetail({ id }: { id: string }) {
             {data.commissionedOn !== null && (
               <Fact label={assets('missing.commissionedOn')}>
                 <CalendarDate value={data.commissionedOn} />
+              </Fact>
+            )}
+            {data.lifecycle === 'RETIRED' && (
+              <Fact label={t('exitedOn')}>
+                {data.exitedOn === null ? <span className="muted">{t('exitUnknown')}</span> : <CalendarDate value={data.exitedOn} />}
               </Fact>
             )}
           </dl>
@@ -200,6 +211,7 @@ export function AssetDetail({ id }: { id: string }) {
         )}
         {readings.data.truncated && <p className="hint">{fleet('truncated', { count: readings.data.items.length })}</p>}
       </section>
+      {data.lifecycle === 'ACTIVE' && can('asset.manage') && <Retirement assetId={id} onRetired={reload} />}
     </div>
   );
 }
@@ -210,6 +222,42 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
       <dt>{label}</dt>
       <dd>{children}</dd>
     </>
+  );
+}
+
+/** Actif → Sorti du parc, pour toujours. Le jour peut rester inconnu : l'écran le dit alors, il n'en choisit pas un. */
+function Retirement({ assetId, onRetired }: { assetId: string; onRetired: () => Promise<void> }) {
+  const t = useTranslations('Fleet.asset');
+  const [exitedOn, setExitedOn] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const { busy, refusal, send } = useSend();
+  return (
+    <details className="panel danger-zone">
+      <summary>{t('retireTitle')}</summary>
+      <form onSubmit={send(() => post(`/assets/${assetId}/retire`, { exitedOn: exitedOn === '' ? null : exitedOn }), onRetired)}>
+        <p className="hint">{t('retireLead')}</p>
+        <Labeled id="retire-date" label={t('retireDate')} hint={t('retireDateHint')}>
+          <input
+            id="retire-date"
+            type="date"
+            dir="ltr"
+            aria-describedby="retire-date-hint"
+            value={exitedOn}
+            onChange={(event) => { setExitedOn(event.target.value); }}
+          />
+        </Labeled>
+        <label className="check">
+          <input type="checkbox" required checked={confirmed} onChange={(event) => { setConfirmed(event.target.checked); }} />
+          {t('retireConfirm')}
+        </label>
+        <RefusalText answer={refusal} />
+        <div className="actions">
+          <button type="submit" className="danger" disabled={busy} aria-busy={busy}>
+            {t('retire')}
+          </button>
+        </div>
+      </form>
+    </details>
   );
 }
 

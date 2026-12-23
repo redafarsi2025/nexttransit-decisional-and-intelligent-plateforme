@@ -17,7 +17,7 @@ import {
   type LegalEntityId,
   type OrgNodeId,
 } from '@nexttransit/domain';
-import { refuse, type Caller, type Reader } from './caller.js';
+import { refuse, translated, type Caller, type Reader } from './caller.js';
 import { recordAssetEvent, type Provenance } from './outbox.js';
 import { assetPlace, placeOf } from './places.js';
 import { insertReadings, type ImportedFrom } from './readings.js';
@@ -201,6 +201,49 @@ export async function activateAsset(transaction: TenantTransaction, caller: Call
   });
 }
 
+/**
+ * Actif → Sorti du parc (annexe D), pour toujours. `exitedOn` : le jour de la sortie s'il est connu ; `null` : inconnu,
+ * et une dépense de cet actif est alors seulement à vérifier (règle 8). Refusé avec des travaux en cours.
+ */
+export async function retireAsset(
+  transaction: TenantTransaction,
+  caller: Caller,
+  assetId: AssetId,
+  exitedOn: string | null,
+): Promise<void> {
+  const asset = await assetPlace(transaction, assetId, true);
+  if (!(await caller.can('asset.manage', asset.site))) throw new AccessDenied();
+  if (asset.lifecycle === 'RETIRED') refuse('assets.asset_retired');
+  if (asset.lifecycle !== 'ACTIVE') refuse('assets.lifecycle_transition');
+  const changed = await translated(
+    () =>
+      transaction
+        .updateTable('assets.asset')
+        .set({ lifecycle: 'RETIRED', exited_on: calendarDate(exitedOn), version: sql`version + 1` })
+        .where('id', '=', assetId)
+        .returning(['version'])
+        .executeTakeFirstOrThrow(),
+    {
+      asset_exit_future: 'assets.exit_future',
+      asset_exit_before_commissioning: 'assets.exit_before_commissioning',
+      asset_exit_unfinished: 'assets.exit_unfinished',
+    },
+  );
+  const place = await placeOf(transaction, asset.site);
+  await recordAssetEvent(transaction, {
+    type: 'AssetLifecycleChanged',
+    aggregateType: 'asset',
+    aggregateId: assetId,
+    aggregateVersion: changed.version,
+    payload: { from: 'ACTIVE', to: 'RETIRED' },
+    occurredAt: new Date(),
+    actor: caller.userId,
+    legalEntityId: place?.legalEntityId ?? null,
+    site: asset.site,
+    provenance: { channel: caller.channel, correlationId: randomUUID() },
+  });
+}
+
 /** Champs d'un actif que la personne peut encore remplir ; leur absence ne bloque rien (partie 4). */
 export type MissingField = 'make' | 'model' | 'modelYear' | 'commissionedOn' | IdentifierKind | `reading.${MeterKind}`;
 
@@ -218,6 +261,8 @@ export interface AssetSummary {
   model: string | null;
   modelYear: number | null;
   commissionedOn: string | null;
+  /** Jour de sortie du parc ; `null` : actif présent, ou jour inconnu. */
+  exitedOn: string | null;
   identifiers: { kind: IdentifierKind; value: string }[];
   /** Dernier relevé valide de chaque compteur ; `null` : aucun relevé valide, jamais zéro. */
   meters: { kind: MeterKind; unitCode: string; lastValue: string | null; lastReadAt: Date | null }[];
@@ -239,6 +284,7 @@ interface SummaryRow {
   model: string | null;
   model_year: number | null;
   commissioned_on: string | null;
+  exited_on: string | null;
   imported: boolean;
   identifiers: { kind: IdentifierKind; value: string }[];
   meters: { kind: MeterKind; unit_code: string; last_value: string | null; last_read_at: string | null }[];
@@ -253,7 +299,8 @@ async function summaries(
   const { rows } = await sql<SummaryRow>`
     SELECT a.id, a.internal_code, a.class_id, c.code AS class_code, c.name AS class_name, c.required_identifiers,
       a.lifecycle, e.org_node_id AS site_node_id, n.name AS site_name, a.make, a.model, a.model_year,
-      to_char(a.commissioned_on, 'YYYY-MM-DD') AS commissioned_on, a.source_record_id IS NOT NULL AS imported,
+      to_char(a.commissioned_on, 'YYYY-MM-DD') AS commissioned_on, to_char(a.exited_on, 'YYYY-MM-DD') AS exited_on,
+      a.source_record_id IS NOT NULL AS imported,
       coalesce((SELECT json_agg(json_build_object('kind', i.kind, 'value', i.value_normalized) ORDER BY i.kind)
         FROM assets.asset_identifier i
         WHERE i.tenant_id = a.tenant_id AND i.asset_id = a.id AND i.valid_to IS NULL), '[]') AS identifiers,
@@ -303,6 +350,7 @@ async function summaries(
       model: row.model,
       modelYear: row.model_year,
       commissionedOn: row.commissioned_on,
+      exitedOn: row.exited_on,
       identifiers: row.identifiers,
       meters: row.meters.map(({ kind, unit_code, last_value, last_read_at }) => ({
         kind,

@@ -10,6 +10,8 @@ import type {
   DefectId,
   DowntimeEventId,
   EventId,
+  ExpenseCategoryId,
+  ExpenseId,
   IngestionBatchId,
   LegalEntityId,
   MembershipId,
@@ -29,7 +31,7 @@ export type OrgNodeType = (typeof orgNodeTypes)[number];
 export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
 export type MembershipStatus = 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
 export type Locale = 'fr' | 'ar' | 'en';
-export const importKinds = ['ASSET_REGISTER', 'METER_READING'] as const;
+export const importKinds = ['ASSET_REGISTER', 'METER_READING', 'EXPENSE'] as const;
 export type ImportKind = (typeof importKinds)[number];
 export const sourceLevels = ['N0', 'N1', 'N2', 'N3'] as const;
 export type SourceLevel = (typeof sourceLevels)[number];
@@ -47,6 +49,26 @@ export const readingQualities = ['VALID', 'QUARANTINED'] as const;
 export type ReadingQuality = (typeof readingQualities)[number];
 export const quarantineReasons = ['DECREASE', 'JUMP'] as const;
 export type QuarantineReason = (typeof quarantineReasons)[number];
+/** Nature d'un poste de dépense, commune à tous les secteurs ; le nom du poste, lui, appartient au client. */
+export const expenseNatures = [
+  'FUEL',
+  'TYRES_TRACKS',
+  'PARTS',
+  'EXTERNAL_WORKSHOP',
+  'LUBRICANTS',
+  'INSURANCE',
+  'VEHICLE_TAX',
+  'TECHNICAL_INSPECTION',
+  'ACCIDENT',
+  'FINE',
+  'EQUIPMENT_RENTAL',
+  'PAYROLL',
+  'SUBCONTRACTING',
+  'PREMISES',
+  'OVERHEAD',
+  'OTHER',
+] as const;
+export type ExpenseNature = (typeof expenseNatures)[number];
 export const defectSeverities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export type DefectSeverity = (typeof defectSeverities)[number];
 export const defectStatuses = ['REPORTED', 'TRIAGED', 'LINKED', 'RESOLVED', 'REJECTED'] as const;
@@ -227,6 +249,8 @@ export interface Schema {
       /** Date « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char), pas en Date JavaScript. */
       commissioned_on: ColumnType<Date | null, string | null | undefined, never>;
       source_record_id: Once<SourceRecordId | null>;
+      /** Jour de sortie du parc dit par le client, donné avec le passage à RETIRED. NULL : inconnu. */
+      exited_on: ColumnType<Date | null, never, string | null>;
       /** Première activation ; NULL : brouillon. La disponibilité se compte à partir d'elle (2.6). */
       activated_at: ByDatabase<Date | null>;
       retired_at: ByDatabase<Date | null>;
@@ -267,6 +291,63 @@ export interface Schema {
     quality_reason: ByDatabase<QuarantineReason | null>;
     created_at: Fixed<Date>;
     created_by: ColumnType<MembershipId | null, MembershipId | null | undefined, never>;
+  };
+  'assets.expense_category': TenantTable<ExpenseCategoryId> &
+    Authored & {
+      nature: Once<ExpenseNature>;
+      name: Once<string>;
+      /** Forme de comparaison du nom (assets.match_key). */
+      name_key: ByDatabase<string>;
+      closed_at: ByDatabase<Date | null>;
+      closed_by: ColumnType<MembershipId | null, never, MembershipId>;
+    };
+  'assets.expense_reference_price': TenantTable &
+    Authored & {
+      category_id: Once<ExpenseCategoryId>;
+      currency: Once<string>;
+      valid_from: Once<string>;
+      /** Décimales exactes, en texte. */
+      unit_price: string;
+      tolerance_percent: string;
+    };
+  /** En ajout seul : la dernière ligne vaut. */
+  'assets.expense_setting': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    /** NULL : règle du doublon en attente de réglage. */
+    duplicate_window_days: Once<number | null>;
+    created_at: Fixed<Date>;
+    created_by: ColumnType<MembershipId | null, MembershipId | null | undefined, never>;
+  };
+  'assets.expense': TenantTable<ExpenseId> & {
+    /** Date « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char), pas en Date JavaScript. */
+    spent_on: ColumnType<Date, string, never>;
+    category_id: Once<ExpenseCategoryId>;
+    org_node_id: Once<OrgNodeId>;
+    asset_id: Once<AssetId | null>;
+    contract_code: Once<string | null>;
+    /** Montant, quantités et compteurs : décimales exactes, en texte. */
+    amount: Once<string>;
+    currency: Once<string>;
+    quantity: Once<string | null>;
+    litres: Once<string | null>;
+    full_tank: Once<boolean | null>;
+    periodic: Once<boolean | null>;
+    km_value: Once<string | null>;
+    km_issue: ByDatabase<QuarantineReason | null>;
+    hours_value: Once<string | null>;
+    hours_issue: ByDatabase<QuarantineReason | null>;
+    supplier: Once<string | null>;
+    supplier_key: ByDatabase<string | null>;
+    invoice_number: Once<string | null>;
+    source_level: Once<SourceLevel>;
+    source_id: Once<SourceSystemId | null>;
+    source_record_id: Once<SourceRecordId | null>;
+    accepted_issues: ColumnType<string[], string[] | undefined, never>;
+    cancelled_at: ByDatabase<Date | null>;
+    cancelled_by: ColumnType<MembershipId | null, never, MembershipId>;
+    cancel_reason: ColumnType<string | null, never, string>;
+    created_by: Once<MembershipId>;
   };
   'maintenance.defect': {
     id: Fixed<DefectId>;

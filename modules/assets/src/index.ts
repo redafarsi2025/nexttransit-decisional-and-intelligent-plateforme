@@ -2,10 +2,23 @@ export { assetRefusals } from './caller.js';
 export type { AssetPermission, AssetRefusal, Caller, Reader } from './caller.js';
 export { createClass, listClasses, setDailyMaximum } from './classes.js';
 export type { ClassSummary, NewClass, NewClassMeter } from './classes.js';
+export { readCosts } from './expense-costs.js';
+export type { AssetCost, CostSummary, CurrencyCosts } from './expense-costs.js';
+export {
+  closeExpenseCategory,
+  createExpenseCategories,
+  listExpenseCategories,
+  readExpenseSettings,
+  setExpenseSettings,
+  setReferencePrice,
+} from './expense-settings.js';
+export type { CategorySummary, ExpenseSettings, NewCategory, NewReferencePrice } from './expense-settings.js';
+export { cancelExpense, listExpenses, recordExpense } from './expenses.js';
+export type { ExpenseFilter, ExpenseOutcome, ExpensePage, ExpenseSummary, NewExpense } from './expenses.js';
 export { assetImportRegistry } from './import-registry.js';
 export { listReadings, recordReading } from './readings.js';
 export type { ManualReading, ReadingSummary, RecordedReading } from './readings.js';
-export { activateAsset, listAssets, readAsset, registerAsset } from './register.js';
+export { activateAsset, listAssets, readAsset, registerAsset, retireAsset } from './register.js';
 export type { AssetSummary, MissingField, NewAsset, Registration } from './register.js';
 export { listTracking } from './tracking.js';
 export type { AssetTracking } from './tracking.js';

@@ -15,7 +15,7 @@ import { post, type Answer } from '../../lib/api';
 import { Failed, Labeled, Loading, PageHead, RefusalText, useActive, useLoad } from './common';
 
 /** Un formulaire qui envoie une fois à la fois, et garde le refus de l'API pour l'afficher. */
-function useSend() {
+export function useSend() {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Answer<unknown> | null>(null);
   const send = (work: () => Promise<Answer<unknown>>, done: () => Promise<void> | void) => (event: SyntheticEvent) => {
@@ -32,7 +32,7 @@ function useSend() {
   return { busy, refusal, send };
 }
 
-function SubmitButton({ busy, label }: { busy: boolean; label: string }) {
+export function SubmitButton({ busy, label }: { busy: boolean; label: string }) {
   const fleet = useTranslations('Fleet');
   return (
     <button type="submit" disabled={busy} aria-busy={busy}>

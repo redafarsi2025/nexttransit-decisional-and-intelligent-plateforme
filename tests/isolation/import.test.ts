@@ -63,7 +63,11 @@ afterAll(async () => {
 
 const limits = { maxBytes: 1_000_000, maxRows: 1000 };
 /** Le centre d'import seul, sans registre : ce que le registre des actifs ajoute est essayé dans assets.test.ts. */
-const withoutRegistry: Registry = { review: () => Promise.resolve(new Map()), apply: () => Promise.resolve() };
+const withoutRegistry: Registry = {
+  review: () => Promise.resolve(new Map()),
+  standing: (_transaction, _kind, records) => Promise.resolve(new Set(records)),
+  apply: () => Promise.resolve(),
+};
 const header = 'Code engin;Date du relevé;Kilométrage;Heures moteur';
 const mapping: Mapping = {
   fields: { asset_code: 'Code engin', read_at: 'Date du relevé', km_value: 'Kilométrage', hours_value: 'Heures moteur' },
@@ -394,7 +398,7 @@ describe('droits et isolation', () => {
       expect(`${label} : ${await refusal(() => as(other.tenant, other.admin, work))}`).toBe(`${label} : refusé`);
     }
     const seen = await withTenant(api, other.tenant, (transaction) =>
-      listBatches(transaction, authorize(transaction, { kind: 'MEMBER', membershipId: other.admin }).visibleNodes('import.read')),
+      listBatches(transaction, authorize(transaction, { kind: 'MEMBER', membershipId: other.admin }).visibleNodes('import.read'), authorize(transaction, { kind: 'MEMBER', membershipId: other.admin }).visibleNodes('expense.read')),
     );
     expect(seen).toEqual([]);
   });
@@ -433,7 +437,7 @@ describe('droits et isolation', () => {
 
     const visible = (member: MembershipId) =>
       withTenant(api, org.tenant, async (transaction) =>
-        (await listBatches(transaction, authorize(transaction, { kind: 'MEMBER', membershipId: member }).visibleNodes('import.read'))).length,
+        (await listBatches(transaction, authorize(transaction, { kind: 'MEMBER', membershipId: member }).visibleNodes('import.read'), authorize(transaction, { kind: 'MEMBER', membershipId: member }).visibleNodes('expense.read'))).length,
       );
     expect(await visible(org.admin)).toBe(2);
     expect(await visible(auditor)).toBe(2);

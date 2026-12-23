@@ -8,6 +8,20 @@ export async function tenantTimeZone(transaction: TenantTransaction): Promise<st
   return timezone;
 }
 
+/** Le jour qu'il est chez le client de la transaction, « AAAA-MM-JJ », à l'heure de la base. */
+export async function tenantToday(transaction: TenantTransaction): Promise<string> {
+  const { rows } = await sql<{ today: string }>`
+    SELECT to_char(statement_timestamp() AT TIME ZONE t.timezone, 'YYYY-MM-DD') AS today FROM iam.tenant t`.execute(transaction);
+  if (!rows[0]) throw new Error('Client introuvable');
+  return rows[0].today;
+}
+
+/** Devise du client de la transaction (« DZD »), choisie à son inscription. */
+export async function tenantCurrency(transaction: TenantTransaction): Promise<string> {
+  const { currency } = await transaction.selectFrom('iam.tenant').select('currency').executeTakeFirstOrThrow();
+  return currency;
+}
+
 /**
  * Une heure locale du client (« 2026-12-21T08:30 » ou « …:45 », sans décalage) en instant UTC, par le fuseau du
  * client tenu en base. `null` : la date ou l'heure n'existe pas (31 février, 25 h, heure sautée au printemps) ou désigne deux instants

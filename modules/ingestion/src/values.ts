@@ -129,5 +129,15 @@ export function readInstant(text: string, order: DateOrder, timeZone: string): D
   return new Date(wall - zoneOffset(first, timeZone));
 }
 
+/** Oui ou non, dans les trois langues du produit et comme l'écrivent les tableurs. Tout autre mot est illisible. */
+const words = {
+  true: ['oui', 'o', 'yes', 'y', 'true', 'vrai', '1', 'x', 'نعم'],
+  false: ['non', 'n', 'no', 'false', 'faux', '0', 'لا'],
+};
+export function readBoolean(text: string): 'true' | 'false' | null {
+  const word = text.trim().toLocaleLowerCase('und');
+  return words.true.includes(word) ? 'true' : words.false.includes(word) ? 'false' : null;
+}
+
 /** Code : espaces de bord retirés, espaces intérieurs réduits à un, en majuscules (forme commune à tous les modules). */
 export const readCode = normalizeCode;

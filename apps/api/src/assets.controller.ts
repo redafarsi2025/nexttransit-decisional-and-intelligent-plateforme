@@ -8,9 +8,10 @@ import {
   readAsset,
   recordReading,
   registerAsset,
+  retireAsset,
   setDailyMaximum,
 } from '@nexttransit/assets';
-import { assetClassRequest, assetRequest, dailyMaximumRequest, readingRequest } from '@nexttransit/contracts';
+import { assetClassRequest, assetRequest, dailyMaximumRequest, readingRequest, retirementRequest } from '@nexttransit/contracts';
 import { tenantLocalTime, type TenantTransaction } from '@nexttransit/database';
 import type { AssetClassId, AssetId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
@@ -117,6 +118,18 @@ export class AssetsController {
   async activate(@CurrentSession() session: Session, @Param('id', uuid) id: string): Promise<void> {
     await this.backend.inActiveTenant(session, (transaction, actor) =>
       activateAsset(transaction, writers(transaction, actor, session).assets, id as AssetId),
+    );
+  }
+
+  @Post('assets/:id/retire')
+  @HttpCode(204)
+  async retire(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(retirementRequest)) { exitedOn }: z.infer<typeof retirementRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      retireAsset(transaction, writers(transaction, actor, session).assets, id as AssetId, exitedOn),
     );
   }
 

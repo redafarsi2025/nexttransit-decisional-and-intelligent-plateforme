@@ -47,6 +47,10 @@ const asApp = (tenant: TenantId, sql: string, values: unknown[]) =>
 describe('aucune fuite entre deux clients', () => {
   const newNode = (tenant: string) => make.node(tenant as TenantId, 'LEGAL_ENTITY').then(({ id }) => id);
   const newMember = (tenant: string) => make.member(tenant as TenantId).then(({ id }) => id);
+  const newCategory = (tenant: string) =>
+    inTenant(maker, tenant, () =>
+      insert(maker, 'assets.expense_category', { tenant_id: tenant, nature: 'FUEL', name: `Poste ${randomUUID()}` }),
+    );
   const newEntity = async (tenant: string) => {
     const node = await newNode(tenant);
     return inTenant(maker, tenant, () =>
@@ -382,6 +386,48 @@ describe('aucune fuite entre deux clients', () => {
       foreign: { column: 'asset_meter_id', target: (tenant) => make.assetMeter(tenant as TenantId).then(({ id }) => id) },
     },
     {
+      table: 'assets.expense_category',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'closed_by',
+      row: () => Promise.resolve({ nature: 'FUEL', name: `Poste ${randomUUID()}` }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'assets.expense_reference_price',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'unit_price',
+      row: async (tenant) => ({
+        category_id: await newCategory(tenant),
+        currency: 'DZD',
+        valid_from: '2026-01-01',
+        unit_price: '29.01',
+        tolerance_percent: '5',
+      }),
+      foreign: { column: 'category_id', target: newCategory },
+    },
+    {
+      table: 'assets.expense_setting',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'duplicate_window_days',
+      row: () => Promise.resolve({ duplicate_window_days: 3 }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'assets.expense',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'cancel_reason',
+      row: async (tenant) => ({
+        spent_on: '2026-01-15',
+        category_id: await newCategory(tenant),
+        org_node_id: await newNode(tenant),
+        amount: '1500.50',
+        currency: 'DZD',
+        source_level: 'N0',
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'category_id', target: newCategory },
+    },
+    {
       table: 'maintenance.defect',
       operations: ['SELECT', 'INSERT', 'UPDATE'],
       updatable: 'severity',
@@ -594,6 +640,10 @@ describe('aucune fuite entre deux clients', () => {
     ['org.entity_relation', 'created_by'],
     ['assets.asset', 'created_by'],
     ['assets.meter_reading', 'created_by'],
+    ['assets.expense_category', 'created_by'],
+    ['assets.expense_reference_price', 'created_by'],
+    ['assets.expense_setting', 'created_by'],
+    ['assets.expense', 'created_by'],
     ['maintenance.defect', 'reported_by'],
     ['maintenance.downtime_event', 'declared_by'],
     ['maintenance.work_order', 'proposed_by'],

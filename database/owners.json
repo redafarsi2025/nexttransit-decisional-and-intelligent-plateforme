@@ -46,6 +46,15 @@
     "iam.tenant_membership": {
       "ingestion": "Le responsable d'une source doit être un membre actif du client : lecture seule de son statut"
     },
+    "ingest.source_record": {
+      "assets": "Une dépense importée montre la ligne du fichier dont elle vient, et les avertissements acceptés : lecture seule du numéro de ligne et des problèmes"
+    },
+    "ingest.ingestion_batch": {
+      "assets": "Une dépense importée montre le fichier dont elle vient : lecture seule du nom du fichier"
+    },
+    "iam.tenant_member_view": {
+      "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client"
+    },
     "iam.tenant": {
       "ingestion": "Les dates d'un fichier se lisent dans le fuseau du client : lecture seule de timezone"
     }
