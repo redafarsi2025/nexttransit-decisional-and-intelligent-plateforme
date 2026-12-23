@@ -10,6 +10,19 @@ export {
   type Stop,
   type TrackedAsset,
 } from './availability.js';
+export {
+  downtimeCost,
+  stopSteps,
+  type CostedStop,
+  type DailyCost,
+  type DowntimeCost,
+  type Money,
+  type StepTime,
+  type StopStep,
+  type StopTime,
+  type StopTrack,
+  type TrackStep,
+} from './downtime-cost.js';
 export type { Fitting, MeterReading, UsageUnit } from './part-usage.js';
 export { unitCost, type MeterPoint, type UnitCost, type UnitCostInput } from './unit-cost.js';
 export { unevenWear, type TireZone, type UnevenWear, type UnevenWearInput } from './uneven-wear.js';

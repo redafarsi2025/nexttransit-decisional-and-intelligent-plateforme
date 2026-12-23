@@ -28,6 +28,8 @@ export const permissions = [
   'work_order.execute',
   'work_order.release',
   'work_order_labour.read',
+  'downtime_cost.read',
+  'downtime_cost.manage',
   'decision_case.read',
   'decision_case.prepare',
   'decision_case.decide',

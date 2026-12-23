@@ -12,6 +12,8 @@ import {
   decisionCaseResponse,
   decisionCasesResponse,
   defectsResponse,
+  downtimeCostsResponse,
+  downtimeRatesResponse,
   downtimeResponse,
   downtimesResponse,
   errorResponse,
@@ -856,5 +858,125 @@ describe('disponibilité du parc (mission 2.6)', () => {
       from: '2026-10-31T23:00:00.000Z',
       to: '2026-11-30T23:00:00.000Z',
     });
+  });
+});
+
+describe("coût des jours d'arrêt", () => {
+  it('le contrôleur donne un coût, l’écran le chiffre ; l’atelier voit les jours sans l’argent', async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const controller = await product.colleague(admin, 'CONTROLLER', null);
+    const workshop = await product.colleague(admin, 'WORKSHOP_MANAGER', null);
+    await call(product, admin.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
+    const { downtimeId } = await call<{ downtimeId: string }>(product, admin.cookie, 'POST', `/assets/${fleet.assetId}/defects`, {
+      severity: 'CRITICAL',
+      description: 'Frein qui grince',
+      observedAt: '2026-12-10T07:30',
+      immobilize: true,
+    });
+    // L'arrêt commence maintenant : il est reculé à l'activation, vingt jours plus tôt, pour avoir un temps à compter.
+    const owner = await product.database.connect();
+    await owner.query('BEGIN');
+    await owner.query('SET LOCAL session_replication_role = replica');
+    await owner.query("UPDATE assets.asset SET activated_at = now() - interval '20 days' WHERE id = $1", [fleet.assetId]);
+    await owner.query("UPDATE maintenance.downtime_event SET started_at = now() - interval '20 days' WHERE id = $1", [downtimeId]);
+    await owner.query('COMMIT');
+    const wide = 'from=2026-01-01&to=2099-12-31';
+    const read = async (cookie: string, more = '') =>
+      downtimeCostsResponse.parse(await call(product, cookie, 'GET', `/downtime-costs?${wide}${more}`));
+
+    const before = await read(controller.cookie);
+    expect(before.formula).toEqual({ id: 'FL-20', version: 1 });
+    expect(before.total).toMatchObject({ stops: 1, planned: 0, costs: [], uncosted: before.total.unplanned, hidden: 0 });
+    expect(before.withoutCost).toMatchObject([{ classId: fleet.classId, className: 'Porteur fictif' }]);
+    const settings = downtimeRatesResponse.parse(await call(product, controller.cookie, 'GET', '/downtime-rates'));
+    expect(settings).toMatchObject({ currency: 'DZD', canManageClasses: true, classes: [{ classId: fleet.classId, history: [] }], assets: [] });
+
+    const cost = { cost: { amount: '12000', currency: 'DZD' }, validFrom: '2026-01-01' };
+    await call(product, controller.cookie, 'POST', '/downtime-rates', { ...cost, classId: fleet.classId, assetCode: null });
+    const after = await read(controller.cookie);
+    expect(after.total).toMatchObject({ uncosted: 0, costs: [{ currency: 'DZD' }] });
+    expect(Number(after.total.costs[0]?.amount)).toBeGreaterThanOrEqual(240_000);
+    expect(after.items).toMatchObject([{ downtimeId, assetId: fleet.assetId, className: 'Porteur fictif', siteName: 'Dépôt fictif', endedAt: null }]);
+    // La liste d'une étape ouvre exactement les arrêts qu'elle compte.
+    for (const { step, stops } of after.steps) expect((await read(controller.cookie, `&step=${step}`)).items).toHaveLength(stops);
+    expect((await read(controller.cookie, '&step=PARTS')).items).toEqual([]);
+
+    const blind = await read(workshop.cookie);
+    expect(blind.total).toMatchObject({ costs: [], uncosted: 0, hidden: blind.total.unplanned });
+    expect(blind.items[0]).toMatchObject({ costs: [], uncosted: 0, hidden: blind.items[0]?.unplanned });
+    expect(blind.steps.every(({ costs, uncosted }) => costs.length === 0 && uncosted === 0)).toBe(true);
+    expect(errorOf(await send(workshop.cookie, 'GET', '/downtime-rates'))).toBe('403 access_denied');
+    expect(errorOf(await send(workshop.cookie, 'POST', '/downtime-rates', { ...cost, classId: fleet.classId, assetCode: null }))).toBe('403 access_denied');
+  });
+
+  it('étape triée par son temps, délai de signalement, nombre non planifié, pages et droit de régler une classe', async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    await call(product, admin.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
+    const local = await product.colleague(admin, 'CONTROLLER', fleet.site);
+    expect(downtimeRatesResponse.parse(await call(product, local.cookie, 'GET', '/downtime-rates')).canManageClasses).toBe(false);
+    const owner = await product.database.connect();
+    await owner.query('BEGIN');
+    await owner.query('SET LOCAL session_replication_role = replica');
+    await owner.query("UPDATE assets.asset SET activated_at = '2025-01-01' WHERE id = $1", [fleet.assetId]);
+    // 200 arrêts d'une heure sans rien de signalé ; un long arrêt signalé une heure avant sa fin ; un arrêt planifié tenu.
+    const stop = (start: string, more = '', values = '') =>
+      `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, ended_at, note, declared_by, ended_by${more})
+       SELECT a.tenant_id, a.id, ${start}, 'Motif fictif', m.id, m.id${values}
+       FROM assets.asset a JOIN iam.tenant_membership m ON m.tenant_id = a.tenant_id AND m.id = a.created_by`;
+    await owner.query(
+      `${stop("'BREAKDOWN', timestamptz '2026-02-01Z' + n * interval '1 day', timestamptz '2026-02-01Z' + n * interval '1 day' + interval '1 hour'")}
+       CROSS JOIN generate_series(1, 200) n WHERE a.id = $1`,
+      [fleet.assetId],
+    );
+    await owner.query(
+      `WITH cause AS (
+         INSERT INTO maintenance.defect (tenant_id, asset_id, reported_severity, severity, description, observed_at, reported_by, reported_at)
+         SELECT tenant_id, id, 'HIGH', 'HIGH', 'Anomalie fictive', '2026-01-10T19:00Z', created_by, '2026-01-10T23:00Z' FROM assets.asset WHERE id = $1
+         RETURNING id, asset_id)
+       ${stop("'BREAKDOWN', timestamptz '2026-01-10Z', timestamptz '2026-01-11Z'", ', defect_id', ', cause.id')} JOIN cause ON cause.asset_id = a.id`,
+      [fleet.assetId],
+    );
+    await owner.query(
+      `${stop("'WORKSHOP_SLOT', timestamptz '2026-01-20Z', timestamptz '2026-01-21Z'", ', planned_end_at', ", timestamptz '2026-01-21Z'")} WHERE a.id = $1`,
+      [fleet.assetId],
+    );
+    await owner.query('COMMIT');
+    const read = async (more: string) =>
+      downtimeCostsResponse.parse(await call(product, admin.cookie, 'GET', `/downtime-costs?from=2026-01-01&to=2026-10-31${more}`));
+    const [first, second, beyond] = [await read(''), await read('&page=2'), await read('&page=3')];
+    expect(first.total).toMatchObject({ stops: 202, unplannedStops: 201, planned: 24 * 3_600_000, unplanned: 224 * 3_600_000 });
+    expect([first.items.length, first.page, first.pages]).toEqual([200, 1, 2]);
+    expect([second.items.length, second.page, second.pages, beyond.items.length]).toEqual([2, 2, 2, 0]);
+    expect(new Set([...first.items, ...second.items].map(({ downtimeId }) => downtimeId)).size).toBe(202);
+    // Tous : le plus long temps non planifié d'abord, l'arrêt planifié en dernier.
+    expect(first.items[0]).toMatchObject({ unplanned: 24 * 3_600_000, reportDelay: 4 * 3_600_000 });
+    expect(second.items.at(-1)).toMatchObject({ unplanned: 0, cause: 'WORKSHOP_SLOT', reportDelay: null });
+    // Dans une étape : le plus long dans cette étape d'abord, même s'il est planifié.
+    const report = await read('&step=REPORT');
+    expect([report.step, report.items[0]?.planned, report.pages]).toEqual(['REPORT', 24 * 3_600_000, 2]);
+    expect((await read('&step=TRIAGE')).items).toHaveLength(1);
+  });
+
+  it('une cible double ou absente, un montant ou un jour impossible, une période fausse sont refusés', async () => {
+    const { cookie } = await product.signUp();
+    const cost = { cost: { amount: '1', currency: 'DZD' }, validFrom: '2026-01-01', classId: randomUUID(), assetCode: null };
+    const cases: [body: Record<string, unknown>, refusal: string][] = [
+      [{ ...cost, assetCode: 'CAM' }, '400 invalid_request classId'],
+      [{ ...cost, classId: null }, '400 invalid_request classId'],
+      [{ ...cost, cost: { amount: '-1', currency: 'DZD' } }, '400 invalid_request cost.amount'],
+      [{ ...cost, cost: { amount: '1', currency: 'dinar' } }, '400 invalid_request cost.currency'],
+      [{ ...cost, validFrom: '2026-02-30' }, '400 invalid_request validFrom'],
+      [cost, '403 access_denied'],
+    ];
+    for (const [body, refusal] of cases) expect(errorOf(await send(cookie, 'POST', '/downtime-rates', body))).toBe(refusal);
+    for (const [query, refusal] of [
+      ['from=2026-12-02&to=2026-12-01', '400 invalid_request to'],
+      ['from=2099-01-01&to=2099-01-02', '400 invalid_request from'],
+      ['step=OTHER', '400 invalid_request step'],
+    ] as const) {
+      expect(errorOf(await send(cookie, 'GET', `/downtime-costs?${query}`)), query).toBe(refusal);
+    }
   });
 });

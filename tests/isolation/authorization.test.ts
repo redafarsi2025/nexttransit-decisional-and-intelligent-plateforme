@@ -60,7 +60,7 @@ beforeAll(async () => {
       ('ESSAI_ROLES', 'role.assign'), ('ESSAI_ROLES', 'organization.read'),
       ('ESSAI_ROLES', 'import.read'), ('ESSAI_ROLES', 'import.manage'),
       ('ESSAI_ROLES', 'asset.read'), ('ESSAI_ROLES', 'asset.manage'), ('ESSAI_ROLES', 'meter.record'),
-      ('ESSAI_ROLES', 'expense.read'), ('ESSAI_ROLES', 'expense.manage'),
+      ('ESSAI_ROLES', 'expense.read'), ('ESSAI_ROLES', 'downtime_cost.read'), ('ESSAI_ROLES', 'expense.manage'),
       ('ESSAI_ROLES', 'defect.report'), ('ESSAI_ROLES', 'downtime.declare'), ('ESSAI_ROLES', 'downtime.plan'),
       ('ESSAI_ROLES', 'work_order.propose'),
       ('ESSAI_ROLES', 'decision_case.read'), ('ESSAI_ROLES', 'decision_case.prepare'), ('ESSAI_ROLES', 'decision_case.decide'),
@@ -652,7 +652,7 @@ describe('au même moment', () => {
 
 describe('catalogue des rôles', () => {
   const read = async (query: string) =>
-    (await owner.query<{ code: string }>(`${query} ORDER BY 1`)).rows.map(({ code }) => code);
+    (await owner.query<{ code: string }>(query)).rows.map(({ code }) => code).sort();
 
   it('le code et la base connaissent les mêmes permissions et les mêmes rôles', async () => {
     // La base trie selon sa langue, JavaScript selon les codes : l'ordre ne compte pas ici.
