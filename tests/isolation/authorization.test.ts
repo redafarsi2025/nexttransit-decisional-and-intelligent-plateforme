@@ -655,7 +655,8 @@ describe('catalogue des rôles', () => {
     (await owner.query<{ code: string }>(`${query} ORDER BY 1`)).rows.map(({ code }) => code);
 
   it('le code et la base connaissent les mêmes permissions et les mêmes rôles', async () => {
-    expect(await read('SELECT code FROM iam.permission')).toEqual([...permissions].sort());
+    // La base trie selon sa langue, JavaScript selon les codes : l'ordre ne compte pas ici.
+    expect((await read('SELECT code FROM iam.permission')).sort()).toEqual([...permissions].sort());
     expect(await read("SELECT code FROM iam.role WHERE code NOT LIKE 'ESSAI%'")).toEqual(
       [...assignableRoles, 'SUPPORT'].sort(),
     );
@@ -663,7 +664,7 @@ describe('catalogue des rôles', () => {
 
   it("TENANT_ADMIN a toutes les permissions : sinon il ne pourrait plus donner certains rôles", async () => {
     const held = await read("SELECT permission_code AS code FROM iam.role_permission WHERE role_code = 'TENANT_ADMIN'");
-    expect(held).toEqual([...permissions].sort());
+    expect(held.sort()).toEqual([...permissions].sort());
   });
 
   it("un accès support ne donne aucun rôle, même si une erreur de catalogue lui en donnait le droit", async () => {

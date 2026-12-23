@@ -293,7 +293,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
       </div>
 
       <div className="grid-2 align-start">
-        <LabourPanel order={data} active={active} canRecord={working && can('work_order.execute')} onChanged={reload} />
+        <LabourPanel order={data} active={active} canRecord={working && data.labour !== null && can('work_order.execute')} onChanged={reload} />
         <PartsPanel order={data} canRecord={partsOpen && can('work_order.execute')} canDeclare={data.status === 'IN_PROGRESS' && can('work_order.execute')} onChanged={reload} />
       </div>
       <FindingsPanel order={data} active={active} canRecord={working && can('work_order.execute')} onChanged={reload} />

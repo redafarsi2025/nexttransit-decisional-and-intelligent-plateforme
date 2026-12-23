@@ -12,7 +12,8 @@ export type MaintenancePermission =
   | 'work_order.propose'
   | 'work_order.manage'
   | 'work_order.execute'
-  | 'work_order.release';
+  | 'work_order.release'
+  | 'work_order_labour.read';
 
 export interface Reader {
   /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */

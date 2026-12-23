@@ -521,8 +521,8 @@ export interface WorkOrderDetail extends WorkOrderSummary {
 }
 
 /**
- * Un ordre et tout ce qui le compose. Le temps passé, donnée personnelle, ne se lit que par l'atelier du site : qui
- * exécute ou signe un ordre (décision du 23/12/2026). Sa lecture est inscrite au carnet (loi 18-07).
+ * Un ordre et tout ce qui le compose. Le temps passé, donnée personnelle, ne se lit que par l'atelier du site
+ * (`work_order_labour.read`, décision du 23/12/2026). Sa lecture est inscrite au carnet (loi 18-07).
  */
 export async function readWorkOrder(
   transaction: TenantTransaction,
@@ -536,8 +536,7 @@ export async function readWorkOrder(
     .where('w.id', '=', workOrderId)
     .executeTakeFirst();
   if (!row) throw new AccessDenied();
-  const workshop =
-    (await reader.can('work_order.execute', row.org_node_id)) || (await reader.can('work_order.release', row.org_node_id));
+  const workshop = await reader.can('work_order_labour.read', row.org_node_id);
   const [defects, history, labour, parts, findings, release] = await Promise.all([
     transaction
       .selectFrom('maintenance.defect')
