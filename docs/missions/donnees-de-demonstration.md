@@ -10,7 +10,7 @@ Trois clients fictifs, à côté de ceux de la base du poste, chacun avec six mo
 - sept comptes chacun, d'adresse `<fonction>@<transport|logistique|btph>.demo.invalid` : `admin`, `direction`, `finances`, `parc`, `atelier`, `technicien`, `conducteur` (en arabe) ;
 - dix équipements actifs ou sortis, un brouillon, un relevé par semaine, les pleins, les salaires, les loyers et les réparations.
 
-Tout est inventé et le dit : nom du client, des personnes, des sites, des fournisseurs, des fichiers, et code de chaque équipement (`DEMO-TR-03`), que presque chaque écran affiche. Aucune marque réelle, aucun nom de personne (loi 18-07). Le domaine `.invalid` n'existe pas : aucun e-mail ne peut partir vers quelqu'un. Les montants sont des exemples, pas des prix constatés.
+Tout est inventé et le dit : nom du client, des personnes, des sites, des fournisseurs, des fichiers, et code de chaque équipement (`DEMO-TR-03`), que presque chaque écran affiche. Aucune marque réelle, aucun nom de personne (loi 18-07). Le domaine `.invalid` n'existe pas : aucun e-mail ne peut partir vers quelqu'un. Les montants sont des exemples, calés sur les prix algériens de décembre 2026 (voir « Montants et sources »).
 
 ## Sur le poste
 
@@ -66,7 +66,42 @@ Prochains chapitres : coût des jours d'arrêt (3.1), puis clients, fournisseurs
 
 L'écran « Dépenses » répondait « Cette valeur n'est pas acceptée » dès qu'un client avait quelques centaines de dépenses : PostgreSQL lisait un mois (`2026-12`) comme un identifiant avant d'écarter la ligne. Corrigé dans `modules/assets/src/expense-costs.ts`. L'essai de la démonstration échoue si l'on remet l'ancienne requête.
 
+## Montants et sources
+
+Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soit réaliste ». Prix relevés le 23/12/2026, en dinars, toutes taxes comprises. « Estimation » : aucune source algérienne publique trouvée ; à confirmer par Akram. D'un mois à l'autre, les dépenses qui reviennent varient de plus ou moins 3 %.
+
+| Poste | Montant retenu | Source |
+|---|---|---|
+| Gasoil | 31 DA le litre | [Prix officiel depuis le 01/01/2026](https://observalgerie.com/2026/01/03/economie/hausse-surprise-des-prix-du-carburant-en-algerie-le-ministere-sexplique/) |
+| Pneu de tracteur | 92 000 DA ; quatre pneus montés, 374 000 DA | [Tarif Naftal, janvier 2026](https://maghrebemergent.news/fr/pneus-continental-chez-naftal-comment-les-acheter-et-a-quel-prix/) ; montage estimé |
+| Pneu de porteur frigorifique, de camion benne | 71 650 DA, 143 500 DA | Même tarif |
+| Pneu d'utilitaire | 26 000 DA ; deux pneus et le réglage du train, 58 000 DA | Estimation, d'après [les pneus de tourisme de 16 pouces, 18 000 à 27 000 DA](https://just-infodz.com/combien-coute-le-pneu-continental-de-naftal-pour-les-vehicules-touristiques-les-prix-devoiles/) |
+| Huile moteur | 830 DA le litre en bidon, 795 DA en fût | [Tarif public d'un distributeur, décembre 2026](https://dz.totalenergies.com/fr/lubrifiants/tarif-public-0) |
+| Loyers | 345 000 DA par mois (transport), 1 100 000 (logistique), 220 000 (BTPH) | [Annonces d'octobre 2026](https://darjadida.com/annonces/immobilier?q=location+hangar) : 300 à 780 DA le m² par mois. Surfaces estimées : 450 m² près d'Alger et une cour à Oran, 1 300 m² à Blida et 800 m² à Sétif, 500 m² à Boumerdès |
+| Contrôle technique d'un camion | 3 600 DA | Calcul : [visite d'un camion à 2 504 DA et d'un utilitaire à 1 253 DA avant taxes](https://zoomalgerie.com/controle-technique-algerie-vehicule-importe-tarifs-procedure/) ; l'utilitaire [paie 1 803 DA en tout](https://www.algerie360.com/controle-technique-algerie-delais-tarifs-enacta/), soit 1,44 fois plus |
+| Amende de surcharge, de 10 à 20 % | 8 000 DA | [Loi n° 26-09 du 12/05/2026](https://www.algerie360.com/camions-surcharge-amende-code-route/) |
+| Salaires, cotisations comprises | 1 620 000 DA par mois pour 18 personnes, 1 980 000 pour 30, 2 480 000 pour 34 | [Cotisations et impôt](https://zoomalgerie.com/calcul-salaire-net-algerie/) ; ouvrier du bâtiment, 25 000 à 45 000 DA net, d'après [ce relevé de 2026](https://zoomalgerie.com/travailler-algerie-opportunites-salaires/). Chauffeur de poids lourd à 55 000 DA net et conducteur d'engin à 50 000, effectifs et salaires des autres postes : estimation |
+| Turbocompresseur | 285 000 DA | Estimation : [820 à 1 295 € en Europe](https://www.truck1-dz.com/pieces-de-rechange/turbocompresseurs/scania), plus droits et marge |
+| Pompe hydraulique de pelle | 640 000 DA | Estimation : [3 000 € hors taxes en Europe](https://machineryline.pk/-/sale/hydraulic-pumps/excavator/Kawasaki/K3V112DTP1KMR-YTOK-H--26060813362547559200), plus droits et marge |
+| Tracteur neuf, porteur frigorifique neuf | 13 500 000 DA, 12 500 000 DA | Estimation : [40 000 à 63 000 $ au départ de Chine](https://fr.accio.com/business/shacman-alg%C3%A9rie) plus droits et taxes ; [camion de 8 tonnes assemblé en Algérie, 5 800 000 DA](https://www.algerie360.com/avec-livraison-immediate-tirsam-devoile-le-prix-de-son-nouveau-camion-de-8-tonnes/), sans caisse ni groupe froid |
+| Pelle de 22 tonnes neuve | 22 000 000 DA | Estimation |
+| Compresseur de groupe froid, train de roulement, main-d'œuvre d'atelier | 410 000 DA, 480 000 DA, 48 000 à 95 000 DA | Estimation |
+| Assurance | 15 000 à 95 000 DA par an et par équipement | Estimation : aucun tarif public pour les poids lourds |
+| Sous-traitance, par mois | 390 000 DA (transport), 310 000 (logistique), 720 000 (BTPH) | Estimation |
+| Pièces du mois | 350 000 DA, 200 000, 360 000 | Estimation |
+| Frais généraux, par mois | 420 000 DA, 260 000, 320 000 | Estimation |
+| Contrôle périodique d'un compacteur | 12 000 DA | Estimation |
+| Petites dépenses du dernier jour et du fichier à contrôler | 9 500 à 61 800 DA | Estimation. Le plein à 1,6 fois le prix du litre est faux exprès |
+
+**Cohérence.** Six mois de dépenses donnent environ 4,6 millions de dinars par mois pour le transport (69 DA par kilomètre roulé, toutes dépenses comprises), 4,4 pour la logistique et 5,3 pour le BTPH, avec dix équipements chacun. Une [grille de prix de vente non datée](https://seltygo.com/le-prix-du-transport-en-algerie/) donne 22 000 DA pour 359 km en camion de 10 tonnes, soit 61 DA par kilomètre : même ordre de grandeur. Le parc fictif roule surtout avec des semi-remorques, qui portent plus et se vendent plus cher ; la démonstration ne montre aucune recette. La consommation des bennes (42 à 44 litres aux 100 km) suit [une référence française](https://cnr.fr/download/file/publications/R%C3%A9f%C3%A9rentiel%20Benne%20TP%2040%20T%20d%C3%A9c%202021%20-%20derni%C3%A8re%20actualisation%20publi%C3%A9e.pdf) de 42,7 litres ; les autres consommations sont des estimations.
+
+**Ce qui n'allait pas.** Les pneus étaient trop bon marché et n'étaient achetés qu'une fois en six mois. La plupart des compteurs étaient environ deux fois trop bas pour l'âge des véhicules et leur usage de chaque jour. Des pleins dépassaient le réservoir. Loyers et salaires étaient trop bas, la pelle neuve trop chère.
+
+`tests/demo-amounts.test.ts` garde ces ordres de grandeur : prix du litre, d'un pneu et de l'huile, salaires par personne, loyers, réparations, assurance, compteur selon l'âge, plein dans le réservoir, part de chaque poste. Quand un prix officiel change, le changer dans `sectors.ts` ou `chapters/expenses.ts`, et ici.
+
+**Contrôle séparé des montants, 23/12/2026 :** aucun point bloquant, trois importants et huit mineurs, tous corrigés. Le contrôle n'a pas ouvert les pages web citées.
+
 ## À confirmer
 
-- **Akram :** les textes et les ordres de grandeur sont-ils crédibles pour un transporteur, un logisticien et une entreprise de travaux publics ? Tout est dans `sectors.ts`.
+- **Akram :** les textes, et les montants marqués « estimation » ci-dessus, sont-ils crédibles pour un transporteur, un logisticien et une entreprise de travaux publics ?
 - **Relecteur arabe (O-35) :** les trois anomalies en arabe de `sectors.ts`.

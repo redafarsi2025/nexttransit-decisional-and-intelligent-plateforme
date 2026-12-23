@@ -1,7 +1,8 @@
 // Les trois clients de démonstration. Tout est fictif : aucune entreprise, aucune personne, aucune marque réelle.
 // Chaque équipement, site, fournisseur et compte porte « démo » ou « fictif » : l'écran, la capture ou l'export qui en
 // nomme un le dit donc aussi. Le nom du client, lui, ne se lit que sur la page « Mon compte ».
-// Les montants sont des exemples plausibles, pas des prix constatés.
+// Les montants sont des exemples, toutes taxes comprises. Leur source, ou la mention « estimation », est dans
+// docs/missions/donnees-de-demonstration.md ; tests/demo-amounts.test.ts garde leurs ordres de grandeur.
 
 export interface DemoVehicle {
   code: string;
@@ -24,12 +25,23 @@ export interface DemoSector {
   sites: { code: string; name: string }[];
   /** Site qui porte les dépenses communes : salaires, loyers, frais généraux. */
   headquarters: string;
-  /** `tank` : litres du réservoir, pour des pleins vraisemblables. */
-  classes: { code: string; name: string; tank: number; meters: { kind: 'KM' | 'HOURS'; maxDailyUsage: string }[] }[];
+  /** `tank` : litres du réservoir, pour des pleins vraisemblables. `insurance` : prime d'un an, en dinars. */
+  classes: { code: string; name: string; tank: number; insurance: number; meters: { kind: 'KM' | 'HOURS'; maxDailyUsage: string }[] }[];
   vehicles: DemoVehicle[];
   suppliers: { fuel: string; parts: string; tyres: string; insurance: string; workshop: string; subcontractor: string };
-  /** Dépenses de chaque mois, en dinars. La sous-traitance est rattachée au premier contrat. */
-  monthly: { payroll: number; premises: number; overhead: number; subcontracting: number };
+  /**
+   * Dépenses de chaque mois, en dinars. Les salaires sont le coût pour l'employeur, cotisations comprises. La
+   * sous-traitance est rattachée au premier contrat ; pièces, pneus et huile entrent au magasin du site principal.
+   */
+  monthly: {
+    payroll: number;
+    premises: number;
+    overhead: number;
+    subcontracting: number;
+    parts: number;
+    tyres: { quantity: number; amount: number };
+    lubricants: { litres: number; amount: number };
+  };
   /** Équipements dont l'histoire parle, par leur code. */
   cast: {
     /** Trois fois la même panne : le dossier à décider. */
@@ -54,6 +66,8 @@ export interface DemoSector {
     retired: string;
     /** Consomme nettement plus que les autres. */
     thirsty: string;
+    /** Camion verbalisé pour surcharge. */
+    fined: string;
   };
   texts: {
     failure: string;
@@ -78,8 +92,8 @@ export interface DemoSector {
     falseAlarmReason: string;
     uncertainDefect: string;
   };
-  /** Montants, en dinars, des réparations et des options de l'histoire. */
-  amounts: { part: number; labour: number; replacement: number; wear: number };
+  /** Montants, en dinars, des réparations et des options de l'histoire. `serviceOil` : litres d'huile d'un entretien. */
+  amounts: { part: number; labour: number; replacement: number; wear: number; inspection: number; serviceOil: number };
 }
 
 /** Aucune marque réelle : un prospect ne doit pas lire un jugement sur un constructeur. */
@@ -95,20 +109,20 @@ export const transport: DemoSector = {
   ],
   headquarters: 'DEP-ALG',
   classes: [
-    { code: 'TRACTEUR', name: 'Tracteur routier', tank: 600, meters: [{ kind: 'KM', maxDailyUsage: '1100' }] },
-    { code: 'PORTEUR', name: 'Camion porteur', tank: 300, meters: [{ kind: 'KM', maxDailyUsage: '800' }] },
+    { code: 'TRACTEUR', name: 'Tracteur routier', tank: 600, insurance: 95_000, meters: [{ kind: 'KM', maxDailyUsage: '1100' }] },
+    { code: 'PORTEUR', name: 'Camion porteur', tank: 300, insurance: 65_000, meters: [{ kind: 'KM', maxDailyUsage: '800' }] },
   ],
   vehicles: [
-    { code: 'DEMO-TR-01', site: 'DEP-ALG', classCode: 'TRACTEUR', model: 'Tracteur démo 440', year: 2021, km: { start: 312_400, perDay: 420 }, consumption: 33, contract: 'DEMO-CT-CIMENT' },
-    { code: 'DEMO-TR-02', site: 'DEP-ALG', classCode: 'TRACTEUR', model: 'Tracteur démo 440', year: 2021, km: { start: 298_150, perDay: 440 }, consumption: 32, contract: 'DEMO-CT-CIMENT' },
-    { code: 'DEMO-TR-03', site: 'DEP-ALG', classCode: 'TRACTEUR', model: 'Tracteur démo 400', year: 2016, km: { start: 684_900, perDay: 390 }, consumption: 37, contract: 'DEMO-CT-CIMENT' },
-    { code: 'DEMO-TR-04', site: 'DEP-ORN', classCode: 'TRACTEUR', model: 'Tracteur démo 440', year: 2022, km: { start: 187_300, perDay: 460 }, consumption: 32, contract: 'DEMO-CT-CONTENEURS' },
-    { code: 'DEMO-TR-05', site: 'DEP-ORN', classCode: 'TRACTEUR', model: 'Tracteur démo 400', year: 2018, km: { start: 521_700, perDay: 410 }, consumption: 34, contract: 'DEMO-CT-CONTENEURS' },
-    { code: 'DEMO-TR-06', site: 'DEP-ORN', classCode: 'TRACTEUR', model: 'Tracteur démo 380', year: 2011, km: { start: 948_200, perDay: 260 }, consumption: 39 },
-    { code: 'DEMO-PT-01', site: 'DEP-ALG', classCode: 'PORTEUR', model: 'Porteur démo 190', year: 2020, km: { start: 142_600, perDay: 210 }, consumption: 24, contract: 'DEMO-CT-DISTRIBUTION' },
-    { code: 'DEMO-PT-02', site: 'DEP-ALG', classCode: 'PORTEUR', model: 'Porteur démo 190', year: 2020, km: { start: 151_050, perDay: 220 }, consumption: 24, contract: 'DEMO-CT-DISTRIBUTION' },
-    { code: 'DEMO-PT-03', site: 'DEP-ORN', classCode: 'PORTEUR', model: 'Porteur démo 160', year: 2017, km: { start: 233_800, perDay: 190 }, consumption: 23, contract: 'DEMO-CT-DISTRIBUTION' },
-    { code: 'DEMO-PT-04', site: 'DEP-ORN', classCode: 'PORTEUR', model: 'Porteur démo 160', year: 2018, km: { start: 205_400, perDay: 180 }, consumption: 23 },
+    { code: 'DEMO-TR-01', site: 'DEP-ALG', classCode: 'TRACTEUR', model: 'Tracteur démo 440', year: 2021, km: { start: 548_400, perDay: 370 }, consumption: 33, contract: 'DEMO-CT-CIMENT' },
+    { code: 'DEMO-TR-02', site: 'DEP-ALG', classCode: 'TRACTEUR', model: 'Tracteur démo 440', year: 2021, km: { start: 561_150, perDay: 375 }, consumption: 32, contract: 'DEMO-CT-CIMENT' },
+    { code: 'DEMO-TR-03', site: 'DEP-ALG', classCode: 'TRACTEUR', model: 'Tracteur démo 400', year: 2016, km: { start: 884_900, perDay: 340 }, consumption: 37, contract: 'DEMO-CT-CIMENT' },
+    { code: 'DEMO-TR-04', site: 'DEP-ORN', classCode: 'TRACTEUR', model: 'Tracteur démo 440', year: 2022, km: { start: 467_300, perDay: 380 }, consumption: 32, contract: 'DEMO-CT-CONTENEURS' },
+    { code: 'DEMO-TR-05', site: 'DEP-ORN', classCode: 'TRACTEUR', model: 'Tracteur démo 400', year: 2018, km: { start: 791_700, perDay: 350 }, consumption: 34, contract: 'DEMO-CT-CONTENEURS' },
+    { code: 'DEMO-TR-06', site: 'DEP-ORN', classCode: 'TRACTEUR', model: 'Tracteur démo 380', year: 2011, km: { start: 1_148_200, perDay: 220 }, consumption: 39 },
+    { code: 'DEMO-PT-01', site: 'DEP-ALG', classCode: 'PORTEUR', model: 'Porteur démo 190', year: 2020, km: { start: 312_600, perDay: 180 }, consumption: 24, contract: 'DEMO-CT-DISTRIBUTION' },
+    { code: 'DEMO-PT-02', site: 'DEP-ALG', classCode: 'PORTEUR', model: 'Porteur démo 190', year: 2020, km: { start: 321_050, perDay: 185 }, consumption: 24, contract: 'DEMO-CT-DISTRIBUTION' },
+    { code: 'DEMO-PT-03', site: 'DEP-ORN', classCode: 'PORTEUR', model: 'Porteur démo 160', year: 2017, km: { start: 433_800, perDay: 165 }, consumption: 23, contract: 'DEMO-CT-DISTRIBUTION' },
+    { code: 'DEMO-PT-04', site: 'DEP-ORN', classCode: 'PORTEUR', model: 'Porteur démo 160', year: 2018, km: { start: 375_400, perDay: 160 }, consumption: 23 },
   ],
   suppliers: {
     fuel: 'Station démo (fictif)',
@@ -118,7 +132,16 @@ export const transport: DemoSector = {
     workshop: 'Garage démo (fictif)',
     subcontractor: 'Affrètement démo (fictif)',
   },
-  monthly: { payroll: 1_480_000, premises: 220_000, overhead: 165_000, subcontracting: 390_000 },
+  // Dix chauffeurs et huit autres personnes ; un hangar près d'Alger et une cour à Oran.
+  monthly: {
+    payroll: 1_620_000,
+    premises: 345_000,
+    overhead: 420_000,
+    subcontracting: 390_000,
+    parts: 350_000,
+    tyres: { quantity: 5, amount: 460_000 },
+    lubricants: { litres: 120, amount: 99_600 },
+  },
   cast: {
     repeat: 'DEMO-TR-03',
     toSign: 'DEMO-PT-02',
@@ -131,6 +154,7 @@ export const transport: DemoSector = {
     silent: 'DEMO-PT-04',
     retired: 'DEMO-TR-06',
     thirsty: 'DEMO-TR-05',
+    fined: 'DEMO-TR-05',
   },
   texts: {
     failure: 'Perte de puissance en montée, puis arrêt du moteur sur la route.',
@@ -155,7 +179,7 @@ export const transport: DemoSector = {
     falseAlarmReason: 'Porte mal fermée, rien à réparer après contrôle.',
     uncertainDefect: 'Bruit sourd à l’arrière sur piste, non reproduit à l’atelier.',
   },
-  amounts: { part: 285_000, labour: 48_000, replacement: 14_500_000, wear: 236_000 },
+  amounts: { part: 285_000, labour: 48_000, replacement: 13_500_000, wear: 374_000, inspection: 3_600, serviceOil: 32 },
 };
 
 export const logistics: DemoSector = {
@@ -172,23 +196,24 @@ export const logistics: DemoSector = {
       code: 'PORTEUR_FRIGO',
       name: 'Porteur frigorifique',
       tank: 300,
+      insurance: 80_000,
       // Kilomètres du camion, heures du groupe froid.
       meters: [{ kind: 'KM', maxDailyUsage: '800' }, { kind: 'HOURS', maxDailyUsage: '24' }],
     },
-    { code: 'UTILITAIRE', name: 'Utilitaire de livraison', tank: 75, meters: [{ kind: 'KM', maxDailyUsage: '500' }] },
-    { code: 'CHARIOT', name: 'Chariot élévateur', tank: 60, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'UTILITAIRE', name: 'Utilitaire de livraison', tank: 75, insurance: 38_000, meters: [{ kind: 'KM', maxDailyUsage: '500' }] },
+    { code: 'CHARIOT', name: 'Chariot élévateur', tank: 60, insurance: 15_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
   ],
   vehicles: [
-    { code: 'DEMO-PF-01', site: 'ENT-BLI', classCode: 'PORTEUR_FRIGO', model: 'Frigo démo 12T', year: 2021, km: { start: 118_300, perDay: 230 }, hours: { start: 5_240, perDay: 9 }, consumption: 27, contract: 'DEMO-CT-FRAIS' },
-    { code: 'DEMO-PF-02', site: 'ENT-BLI', classCode: 'PORTEUR_FRIGO', model: 'Frigo démo 12T', year: 2017, km: { start: 264_900, perDay: 215 }, hours: { start: 11_870, perDay: 9 }, consumption: 29, contract: 'DEMO-CT-FRAIS' },
-    { code: 'DEMO-PF-03', site: 'PLT-SET', classCode: 'PORTEUR_FRIGO', model: 'Frigo démo 12T', year: 2020, km: { start: 157_200, perDay: 240 }, hours: { start: 7_010, perDay: 9 }, consumption: 27, contract: 'DEMO-CT-FRAIS' },
-    { code: 'DEMO-VU-01', site: 'ENT-BLI', classCode: 'UTILITAIRE', model: 'Fourgon démo 3T5', year: 2022, km: { start: 61_400, perDay: 130 }, consumption: 11, contract: 'DEMO-CT-MESSAGERIE' },
-    { code: 'DEMO-VU-02', site: 'ENT-BLI', classCode: 'UTILITAIRE', model: 'Fourgon démo 3T5', year: 2022, km: { start: 58_750, perDay: 125 }, consumption: 11, contract: 'DEMO-CT-MESSAGERIE' },
-    { code: 'DEMO-VU-03', site: 'PLT-SET', classCode: 'UTILITAIRE', model: 'Fourgon démo 3T5', year: 2019, km: { start: 139_600, perDay: 140 }, consumption: 12, contract: 'DEMO-CT-MESSAGERIE' },
-    { code: 'DEMO-VU-04', site: 'PLT-SET', classCode: 'UTILITAIRE', model: 'Fourgon démo 3T5', year: 2012, km: { start: 287_300, perDay: 90 }, consumption: 13 },
-    { code: 'DEMO-CH-01', site: 'ENT-BLI', classCode: 'CHARIOT', model: 'Chariot démo 2T5', year: 2020, hours: { start: 6_320, perDay: 7 }, consumption: 3, contract: 'DEMO-CT-ENTREPOSAGE' },
-    { code: 'DEMO-CH-02', site: 'ENT-BLI', classCode: 'CHARIOT', model: 'Chariot démo 2T5', year: 2019, hours: { start: 7_980, perDay: 7 }, consumption: 3, contract: 'DEMO-CT-ENTREPOSAGE' },
-    { code: 'DEMO-CH-03', site: 'PLT-SET', classCode: 'CHARIOT', model: 'Chariot démo 3T', year: 2018, hours: { start: 9_150, perDay: 6 }, consumption: 3.5, contract: 'DEMO-CT-ENTREPOSAGE' },
+    { code: 'DEMO-PF-01', site: 'ENT-BLI', classCode: 'PORTEUR_FRIGO', model: 'Frigo démo 12T', year: 2021, km: { start: 340_300, perDay: 230 }, hours: { start: 14_240, perDay: 9 }, consumption: 27, contract: 'DEMO-CT-FRAIS' },
+    { code: 'DEMO-PF-02', site: 'ENT-BLI', classCode: 'PORTEUR_FRIGO', model: 'Frigo démo 12T', year: 2017, km: { start: 564_900, perDay: 215 }, hours: { start: 23_870, perDay: 9 }, consumption: 29, contract: 'DEMO-CT-FRAIS' },
+    { code: 'DEMO-PF-03', site: 'PLT-SET', classCode: 'PORTEUR_FRIGO', model: 'Frigo démo 12T', year: 2020, km: { start: 417_200, perDay: 240 }, hours: { start: 15_010, perDay: 9 }, consumption: 27, contract: 'DEMO-CT-FRAIS' },
+    { code: 'DEMO-VU-01', site: 'ENT-BLI', classCode: 'UTILITAIRE', model: 'Fourgon démo 3T5', year: 2022, km: { start: 161_400, perDay: 130 }, consumption: 11, contract: 'DEMO-CT-MESSAGERIE' },
+    { code: 'DEMO-VU-02', site: 'ENT-BLI', classCode: 'UTILITAIRE', model: 'Fourgon démo 3T5', year: 2022, km: { start: 158_750, perDay: 125 }, consumption: 11, contract: 'DEMO-CT-MESSAGERIE' },
+    { code: 'DEMO-VU-03', site: 'PLT-SET', classCode: 'UTILITAIRE', model: 'Fourgon démo 3T5', year: 2019, km: { start: 289_600, perDay: 140 }, consumption: 12, contract: 'DEMO-CT-MESSAGERIE' },
+    { code: 'DEMO-VU-04', site: 'PLT-SET', classCode: 'UTILITAIRE', model: 'Fourgon démo 3T5', year: 2012, km: { start: 387_300, perDay: 90 }, consumption: 13 },
+    { code: 'DEMO-CH-01', site: 'ENT-BLI', classCode: 'CHARIOT', model: 'Chariot démo 2T5', year: 2020, hours: { start: 9_320, perDay: 5 }, consumption: 3, contract: 'DEMO-CT-ENTREPOSAGE' },
+    { code: 'DEMO-CH-02', site: 'ENT-BLI', classCode: 'CHARIOT', model: 'Chariot démo 2T5', year: 2019, hours: { start: 10_680, perDay: 5 }, consumption: 3, contract: 'DEMO-CT-ENTREPOSAGE' },
+    { code: 'DEMO-CH-03', site: 'PLT-SET', classCode: 'CHARIOT', model: 'Chariot démo 3T', year: 2018, hours: { start: 11_350, perDay: 4.5 }, consumption: 3.5, contract: 'DEMO-CT-ENTREPOSAGE' },
   ],
   suppliers: {
     fuel: 'Station démo (fictif)',
@@ -198,7 +223,16 @@ export const logistics: DemoSector = {
     workshop: 'Atelier froid démo (fictif)',
     subcontractor: 'Intérim quai démo (fictif)',
   },
-  monthly: { payroll: 1_720_000, premises: 860_000, overhead: 240_000, subcontracting: 310_000 },
+  // Trente personnes, dont dix au quai ; 1 300 m² à Blida et 800 m² à Sétif.
+  monthly: {
+    payroll: 1_980_000,
+    premises: 1_100_000,
+    overhead: 260_000,
+    subcontracting: 310_000,
+    parts: 200_000,
+    tyres: { quantity: 3, amount: 123_650 },
+    lubricants: { litres: 60, amount: 49_800 },
+  },
   cast: {
     repeat: 'DEMO-PF-02',
     toSign: 'DEMO-CH-02',
@@ -211,6 +245,7 @@ export const logistics: DemoSector = {
     silent: 'DEMO-CH-03',
     retired: 'DEMO-VU-04',
     thirsty: 'DEMO-VU-03',
+    fined: 'DEMO-PF-03',
   },
   texts: {
     failure: 'Le groupe froid ne descend plus en température, tournée de produits frais arrêtée.',
@@ -235,7 +270,7 @@ export const logistics: DemoSector = {
     falseAlarmReason: 'Pressions correctes au contrôle, voyant réinitialisé.',
     uncertainDefect: 'Direction plus dure à froid, non reproduit à l’atelier.',
   },
-  amounts: { part: 410_000, labour: 62_000, replacement: 16_800_000, wear: 58_000 },
+  amounts: { part: 410_000, labour: 62_000, replacement: 12_500_000, wear: 58_000, inspection: 3_600, serviceOil: 12 },
 };
 
 export const construction: DemoSector = {
@@ -249,27 +284,28 @@ export const construction: DemoSector = {
   ],
   headquarters: 'PARC-MAT',
   classes: [
-    { code: 'PELLE', name: 'Pelle hydraulique', tank: 350, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
-    { code: 'CHARGEUSE', name: 'Chargeuse', tank: 280, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
-    { code: 'COMPACTEUR', name: 'Compacteur', tank: 240, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'PELLE', name: 'Pelle hydraulique', tank: 400, insurance: 90_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'CHARGEUSE', name: 'Chargeuse', tank: 280, insurance: 70_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'COMPACTEUR', name: 'Compacteur', tank: 240, insurance: 55_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
     {
       code: 'CAMION_BENNE',
       name: 'Camion benne',
       tank: 300,
+      insurance: 85_000,
       meters: [{ kind: 'KM', maxDailyUsage: '600' }, { kind: 'HOURS', maxDailyUsage: '24' }],
     },
-    { code: 'GROUPE_ELEC', name: 'Groupe électrogène', tank: 250, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
+    { code: 'GROUPE_ELEC', name: 'Groupe électrogène', tank: 250, insurance: 15_000, meters: [{ kind: 'HOURS', maxDailyUsage: '24' }] },
   ],
   vehicles: [
-    { code: 'DEMO-PE-01', site: 'CH-ROUTE', classCode: 'PELLE', model: 'Pelle démo 22T', year: 2020, hours: { start: 6_840, perDay: 8 }, consumption: 17, contract: 'DEMO-CHT-ROUTE' },
-    { code: 'DEMO-PE-02', site: 'CH-ROUTE', classCode: 'PELLE', model: 'Pelle démo 22T', year: 2015, hours: { start: 13_460, perDay: 8 }, consumption: 19, contract: 'DEMO-CHT-ROUTE' },
-    { code: 'DEMO-PE-03', site: 'CH-RESEAU', classCode: 'PELLE', model: 'Pelle démo 14T', year: 2019, hours: { start: 7_920, perDay: 7 }, consumption: 13, contract: 'DEMO-CHT-RESEAU' },
-    { code: 'DEMO-CG-01', site: 'CH-ROUTE', classCode: 'CHARGEUSE', model: 'Chargeuse démo 3 m3', year: 2018, hours: { start: 9_310, perDay: 7 }, consumption: 15, contract: 'DEMO-CHT-ROUTE' },
-    { code: 'DEMO-CO-01', site: 'CH-ROUTE', classCode: 'COMPACTEUR', model: 'Compacteur démo 12T', year: 2019, hours: { start: 5_180, perDay: 6 }, consumption: 11, contract: 'DEMO-CHT-ROUTE' },
-    { code: 'DEMO-CB-01', site: 'CH-ROUTE', classCode: 'CAMION_BENNE', model: 'Benne démo 6x4', year: 2019, km: { start: 176_500, perDay: 160 }, hours: { start: 8_640, perDay: 8 }, consumption: 42, contract: 'DEMO-CHT-ROUTE' },
-    { code: 'DEMO-CB-02', site: 'CH-ROUTE', classCode: 'CAMION_BENNE', model: 'Benne démo 6x4', year: 2019, km: { start: 181_900, perDay: 155 }, hours: { start: 8_810, perDay: 8 }, consumption: 42, contract: 'DEMO-CHT-ROUTE' },
-    { code: 'DEMO-CB-03', site: 'CH-RESEAU', classCode: 'CAMION_BENNE', model: 'Benne démo 6x4', year: 2017, km: { start: 243_100, perDay: 140 }, hours: { start: 11_050, perDay: 7 }, consumption: 44, contract: 'DEMO-CHT-RESEAU' },
-    { code: 'DEMO-GE-01', site: 'PARC-MAT', classCode: 'GROUPE_ELEC', model: 'Groupe démo 100 kVA', year: 2018, hours: { start: 4_270, perDay: 5 }, consumption: 14 },
+    { code: 'DEMO-PE-01', site: 'CH-ROUTE', classCode: 'PELLE', model: 'Pelle démo 22T', year: 2020, hours: { start: 9_840, perDay: 6.5 }, consumption: 17, contract: 'DEMO-CHT-ROUTE' },
+    { code: 'DEMO-PE-02', site: 'CH-ROUTE', classCode: 'PELLE', model: 'Pelle démo 22T', year: 2015, hours: { start: 17_460, perDay: 6.5 }, consumption: 19, contract: 'DEMO-CHT-ROUTE' },
+    { code: 'DEMO-PE-03', site: 'CH-RESEAU', classCode: 'PELLE', model: 'Pelle démo 14T', year: 2019, hours: { start: 11_120, perDay: 6 }, consumption: 13, contract: 'DEMO-CHT-RESEAU' },
+    { code: 'DEMO-CG-01', site: 'CH-ROUTE', classCode: 'CHARGEUSE', model: 'Chargeuse démo 3 m3', year: 2018, hours: { start: 12_310, perDay: 6 }, consumption: 15, contract: 'DEMO-CHT-ROUTE' },
+    { code: 'DEMO-CO-01', site: 'CH-ROUTE', classCode: 'COMPACTEUR', model: 'Compacteur démo 12T', year: 2019, hours: { start: 8_180, perDay: 5 }, consumption: 11, contract: 'DEMO-CHT-ROUTE' },
+    { code: 'DEMO-CB-01', site: 'CH-ROUTE', classCode: 'CAMION_BENNE', model: 'Benne démo 6x4', year: 2019, km: { start: 321_500, perDay: 160 }, hours: { start: 15_640, perDay: 8 }, consumption: 42, contract: 'DEMO-CHT-ROUTE' },
+    { code: 'DEMO-CB-02', site: 'CH-ROUTE', classCode: 'CAMION_BENNE', model: 'Benne démo 6x4', year: 2019, km: { start: 316_900, perDay: 155 }, hours: { start: 15_410, perDay: 8 }, consumption: 42, contract: 'DEMO-CHT-ROUTE' },
+    { code: 'DEMO-CB-03', site: 'CH-RESEAU', classCode: 'CAMION_BENNE', model: 'Benne démo 6x4', year: 2017, km: { start: 363_100, perDay: 140 }, hours: { start: 17_050, perDay: 7 }, consumption: 44, contract: 'DEMO-CHT-RESEAU' },
+    { code: 'DEMO-GE-01', site: 'PARC-MAT', classCode: 'GROUPE_ELEC', model: 'Groupe démo 100 kVA', year: 2018, hours: { start: 10_270, perDay: 5 }, consumption: 14 },
     { code: 'DEMO-CG-02', site: 'PARC-MAT', classCode: 'CHARGEUSE', model: 'Chargeuse démo 2 m3', year: 2008, hours: { start: 17_900, perDay: 4 }, consumption: 16 },
   ],
   suppliers: {
@@ -280,7 +316,16 @@ export const construction: DemoSector = {
     workshop: 'Atelier engins démo (fictif)',
     subcontractor: 'Terrassement démo (fictif)',
   },
-  monthly: { payroll: 2_350_000, premises: 180_000, overhead: 295_000, subcontracting: 720_000 },
+  // Trente-quatre personnes, dont neuf conducteurs et douze ouvriers ; un hangar de 500 m².
+  monthly: {
+    payroll: 2_480_000,
+    premises: 220_000,
+    overhead: 320_000,
+    subcontracting: 720_000,
+    parts: 360_000,
+    tyres: { quantity: 1, amount: 143_500 },
+    lubricants: { litres: 200, amount: 159_000 },
+  },
   cast: {
     repeat: 'DEMO-PE-02',
     toSign: 'DEMO-CB-02',
@@ -293,6 +338,7 @@ export const construction: DemoSector = {
     silent: 'DEMO-GE-01',
     retired: 'DEMO-CG-02',
     thirsty: 'DEMO-CB-03',
+    fined: 'DEMO-CB-03',
   },
   texts: {
     failure: 'La flèche perd sa force, fuite d’huile importante, terrassement arrêté.',
@@ -317,7 +363,7 @@ export const construction: DemoSector = {
     falseAlarmReason: 'Filtre propre au contrôle, connecteur remis en place.',
     uncertainDefect: 'Vibration dans la cabine sur piste, non reproduite à l’atelier.',
   },
-  amounts: { part: 640_000, labour: 95_000, replacement: 27_500_000, wear: 380_000 },
+  amounts: { part: 640_000, labour: 95_000, replacement: 22_000_000, wear: 480_000, inspection: 12_000, serviceOil: 25 },
 };
 
 export const sectors: readonly DemoSector[] = [transport, logistics, construction];
