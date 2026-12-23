@@ -61,7 +61,7 @@ export async function legalEntityNode(transaction: TenantTransaction, id: LegalE
 }
 
 /** Les règles de forme de la saisie et de la base, champ par champ. */
-const fieldChecks: readonly (readonly [keyof ExpenseLine & string, (value: string) => unknown])[] = [
+const fieldChecks: readonly (readonly [keyof ExpenseLine, (value: string) => unknown])[] = [
   ['spent_on', calendarDate],
   ['amount', positive],
   ['currency', currencyCode],

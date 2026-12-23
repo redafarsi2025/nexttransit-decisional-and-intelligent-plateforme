@@ -1,7 +1,7 @@
 // Dépenses de l'entreprise : importées ou saisies, jamais modifiées. Une erreur s'annule avec son motif, et reste
 // lisible. Ce n'est pas une comptabilité : aucune écriture, aucun impôt (docs/gate-0/PLAN_DE_DEVELOPPEMENT.md).
 import type { RegistryBatch, RegistryIssue, RegistryRow } from '@nexttransit/contracts';
-import { activeTenant, sql, tenantToday, type ExpenseNature, type SourceLevel, type TenantTransaction } from '@nexttransit/database';
+import { activeTenant, sql, tenantToday, type ExpenseNature, type TenantTransaction } from '@nexttransit/database';
 import {
   AccessDenied,
   normalizeCode,
@@ -48,7 +48,7 @@ async function insertExpenses(transaction: TenantTransaction, caller: Caller, ac
         hours_value: line.hours_value ?? null,
         supplier: optionalName(line.supplier),
         invoice_number: line.invoice_number ?? null,
-        source_level: importedFrom?.sourceLevel ?? ('N0' as SourceLevel),
+        source_level: importedFrom?.sourceLevel ?? ('N0'),
         source_id: importedFrom?.sourceId ?? null,
         source_record_id: importedFrom?.sourceRecordId ?? null,
         accepted_issues: acceptedIssues,
