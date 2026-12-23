@@ -173,6 +173,29 @@ describe('aucune fuite entre deux clients', () => {
   };
   const inAMonth = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
+  const exceptionRow = (node: string): Row => ({
+    rule_code: 'CN-END-01',
+    rule_version: 1,
+    record_type: 'CONTRACT',
+    record_id: randomUUID(),
+    period_key: 'ONGOING',
+    org_node_id: node,
+    label: 'CONTRAT-FICTIF',
+    permissions: [],
+    facts: '{"kind":"CONTRACT_PAST_END","endsOn":"2026-12-01"}',
+    window_from: '2026-12-01',
+  });
+  const observationRow = (node: string, author: string): Row => ({
+    rule_code: 'HU-OBS-01',
+    domain: 'STOCK',
+    org_node_id: node,
+    severity: 'MEDIUM',
+    statement: 'Constat fictif',
+    window_from: '2026-12-01',
+    owner_id: author,
+    raised_by: author,
+  });
+
   interface TableCase {
     table: string;
     /** Ce que nt_app peut faire ; nt_worker lit seulement, sauf mention contraire. */
@@ -659,6 +682,46 @@ describe('aucune fuite entre deux clients', () => {
       row: async (tenant) => indicatorResult(await newMember(tenant), { org_node_id: await newNode(tenant) }),
       foreign: { column: 'entity_id', target: newContractEntity, more: { org_node_id: null } },
     },
+    {
+      table: 'decision.alert_policy',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'critical_hours',
+      row: async (tenant) => ({
+        critical_hours: 4,
+        high_days: 2,
+        medium_days: 5,
+        rest_days: [5, 6],
+        critical_budget: 5,
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'decision.rule_setting',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'mode',
+      row: async (tenant) => ({ rule_code: 'CN-END-01', mode: 'OBSERVATION', wait_days: 0, created_by: await newMember(tenant) }),
+      foreign: { column: 'responsible_id', target: newMember },
+    },
+    {
+      table: 'decision.rule_exception',
+      operations: ['SELECT'],
+      workerOperations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'label',
+      row: async (tenant) => exceptionRow(await newNode(tenant)),
+      foreign: { column: 'org_node_id', target: newNode },
+    },
+    {
+      table: 'decision.case_hypothesis',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'statement',
+      row: async (tenant) => ({
+        case_id: (await caseIn(tenant, false)).id,
+        statement: 'Cause fictive',
+        added_by: await newMember(tenant),
+      }),
+      foreign: { column: 'case_id', target: (tenant) => caseIn(tenant, false).then(({ id }) => id) },
+    },
   ];
 
   describe.each(['nt_app', 'nt_worker'] as const)('%s', (role) => {
@@ -725,6 +788,87 @@ describe('aucune fuite entre deux clients', () => {
       expect(found).toEqual([]);
     });
 
+    // Un seul passage par client et par règle : chaque ligne essayée prend la règle suivante.
+    it('decision.rule_run', async () => {
+      const rules = ['KP-TGT-01', 'CN-END-01', 'DC-OPN-01', 'DQ-IMP-01', 'DQ-RDG-01'];
+      let next = 0;
+      const now = new Date();
+      const found = await leaks([await make.tenant(), await make.tenant()], {
+        table: 'decision.rule_run',
+        operations: ['SELECT'],
+        updatable: 'failing',
+        insert: (client, tenant) =>
+          insert(client, 'decision.rule_run', {
+            tenant_id: tenant,
+            rule_code: rules[next++ % rules.length],
+            ran_at: now,
+            succeeded_at: now,
+            status: 'OK',
+            failing: 0,
+            insufficient: 0,
+          }),
+      }, ['SELECT', 'INSERT', 'UPDATE']);
+      expect(found).toEqual([]);
+    });
+
+    // Une personne écrit son constat ; le moteur, l'alerte d'une exception d'une règle activée.
+    it('decision.alert', async () => {
+      const insertAlert = async (client: pg.Client, tenant: string, node: string) => {
+        const author = await newMember(tenant);
+        if (role === 'nt_app') return insert(client, 'decision.alert', { tenant_id: tenant, ...observationRow(node, author) });
+        const exception = await inTenant(maker, tenant, async () => {
+          const policy = { critical_hours: 4, high_days: 2, medium_days: 5, rest_days: [], critical_budget: 5 };
+          await insert(maker, 'decision.alert_policy', { tenant_id: tenant, ...policy, created_by: author });
+          const setting = { rule_code: 'CN-END-01', mode: 'ACTIVE', severity: 'MEDIUM', responsible_id: author, wait_days: 0 };
+          await insert(maker, 'decision.rule_setting', { tenant_id: tenant, ...setting, created_by: author });
+          return insert(maker, 'decision.rule_exception', { tenant_id: tenant, ...exceptionRow(node) });
+        });
+        return insert(client, 'decision.alert', { tenant_id: tenant, rule_code: 'CN-END-01', exception_id: exception, owner_id: author });
+      };
+      const found = await leaks([await make.tenant(), await make.tenant()], {
+        table: 'decision.alert',
+        operations: ['SELECT', 'INSERT', 'UPDATE'],
+        updatable: 'owner_id',
+        insert: async (client, tenant) => insertAlert(client, tenant, await newNode(tenant)),
+        insertParent: (_client, tenant) => newNode(tenant),
+        insertChild: async (client, tenant, node) =>
+          insert(client, 'decision.alert', { tenant_id: tenant, ...observationRow(node, await newMember(tenant)) }),
+      }, ['SELECT', 'INSERT', 'UPDATE']);
+      // Chez l'autre client, le déclencheur ne voit ni la règle ni l'exception : il refuse avant la politique de la table.
+      const sooner = ["écriture sans contexte", "INSERT pour l'autre client"];
+      expect(found).toEqual(
+        role === 'nt_app' ? [] : sooner.map((what) => `decision.alert : ${what} : 42501 attendu, 23514 obtenu`),
+      );
+    });
+
+    // Écrits par la base seulement, à la naissance d'une alerte ou d'une exception.
+    it.each([
+      ['decision.alert_event', 'note', 'alert_id'],
+      ['decision.alert_link', 'reason', 'alert_id'],
+      ['decision.rule_evaluation', 'result', 'exception_id'],
+    ] as const)('%s', async (table, updatable, source) => {
+      const byEngine = table === 'decision.rule_evaluation';
+      const found = await leaks([await make.tenant(), await make.tenant()], {
+        table,
+        operations: byEngine ? ['SELECT'] : ['SELECT', 'INSERT'],
+        updatable,
+        insert: async (client, tenant) => {
+          const node = await newNode(tenant);
+          const author = await newMember(tenant);
+          // Le moteur n'écrit pas de constat : pour lui, l'histoire naît chez nt_owner, puis se lit.
+          const born = (writer: pg.Client) =>
+            byEngine
+              ? insert(writer, 'decision.rule_exception', { tenant_id: tenant, ...exceptionRow(node) })
+              : insert(writer, 'decision.alert', { tenant_id: tenant, ...observationRow(node, author) });
+          if (table === 'decision.alert_link') await born(client);
+          const id = await born(client);
+          const { rows } = await client.query<{ id: string }>(`SELECT id FROM ${table} WHERE ${source} = $1`, [id]);
+          return rows[0]?.id ?? '';
+        },
+      }, byEngine ? ['SELECT', 'INSERT'] : ['SELECT']);
+      expect(found).toEqual([]);
+    });
+
     it('iam.tenant', async () => {
       const subject: TenantTableCase = {
         table: 'iam.tenant',
@@ -767,6 +911,10 @@ describe('aucune fuite entre deux clients', () => {
     ['decision.decision', 'decided_by'],
     ['kpi.kpi_setting', 'created_by'],
     ['kpi.kpi_result', 'computed_by'],
+    ['decision.rule_setting', 'escalation_id'],
+    ['decision.rule_setting', 'created_by'],
+    ['decision.rule_exception', 'responsible_id'],
+    ['decision.case_hypothesis', 'added_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });

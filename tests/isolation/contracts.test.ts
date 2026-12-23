@@ -860,7 +860,7 @@ describe('dossier de décision ouvert depuis un contrat', () => {
       owner.query<{ inputs: Record<string, unknown> }>('SELECT inputs FROM decision.decision WHERE case_id = $1', [caseId]),
     );
     expect(rows[0]?.inputs).toMatchObject({
-      format: 'case_inputs/3',
+      format: 'case_inputs/4',
       contractId: id,
       originDefectId: null,
       contractNow: { code: 'CT-1', partyCode: 'CL-1', confirmed: true, version: 2 },
