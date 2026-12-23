@@ -251,6 +251,9 @@ export interface Schema {
       source_record_id: Once<SourceRecordId | null>;
       /** Jour de sortie du parc dit par le client, donné avec le passage à RETIRED. NULL : inconnu. */
       exited_on: ColumnType<Date | null, never, string | null>;
+      /** Première activation ; NULL : brouillon. La disponibilité se compte à partir d'elle (2.6). */
+      activated_at: ByDatabase<Date | null>;
+      retired_at: ByDatabase<Date | null>;
     };
   'assets.asset_identifier': {
     id: Fixed<string>;

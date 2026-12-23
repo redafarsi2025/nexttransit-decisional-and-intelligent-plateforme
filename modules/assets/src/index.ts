@@ -20,3 +20,5 @@ export { listReadings, recordReading } from './readings.js';
 export type { ManualReading, ReadingSummary, RecordedReading } from './readings.js';
 export { activateAsset, listAssets, readAsset, registerAsset, retireAsset } from './register.js';
 export type { AssetSummary, MissingField, NewAsset, Registration } from './register.js';
+export { listTracking } from './tracking.js';
+export type { AssetTracking } from './tracking.js';

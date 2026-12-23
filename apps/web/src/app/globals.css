@@ -294,6 +294,30 @@ tr.quarantined td { background: #fffbeb; }
 .cells { font-size: 0.8125rem; }
 table.records td:nth-child(3) { min-inline-size: 16rem; }
 
+/* Disponibilité */
+.align-end { align-items: end; }
+.align-end > button { align-self: end; }
+.tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin: 0 0 1.25rem; }
+.tile dt { color: var(--muted); font-size: 0.875rem; line-height: 1.75rem; }
+.tile dd { margin: 0; display: grid; gap: 0.125rem; }
+.tile-value { font-size: 1.75rem; font-weight: 600; line-height: 1.3; }
+.badge.hypothesis { padding-block: 0; background: #fffbeb; border-color: #fde68a; color: #78350f; line-height: 1.375rem; }
+th .badge.hypothesis { display: block; inline-size: fit-content; margin-block-start: 0.25rem; }
+.share { display: flex; gap: 2px; block-size: 0.75rem; border-radius: 999px; overflow: hidden; }
+.share span { flex-basis: 0; min-inline-size: 3px; }
+.share .share-available { background: var(--petrol-300); }
+.share .share-planned { background: var(--amber-500); }
+.share .share-unplanned { background: var(--danger); }
+.share-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.5rem 0 0.75rem; padding: 0; font-size: 0.875rem; }
+.share-legend li::before { content: ''; display: inline-block; inline-size: 0.625rem; block-size: 0.625rem; border-radius: 2px; margin-inline-end: 0.375rem; }
+.share-legend .share-available::before { background: var(--petrol-300); }
+.share-legend .share-planned::before { background: var(--amber-500); }
+.share-legend .share-unplanned::before { background: var(--danger); }
+.sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.badge.state-available { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+.badge.state-planned { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.badge.state-unplanned { background: var(--danger-wash); border-color: #fecaca; color: var(--danger); }
+
 /* Dépenses */
 .block { display: block; }
 form.period { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 0.75rem 1rem; }
