@@ -111,12 +111,13 @@ export function useIssueText(): (issue: Issue) => string {
   const locale = useLocale();
   const dynamic = useDynamic('Import');
   const errors = useTranslations('Auth.errors');
+  const fleet = useTranslations('Fleet');
   return ({ code, field, details }) => {
     const label = field ? (dynamic(`field.${field}`) ?? '') : '';
     const values = { ...details, ...(details?.['date'] && { date: dateText(locale, details['date']) }), field: label };
     const text = dynamic(`issue.${code}`, values) ?? errors('rule_violated');
     // Ce texte vaut pour plusieurs champs : le champ se dit devant.
-    return code === 'VALUE_REFUSED' && label !== '' ? `${label} : ${text}` : text;
+    return code === 'VALUE_REFUSED' && label !== '' ? fleet('fieldIssue', { field: label, text }) : text;
   };
 }
 
@@ -162,13 +163,24 @@ export function CalendarDate({ value }: { value: string }) {
   return <time dateTime={value}>{dateText(locale, value)}</time>;
 }
 
-/** Un montant exact avec sa devise. La décimale reste un texte jusqu'à l'affichage : aucun arrondi, tous ses chiffres. */
+/** Une décimale exacte dans la langue de la page. Elle reste un texte jusqu'ici : aucun arrondi, tous ses chiffres. */
+export function decimalText(locale: string, value: string, minimumFractionDigits = 0): string {
+  const format = new Intl.NumberFormat(locale, { numberingSystem: 'latn', minimumFractionDigits, maximumFractionDigits: 6 });
+  return format.format(value as Intl.StringNumericLiteral);
+}
+
+/** Un pourcentage déjà calculé (66.8 pour 66,8 %), écrit comme la langue le veut. */
+export function percentText(locale: string, value: string): string {
+  const format = new Intl.NumberFormat(locale, { numberingSystem: 'latn', style: 'unit', unit: 'percent', maximumFractionDigits: 6 });
+  return format.format(value as Intl.StringNumericLiteral);
+}
+
+/** Un montant exact avec sa devise. */
 export function Money({ amount, currency }: { amount: string; currency: string }) {
   const locale = useLocale();
-  const format = new Intl.NumberFormat(locale, { numberingSystem: 'latn', minimumFractionDigits: 2, maximumFractionDigits: 6 });
   return (
     <bdi dir="ltr" className="number">
-      {format.format(amount as Intl.StringNumericLiteral)}
+      {decimalText(locale, amount, 2)}
       {'\u00a0'}
       {currency}
     </bdi>

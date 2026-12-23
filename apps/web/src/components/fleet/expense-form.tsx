@@ -170,24 +170,22 @@ function Entry({
         <legend>{t('what')}</legend>
         <div className="grid-2">
           <Labeled id="expense-spentOn" label={fields('spent_on')}>
-            <div className="inline">
-              <input
-                id="expense-spentOn"
-                type="date"
-                required
-                dir="ltr"
-                max={settings.today}
-                value={values.spentOn}
-                onChange={set('spentOn')}
-              />
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => { change(() => { setValues((current) => ({ ...current, spentOn: settings.today })); }); }}
-              >
-                {t('today')}
-              </button>
-            </div>
+            <input
+              id="expense-spentOn"
+              type="date"
+              required
+              dir="ltr"
+              max={settings.today}
+              value={values.spentOn}
+              onChange={set('spentOn')}
+            />
+            <button
+              type="button"
+              className="link today"
+              onClick={() => { change(() => { setValues((current) => ({ ...current, spentOn: settings.today })); }); }}
+            >
+              {t('today')}
+            </button>
           </Labeled>
           <Labeled id="expense-category" label={fields('category')}>
             <select id="expense-category" required value={values.categoryId} onChange={set('categoryId')}>

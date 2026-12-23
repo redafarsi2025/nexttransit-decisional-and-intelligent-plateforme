@@ -16,7 +16,8 @@
 | 2.2 Routes et écrans du parc, des relevés et de l'import | Fusionnée dans `main` (demande 11) ; fiche `docs/missions/2.2-ecrans-du-parc.md` |
 | 2.3 Anomalies et immobilisations | Fusionnée dans `main` (demande 14) ; fiche `docs/missions/2.3-anomalies-et-immobilisations.md` |
 | 2.4 Ordre de travail et remise en service signée | Fusionnée dans `main` (demande 15), et sa correction après contrôle (demande 16, le 22/12/2026) ; fiche `docs/missions/2.4-ordre-de-travail.md` |
-| 2.5 Dossier et décision | Sur `claude/project-thread-k1fh42`, contrôle séparé puis fusion par le porteur ; fiche `docs/missions/2.5-dossier-et-decision.md`. Suite : 2.6 disponibilité calculée et indicateur FL-01 |
+| 2.5 Dossier et décision | Fusionnée dans `main` (demande 18, le 22/12/2026) ; fiche `docs/missions/2.5-dossier-et-decision.md` |
+| 3.2 Fichier de dépenses de l'entreprise | Sur `claude/project-thread-mxprmf`, contrôle séparé puis fusion par le porteur ; fiche `docs/missions/3.2-fichier-de-depenses.md`. Suite : 3.24, puis 3.37 |
 
 ## Ce qu'apporte la 1.3b
 

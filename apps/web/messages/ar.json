@@ -595,6 +595,7 @@
     "working": "جارٍ الإرسال…",
     "cancel": "إلغاء",
     "truncated": "تُعرض أحدث {count} سطرًا فقط.",
+    "fieldIssue": "{field}: {text}",
     "nav": {
       "label": "التنقل الرئيسي",
       "assets": "الحظيرة",

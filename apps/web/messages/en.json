@@ -595,6 +595,7 @@
     "working": "Sending…",
     "cancel": "Cancel",
     "truncated": "Only the {count} most recent rows are shown.",
+    "fieldIssue": "{field}: {text}",
     "nav": {
       "label": "Main navigation",
       "assets": "Fleet",

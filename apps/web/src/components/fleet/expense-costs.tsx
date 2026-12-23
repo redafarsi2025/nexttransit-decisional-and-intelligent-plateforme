@@ -5,7 +5,7 @@ import type { ExpenseSettingsResponse, ExpenseSummaryResponse } from '@nexttrans
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
-import { Failed, Labeled, Loading, Money, PageHead, useActive, useLoad, type Active } from './common';
+import { decimalText, Failed, Labeled, Loading, Money, PageHead, percentText, useActive, useLoad, type Active } from './common';
 import { listHref, type Criteria } from './expense-criteria';
 
 type Currency = ExpenseSummaryResponse['currencies'][number];
@@ -178,7 +178,7 @@ function Costs({
             <td className="number-cell">{opened({ category: categoryId }, amount)}</td>
             <td>
               <Bar percent={Number(share)} />
-              <bdi dir="ltr" className="number">{`${share} %`}</bdi>
+              <bdi dir="ltr" className="number">{percentText(locale, share)}</bdi>
             </td>
             <td className="number-cell">{count}</td>
           </tr>
@@ -331,6 +331,7 @@ function CostPerUse({
   href: (from: string, to: string) => string;
 }) {
   const t = useTranslations('Expenses.costs');
+  const locale = useLocale();
   if (!use) return <span className="muted">{t('noMeter')}</span>;
   const { result, from, to } = use;
   if (result.status === 'INSUFFICIENT_DATA' || from === null || to === null) {
@@ -346,7 +347,7 @@ function CostPerUse({
       <Link href={href(from, to)}>
         <Money amount={result.cost} currency={currency} />
       </Link>
-      <span className="hint block">{t(use.kind === 'KM' ? 'usageKm' : 'usageHours', { usage: result.usage })}</span>
+      <span className="hint block">{t(use.kind === 'KM' ? 'usageKm' : 'usageHours', { usage: decimalText(locale, result.usage) })}</span>
     </>
   );
 }

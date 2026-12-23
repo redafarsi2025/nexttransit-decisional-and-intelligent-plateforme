@@ -296,11 +296,19 @@ table.records td:nth-child(3) { min-inline-size: 16rem; }
 
 /* Dépenses */
 .block { display: block; }
-.period { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
+form.period { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 0.75rem 1rem; }
+form.period .field { inline-size: 12rem; }
+.hint + .table-wrap { margin-block-start: 0.5rem; }
+th .hint { font-weight: 400; }
+table .badge + button.link { margin-inline-start: 0.5rem; }
+button.today { justify-self: start; align-self: flex-start; font-size: 0.875rem; }
 .total { font-size: 1.75rem; font-weight: 700; margin: 0; }
 .bar { display: block; inline-size: 8rem; block-size: 0.375rem; margin-block: 0.375rem 0.25rem; border-radius: 999px; background: var(--accent-wash); overflow: hidden; }
 .bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
+table.expenses td:first-child { white-space: nowrap; }
 table.expenses td:nth-child(5) { min-inline-size: 13rem; }
+table.expenses button.link { text-align: start; }
+table.expenses .amount + .badge { margin-inline-start: 0.5rem; }
 tr.cancelled .amount { text-decoration: line-through; }
 tr.cancelled { color: var(--muted); }
 

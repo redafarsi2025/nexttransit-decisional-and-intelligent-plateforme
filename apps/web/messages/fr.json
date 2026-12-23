@@ -595,6 +595,7 @@
     "working": "Envoi…",
     "cancel": "Annuler",
     "truncated": "Seules les {count} lignes les plus récentes sont affichées.",
+    "fieldIssue": "{field} : {text}",
     "nav": {
       "label": "Navigation principale",
       "assets": "Parc",
