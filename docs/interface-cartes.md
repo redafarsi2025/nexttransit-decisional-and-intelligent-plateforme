@@ -20,8 +20,8 @@ Demande du porteur, 23/12/2026 : « Chaque page doit contenir des cartes colori�
 | `organization` | ardoise | lieux, réglages, période et filtres |
 | `danger` | rouge | geste définitif (sortie du parc, rejet d'un lot) |
 
-Un nouveau domaine (stocks, trésorerie…) ajoute son ton dans `card.ts`, sa couleur et son icône dans `globals.css`, et sa ligne ici. Rouge, vert et ambre restent réservés aux états.
+Un nouveau domaine (stocks, trésorerie…) ajoute son ton dans `card.ts`, sa couleur et son icône dans `globals.css`, et sa ligne ici. Rouge, vert et ambre restent réservés aux états ; seule exception, le rouge d'un geste définitif.
 
 ## Contrôle
 
-`tests/section-cards.test.ts` refuse une section sans carte dans `apps/web/src/components/fleet`, une couleur sans icône et un contraste sous 4,5 (WCAG AA). Les pages d'avant la connexion gardent le dessin accepté avec la demande de fusion 7.
+`tests/section-cards.test.ts` refuse une `<section>` sans carte dans les écrans du produit et « Mon compte », une carte dont le premier enfant n'est pas son titre (`h2`, `summary`, `legend`), une couleur sans icône et un contraste sous 4,5 (WCAG AA). Il ne voit pas un formulaire ou un bloc repliable laissé hors carte, ni un ton mal choisi : c'est à la relecture de les voir. Les pages d'avant la connexion gardent le dessin accepté avec la demande de fusion 7.

@@ -171,7 +171,7 @@ export function AssetDetail({ id }: { id: string }) {
 
       <AssetMaintenance assetId={id} active={active} retired={data.lifecycle === 'RETIRED'} />
 
-      <section {...card('evidence')} aria-labelledby="asset-readings">
+      <section {...card('time')} aria-labelledby="asset-readings">
         <h2 id="asset-readings">{t('readings')}</h2>
         {readings.data.items.length === 0 ? (
           <p className="muted">{t('noReadings')}</p>

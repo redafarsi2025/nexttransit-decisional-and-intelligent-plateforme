@@ -376,7 +376,7 @@ details.card:not([open]) { padding-block-end: 0; }
 details.card[open] > summary { margin-block-end: 1rem; border-end-start-radius: 0; border-end-end-radius: 0; }
 details.card[open] > summary::after { transform: translateY(25%) rotate(-135deg); }
 [dir='rtl'] details.card[open] > summary::after { transform: translateY(25%) rotate(135deg); }
-.card > summary:focus-visible { outline: 3px solid var(--amber-500); outline-offset: 2px; }
+.card > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* Un geste définitif ne crie pas tant qu'on ne l'ouvre pas : bandeau clair, texte rouge. */
 .card.tone-danger > summary { background: var(--danger-wash); color: var(--danger); }
 /* Dans la carte, ce qui se lit ou se compare reste sur fond blanc. */
@@ -389,3 +389,12 @@ details.card[open] > summary::after { transform: translateY(25%) rotate(-135deg)
 .card .tile-value, .card .total { color: var(--tone); }
 .card .bar { background: var(--soft); }
 .card .bar > span { background: var(--tone); }
+/* Imprimé sans les fonds, le bandeau garde un titre foncé et son icône ; en couleurs forcées, l'icône reste visible. */
+@media print {
+  .card { break-inside: auto; box-shadow: none; }
+  .card > h2:first-child, .card > summary, .card > legend { background: none; color: var(--tone); border-block-end: 2px solid var(--tone); break-after: avoid; }
+  .card > h2:first-child::before, .card > summary::before, .card > legend::before { print-color-adjust: exact; }
+}
+@media (forced-colors: active) {
+  .card > h2:first-child::before, .card > summary::before, .card > legend::before { forced-color-adjust: none; background: CanvasText; }
+}

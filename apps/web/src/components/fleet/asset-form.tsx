@@ -164,7 +164,7 @@ export function AssetForm() {
             ))}
           </div>
         </fieldset>
-        <fieldset {...card('organization')}>
+        <fieldset {...card('asset')}>
           <legend>{t('description')}</legend>
           <div className="grid-2">
             <Labeled id="asset-make" label={assets('missing.make')}>

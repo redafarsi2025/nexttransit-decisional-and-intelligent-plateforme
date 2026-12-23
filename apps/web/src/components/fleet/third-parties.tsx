@@ -171,6 +171,7 @@ function DetailFields({ form }: { form: ReturnType<typeof useDetails> }) {
 
 export function ThirdPartyForm() {
   const t = useTranslations('Contracts.party');
+  const c = useTranslations('Contracts');
   const router = useRouter();
   const { active, failure } = useActive();
   const form = useDetails(null);
@@ -199,7 +200,7 @@ export function ThirdPartyForm() {
           () => undefined,
         )}
       >
-        <h2 id="party-form">{t('record')}</h2>
+        <h2 id="party-form">{c('form.what')}</h2>
         <Labeled id="party-code" label={t('code')} hint={t('codeHint')}>
           <input
             id="party-code"

@@ -55,7 +55,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Une dépendance ou une image absente de `docs/gate-0/05-dependances.md` demande l'accord du porteur. Accordés : Nodemailer et Mailpit, le 20/12/2026.
 - **Accord du porteur obligatoire** pour fusionner dans `main`, déployer, supprimer, payer, envoyer un vrai message. Un contrôle vert ne le remplace pas.
 - Une seule session écrit dans une branche à la fois.
-- Chaque section d'un écran est une carte colorée, `{...card('ton')}` : couleurs et règle dans `docs/interface-cartes.md`, contrôlées par `tests/section-cards.test.ts`.
+- Chaque section d'un écran est une carte colorée, `{...card('ton')}` : couleurs et règle dans `docs/interface-cartes.md`, en partie contrôlées par `tests/section-cards.test.ts`.
 - Aucun texte visible en dur dans `apps/web/src` : `pnpm verify` le refuse. Une langue se lit par `GET /me` (`locale`, `defaultLocale`, `personalLocale`) ; un message à une personne part dans `coalesce(m.locale, t.default_locale)`.
 
 ## Pièges

@@ -350,7 +350,7 @@ function DetailFields({
           </Labeled>
         </div>
       </fieldset>
-      <fieldset {...card('organization')}>
+      <fieldset {...card('contract')}>
         <legend>{t('with')}</legend>
         <div className="grid-2">
           <Labeled id="contract-side" label={t('side')}>
