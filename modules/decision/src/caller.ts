@@ -70,6 +70,8 @@ export const decisionRefusals = [
   'decision.rule_raises',
   'decision.rule_responsible',
   'decision.rule_escalation',
+  'decision.rule_parameter',
+  'decision.rule_awaiting',
 ] as const;
 export type DecisionRefusal = (typeof decisionRefusals)[number];
 
@@ -125,6 +127,8 @@ const refusals: Record<string, DecisionRefusal> = {
   rule_setting_policy: 'decision.rule_policy',
   rule_setting_raises: 'decision.rule_raises',
   rule_setting_responsible: 'decision.rule_responsible',
+  rule_setting_parameter: 'decision.rule_parameter',
+  rule_setting_awaiting: 'decision.rule_awaiting',
 };
 
 /** Une autre erreur passe telle quelle. Après un refus, la transaction entière est annulée. */

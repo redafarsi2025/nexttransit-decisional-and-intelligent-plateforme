@@ -22,11 +22,32 @@ const exact = z.string().regex(/^-?\d+(\.\d{1,6})?$/);
 const count = z.int().nonnegative();
 
 /** Les règles du catalogue, dans l'ordre d'affichage. Leurs définitions sont en base (decision.rule). */
-export const ruleCodes = ['KP-TGT-01', 'CN-END-01', 'DC-OPN-01', 'DQ-IMP-01', 'DQ-RDG-01', 'HU-OBS-01'] as const;
+export const ruleCodes = [
+  'KP-TGT-01',
+  'CN-END-01',
+  'DC-OPN-01',
+  'DQ-IMP-01',
+  'DQ-RDG-01',
+  // Deux faits enregistrés qui se contredisent (docs/gate-0/08-regles-du-moteur.md, règles 1, 3, 4 et 5).
+  'CX-STP-01',
+  'CX-FUL-01',
+  'CX-WKO-01',
+  'CX-DEC-01',
+  'HU-OBS-01',
+] as const;
 export type RuleCode = (typeof ruleCodes)[number];
 /** Celle des constats écrits par une personne. */
 export const observationRule = 'HU-OBS-01';
 export type EngineRuleCode = Exclude<RuleCode, typeof observationRule>;
+
+/** Ce que certaines règles demandent au client de régler (decision.rule_parameter). Sans valeur, elles ne jugent rien. */
+export const ruleParameterCodes = ['marginKm', 'marginHours', 'usedKm', 'usedHours', 'minimumAmount', 'nearbyDays'] as const;
+export type RuleParameterCode = (typeof ruleParameterCodes)[number];
+/** `MONEY` : la devise du client. */
+export const ruleParameterUnits = ['KM', 'HOURS', 'MONEY', 'DAYS'] as const;
+export type RuleParameterUnit = (typeof ruleParameterUnits)[number];
+
+export type RuleParameters = Partial<Record<RuleParameterCode, string>>;
 
 /** Domaines d'une alerte : toute l'entreprise, pas seulement ses équipements. */
 export const alertDomains = [
@@ -80,7 +101,7 @@ export const alertEventKinds = [
 export type AlertEventKind = (typeof alertEventKinds)[number];
 export const alertLinkReasons = ['SAME_SUBJECT', 'SAME_PLACE'] as const;
 export type AlertLinkReason = (typeof alertLinkReasons)[number];
-export const alertRecords = ['ORG_NODE', 'CONTRACT', 'DECISION_CASE', 'IMPORT_BATCH', 'ASSET'] as const;
+export const alertRecords = ['ORG_NODE', 'CONTRACT', 'DECISION_CASE', 'IMPORT_BATCH', 'ASSET', 'EXPENSE'] as const;
 export type AlertRecord = (typeof alertRecords)[number];
 /** Droits que peut demander la lecture d'une alerte ou d'une exception, en plus de `alert.read` : ceux de ses données. */
 export const alertDataPermissions = ['asset.read', 'contract.read', 'expense.read', 'import.read', 'decision_case.read'] as const;
@@ -103,6 +124,38 @@ export const ruleFacts = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('CASE_OVERDUE'), number: z.int().positive(), dueAt: instant }),
   z.strictObject({ kind: z.literal('IMPORT_BLOCKED'), invalid: z.int().positive() }),
   z.strictObject({ kind: z.literal('READINGS_QUARANTINED'), readings: z.int().positive(), lastAt: instant }),
+  /** À l'arrêt, avec des pleins ou un compteur qui avance ; `null` : rien vu, ou compteur que l'équipement n'a pas. */
+  z.strictObject({
+    kind: z.literal('USED_WHILE_STOPPED'),
+    stoppedAt: instant,
+    fuelEntries: count,
+    firstFuelOn: day.nullable(),
+    lastFuelOn: day.nullable(),
+    advancedKm: exact.nullable(),
+    advancedHours: exact.nullable(),
+    marginKm: exact.nullable(),
+    marginHours: exact.nullable(),
+  }),
+  /** Usage depuis le dernier plein, jusqu'au dernier compteur connu ; `null` : compteur absent ou non réglé. */
+  z.strictObject({
+    kind: z.literal('USED_WITHOUT_FUEL'),
+    lastFuelOn: day,
+    seenOn: day,
+    usedKm: exact.nullable(),
+    usedHours: exact.nullable(),
+    limitKm: exact.nullable(),
+    limitHours: exact.nullable(),
+  }),
+  z.strictObject({
+    kind: z.literal('REPAIR_WITHOUT_ORDER'),
+    spentOn: day,
+    nature: z.enum(['PARTS', 'EXTERNAL_WORKSHOP']),
+    amount: exact,
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    minimumAmount: exact,
+    nearbyDays: count,
+  }),
+  z.strictObject({ kind: z.literal('CASE_WITHOUT_DECIDER'), number: z.int().positive(), dueAt: instant }),
 ]);
 export type RuleFacts = z.infer<typeof ruleFacts>;
 
@@ -305,6 +358,8 @@ export const exceptionsResponse = z.strictObject({
       /** `null` : jamais vérifiée. */
       succeededAt: instant.nullable(),
       failed: z.boolean(),
+      /** Le client n'a pas dit à partir de quand elle doit juger : elle ne juge rien. */
+      awaiting: z.boolean(),
       /** `null` : la personne ne lit pas toute l'entreprise. */
       insufficient: count.nullable(),
     }),
@@ -338,11 +393,21 @@ const setting = {
   /** Jours d'attente entre le constat et l'alerte. */
   waitDays: z.int().min(0).max(90),
 };
+/** Décimale exacte et positive ; la base tient les bornes de chaque valeur. */
+const parameterValue = z.string().regex(/^\d{1,13}(\.\d{1,2})?$/);
 export const ruleSettingRequest = z
-  .strictObject({ ...setting, responsibleId: id<MembershipId>().nullable(), escalationId: id<MembershipId>().nullable() })
+  .strictObject({
+    ...setting,
+    responsibleId: id<MembershipId>().nullable(),
+    escalationId: id<MembershipId>().nullable(),
+    /** Toutes les valeurs de la règle : une absente est retirée. */
+    parameters: z.partialRecord(z.enum(ruleParameterCodes), parameterValue).default({}),
+  })
   .refine(({ mode, severity }) => mode === 'OBSERVATION' || severity !== null, { path: ['severity'] })
   .refine(({ mode, responsibleId }) => mode === 'OBSERVATION' || responsibleId !== null, { path: ['responsibleId'] });
 export const alertRulesResponse = z.strictObject({
+  /** Celle des montants à régler. */
+  currency: z.string().regex(/^[A-Z]{3}$/),
   /** `null` : jamais confirmés ; aucune règle ne peut alors alerter. */
   policy: z.strictObject({ ...policy, setAt: instant, setBy: z.string().nullable() }).nullable(),
   rules: z.array(
@@ -355,6 +420,20 @@ export const alertRulesResponse = z.strictObject({
       /** Faux : elle remplit le registre des exceptions, sans alerte possible pour l'instant. */
       raises: z.boolean(),
       ...setting,
+      parameters: z.array(
+        z.strictObject({
+          code: z.enum(ruleParameterCodes),
+          unit: z.enum(ruleParameterUnits),
+          minimum: exact,
+          maximum: exact,
+          /** Une valeur au moins par groupe. */
+          choice: z.string(),
+          /** `null` : jamais réglée. */
+          value: exact.nullable(),
+        }),
+      ),
+      /** Un groupe n'a aucune valeur : la règle ne juge rien et ne peut pas alerter. */
+      awaiting: z.boolean(),
       responsible: member.nullable(),
       escalation: member.nullable(),
       setBy: z.strictObject({ at: instant, name: z.string().nullable() }).nullable(),

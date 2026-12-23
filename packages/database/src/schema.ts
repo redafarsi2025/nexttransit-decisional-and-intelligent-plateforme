@@ -8,6 +8,9 @@ import type {
   AlertSeverity,
   AlertStatus,
   AlertVerdict,
+  RuleParameterCode,
+  RuleParameters,
+  RuleParameterUnit,
 } from '@nexttransit/contracts';
 import type {
   AlertId,
@@ -639,6 +642,16 @@ export interface Schema {
     position: Fixed<number>;
   };
   'decision.rule_version': { rule_code: Fixed<string>; version: Fixed<number>; since: Fixed<Date> };
+  /** Ce qu'une règle demande au client de régler ; les bornes gardent la saisie, sans être un seuil métier. */
+  'decision.rule_parameter': {
+    rule_code: Fixed<string>;
+    code: Fixed<RuleParameterCode>;
+    unit: Fixed<RuleParameterUnit>;
+    minimum: Fixed<string>;
+    maximum: Fixed<string>;
+    choice: Fixed<string>;
+    position: Fixed<number>;
+  };
   'decision.alert_policy': {
     id: Fixed<string>;
     tenant_id: Once<TenantId>;
@@ -659,6 +672,8 @@ export interface Schema {
     responsible_id: Once<MembershipId | null>;
     escalation_id: Once<MembershipId | null>;
     wait_days: Once<number>;
+    /** Décimales exactes, en texte, par code de `rule_parameter`. */
+    parameters: ColumnType<RuleParameters, string | undefined, never>;
     created_at: Fixed<Date>;
     created_by: Once<MembershipId>;
   };

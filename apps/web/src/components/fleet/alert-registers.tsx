@@ -12,14 +12,14 @@ import {
   type ExceptionsResponse,
 } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { AlertRecordLink, AlertSeverityBadge, AlertStatusBadge, AlertSubject, domainTone, Facts, Member, Pager, WindowText } from './alert-parts';
 import { AlertLinks, queryOf } from './alerts';
 import { Done, Submit, useSubmit } from './asset-maintenance';
 import { Hypothesis } from './availability';
-import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+import { decimalText, Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 
 // ————— Registre des exceptions —————
 
@@ -59,7 +59,7 @@ export function ExceptionRegister() {
               </tr>
             </thead>
             <tbody>
-              {data.checks.map(({ ruleCode, succeededAt, failed, insufficient }) => (
+              {data.checks.map(({ ruleCode, succeededAt, failed, awaiting, insufficient }) => (
                 <tr key={ruleCode}>
                   <th scope="row">
                     {a(`rule.${ruleCode}.name`)}
@@ -68,8 +68,9 @@ export function ExceptionRegister() {
                   <td>
                     {succeededAt === null ? <span className="muted">{t('never')}</span> : <Instant value={succeededAt} timeZone={active.timeZone} />}
                     {failed && <span className="reason">{t('failed')}</span>}
+                    {awaiting && <span className="reason">{t('awaiting')}</span>}
                   </td>
-                  <td className="number-cell">{insufficient ?? <span className="muted">{a('masked')}</span>}</td>
+                  <td className="number-cell">{awaiting ? '–' : insufficient ?? <span className="muted">{a('masked')}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -144,7 +145,7 @@ function ExceptionItem({ one, active }: { one: ExceptionsResponse['items'][numbe
         {one.endReason !== null && <span className="badge">{t(`end.${one.endReason}`)}</span>}
       </div>
       <h3>{a(`rule.${one.ruleCode}.name`)}</h3>
-      <Facts facts={one.facts} nodeId={one.subject.nodeId} active={active} />
+      <Facts facts={one.facts} subject={one.subject} active={active} />
       <dl className="facts">
         <dt>{a('about')}</dt>
         <dd>
@@ -335,6 +336,7 @@ function Policy({ data, active, onChanged }: { data: AlertRulesResponse; active:
 type Rule = AlertRulesResponse['rules'][number];
 
 function RuleItem({ one, data, active, onChanged }: { one: Rule; data: AlertRulesResponse; active: Active; onChanged: () => Promise<void> }) {
+  const locale = useLocale();
   const t = useTranslations('Alerts.rules');
   const a = useTranslations('Alerts');
   return (
@@ -345,12 +347,20 @@ function RuleItem({ one, data, active, onChanged }: { one: Rule; data: AlertRule
           {t(one.source === 'PERSON' ? 'person' : !one.raises ? 'registerOnly' : one.mode === 'ACTIVE' ? 'active' : 'observation')}
         </span>
         {one.severity !== null && <AlertSeverityBadge severity={one.severity} />}
+        {one.awaiting && <span className="badge draft">{t('awaiting')}</span>}
       </div>
       <h3>{a(`rule.${one.code}.name`)}</h3>
       <p className="description">{a(`rule.${one.code}.meaning`)}</p>
+      {one.awaiting && <p className="warning">{t('awaitingHint')}</p>}
       <dl className="facts">
         <dt>{a('detail.rule')}</dt>
         <dd>{a('ruleVersion', { code: one.code, version: String(one.version) })}</dd>
+        {one.parameters.map(({ code, value }) => (
+          <Fragment key={code}>
+            <dt>{t(`parameter.${code}.label`, { currency: data.currency })}</dt>
+            <dd className="number">{value === null ? <span className="muted">{t('notSet')}</span> : <bdi dir="ltr">{decimalText(locale, value)}</bdi>}</dd>
+          </Fragment>
+        ))}
         {one.source === 'ENGINE' && (
           <>
             <dt>{t('openExceptions')}</dt>
@@ -400,6 +410,7 @@ function RuleForm({ one, data, onChanged }: { one: Rule; data: AlertRulesRespons
   const [waitDays, setWaitDays] = useState(String(one.waitDays));
   const [responsible, setResponsible] = useState<string>(still(one.responsible));
   const [escalation, setEscalation] = useState<string>(still(one.escalation));
+  const [values, setValues] = useState<Partial<Record<string, string>>>(Object.fromEntries(one.parameters.map(({ code, value }) => [code, value ?? ''])));
   const { busy, refusal, done, send } = useSubmit();
   const id = (name: string) => `${name}-${one.code}`;
   const turningOn = mode === 'ACTIVE' && one.mode !== 'ACTIVE' ? (one.openExceptions ?? 0) : 0;
@@ -418,6 +429,8 @@ function RuleForm({ one, data, onChanged }: { one: Rule; data: AlertRulesRespons
               waitDays: Number(waitDays),
               responsibleId: responsible === '' ? null : responsible,
               escalationId: escalation === '' ? null : escalation,
+              // Vide : retirée, jamais zéro.
+              parameters: Object.fromEntries(Object.entries(values).filter(([, value]) => value !== '')),
             },
             async () => {
               await onChanged();
@@ -434,6 +447,35 @@ function RuleForm({ one, data, onChanged }: { one: Rule; data: AlertRulesRespons
             </option>
           </select>
         </Labeled>
+        {one.parameters.length > 0 && (
+          <fieldset className="field">
+            <legend>{t('limits')}</legend>
+            <p className="hint">
+              {t('limitsHint')}
+              {one.parameters.some(({ choice, code }) => one.parameters.some((other) => other.choice === choice && other.code !== code)) && (
+                <> {t('oneIsEnough')}</>
+              )}
+            </p>
+            <div className="grid-2">
+              {one.parameters.map(({ code, unit, minimum, maximum, choice }) => (
+                <Labeled key={code} id={id(code)} label={t(`parameter.${code}.label`, { currency: data.currency })} hint={t(`parameter.${code}.hint`)}>
+                  <input
+                    id={id(code)}
+                    type="number"
+                    dir="ltr"
+                    min={minimum}
+                    max={maximum}
+                    step={unit === 'DAYS' ? 1 : 0.01}
+                    required={mode === 'ACTIVE' && one.parameters.every((other) => other.choice !== choice || (values[other.code] ?? '') === '')}
+                    aria-describedby={`${id(code)}-hint`}
+                    value={values[code] ?? ''}
+                    onChange={(event) => { setValues({ ...values, [code]: event.target.value }); }}
+                  />
+                </Labeled>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {turningOn > 0 && <p className="warning">{t('willRaise', { count: turningOn })}</p>}
         <div className="grid-2">
           <Labeled id={id('severity')} label={a('filter.severity')}>
