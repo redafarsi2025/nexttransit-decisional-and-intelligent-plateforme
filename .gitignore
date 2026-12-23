@@ -8,6 +8,8 @@ coverage/
 .env.*
 !.env.example
 .worktrees/
+# Comptes de démonstration du poste, écrits par « pnpm demo:load »
+comptes-demo.txt
 
 # Produits par les outils
 *.tsbuildinfo

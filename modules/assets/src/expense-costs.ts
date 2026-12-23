@@ -151,9 +151,10 @@ export async function readCosts(
       round(g.amount * 100 / t.amount, 1)::text AS share
     FROM grouped g
     JOIN grouped t ON t.currency = g.currency AND t.dimension = 'total'
-    LEFT JOIN assets.expense_category c ON g.dimension = 'category' AND c.id = g.id::uuid
-    LEFT JOIN org.org_node n ON g.dimension = 'node' AND n.id = g.id::uuid
-    LEFT JOIN assets.asset a ON g.dimension = 'asset' AND a.id = g.id::uuid
+    -- Comparés en texte : PostgreSQL peut lire g.id avant d'écarter les autres dimensions, et un mois n'est pas un uuid.
+    LEFT JOIN assets.expense_category c ON g.dimension = 'category' AND c.id::text = g.id
+    LEFT JOIN org.org_node n ON g.dimension = 'node' AND n.id::text = g.id
+    LEFT JOIN assets.asset a ON g.dimension = 'asset' AND a.id::text = g.id
     LEFT JOIN (${readableContracts(reader)}) k ON g.dimension = 'contract' AND k.code = g.id
     ORDER BY g.currency, g.dimension, g.amount DESC, label, g.id`.execute(transaction);
   const { rows: calendar } = await sql<{ month: string }>`
