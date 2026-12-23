@@ -1,6 +1,7 @@
 // Qui agit, pour les modules : la session dit le client et l'acteur, le module identity dit les droits, relus en
 // base dans la transaction. Rien de ce qui arrive dans la requête ne désigne le client ni la personne.
 import type { Caller as AssetsCaller, Reader as AssetsReader } from '@nexttransit/assets';
+import type { Caller as CommercialCaller, Reader as CommercialReader } from '@nexttransit/commercial';
 import type { TenantTransaction } from '@nexttransit/database';
 import type { Caller as DecisionCaller, Reader as DecisionReader } from '@nexttransit/decision';
 import type { MembershipId } from '@nexttransit/domain';
@@ -33,7 +34,12 @@ export function readers(transaction: TenantTransaction, actor: Actor) {
     can: (permission, node) => authorization.can(permission, node),
     self: actor.kind === 'MEMBER' ? actor.membershipId : null,
   };
-  return { authorization, assets, imports, maintenance, decisions };
+  const contracts: CommercialReader = {
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+    can: (permission, node) => authorization.can(permission, node),
+    self: actor.kind === 'MEMBER' ? actor.membershipId : null,
+  };
+  return { authorization, assets, imports, maintenance, decisions, contracts };
 }
 
 export function writers(transaction: TenantTransaction, actor: Actor, session: Session) {
@@ -64,5 +70,11 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
     can: (permission, node) => authorization.can(permission, node),
     visibleNodes: (permission) => authorization.visibleNodes(permission),
   };
-  return { assets, imports, organization, maintenance, decisions };
+  const contracts: CommercialCaller = {
+    membershipId,
+    self: membershipId,
+    can: (permission, node) => authorization.can(permission, node),
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+  };
+  return { assets, imports, organization, maintenance, decisions, contracts };
 }

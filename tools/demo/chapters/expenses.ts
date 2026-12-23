@@ -254,7 +254,8 @@ async function* byHand({ sector, calendar, ids, post, get }: Stage): Story {
   yield [1, '11:00'];
   const known = await get<{ id: string; nature: string }[]>('finances', '/expense-categories');
   const entries = [
-    { nature: 'OVERHEAD', amount: '24500', supplier: 'Papeterie démo (fictif)', invoiceNumber: 'FA-DEMO-0320' },
+    // Un contrat dont personne n'a encore créé la fiche : l'écran « Contrats » propose de le faire.
+    { nature: 'OVERHEAD', amount: '24500', contractCode: 'DEMO-CT-SANS-FICHE', acceptedIssues: ['UNKNOWN_CONTRACT'], supplier: 'Papeterie démo (fictif)', invoiceNumber: 'FA-DEMO-0320' },
     { nature: 'PREMISES', amount: '61800', supplier: 'Électricité démo (fictif)', invoiceNumber: 'FA-DEMO-0321' },
   ];
   for (const { nature, ...entry } of entries) {

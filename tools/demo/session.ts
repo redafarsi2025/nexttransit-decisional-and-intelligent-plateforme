@@ -51,7 +51,7 @@ export interface DemoSession {
 }
 
 /** Schémas dont les heures d'enregistrement se reculent. Ni les journaux ni les accès : ils disent la vérité. */
-const datedSchemas = ['org', 'assets', 'ingest', 'maintenance', 'decision'];
+const datedSchemas = ['org', 'assets', 'ingest', 'maintenance', 'commercial', 'decision'];
 
 const cookieName = '__Host-nexttransit';
 

@@ -1,6 +1,6 @@
 export { decisionRefusals } from './caller.js';
-export type { Caller, DecisionPermission, DecisionRefusal, Reader } from './caller.js';
-export { addEvidence, addOption, decideCase, listCases, moveCase, openCase, readCase } from './cases.js';
+export type { Caller, DecisionPermission, DecisionRefusal, NodePermission, Reader } from './caller.js';
+export { addEvidence, addOption, decideCase, listCases, moveCase, openCase, openContractCase, readCase } from './cases.js';
 export type {
   CaseDetail,
   CaseMove,
@@ -8,6 +8,7 @@ export type {
   EvidenceDetail,
   MissingElement,
   NewCase,
+  NewContractCase,
   NewDecision,
   NewEvidence,
   NewOption,

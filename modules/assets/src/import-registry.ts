@@ -354,10 +354,14 @@ export function assetImportRegistry(caller: Caller): ImportRegistry<TenantTransa
     METER_READING: { review: reviewReadings, apply: applyReadings },
     EXPENSE: { review: reviewExpenseRows, apply: applyExpenseRows },
   };
+  const step = (kind: RegistryBatch['kind']) => {
+    if (kind === 'THIRD_PARTY' || kind === 'CONTRACT') throw new Error(`Nature d'un autre registre : ${kind}`);
+    return steps[kind];
+  };
   return {
-    review: (transaction, batch, rows) => steps[batch.kind].review(transaction, caller, batch, rows),
+    review: (transaction, batch, rows) => step(batch.kind).review(transaction, caller, batch, rows),
     standing: async (transaction, kind, records) =>
       kind === 'EXPENSE' ? standingExpenses(transaction, caller, records) : new Set(records),
-    apply: (transaction, batch, rows) => steps[batch.kind].apply(transaction, caller, batch, rows),
+    apply: (transaction, batch, rows) => step(batch.kind).apply(transaction, caller, batch, rows),
   };
 }

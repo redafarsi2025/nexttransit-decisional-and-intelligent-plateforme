@@ -3,10 +3,10 @@
 // Les critères sont ceux de la liste (countedBy) : chaque montant s'ouvre sur les dépenses qu'il compte.
 import { unitCost, type UnitCost } from '@nexttransit/calculation-engine';
 import { sql, type ExpenseNature, type MeterKind, type TenantTransaction } from '@nexttransit/database';
-import type { AssetId, ExpenseCategoryId, OrgNodeId } from '@nexttransit/domain';
+import type { AssetId, ContractId, ExpenseCategoryId, OrgNodeId } from '@nexttransit/domain';
 import type { Reader } from './caller.js';
 import { refuse } from './caller.js';
-import { countedBy } from './expenses.js';
+import { countedBy, readableContracts } from './expenses.js';
 import { calendarDate } from './values.js';
 
 interface Amount {
@@ -58,7 +58,13 @@ export interface CurrencyCosts extends Amount {
   /** `monthsFilled` : mois de la période où ce lieu, ou ce contrat, a au moins une dépense. */
   nodes: (Amount & { nodeId: OrgNodeId; name: string; monthsFilled: number })[];
   /** `contractCode` à `null` : dépenses sans contrat ni chantier. */
-  contracts: (Amount & { contractCode: string | null; monthsFilled: number })[];
+  contracts: (Amount & {
+    contractCode: string | null;
+    /** La fiche et son intitulé ; `null` : aucune que la personne puisse lire. */
+    contractId: ContractId | null;
+    title: string | null;
+    monthsFilled: number;
+  })[];
   /** Chaque mois de la période ; `amount` à `null` : aucune dépense renseignée, ce qui n'est pas zéro. */
   months: { month: string; amount: string | null; count: number }[];
   assets: AssetCost[];
@@ -91,6 +97,8 @@ interface GroupRow {
   id: string | null;
   label: string | null;
   nature: ExpenseNature | null;
+  contract_id: ContractId | null;
+  contract_title: string | null;
   amount: string;
   count: number;
   share: string;
@@ -137,6 +145,7 @@ export async function readCosts(
       FROM line GROUP BY currency, dimension, id
     )
     SELECT g.currency, g.dimension, g.id, coalesce(c.name, n.name, a.internal_code) AS label, c.nature,
+      k.id AS contract_id, k.title AS contract_title,
       trim_scale(g.amount)::text AS amount, g.count, g.months,
       trim_scale(g.litres)::text AS litres, g.litres_count,
       round(g.amount * 100 / t.amount, 1)::text AS share
@@ -146,6 +155,7 @@ export async function readCosts(
     LEFT JOIN assets.expense_category c ON g.dimension = 'category' AND c.id::text = g.id
     LEFT JOIN org.org_node n ON g.dimension = 'node' AND n.id::text = g.id
     LEFT JOIN assets.asset a ON g.dimension = 'asset' AND a.id::text = g.id
+    LEFT JOIN (${readableContracts(reader)}) k ON g.dimension = 'contract' AND k.code = g.id
     ORDER BY g.currency, g.dimension, g.amount DESC, label, g.id`.execute(transaction);
   const { rows: calendar } = await sql<{ month: string }>`
     SELECT to_char(m, 'YYYY-MM') AS month
@@ -279,8 +289,10 @@ export async function readCosts(
           count,
           monthsFilled: filled,
         })),
-        contracts: of(currency, 'contract').map(({ id, amount, count, months: filled }) => ({
+        contracts: of(currency, 'contract').map(({ id, contract_id, contract_title, amount, count, months: filled }) => ({
           contractCode: id,
+          contractId: contract_id,
+          title: contract_title,
           amount,
           count,
           monthsFilled: filled,

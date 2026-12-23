@@ -51,6 +51,12 @@ describe('aucune fuite entre deux clients', () => {
     inTenant(maker, tenant, () =>
       insert(maker, 'assets.expense_category', { tenant_id: tenant, nature: 'FUEL', name: `Poste ${randomUUID()}` }),
     );
+  const newContractEntity = async (tenant: string) => {
+    const node = await newNode(tenant);
+    return inTenant(maker, tenant, () =>
+      insert(maker, 'org.operational_entity', { tenant_id: tenant, entity_type: 'CONTRACT', org_node_id: node, label: 'Contrat' }),
+    );
+  };
   const newEntity = async (tenant: string) => {
     const node = await newNode(tenant);
     return inTenant(maker, tenant, () =>
@@ -428,6 +434,32 @@ describe('aucune fuite entre deux clients', () => {
       foreign: { column: 'category_id', target: newCategory },
     },
     {
+      table: 'commercial.third_party',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'name',
+      row: async (tenant) => ({
+        code: `T-${randomUUID()}`,
+        name: 'Tiers fictif',
+        is_customer: true,
+        is_supplier: false,
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'commercial.contract',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'title',
+      row: async (tenant) => ({
+        entity_id: await newContractEntity(tenant),
+        kind: 'CONTRACT',
+        code: `C-${randomUUID()}`,
+        title: 'Contrat fictif',
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'entity_id', target: newContractEntity },
+    },
+    {
       table: 'maintenance.defect',
       operations: ['SELECT', 'INSERT', 'UPDATE'],
       updatable: 'severity',
@@ -657,6 +689,7 @@ describe('aucune fuite entre deux clients', () => {
     ['assets.expense_reference_price', 'created_by'],
     ['assets.expense_setting', 'created_by'],
     ['assets.expense', 'created_by'],
+    ['commercial.contract', 'created_by'],
     ['maintenance.defect', 'reported_by'],
     ['maintenance.downtime_event', 'declared_by'],
     ['maintenance.downtime_rate', 'created_by'],

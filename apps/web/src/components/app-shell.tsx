@@ -12,14 +12,14 @@ export async function AppShell({ section, children }: { section: Section; childr
     getTimeZone(),
     getMessages(),
   ]);
-  // Le navigateur ne reçoit que les textes des écrans du parc, des dépenses, de la maintenance, de la disponibilité, des jours d'arrêt, des décisions et les messages d'erreur communs.
-  const { Fleet, Assets, Expenses, Import, Maintenance, Availability, Downtime, Decision } = messages;
+  // Le navigateur ne reçoit que les textes des écrans du produit et les messages d'erreur communs.
+  const { Fleet, Assets, Expenses, Contracts, Import, Maintenance, Availability, Downtime, Decision } = messages;
   const { errors } = messages.Auth;
   return (
     <IntlClient
       locale={locale}
       timeZone={timeZone}
-      messages={{ Fleet, Assets, Expenses, Import, Maintenance, Availability, Downtime, Decision, Auth: { errors } }}
+      messages={{ Fleet, Assets, Expenses, Contracts, Import, Maintenance, Availability, Downtime, Decision, Auth: { errors } }}
       fallback={fallback('missing')}
     >
       <div className="app-layout">

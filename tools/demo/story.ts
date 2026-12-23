@@ -69,7 +69,7 @@ export async function importFile(
   stage: Stage,
   person: Person,
   file: {
-    kind: 'ASSET_REGISTER' | 'METER_READING' | 'EXPENSE';
+    kind: 'ASSET_REGISTER' | 'METER_READING' | 'EXPENSE' | 'THIRD_PARTY' | 'CONTRACT';
     site: string | null;
     name: string;
     /** Titre de colonne du fichier, puis champ du produit. */

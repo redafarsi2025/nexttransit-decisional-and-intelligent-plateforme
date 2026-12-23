@@ -1,5 +1,5 @@
 export { assetRefusals } from './caller.js';
-export type { AssetPermission, AssetRefusal, Caller, Reader } from './caller.js';
+export type { AssetPermission, AssetRefusal, Caller, NodePermission, Reader } from './caller.js';
 export { createClass, listClasses, setDailyMaximum } from './classes.js';
 export type { ClassSummary, NewClass, NewClassMeter } from './classes.js';
 export { readCosts } from './expense-costs.js';
@@ -13,8 +13,8 @@ export {
   setReferencePrice,
 } from './expense-settings.js';
 export type { CategorySummary, ExpenseSettings, NewCategory, NewReferencePrice } from './expense-settings.js';
-export { cancelExpense, listExpenses, recordExpense } from './expenses.js';
-export type { ExpenseFilter, ExpenseOutcome, ExpensePage, ExpenseSummary, NewExpense } from './expenses.js';
+export { cancelExpense, listExpenses, listUnregisteredContracts, recordExpense } from './expenses.js';
+export type { ExpenseFilter, ExpenseOutcome, ExpensePage, ExpenseSummary, NewExpense, UnregisteredContract } from './expenses.js';
 export { assetImportRegistry } from './import-registry.js';
 export { listReadings, recordReading } from './readings.js';
 export type { ManualReading, ReadingSummary, RecordedReading } from './readings.js';

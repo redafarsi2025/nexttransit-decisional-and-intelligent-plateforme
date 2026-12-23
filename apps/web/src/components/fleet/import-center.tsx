@@ -30,6 +30,14 @@ function base64Of(file: File): Promise<string> {
   });
 }
 
+const siteHints = {
+  ASSET_REGISTER: 'siteRequired',
+  METER_READING: 'siteOptional',
+  EXPENSE: 'siteOptionalExpense',
+  THIRD_PARTY: 'siteOptionalParty',
+  CONTRACT: 'siteOptionalContract',
+} as const satisfies Record<ImportKindCode, string>;
+
 export function ImportCenter() {
   const t = useTranslations('Fleet.imports');
   const imports = useTranslations('Import');
@@ -37,19 +45,23 @@ export function ImportCenter() {
   const sources = useLoad<SourcesResponse>(active ? '/import/sources' : null);
   const batches = useLoad<BatchesResponse>(active ? '/import/batches' : null);
   const places = useLoad<PlacesResponse>(active ? '/places?for=import.manage' : null);
-  // Un fichier de dépenses demande en plus le droit d'écrire des dépenses au lieu choisi.
+  // Un fichier de dépenses, de tiers ou de contrats demande en plus le droit d'en écrire au lieu choisi.
   const canSpend = active?.permissions.includes('expense.manage') ?? false;
   const spending = useLoad<PlacesResponse>(canSpend ? '/places?for=expense.manage' : null);
-  const problem = failure ?? sources.failure ?? batches.failure ?? places.failure ?? spending.failure;
+  const canContract = active?.permissions.includes('contract.manage') ?? false;
+  const contracting = useLoad<PlacesResponse>(canContract ? '/places?for=contract.manage' : null);
+  const problem = failure ?? sources.failure ?? batches.failure ?? places.failure ?? spending.failure ?? contracting.failure;
   if (problem) return <Failed failure={problem} />;
-  if (!active || !sources.data || !batches.data || !places.data || (canSpend && !spending.data)) return <Loading />;
+  if (!active || !sources.data || !batches.data || !places.data || (canSpend && !spending.data) || (canContract && !contracting.data)) {
+    return <Loading />;
+  }
   const canManage = active.permissions.includes('import.manage');
   const sourceName = new Map(sources.data.map(({ id, name }) => [id, name]));
 
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
-      {canManage && <Deposit sources={sources.data} places={places.data} spending={spending.data ?? []} />}
+      {canManage && <Deposit sources={sources.data} places={places.data} spending={spending.data ?? []} contracting={contracting.data ?? []} />}
       {canManage && <NewSource onCreated={sources.reload} />}
       <section aria-labelledby="batches-title">
         <h2 id="batches-title">{t('batchesTitle')}</h2>
@@ -100,7 +112,17 @@ export function ImportCenter() {
   );
 }
 
-function Deposit({ sources, places, spending }: { sources: SourcesResponse; places: PlacesResponse; spending: PlacesResponse }) {
+function Deposit({
+  sources,
+  places,
+  spending,
+  contracting,
+}: {
+  sources: SourcesResponse;
+  places: PlacesResponse;
+  spending: PlacesResponse;
+  contracting: PlacesResponse;
+}) {
   const t = useTranslations('Fleet.imports');
   const fleet = useTranslations('Fleet');
   const imports = useTranslations('Import');
@@ -112,9 +134,12 @@ function Deposit({ sources, places, spending }: { sources: SourcesResponse; plac
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Answer<unknown> | null>(null);
-  const kinds = importKinds.filter((one) => one !== 'EXPENSE' || spending.length > 0);
-  const spendable = new Set(spending.map(({ id }) => id));
-  const allowed = kind === 'EXPENSE' ? places.filter(({ id }) => spendable.has(id)) : places;
+  /** Lieux où la personne peut écrire ce que porte cette nature ; `null` : le droit d'importer suffit ici. */
+  const writable = (one: ImportKindCode | '') =>
+    one === 'EXPENSE' ? spending : one === 'THIRD_PARTY' || one === 'CONTRACT' ? contracting : null;
+  const kinds = importKinds.filter((one) => writable(one)?.length !== 0);
+  const own = writable(kind)?.map(({ id }) => id);
+  const allowed = own ? places.filter(({ id }) => own.includes(id)) : places;
   const entities = allowed.filter(({ type, closed, legalEntityId: entity }) => type === 'LEGAL_ENTITY' && !closed && entity);
   const sites = allowed.filter(({ type, closed, legalEntityId: entity }) => type === 'SITE' && !closed && entity === legalEntityId);
 
@@ -208,7 +233,7 @@ function Deposit({ sources, places, spending }: { sources: SourcesResponse; plac
               ))}
             </select>
           </Labeled>
-          <Labeled id="deposit-site" label={t('site')} hint={t(kind === 'ASSET_REGISTER' ? 'siteRequired' : kind === 'EXPENSE' ? 'siteOptionalExpense' : 'siteOptional')}>
+          <Labeled id="deposit-site" label={t('site')} hint={t(siteHints[kind === '' ? 'METER_READING' : kind])}>
             <select
               id="deposit-site"
               required={kind === 'ASSET_REGISTER'}

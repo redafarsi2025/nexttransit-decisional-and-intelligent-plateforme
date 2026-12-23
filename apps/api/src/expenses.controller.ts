@@ -6,6 +6,7 @@ import {
   createExpenseCategories,
   listExpenseCategories,
   listExpenses,
+  listUnregisteredContracts,
   readCosts,
   readExpenseSettings,
   recordExpense,
@@ -104,7 +105,7 @@ export class ExpensesController {
     @CurrentSession() session: Session,
     @Query(new Valid(expensesQuery)) query: z.infer<typeof expensesQuery>,
   ) {
-    const { from, to, currency, category, node, asset, contract, noContract, setAside, after } = query;
+    const { from, to, currency, category, node, asset, contract, noContract, setAside, supplier, after } = query;
     const { expenses, totals, cancelledCount } = await this.backend.inActiveTenant(session, (transaction, actor) =>
       listExpenses(
         transaction,
@@ -118,6 +119,7 @@ export class ExpensesController {
           asset,
           contractCode: noContract ? null : contract,
           setAside: setAside === '1',
+          supplierId: supplier,
         },
         { limit: pageSize + 1, after },
       ),
@@ -142,6 +144,16 @@ export class ExpensesController {
   ): Promise<void> {
     await this.backend.inActiveTenant(session, (transaction, actor) =>
       cancelExpense(transaction, writers(transaction, actor, session).assets, id as ExpenseId, reason),
+    );
+  }
+
+  /** Les codes de contrat que des dépenses citent, sans fiche que la personne puisse lire. */
+  @Get('unregistered-contract-codes')
+  async unregisteredContracts(@CurrentSession() session: Session) {
+    return page(
+      await this.backend.inActiveTenant(session, (transaction, actor) =>
+        listUnregisteredContracts(transaction, readers(transaction, actor).assets, { limit: pageSize + 1 }),
+      ),
     );
   }
 

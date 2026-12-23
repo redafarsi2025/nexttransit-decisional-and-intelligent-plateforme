@@ -20,7 +20,7 @@ const instant = z.iso.datetime({ offset: true });
 export const meterKinds = ['KM', 'HOURS', 'CYCLES'] as const;
 export const identifierKinds = ['REGISTRATION', 'CHASSIS', 'SERIAL_NUMBER'] as const;
 export const assetLifecycles = ['DRAFT', 'ACTIVE', 'IN_TRANSFER', 'RETIRED'] as const;
-export const importKinds = ['ASSET_REGISTER', 'METER_READING', 'EXPENSE'] as const;
+export const importKinds = ['ASSET_REGISTER', 'METER_READING', 'EXPENSE', 'THIRD_PARTY', 'CONTRACT'] as const;
 export const batchStatuses = ['RECEIVED', 'MAPPED', 'CHECKED', 'PUBLISHED', 'REJECTED'] as const;
 export const recordStatuses = ['RECEIVED', 'VALID', 'WARNING', 'INVALID', 'EXCLUDED', 'PUBLISHED', 'DUPLICATE'] as const;
 export const dateOrders = ['DMY', 'MDY', 'YMD'] as const;
@@ -62,6 +62,9 @@ export const placePurposes = [
   'meter.record',
   'expense.read',
   'expense.manage',
+  'contract.read',
+  'contract.manage',
+  'contract.confirm',
   'import.read',
   'import.manage',
 ] as const;

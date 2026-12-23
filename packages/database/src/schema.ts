@@ -4,6 +4,7 @@ import type {
   AssetClassId,
   AssetId,
   AssetMeterId,
+  ContractId,
   DecisionCaseId,
   DecisionId,
   DecisionOptionId,
@@ -21,6 +22,7 @@ import type {
   SourceRecordId,
   SourceSystemId,
   TenantId,
+  ThirdPartyId,
   UserId,
   WorkOrderId,
 } from '@nexttransit/domain';
@@ -31,7 +33,7 @@ export type OrgNodeType = (typeof orgNodeTypes)[number];
 export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
 export type MembershipStatus = 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
 export type Locale = 'fr' | 'ar' | 'en';
-export const importKinds = ['ASSET_REGISTER', 'METER_READING', 'EXPENSE'] as const;
+export const importKinds = ['ASSET_REGISTER', 'METER_READING', 'EXPENSE', 'THIRD_PARTY', 'CONTRACT'] as const;
 export type ImportKind = (typeof importKinds)[number];
 export const sourceLevels = ['N0', 'N1', 'N2', 'N3'] as const;
 export type SourceLevel = (typeof sourceLevels)[number];
@@ -69,6 +71,10 @@ export const expenseNatures = [
   'OTHER',
 ] as const;
 export type ExpenseNature = (typeof expenseNatures)[number];
+export const contractKinds = ['CONTRACT', 'WORKSITE'] as const;
+export type ContractKind = (typeof contractKinds)[number];
+export const legalNatures = ['COMPANY', 'INDIVIDUAL'] as const;
+export type LegalNature = (typeof legalNatures)[number];
 export const defectSeverities = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export type DefectSeverity = (typeof defectSeverities)[number];
 export const defectStatuses = ['REPORTED', 'TRIAGED', 'LINKED', 'RESOLVED', 'REJECTED'] as const;
@@ -91,7 +97,7 @@ export const causalConfidences = ['UNKNOWN', 'POSSIBLE', 'SUPPORTED', 'CONFIRMED
 export type CausalConfidence = (typeof causalConfidences)[number];
 export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
 export type DecisionCaseStatus = (typeof decisionCaseStatuses)[number];
-export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT'] as const;
+export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT'] as const;
 export type EvidenceKind = (typeof evidenceKinds)[number];
 export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
 export type EvidenceReliability = (typeof evidenceReliabilities)[number];
@@ -349,6 +355,53 @@ export interface Schema {
     cancel_reason: ColumnType<string | null, never, string>;
     created_by: Once<MembershipId>;
   };
+  'commercial.third_party': {
+    id: Fixed<ThirdPartyId>;
+    tenant_id: Once<TenantId>;
+    code: Once<string>;
+    name: string;
+    /** Forme de comparaison du nom (assets.match_key), la même que celle du fournisseur d'une dépense. */
+    name_key: ByDatabase<string>;
+    is_customer: boolean;
+    is_supplier: boolean;
+    /** NULL : non dit, protégé comme une personne physique. */
+    legal_nature: LegalNature | null;
+    source_record_id: Once<SourceRecordId | null>;
+    closed_at: ByDatabase<Date | null>;
+    closed_by: ColumnType<MembershipId | null, never, MembershipId | null>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+    version: ByDatabase<number>;
+  };
+  'commercial.contract': {
+    id: Fixed<ContractId>;
+    tenant_id: Once<TenantId>;
+    entity_id: Once<OperationalEntityId>;
+    kind: ContractKind;
+    code: Once<string>;
+    title: string;
+    customer_id: ThirdPartyId | null;
+    supplier_id: ThirdPartyId | null;
+    /** Dates « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char). */
+    starts_on: ColumnType<Date | null, string | null, string | null>;
+    ends_on: ColumnType<Date | null, string | null, string | null>;
+    /** Décimale exacte, en texte. */
+    agreed_amount: string | null;
+    currency: string | null;
+    signed_on: ColumnType<Date | null, string | null, string | null>;
+    document_ref: string | null;
+    source_record_id: Once<SourceRecordId | null>;
+    created_by: Once<MembershipId>;
+    updated_by: ColumnType<MembershipId, never, MembershipId>;
+    /** Toutes les personnes qui ont écrit la fiche, tenues par la base : aucune d'elles ne la confirme. */
+    written_by: ByDatabase<MembershipId[]>;
+    confirmed_at: ByDatabase<Date | null>;
+    confirmed_by: ColumnType<MembershipId | null, never, MembershipId>;
+    closed_at: ByDatabase<Date | null>;
+    closed_by: ColumnType<MembershipId | null, never, MembershipId | null>;
+    created_at: Fixed<Date>;
+    version: ByDatabase<number>;
+  };
   'maintenance.defect': {
     id: Fixed<DefectId>;
     tenant_id: Once<TenantId>;
@@ -491,9 +544,10 @@ export interface Schema {
     tenant_id: Once<TenantId>;
     /** Posé par la base : numéro suivant du client. */
     number: ByDatabase<number>;
-    /** Un actif, ou à défaut un nœud de l'organisation : l'un des deux. */
+    /** Un actif, un contrat, ou à défaut un nœud de l'organisation : un seul des trois. */
     asset_id: Once<AssetId | null>;
     org_node_id: Once<OrgNodeId | null>;
+    contract_id: Once<ContractId | null>;
     origin_defect_id: Once<DefectId | null>;
     question: Once<string>;
     due_at: Once<Date>;
@@ -528,6 +582,7 @@ export interface Schema {
     kind: Once<EvidenceKind>;
     defect_id: Once<DefectId | null>;
     downtime_id: Once<DowntimeEventId | null>;
+    contract_id: Once<ContractId | null>;
     statement: Once<string | null>;
     /** L'enregistrement tel qu'il était à l'ajout, relevé par la base. */
     snapshot: Fixed<Record<string, unknown>>;

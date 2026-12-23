@@ -16,6 +16,8 @@ export interface FieldDefinition {
 
 export interface KindDefinition {
   fields: Record<string, FieldDefinition>;
+  /** Le fichier liste des noms qui peuvent être ceux de personnes : son dépôt et sa lecture s'inscrivent au carnet (loi 18-07). */
+  namesPeople?: true;
   /**
    * Champs qui disent « la même chose » : une même identité ne se publie qu'une fois par source
    * (clé d'idempotence). Deux lignes de même identité et de valeurs différentes se contredisent.
@@ -100,5 +102,36 @@ export const kinds: Record<ImportKind, KindDefinition> = {
     ],
     repeats: { placedBy: ['asset_code', 'site_code'] },
     requiredWith: [{ when: ['km_value', 'hours_value'], then: 'asset_code' }],
+  },
+  // Clients et fournisseurs. Aucune coordonnée ni numéro fiscal : un tiers peut être une personne (loi 18-07).
+  THIRD_PARTY: {
+    namesPeople: true,
+    fields: {
+      party_code: { type: 'code', required: true },
+      name: { type: 'text', required: true },
+      is_customer: { type: 'boolean' },
+      is_supplier: { type: 'boolean' },
+      // Vide : non dit, protégé comme une personne.
+      is_individual: { type: 'boolean' },
+    },
+    identity: ['party_code'],
+  },
+  // Contrats et chantiers. Les tiers s'importent d'abord : une ligne les cite par leur code.
+  CONTRACT: {
+    fields: {
+      contract_code: { type: 'code', required: true },
+      title: { type: 'text', required: true },
+      is_worksite: { type: 'boolean' },
+      customer_code: { type: 'code' },
+      supplier_code: { type: 'code' },
+      site_code: { type: 'code' },
+      starts_on: { type: 'date' },
+      ends_on: { type: 'date' },
+      amount: { type: 'decimal', nonNegative: true },
+      currency: { type: 'code' },
+      signed_on: { type: 'date', future: 'RED' },
+      document_ref: { type: 'text' },
+    },
+    identity: ['contract_code'],
   },
 };

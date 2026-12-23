@@ -8,10 +8,12 @@ import {
 import type { Expression } from '@nexttransit/database';
 
 export type AssetPermission = 'asset.read' | 'asset.manage' | 'meter.record' | 'expense.read' | 'expense.manage';
+/** Une dépense cite un contrat : sa fiche se montre à qui peut la lire. */
+export type NodePermission = AssetPermission | 'contract.read';
 
 export interface Reader {
   /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */
-  visibleNodes: (permission: AssetPermission) => Expression<OrgNodeId>;
+  visibleNodes: (permission: NodePermission) => Expression<OrgNodeId>;
   /** `node` à `null` : la permission vaut pour tout le client, même avant le premier lieu. */
   can: (permission: AssetPermission, node: OrgNodeId | null) => Promise<boolean>;
 }

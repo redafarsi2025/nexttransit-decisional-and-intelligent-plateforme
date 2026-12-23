@@ -1,7 +1,17 @@
 // Ce que l'API accepte et rend pour les dossiers et les décisions (§14.9, §14.10, §14.13, annexe D « Dossier de
 // décision »). Les règles métier restent dans modules/decision et dans la base.
-import type { AssetId, DecisionCaseId, DecisionId, DecisionOptionId, DefectId, DowntimeEventId, WorkOrderId } from '@nexttransit/domain';
+import type {
+  AssetId,
+  ContractId,
+  DecisionCaseId,
+  DecisionId,
+  DecisionOptionId,
+  DefectId,
+  DowntimeEventId,
+  WorkOrderId,
+} from '@nexttransit/domain';
 import { z } from 'zod';
+import { contractKinds, partySides } from './commercial.js';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
 import { defectSeverities, defectStatuses, downtimeCauses, workOrderStatuses } from './maintenance.js';
 
@@ -15,7 +25,7 @@ const instant = z.iso.datetime({ offset: true });
 export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
 /** États qu'une personne demande ; « Décidé » et « Abstention » viennent de la décision elle-même. */
 export const decisionCaseMoves = ['PREPARED', 'OPEN', 'DROPPED'] as const;
-export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT'] as const;
+export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT'] as const;
 /** §7.5 : « haute » demande une source N2 ou N3, ou deux sources concordantes. Aucune n'existe encore. */
 export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
 export const decisionOptionKinds = ['INSPECT', 'ACT', 'DO_NOTHING'] as const;
@@ -37,10 +47,14 @@ export const decisionCaseRequest = z.strictObject({
   /** Heure locale du client avant laquelle il faut décider. */
   dueAt: localDateTime,
 });
+/** Un dossier ouvert depuis un contrat ou un chantier : sa fiche pose la question et devient la première preuve. */
+export const contractCaseRequest = z.strictObject({ question: textLine(500), dueAt: localDateTime });
 export const evidenceRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('DEFECT'), defectId: id<DefectId>() }),
   z.strictObject({ kind: z.literal('DOWNTIME'), downtimeId: id<DowntimeEventId>() }),
   z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph }),
+  /** La fiche du contrat du dossier, telle qu'elle est maintenant. */
+  z.strictObject({ kind: z.literal('CONTRACT') }),
 ]);
 export const decisionOptionRequest = z.strictObject({
   kind: z.enum(decisionOptionKinds),
@@ -85,6 +99,8 @@ const summary = z.strictObject({
   /** `null` : le dossier porte sur une question sans actif (un achat, un contrat). */
   assetId: id<AssetId>().nullable(),
   assetCode: z.string().nullable(),
+  /** Le contrat ou le chantier que vise le dossier ; `null` : il vise autre chose. */
+  contract: z.strictObject({ id: id<ContractId>(), code: z.string(), kind: z.enum(contractKinds) }).nullable(),
   question: z.string(),
   status,
   dueAt: instant,
@@ -112,6 +128,15 @@ export const decisionCaseResponse = z.strictObject({
       .strictObject({ id: id<WorkOrderId>(), number: z.int().positive(), status: z.enum(workOrderStatuses) })
       .nullable(),
   }).nullable(),
+  /** La fiche du contrat telle qu'elle est maintenant ; `null` si le dossier n'en vise pas. */
+  contractNow: z
+    .strictObject({
+      confirmed: z.boolean(),
+      closed: z.boolean(),
+      /** Vrai : elle a changé depuis son dernier relevé dans le dossier. */
+      changed: z.boolean(),
+    })
+    .nullable(),
   /** Chaque preuve telle qu'elle était à son ajout. */
   evidence: z.array(
     z.discriminatedUnion('kind', [
@@ -138,6 +163,24 @@ export const decisionCaseResponse = z.strictObject({
         endedAt: instant.nullable(),
       }),
       z.strictObject({ ...evidenceBase, kind: z.literal('STATEMENT'), statement: z.string() }),
+      z.strictObject({
+        ...evidenceBase,
+        kind: z.literal('CONTRACT'),
+        contractId: id<ContractId>(),
+        contractKind: z.enum(contractKinds),
+        code: z.string(),
+        title: z.string(),
+        side: z.enum(partySides).nullable(),
+        /** Le tiers par son code seulement : son nom peut être celui d'une personne. */
+        partyCode: z.string().nullable(),
+        startsOn: z.iso.date().nullable(),
+        endsOn: z.iso.date().nullable(),
+        agreedAmount: z.string().nullable(),
+        currency: z.string().nullable(),
+        signedOn: z.iso.date().nullable(),
+        documentRef: z.string().nullable(),
+        closed: z.boolean(),
+      }),
     ]),
   ),
   options: z.array(

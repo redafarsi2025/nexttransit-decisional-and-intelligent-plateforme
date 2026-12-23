@@ -19,12 +19,13 @@ export { readEvent, recordEvent, recordProcessing } from './journal.js';
 export type { EventConsumer, ProcessingEntry, ProcessingOperation } from './journal.js';
 export { tenantCurrency, tenantLocalTime, tenantPeriod, tenantTimeZone, tenantToday } from './clock.js';
 export type { TenantPeriod } from './clock.js';
-export { createOperationalEntity } from './entities.js';
+export { createOperationalEntity, moveOperationalEntity } from './entities.js';
 export type { NewOperationalEntity } from './entities.js';
 export {
   assetLifecycles,
   batchStatuses,
   causalConfidences,
+  contractKinds,
   decisionCaseStatuses,
   decisionKinds,
   decisionOptionKinds,
@@ -36,6 +37,7 @@ export {
   expenseNatures,
   identifierKinds,
   importKinds,
+  legalNatures,
   meterKinds,
   orgNodeTypes,
   quarantineReasons,
@@ -49,6 +51,7 @@ export type {
   AssetLifecycle,
   BatchStatus,
   CausalConfidence,
+  ContractKind,
   DecisionCaseStatus,
   DecisionKind,
   DecisionOptionKind,
@@ -60,6 +63,7 @@ export type {
   ExpenseNature,
   IdentifierKind,
   ImportKind,
+  LegalNature,
   Locale,
   MembershipStatus,
   MeterKind,

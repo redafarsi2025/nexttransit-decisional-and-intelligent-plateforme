@@ -1,14 +1,25 @@
 // Dossiers et décisions (§14.9, §14.10). Les règles sont dans modules/decision et dans la base.
 import { readAsset } from '@nexttransit/assets';
+import { readContract } from '@nexttransit/commercial';
 import {
+  contractCaseRequest,
   decisionCaseMoveRequest,
   decisionCaseRequest,
   decisionOptionRequest,
   decisionRequest,
   evidenceRequest,
 } from '@nexttransit/contracts';
-import { addEvidence, addOption, decideCase, listCases, moveCase, openCase, readCase } from '@nexttransit/decision';
-import type { AssetId, DecisionCaseId } from '@nexttransit/domain';
+import {
+  addEvidence,
+  addOption,
+  decideCase,
+  listCases,
+  moveCase,
+  openCase,
+  openContractCase,
+  readCase,
+} from '@nexttransit/decision';
+import type { AssetId, ContractId, DecisionCaseId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
@@ -55,6 +66,32 @@ export class DecisionsController {
       openCase(transaction, writers(transaction, actor, session).decisions, {
         assetId: id as AssetId,
         defectId: body.defectId,
+        question: body.question,
+        dueAt: await instantOf(transaction, body.dueAt, 'dueAt'),
+      }),
+    );
+  }
+
+  @Get('contracts/:id/decision-cases')
+  async contractCases(@CurrentSession() session: Session, @Param('id', uuid) id: string) {
+    const rows = await this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const reader = readers(transaction, actor);
+      // Un contrat invisible répond comme un contrat inexistant, même sans dossier.
+      await readContract(transaction, reader.contracts, id as ContractId);
+      return listCases(transaction, reader.decisions, { contractId: id as ContractId, limit: pageSize + 1 });
+    });
+    return page(rows);
+  }
+
+  @Post('contracts/:id/decision-cases')
+  openOnContract(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(contractCaseRequest)) body: z.infer<typeof contractCaseRequest>,
+  ) {
+    return this.backend.inActiveTenant(session, async (transaction, actor) =>
+      openContractCase(transaction, writers(transaction, actor, session).decisions, {
+        contractId: id as ContractId,
         question: body.question,
         dueAt: await instantOf(transaction, body.dueAt, 'dueAt'),
       }),

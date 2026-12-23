@@ -1,6 +1,14 @@
 // Ce que l'API accepte et rend pour les dépenses de l'entreprise : postes, réglages, saisie, liste et coûts.
 // Les règles métier restent dans modules/assets : un contrat vérifie la forme, le module refuse par un code stable.
-import type { AssetId, ExpenseCategoryId, ExpenseId, IngestionBatchId, OrgNodeId } from '@nexttransit/domain';
+import type {
+  AssetId,
+  ContractId,
+  ExpenseCategoryId,
+  ExpenseId,
+  IngestionBatchId,
+  OrgNodeId,
+  ThirdPartyId,
+} from '@nexttransit/domain';
 import { z } from 'zod';
 import { optionalTextLine, textLine } from './fleet.js';
 
@@ -121,6 +129,8 @@ export const expensesQuery = z.strictObject({
   noContract: z.literal('1').optional(),
   /** `1` : seulement celles dont un compteur est écarté du calcul de l'usage. */
   setAside: z.literal('1').optional(),
+  /** Un fournisseur, par sa fiche : son nom, qui peut être celui d'une personne, n'est jamais dans une adresse. */
+  supplier: id<ThirdPartyId>().optional(),
   /** Dernière dépense de la page précédente. */
   after: id<ExpenseId>().optional(),
 });
@@ -138,6 +148,8 @@ export const expensesResponse = z.strictObject({
       assetId: id<AssetId>().nullable(),
       assetCode: z.string().nullable(),
       contractCode: z.string().nullable(),
+      /** Fiche du contrat ou du chantier ; `null` : aucune que la personne puisse lire. */
+      contractId: id<ContractId>().nullable(),
       amount: z.string(),
       currency: z.string(),
       quantity: z.string().nullable(),
@@ -184,7 +196,14 @@ export const expenseSummaryResponse = z.strictObject({
         z.strictObject({ ...amount, ...litres, categoryId: id<ExpenseCategoryId>(), name: z.string(), nature, share: z.string() }),
       ),
       nodes: z.array(z.strictObject({ ...amount, nodeId: id<OrgNodeId>(), name: z.string(), monthsFilled: z.number() })),
-      contracts: z.array(z.strictObject({ ...amount, contractCode: z.string().nullable(), monthsFilled: z.number() })),
+      contracts: z.array(z.strictObject({
+          ...amount,
+          contractCode: z.string().nullable(),
+          /** La fiche et son intitulé ; `null` : aucune que la personne puisse lire. */
+          contractId: id<ContractId>().nullable(),
+          title: z.string().nullable(),
+          monthsFilled: z.number(),
+        })),
       /** `amount: null` : aucune dépense renseignée ce mois-là, ce qui n'est pas zéro. */
       months: z.array(z.strictObject({ month: z.string(), amount: z.string().nullable(), count: z.number() })),
       assets: z.array(

@@ -18,6 +18,21 @@ export interface DemoVehicle {
   contract?: string;
 }
 
+/** Un contrat ou un chantier, que les équipements citent par son code. */
+export interface DemoContract {
+  code: string;
+  kind: 'CONTRACT' | 'WORKSITE';
+  title: string;
+  /** Code du client, dans `customers`. */
+  customer: string;
+  site: string;
+  /** Jours avant le chargement où il a commencé, et jours après où il finit. */
+  startedAgo: number;
+  endsIn: number;
+  /** Dinars. */
+  amount: number;
+}
+
 export interface DemoSector {
   slug: string;
   tenantName: string;
@@ -28,6 +43,9 @@ export interface DemoSector {
   /** `tank` : litres du réservoir, pour des pleins vraisemblables. `insurance` : prime d'un an, en dinars. */
   classes: { code: string; name: string; tank: number; insurance: number; meters: { kind: 'KM' | 'HOURS'; maxDailyUsage: string }[] }[];
   vehicles: DemoVehicle[];
+  customers: { code: string; name: string }[];
+  /** Le premier fait l'objet d'un dossier de décision ; le dernier attend sa confirmation devant le prospect. */
+  contracts: DemoContract[];
   suppliers: { fuel: string; parts: string; tyres: string; insurance: string; workshop: string; subcontractor: string };
   /**
    * Dépenses de chaque mois, en dinars. Les salaires sont le coût pour l'employeur, cotisations comprises. La
@@ -91,6 +109,11 @@ export interface DemoSector {
     falseAlarm: string;
     falseAlarmReason: string;
     uncertainDefect: string;
+    contractQuestion: string;
+    contractFact: string;
+    contractAct: string;
+    contractActConsequences: string;
+    contractStop: string;
   };
   /** Montants, en dinars, des réparations et des options de l'histoire. `serviceOil` : litres d'huile d'un entretien. */
   amounts: { part: number; labour: number; replacement: number; wear: number; inspection: number; serviceOil: number };
@@ -123,6 +146,16 @@ export const transport: DemoSector = {
     { code: 'DEMO-PT-02', site: 'DEP-ALG', classCode: 'PORTEUR', model: 'Porteur démo 190', year: 2020, km: { start: 321_050, perDay: 185 }, consumption: 24, contract: 'DEMO-CT-DISTRIBUTION' },
     { code: 'DEMO-PT-03', site: 'DEP-ORN', classCode: 'PORTEUR', model: 'Porteur démo 160', year: 2017, km: { start: 433_800, perDay: 165 }, consumption: 23, contract: 'DEMO-CT-DISTRIBUTION' },
     { code: 'DEMO-PT-04', site: 'DEP-ORN', classCode: 'PORTEUR', model: 'Porteur démo 160', year: 2018, km: { start: 375_400, perDay: 160 }, consumption: 23 },
+  ],
+  customers: [
+    { code: 'DEMO-CL-01', name: 'Cimenterie démo (fictif)' },
+    { code: 'DEMO-CL-02', name: 'Armateur démo (fictif)' },
+    { code: 'DEMO-CL-03', name: 'Distributeur démo (fictif)' },
+  ],
+  contracts: [
+    { code: 'DEMO-CT-CIMENT', kind: 'CONTRACT', title: 'Transport de ciment en vrac (démo)', customer: 'DEMO-CL-01', site: 'DEP-ALG', startedAgo: 320, endsIn: 45, amount: 33_000_000 },
+    { code: 'DEMO-CT-CONTENEURS', kind: 'CONTRACT', title: 'Conteneurs du port aux entrepôts (démo)', customer: 'DEMO-CL-02', site: 'DEP-ORN', startedAgo: 210, endsIn: 155, amount: 20_500_000 },
+    { code: 'DEMO-CT-DISTRIBUTION', kind: 'CONTRACT', title: 'Distribution régionale (démo)', customer: 'DEMO-CL-03', site: 'DEP-ALG', startedAgo: 190, endsIn: 175, amount: 11_600_000 },
   ],
   suppliers: {
     fuel: 'Station démo (fictif)',
@@ -178,6 +211,11 @@ export const transport: DemoSector = {
     falseAlarm: 'Voyant de porte allumé en roulant.',
     falseAlarmReason: 'Porte mal fermée, rien à réparer après contrôle.',
     uncertainDefect: 'Bruit sourd à l’arrière sur piste, non reproduit à l’atelier.',
+    contractQuestion: 'DEMO-CT-CIMENT : reconduire au même prix, renégocier ou ne pas reconduire ?',
+    contractFact: 'Le client propose de reconduire un an au même prix. Le gasoil, les réparations et l’affrètement rattachés au contrat se lisent sur sa fiche.',
+    contractAct: 'Renégocier le prix avant de reconduire',
+    contractActConsequences: 'Un prix revu avant la fin du contrat. Le client peut demander une autre offre.',
+    contractStop: 'Trois tracteurs à replacer sur d’autres contrats.',
   },
   amounts: { part: 285_000, labour: 48_000, replacement: 13_500_000, wear: 374_000, inspection: 3_600, serviceOil: 32 },
 };
@@ -214,6 +252,16 @@ export const logistics: DemoSector = {
     { code: 'DEMO-CH-01', site: 'ENT-BLI', classCode: 'CHARIOT', model: 'Chariot démo 2T5', year: 2020, hours: { start: 9_320, perDay: 5 }, consumption: 3, contract: 'DEMO-CT-ENTREPOSAGE' },
     { code: 'DEMO-CH-02', site: 'ENT-BLI', classCode: 'CHARIOT', model: 'Chariot démo 2T5', year: 2019, hours: { start: 10_680, perDay: 5 }, consumption: 3, contract: 'DEMO-CT-ENTREPOSAGE' },
     { code: 'DEMO-CH-03', site: 'PLT-SET', classCode: 'CHARIOT', model: 'Chariot démo 3T', year: 2018, hours: { start: 11_350, perDay: 4.5 }, consumption: 3.5, contract: 'DEMO-CT-ENTREPOSAGE' },
+  ],
+  customers: [
+    { code: 'DEMO-CL-01', name: 'Produits frais démo (fictif)' },
+    { code: 'DEMO-CL-02', name: 'Vente en ligne démo (fictif)' },
+    { code: 'DEMO-CL-03', name: 'Industriel démo (fictif)' },
+  ],
+  contracts: [
+    { code: 'DEMO-CT-FRAIS', kind: 'CONTRACT', title: 'Tournées de produits frais (démo)', customer: 'DEMO-CL-01', site: 'ENT-BLI', startedAgo: 325, endsIn: 40, amount: 26_000_000 },
+    { code: 'DEMO-CT-MESSAGERIE', kind: 'CONTRACT', title: 'Livraison de colis (démo)', customer: 'DEMO-CL-02', site: 'ENT-BLI', startedAgo: 240, endsIn: 125, amount: 11_600_000 },
+    { code: 'DEMO-CT-ENTREPOSAGE', kind: 'CONTRACT', title: 'Entreposage et préparation (démo)', customer: 'DEMO-CL-03', site: 'ENT-BLI', startedAgo: 200, endsIn: 165, amount: 22_000_000 },
   ],
   suppliers: {
     fuel: 'Station démo (fictif)',
@@ -269,6 +317,11 @@ export const logistics: DemoSector = {
     falseAlarm: 'Voyant de pression des pneus allumé.',
     falseAlarmReason: 'Pressions correctes au contrôle, voyant réinitialisé.',
     uncertainDefect: 'Direction plus dure à froid, non reproduit à l’atelier.',
+    contractQuestion: 'DEMO-CT-FRAIS : reconduire au même prix, renégocier ou ne pas reconduire ?',
+    contractFact: 'Le client propose de reconduire un an au même prix. Le gasoil, les réparations du groupe froid et l’intérim rattachés au contrat se lisent sur sa fiche.',
+    contractAct: 'Renégocier le prix avant de reconduire',
+    contractActConsequences: 'Un prix revu avant la fin du contrat. Le client peut demander une autre offre.',
+    contractStop: 'Trois porteurs frigorifiques à replacer sur d’autres contrats.',
   },
   amounts: { part: 410_000, labour: 62_000, replacement: 12_500_000, wear: 58_000, inspection: 3_600, serviceOil: 12 },
 };
@@ -307,6 +360,14 @@ export const construction: DemoSector = {
     { code: 'DEMO-CB-03', site: 'CH-RESEAU', classCode: 'CAMION_BENNE', model: 'Benne démo 6x4', year: 2017, km: { start: 363_100, perDay: 140 }, hours: { start: 17_050, perDay: 7 }, consumption: 44, contract: 'DEMO-CHT-RESEAU' },
     { code: 'DEMO-GE-01', site: 'PARC-MAT', classCode: 'GROUPE_ELEC', model: 'Groupe démo 100 kVA', year: 2018, hours: { start: 10_270, perDay: 5 }, consumption: 14 },
     { code: 'DEMO-CG-02', site: 'PARC-MAT', classCode: 'CHARGEUSE', model: 'Chargeuse démo 2 m3', year: 2008, hours: { start: 17_900, perDay: 4 }, consumption: 16 },
+  ],
+  customers: [
+    { code: 'DEMO-CL-01', name: 'Maître d’ouvrage route démo (fictif)' },
+    { code: 'DEMO-CL-02', name: 'Régie des eaux démo (fictif)' },
+  ],
+  contracts: [
+    { code: 'DEMO-CHT-ROUTE', kind: 'WORKSITE', title: 'Élargissement de route, lot terrassement (démo)', customer: 'DEMO-CL-01', site: 'CH-ROUTE', startedAgo: 260, endsIn: 60, amount: 48_000_000 },
+    { code: 'DEMO-CHT-RESEAU', kind: 'WORKSITE', title: 'Réseau d’eau, tranchées et pose (démo)', customer: 'DEMO-CL-02', site: 'CH-RESEAU', startedAgo: 205, endsIn: 190, amount: 27_000_000 },
   ],
   suppliers: {
     fuel: 'Citerne chantier démo (fictif)',
@@ -362,6 +423,11 @@ export const construction: DemoSector = {
     falseAlarm: 'Voyant de filtre à air allumé.',
     falseAlarmReason: 'Filtre propre au contrôle, connecteur remis en place.',
     uncertainDefect: 'Vibration dans la cabine sur piste, non reproduite à l’atelier.',
+    contractQuestion: 'DEMO-CHT-ROUTE : finir aux conditions actuelles, ou demander un avenant ?',
+    contractFact: 'Le maître d’ouvrage a demandé des travaux en plus. Le gasoil, les réparations et la sous-traitance rattachés au chantier se lisent sur sa fiche.',
+    contractAct: 'Demander un avenant avant de poursuivre',
+    contractActConsequences: 'Les travaux en plus sont écrits et payés. La réponse peut prendre plusieurs semaines.',
+    contractStop: 'Les engins finissent le lot prévu, sans les travaux en plus.',
   },
   amounts: { part: 640_000, labour: 95_000, replacement: 22_000_000, wear: 480_000, inspection: 12_000, serviceOil: 25 },
 };

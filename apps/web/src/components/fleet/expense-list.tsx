@@ -132,7 +132,7 @@ function Filters({
   };
   return (
     <form className="panel" onSubmit={apply} aria-label={t('filters')}>
-      {(query.currency ?? query.asset ?? query.noContract ?? query.setAside) !== undefined && (
+      {(query.currency ?? query.asset ?? query.noContract ?? query.setAside ?? query.supplier) !== undefined && (
         <p>
           {query.currency && <span className="badge">{t('onlyCurrency', { currency: query.currency })}</span>}{' '}
           {query.asset && (
@@ -145,7 +145,8 @@ function Filters({
             </span>
           )}{' '}
           {query.noContract && <span className="badge">{costs('noContract')}</span>}{' '}
-          {query.setAside && <span className="badge">{t('setAsideOnly')}</span>}
+          {query.setAside && <span className="badge">{t('setAsideOnly')}</span>}{' '}
+          {query.supplier && <span className="badge">{t('onlySupplier')}</span>}
         </p>
       )}
       <div className="grid-3">
@@ -253,7 +254,14 @@ function Table({
                 </span>
                 {expense.contractCode !== null && (
                   <span className="block">
-                    <span className="muted">{costs('contract')}</span> <bdi>{expense.contractCode}</bdi>
+                    <span className="muted">{costs('contract')}</span>{' '}
+                    {expense.contractId === null ? (
+                      <bdi>{expense.contractCode}</bdi>
+                    ) : (
+                      <Link href={`/contracts/${expense.contractId}`}>
+                        <bdi>{expense.contractCode}</bdi>
+                      </Link>
+                    )}
                   </span>
                 )}
               </td>
