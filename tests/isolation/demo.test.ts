@@ -139,15 +139,23 @@ describe('Données de démonstration', () => {
     expect(stops.steps.map(({ step }) => step)).toEqual(downtimeSteps);
     expect(stops.total.costs.map(({ currency }) => currency)).toEqual(['DZD']);
     expect(stops.total.hidden).toBe(0);
-    const inspected = sector.classes.find(({ code }) => code === sector.vehicles.find((one) => one.code === sector.cast.inspection)?.classCode);
-    expect(stops.withoutCost.map(({ className }) => className)).toEqual(inspected?.dailyStop === null ? [inspected.name] : []);
+    // Écrit en dur : une seule classe, au BTPH, montre ce que dit l'écran quand un coût manque.
+    const unset = sector.slug === 'btph' ? ['Compacteur'] : [];
+    expect(stops.withoutCost.map(({ className }) => className)).toEqual(unset);
     const withoutMoney = await costsOfStops(await product.logIn(emailOf(sector, 'atelier'), password));
     expect(withoutMoney.total).toMatchObject({ unplanned: stops.total.unplanned, costs: [] });
     expect(withoutMoney.total.hidden).toBeGreaterThan(0);
 
     const rates = downtimeRatesResponse.parse(await call(product, finances, 'GET', '/downtime-rates'));
-    expect(rates.classes.filter(({ history }) => history.length === 0)).toHaveLength(sector.classes.filter(({ dailyStop }) => dailyStop === null).length);
-    expect(rates.assets.map(({ internalCode }) => internalCode)).toEqual([sector.cast.repeat]);
+    expect(rates.classes.filter(({ history }) => history.length === 0).map(({ name }) => name)).toEqual(unset);
+    const costOf = (amount: number) => [{ cost: { amount: String(amount), currency: 'DZD' } }];
+    for (const { name, dailyStop } of sector.classes) {
+      if (dailyStop !== null) expect(rates.classes.find((one) => one.name === name)?.history, name).toMatchObject(costOf(dailyStop));
+    }
+    expect(rates.assets).toMatchObject([{ internalCode: sector.cast.repeat, history: costOf(sector.amounts.repeatStop) }]);
+    // Déjà en vigueur : un coût à venir ne chiffrerait aucun arrêt.
+    const starts = [...rates.classes, ...rates.assets].flatMap(({ history }) => history.map(({ validFrom }) => validFrom));
+    expect(starts.every((start) => start < rates.today)).toBe(true);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED']);

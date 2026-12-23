@@ -43,7 +43,7 @@ Un compte n'a qu'un client : pour changer de secteur, se déconnecter et prendre
 | `finances` | Jours d'arrêt : à quelle étape ils partent et leur coût en dinars ; coût d'une journée réglé par classe, et un coût propre à l'équipement qui tombe toujours en panne. Au BTPH, les compacteurs restent « en attente de réglage ». Dépenses de toute l'entreprise, réglages |
 | `conducteur` | Les mêmes écrans en arabe, de droite à gauche |
 
-Au début d'un mois, « Mois en cours » est presque vide : choisir « Mois dernier ».
+Au début d'un mois, « Mois en cours » est presque vide : choisir « Mois dernier ». Pour les jours d'arrêt et la disponibilité, saisir plutôt des dates qui couvrent les six mois : une panne n'arrive pas tous les mois.
 
 ## Ce qui protège les vrais clients
 
@@ -92,7 +92,7 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 | Frais généraux, par mois | 420 000 DA, 260 000, 320 000 | Estimation |
 | Contrôle périodique d'un compacteur | 12 000 DA | Estimation |
 | Petites dépenses du dernier jour et du fichier à contrôler | 9 500 à 61 800 DA | Estimation. Le plein à 1,6 fois le prix du litre est faux exprès |
-| Coût d'une journée d'arrêt | Tracteur 26 000 DA, porteur 12 000, porteur frigorifique 18 000, utilitaire 7 000, chariot 6 000, pelle 30 000, chargeuse 24 000, camion benne 20 000, groupe électrogène 8 000. L'équipement qui tombe toujours en panne : 34 000, 26 000 et 42 000 DA | Estimation, sans source algérienne trouvée. Ordre de grandeur des camions : la recette perdue à 61 DA par kilomètre pour un camion de 10 tonnes (grille ci-dessous), moins le gasoil non brûlé ; davantage pour une semi-remorque. Engins : ce que coûterait un engin de remplacement |
+| Coût d'une journée d'arrêt | Tracteur 26 000 DA, porteur 12 000, porteur frigorifique 18 000, utilitaire 7 000, chariot 6 000, pelle 30 000, chargeuse 24 000, camion benne 20 000, groupe électrogène 8 000. L'équipement qui tombe toujours en panne : 34 000, 26 000 et 42 000 DA | Estimation, sans source algérienne trouvée. Porteur et utilitaire : la recette perdue à 61 DA par kilomètre (grille ci-dessous), moins le gasoil non brûlé, arrondie. Davantage pour un tracteur, dont la semi-remorque porte plus, pour un porteur frigorifique, qu'il faut remplacer par un autre camion froid, et pour une benne, dont l'arrêt fait attendre la pelle. Engins : supposé proche du prix d'un engin de remplacement |
 
 **Cohérence.** Six mois de dépenses donnent environ 4,6 millions de dinars par mois pour le transport (69 DA par kilomètre roulé, toutes dépenses comprises), 4,4 pour la logistique et 5,3 pour le BTPH, avec dix équipements chacun. Une [grille de prix de vente non datée](https://seltygo.com/le-prix-du-transport-en-algerie/) donne 22 000 DA pour 359 km en camion de 10 tonnes, soit 61 DA par kilomètre : même ordre de grandeur. Le parc fictif roule surtout avec des semi-remorques, qui portent plus et se vendent plus cher ; la démonstration ne montre aucune recette. La consommation des bennes (42 à 44 litres aux 100 km) suit [une référence française](https://cnr.fr/download/file/publications/R%C3%A9f%C3%A9rentiel%20Benne%20TP%2040%20T%20d%C3%A9c%202021%20-%20derni%C3%A8re%20actualisation%20publi%C3%A9e.pdf) de 42,7 litres ; les autres consommations sont des estimations.
 
@@ -101,6 +101,8 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 `tests/demo-amounts.test.ts` garde ces ordres de grandeur : prix du litre, d'un pneu et de l'huile, salaires par personne, loyers, réparations, assurance, compteur selon l'âge, plein dans le réservoir, part de chaque poste. Quand un prix officiel change, le changer dans `sectors.ts` ou `chapters/expenses.ts`, et ici.
 
 **Contrôle séparé des montants, 23/12/2026 :** aucun point bloquant, trois importants et huit mineurs, tous corrigés. Le contrôle n'a pas ouvert les pages web citées.
+
+**Contrôle séparé du coût des jours d'arrêt, 23/12/2026 :** aucun point bloquant, trois petits points, corrigés.
 
 ## À confirmer
 
