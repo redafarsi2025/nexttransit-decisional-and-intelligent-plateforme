@@ -418,13 +418,13 @@
     "noDataHint": "Pas encore de données pour cette période. Un actif compte à partir de son activation, dès qu'un relevé, une anomalie ou une immobilisation est enregistré dans la période.",
     "excluded": {
       "title": "Hors du calcul",
-      "unknown": "{count, plural, one {# actif inconnu : aucun relevé, aucune anomalie et aucune immobilisation dans la période.} other {# actifs inconnus : aucun relevé, aucune anomalie et aucune immobilisation dans la période.}}",
+      "unknown": "{count, plural, one {# actif inconnu : aucun relevé, aucune anomalie et aucune immobilisation dans la période depuis son activation.} other {# actifs inconnus : aucun relevé, aucune anomalie et aucune immobilisation dans la période depuis leur activation.}}",
       "draft": "{count, plural, one {# actif en brouillon, jamais activé.} other {# actifs en brouillon, jamais activés.}}",
       "draftLink": "Ouvrir le parc",
       "outside": "{count, plural, one {# actif activé après la période ou sorti avant.} other {# actifs activés après la période ou sortis avant.}}"
     },
     "assets": "Par actif",
-    "assetsCaption": "Disponibilité de chaque actif suivi, le plus d'arrêt non planifié d'abord",
+    "assetsCaption": "Disponibilité de chaque actif suivi, le plus d'arrêt non planifié d'abord, les inconnus à la fin",
     "asset": "Actif",
     "site": "Site",
     "state": "État à la fin de la période",
@@ -436,9 +436,11 @@
       "UNKNOWN": "Inconnu",
       "RETIRED": "Sorti du parc"
     },
-    "unknownRow": "Aucune information dans la période : ni disponible, ni arrêté.",
+    "unknownRow": "Aucune information dans la période depuis son activation : ni disponible, ni arrêté.",
     "trackedSince": "suivi depuis le <date></date>",
-    "truncated": "Seuls les {count} premiers actifs sont affichés ; le total les compte tous.",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "pages": "Page {page} sur {pages}. Les actifs inconnus sont à la fin de la liste.",
     "method": "Formule {formula}, version {version} : temps disponible divisé par temps suivi, compté en heures et affiché en jours, taux arrondi vers le bas. Une immobilisation déclarée après coup change le résultat d'une période passée."
   },
   "Decision": {

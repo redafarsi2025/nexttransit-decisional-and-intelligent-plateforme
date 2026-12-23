@@ -418,13 +418,13 @@
     "noDataHint": "No data yet for this period. An asset counts from its activation, as soon as a reading, a defect or downtime is recorded within the period.",
     "excluded": {
       "title": "Left out of the calculation",
-      "unknown": "{count, plural, one {# unknown asset: no reading, defect or downtime in the period.} other {# unknown assets: no reading, defect or downtime in the period.}}",
+      "unknown": "{count, plural, one {# unknown asset: no reading, defect or downtime in the period since its activation.} other {# unknown assets: no reading, defect or downtime in the period since their activation.}}",
       "draft": "{count, plural, one {# draft asset, never activated.} other {# draft assets, never activated.}}",
       "draftLink": "Open the fleet",
       "outside": "{count, plural, one {# asset activated after the period or retired before it.} other {# assets activated after the period or retired before it.}}"
     },
     "assets": "By asset",
-    "assetsCaption": "Availability of each tracked asset, most unplanned downtime first",
+    "assetsCaption": "Availability of each tracked asset, most unplanned downtime first, unknown assets last",
     "asset": "Asset",
     "site": "Site",
     "state": "State at the end of the period",
@@ -436,9 +436,11 @@
       "UNKNOWN": "Unknown",
       "RETIRED": "Retired"
     },
-    "unknownRow": "No information in the period: neither available nor down.",
+    "unknownRow": "No information in the period since its activation: neither available nor down.",
     "trackedSince": "tracked since <date></date>",
-    "truncated": "Only the first {count} assets are shown; the total counts them all.",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pages": "Page {page} of {pages}. Unknown assets are at the end of the list.",
     "method": "Formula {formula}, version {version}: available time divided by tracked time, counted in hours and shown in days, rate rounded down. Downtime declared later changes the result of a past period."
   },
   "Decision": {

@@ -83,7 +83,8 @@ describe('un actif', () => {
 
   it('une panne finie avant ou commencée après la période ne compte pas', () => {
     const later = [breakdown(at(-3), at(1)), breakdown(at(11), at(12))];
-    expect(one(asset('A', later))).toMatchObject({ unplanned: 0, unplannedStops: 0, rate: '100.0' });
+    // La fin de la période est exclue : la panne du 11 à minuit n'est pas l'état du 10 au soir.
+    expect(one(asset('A', later))).toMatchObject({ unplanned: 0, unplannedStops: 0, rate: '100.0', stateAtEnd: 'AVAILABLE' });
   });
 
   it("rien n'est compté avant l'activation ni après la sortie", () => {
@@ -104,6 +105,14 @@ describe('ce qui ne se mesure pas', () => {
     expect(statusOf(asset('A', [], { lastInformationAt: null }))).toBe('UNKNOWN');
     expect(statusOf(asset('A', [], { lastInformationAt: at(0, 23) }))).toBe('UNKNOWN');
     expect(statusOf(asset('A', [], { lastInformationAt: at(1) }))).toBe('MEASURED');
+  });
+
+  it("un fait d'avant l'activation ne dit rien du temps suivi", () => {
+    const activated = { activatedAt: at(6), lastInformationAt: at(5) };
+    expect(statusOf(asset('A', [], activated))).toBe('UNKNOWN');
+    expect(statusOf(asset('A', [breakdown(at(3), at(5))], activated))).toBe('UNKNOWN');
+    expect(statusOf(asset('A', [], { ...activated, lastInformationAt: at(6) }))).toBe('MEASURED');
+    expect(statusOf(asset('A', [breakdown(at(3), at(7))], activated))).toBe('MEASURED');
   });
 
   it('un arrêt en cours pendant la période est un fait', () => {

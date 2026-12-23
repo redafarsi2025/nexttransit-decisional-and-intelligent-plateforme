@@ -166,6 +166,10 @@ describe('calcul sur les enregistrements', () => {
       [(id) => reading(tenant, id, at(3), 'QUARANTINED'), 'UNKNOWN'],
       [(id) => reading(tenant, id, at(-3), 'VALID'), 'UNKNOWN'],
       [(id) => reading(tenant, id, at(33), 'VALID'), 'UNKNOWN'],
+      // Le 1er novembre à minuit n'est plus octobre.
+      [(id) => reading(tenant, id, at(32), 'VALID'), 'UNKNOWN'],
+      [(id) => defect(tenant, member, id, at(32), 'TRIAGED'), 'UNKNOWN'],
+      [(id) => stop(tenant, member, id, at(32), null, null), 'UNKNOWN'],
       [(id) => defect(tenant, member, id, at(3), 'TRIAGED'), 'MEASURED'],
       [(id) => defect(tenant, member, id, at(3), 'REJECTED'), 'UNKNOWN'],
       [(id) => stop(tenant, member, id, at(-3), null, at(-2)), 'UNKNOWN'],
@@ -179,6 +183,17 @@ describe('calcul sur les enregistrements', () => {
     }
     const { rows } = await availability(tenant, member);
     expect(new Map(rows.map(({ asset, result }) => [asset.id, result.status]))).toEqual(expected);
+  });
+
+  it("un relevé ou une panne d'avant l'activation ne rend pas l'actif disponible", async () => {
+    const { tenant, member } = await client();
+    const read = await assetSince(tenant, at(20));
+    await reading(tenant, read.id, at(5), 'VALID');
+    const repaired = await assetSince(tenant, at(20));
+    await stop(tenant, member, repaired.id, at(5), null, at(6));
+    const { rows, fleet } = await availability(tenant, member);
+    expect(rows.map(({ result }) => result.status)).toEqual(['UNKNOWN', 'UNKNOWN']);
+    expect(fleet.rate).toBeNull();
   });
 
   it('un ordre signé dit que l’actif a été vu, pas qu’il est disponible : l’arrêt ouvert continue', async () => {
@@ -231,6 +246,33 @@ describe('droits et isolation', () => {
     expect(await seen(tenant, local)).toEqual({ ids: [mine.id], unplanned: 1, rate: '96.7' });
     expect(await seen(tenant, nobody)).toEqual({ ids: [], unplanned: 0, rate: null });
     expect(await seen(other.tenant, other.member)).toEqual({ ids: [foreign.id], unplanned: 20, rate: '35.4' });
+  });
+});
+
+describe('actif déplacé', () => {
+  it('suit son site actuel : le nouveau site lit tout son passé, l’ancien ne le lit plus', async () => {
+    const { tenant, member } = await client();
+    const moved = await assetSince(tenant, at(-60));
+    const destination = await assetSince(tenant, null);
+    await stop(tenant, member, moved.id, at(1), null, at(2));
+    const readerOf = async (site: OrgNodeId) => {
+      const { id } = await make.member(tenant);
+      await make.role(tenant, id, 'WORKSHOP_MANAGER', site);
+      return id;
+    };
+    const [before, after] = [await readerOf(moved.site), await readerOf(destination.site)];
+    const seen = async (as: MembershipId) => {
+      const { rows, excluded } = await availability(tenant, as);
+      return { ids: rows.map(({ asset }) => asset.id), excluded };
+    };
+    expect(await seen(before)).toEqual({ ids: [moved.id], excluded: { draft: 0, outside: 0 } });
+    expect(await seen(after)).toEqual({ ids: [], excluded: { draft: 1, outside: 0 } });
+    await history(
+      'UPDATE org.operational_entity SET org_node_id = $2 WHERE id = (SELECT entity_id FROM assets.asset WHERE id = $1)',
+      [moved.id, destination.site],
+    );
+    expect(await seen(before)).toEqual({ ids: [], excluded: { draft: 0, outside: 0 } });
+    expect(await seen(after)).toEqual({ ids: [moved.id], excluded: { draft: 1, outside: 0 } });
   });
 });
 
@@ -334,51 +376,55 @@ describe('suivi posé par la base', () => {
   });
 
   it("le rattrapage de la migration retrouve ces heures dans le journal d'audit, client par client", async () => {
-    const tenants = [await make.tenant(), await make.tenant()];
-    const ids: AssetId[] = [];
-    for (const tenant of tenants) {
-      for (const steps of [['ACTIVE', 'IN_TRANSFER', 'ACTIVE'], ['ACTIVE', 'RETIRED'], []]) {
+    // Le passage n° 1 du journal a lieu le 1er octobre, le n° 2 le 2, etc. : aucune heure ne se confond avec une autre.
+    const cases: { steps: string[]; logged: boolean; activated: Date | 'now' | null; retired: Date | 'now' | null }[] = [
+      { steps: ['ACTIVE', 'IN_TRANSFER', 'ACTIVE'], logged: true, activated: at(1), retired: null },
+      { steps: ['ACTIVE', 'RETIRED'], logged: true, activated: at(1), retired: at(2) },
+      { steps: ['ACTIVE', 'RETIRED'], logged: false, activated: 'now', retired: 'now' },
+      { steps: [], logged: true, activated: null, retired: null },
+    ];
+    const expected = new Map<AssetId, (typeof cases)[number]>();
+    for (const tenant of [await make.tenant(), await make.tenant()]) {
+      for (const one of cases) {
         const { id } = await make.asset(tenant);
-        for (const step of steps) await lifecycle(tenant, id, step);
-        ids.push(id);
+        for (const step of one.steps) await lifecycle(tenant, id, step);
+        expected.set(id, one);
       }
     }
+    const ids = [...expected.keys()];
+    const unlogged = ids.filter((id) => expected.get(id)?.logged === false);
     const file = readFileSync(join(root, 'database/migrations/socle/20261223010000_suivi_des_actifs.sql'), 'utf8');
     const start = file.indexOf('ALTER TABLE iam.tenant NO FORCE');
     const last = 'ALTER TABLE iam.tenant FORCE ROW LEVEL SECURITY;';
     const catchUp = file.slice(start, file.indexOf(last) + last.length);
     expect(start).toBeGreaterThan(0);
-    const times = async () => {
-      const { rows } = await admin.query<{ id: string; activated: number | null; retired: number | null }>(
-        `SELECT id, extract(epoch FROM activated_at)::float AS activated, extract(epoch FROM retired_at)::float AS retired
-         FROM assets.asset WHERE id = ANY($1) ORDER BY id`,
-        [ids],
-      );
-      return rows;
-    };
-    const expected = await times();
     // L'état d'avant la migration : des actifs activés ou sortis, sans leurs heures.
     await admin.query('BEGIN');
     try {
       await admin.query(`ALTER TABLE assets.asset DROP CONSTRAINT asset_activated_check, DROP CONSTRAINT asset_retired_check`);
       await admin.query('SET LOCAL session_replication_role = replica');
       await admin.query('UPDATE assets.asset SET activated_at = NULL, retired_at = NULL');
-      // Dix jours plus tôt au journal : une heure reprise d'ailleurs, ou celle de la migration, se verrait.
-      await admin.query("UPDATE ops.audit_log SET at = at - interval '10 days' WHERE object_id = ANY($1)", [ids]);
+      await admin.query('DELETE FROM ops.audit_log WHERE object_id = ANY($1)', [unlogged]);
+      await admin.query(
+        `UPDATE ops.audit_log l SET at = $2::timestamptz + (step.rank - 1) * interval '1 day'
+         FROM (SELECT id, row_number() OVER (PARTITION BY object_id ORDER BY at, id) AS rank FROM ops.audit_log
+               WHERE object_id = ANY($1) AND object_type = 'assets.asset' AND after ->> 'lifecycle' <> 'DRAFT') step
+         WHERE step.id = l.id`,
+        [ids, at(1)],
+      );
       await admin.query('SET LOCAL session_replication_role = origin');
       await admin.query('SET LOCAL ROLE nt_owner');
       await admin.query(catchUp);
       await admin.query('RESET ROLE');
-      const found = await times();
-      const tenDays = (10 * day) / 1000;
-      expect(found.filter(({ activated }) => activated !== null)).toHaveLength(4);
-      // Le journal s'écrit juste après la garde : quelques millisecondes d'écart au plus.
-      for (const [index, { activated, retired }] of expected.entries()) {
-        const back = found[index];
-        if (activated === null) expect(back?.activated).toBeNull();
-        else expect(back?.activated).toBeCloseTo(activated - tenDays, 0);
-        if (retired === null) expect(back?.retired).toBeNull();
-        else expect(back?.retired).toBeCloseTo(retired - tenDays, 0);
+      const { rows } = await admin.query<{ id: AssetId; activated_at: Date | null; retired_at: Date | null }>(
+        'SELECT id, activated_at, retired_at FROM assets.asset WHERE id = ANY($1)',
+        [ids],
+      );
+      expect(rows).toHaveLength(expected.size);
+      const readable = (found: Date | null) => (found && Math.abs(found.getTime() - Date.now()) < 60_000 ? 'now' : found);
+      for (const { id, activated_at, retired_at } of rows) {
+        const { steps, activated, retired } = expected.get(id) ?? {};
+        expect({ activated: readable(activated_at), retired: readable(retired_at) }, steps?.join()).toEqual({ activated, retired });
       }
     } finally {
       await admin.query('ROLLBACK');

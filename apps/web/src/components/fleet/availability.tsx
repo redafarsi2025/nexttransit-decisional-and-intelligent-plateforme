@@ -45,15 +45,20 @@ export function FleetAvailability() {
   const { active, failure } = useActive();
   /** `null` : le mois en cours, choisi par l'API dans le fuseau du client. */
   const [days, setDays] = useState<Days | null>(null);
-  const query = days ? `?from=${days.from}&to=${days.to}` : '';
-  const { data, failure: loadFailure } = useLoad<AvailabilityResponse>(active ? `/availability${query}` : null);
+  const [page, setPage] = useState(1);
+  const query = days ? `&from=${days.from}&to=${days.to}` : '';
+  const choose = (chosen: Days | null) => {
+    setDays(chosen);
+    setPage(1);
+  };
+  const { data, failure: loadFailure } = useLoad<AvailabilityResponse>(active ? `/availability?page=${String(page)}${query}` : null);
   if (failure) return <Failed failure={failure} />;
   if (!active) return <Loading />;
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
-      <PeriodChoice active={active} days={days} onChange={setDays} />
-      {loadFailure ? <Failed failure={loadFailure} /> : data ? <Report data={data} active={active} /> : <Loading />}
+      <PeriodChoice active={active} days={days} onChange={choose} />
+      {loadFailure ? <Failed failure={loadFailure} /> : data ? <Report data={data} active={active} onPage={setPage} /> : <Loading />}
     </div>
   );
 }
@@ -117,11 +122,16 @@ function PeriodChoice({ active, days, onChange }: { active: Active; days: Days |
   );
 }
 
-function Report({ data, active }: { data: AvailabilityResponse; active: Active }) {
+/** O-03 décide de ce qui est planifié ou non : chaque valeur qui en dépend porte la marque. */
+function Hypothesis() {
+  const t = useTranslations('Availability');
+  return <span className="badge hypothesis">{t('hypothesis')}</span>;
+}
+
+function Report({ data, active, onPage }: { data: AvailabilityResponse; active: Active; onPage: (page: number) => void }) {
   const t = useTranslations('Availability');
   const inDays = useDays();
   const { fleet, counts, period } = data;
-  const hypothesis = <span className="badge hypothesis">{t('hypothesis')}</span>;
   return (
     <>
       <p className="hint">
@@ -141,10 +151,10 @@ function Report({ data, active }: { data: AvailabilityResponse; active: Active }
               <Tile label={t('rate')} value={<Rate rate={fleet.rate} />}>
                 {t('rateHint', { count: counts.measured, tracked: inDays(fleet.tracked) })}
               </Tile>
-              <Tile label={<>{t('unplanned')} {hypothesis}</>} value={inDays(fleet.unplanned)}>
+              <Tile label={<>{t('unplanned')} <Hypothesis /></>} value={inDays(fleet.unplanned)}>
                 {t('stops', { count: fleet.unplannedStops })}
               </Tile>
-              <Tile label={<>{t('planned')} {hypothesis}</>} value={inDays(fleet.planned)}>
+              <Tile label={<>{t('planned')} <Hypothesis /></>} value={inDays(fleet.planned)}>
                 {t('plannedHint')}
               </Tile>
             </dl>
@@ -157,6 +167,7 @@ function Report({ data, active }: { data: AvailabilityResponse; active: Active }
               {parts.map((part) => (
                 <li key={part} className={`share-${part}`}>
                   {t('share', { part: t(part), duration: inDays(fleet[part]) })}
+                  {part !== 'available' && <> <Hypothesis /></>}
                 </li>
               ))}
             </ul>
@@ -165,7 +176,7 @@ function Report({ data, active }: { data: AvailabilityResponse; active: Active }
         )}
         <Excluded counts={counts} />
       </section>
-      {data.items.length > 0 && <AssetTable data={data} active={active} />}
+      {data.items.length > 0 && <AssetTable data={data} active={active} onPage={onPage} />}
       <p className="hint">{t('method', { formula: data.formula.id, version: data.formula.version })}</p>
     </>
   );
@@ -203,7 +214,7 @@ function Excluded({ counts }: { counts: AvailabilityResponse['counts'] }) {
   );
 }
 
-function AssetTable({ data, active }: { data: AvailabilityResponse; active: Active }) {
+function AssetTable({ data, active, onPage }: { data: AvailabilityResponse; active: Active; onPage: (page: number) => void }) {
   const t = useTranslations('Availability');
   const inDays = useDays();
   return (
@@ -216,10 +227,10 @@ function AssetTable({ data, active }: { data: AvailabilityResponse; active: Acti
             <tr>
               <th scope="col">{t('asset')}</th>
               <th scope="col">{t('site')}</th>
-              <th scope="col">{t('state')}</th>
+              <th scope="col">{t('state')} <Hypothesis /></th>
               <th scope="col">{t('rate')}</th>
-              <th scope="col">{t('unplanned')}</th>
-              <th scope="col">{t('planned')}</th>
+              <th scope="col">{t('unplanned')} <Hypothesis /></th>
+              <th scope="col">{t('planned')} <Hypothesis /></th>
               <th scope="col">{t('lastInformation')}</th>
             </tr>
           </thead>
@@ -272,7 +283,17 @@ function AssetTable({ data, active }: { data: AvailabilityResponse; active: Acti
           </tbody>
         </table>
       </div>
-      {data.truncated && <p className="hint">{t('truncated', { count: data.items.length })}</p>}
+      {data.pages > 1 && (
+        <div className="filters">
+          <button type="button" className="secondary" disabled={data.page <= 1} onClick={() => { onPage(data.page - 1); }}>
+            {t('previousPage')}
+          </button>
+          <button type="button" className="secondary" disabled={data.page >= data.pages} onClick={() => { onPage(data.page + 1); }}>
+            {t('nextPage')}
+          </button>
+          <p className="hint">{t('pages', { page: String(data.page), pages: String(data.pages) })}</p>
+        </div>
+      )}
     </section>
   );
 }

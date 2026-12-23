@@ -29,7 +29,7 @@ export type AvailabilityRow<T extends TrackedAsset> = {
 export interface AvailabilityReport<T extends TrackedAsset> {
   formula: Availability['formula'];
   fleet: AvailabilityTotals;
-  /** Temps suivi, en millisecondes, des actifs sans aucun fait dans la période. */
+  /** Temps suivi, en millisecondes, des actifs sans aucun fait dans la période depuis leur activation. */
   unknown: number;
   /** Actifs suivis : ceux qui ont le plus d'arrêt non planifié d'abord, les inconnus à la fin. */
   rows: AvailabilityRow<T>[];
@@ -70,7 +70,7 @@ export async function availabilityOf<T extends TrackedAsset>(
     FROM maintenance.downtime_event d
     JOIN assets.asset a ON a.tenant_id = d.tenant_id AND a.id = d.asset_id
     JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
-    WHERE d.started_at <= ${to} AND (d.ended_at IS NULL OR d.ended_at >= ${from}) AND e.org_node_id IN ${nodes}`.execute(
+    WHERE d.started_at < ${to} AND (d.ended_at IS NULL OR d.ended_at >= ${from}) AND e.org_node_id IN ${nodes}`.execute(
     transaction,
   );
   // Une anomalie rejetée n'est pas un fait ; la signature d'un ordre dit que quelqu'un a vu l'actif.
@@ -84,7 +84,7 @@ export async function availabilityOf<T extends TrackedAsset>(
     ) f
     JOIN assets.asset a ON a.tenant_id = f.tenant_id AND a.id = f.asset_id
     JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
-    WHERE f.at <= ${to} AND e.org_node_id IN ${nodes}
+    WHERE f.at < ${to} AND e.org_node_id IN ${nodes}
     GROUP BY f.asset_id`.execute(transaction);
 
   const stops = new Map<AssetId, Stop[]>();

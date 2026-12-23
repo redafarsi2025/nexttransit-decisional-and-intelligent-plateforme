@@ -12,7 +12,7 @@ export interface AssetTracking {
   activatedAt: Date | null;
   /** `null` : toujours dans le parc. */
   retiredAt: Date | null;
-  /** Dernier relevé valide avant l'instant demandé, tous compteurs confondus ; `null` : aucun. */
+  /** Dernier relevé valide avant l'instant demandé, exclu, tous compteurs confondus ; `null` : aucun. */
   lastReadingAt: Date | null;
 }
 
@@ -28,7 +28,7 @@ export async function listTracking(
       (SELECT max(last.read_at) FROM assets.asset_meter m
         CROSS JOIN LATERAL (
           SELECT r.read_at FROM assets.meter_reading r
-          WHERE r.tenant_id = m.tenant_id AND r.asset_meter_id = m.id AND r.quality = 'VALID' AND r.read_at <= ${until}
+          WHERE r.tenant_id = m.tenant_id AND r.asset_meter_id = m.id AND r.quality = 'VALID' AND r.read_at < ${until}
           ORDER BY r.read_at DESC LIMIT 1
         ) last
         WHERE m.tenant_id = a.tenant_id AND m.asset_id = a.id) AS "lastReadingAt"

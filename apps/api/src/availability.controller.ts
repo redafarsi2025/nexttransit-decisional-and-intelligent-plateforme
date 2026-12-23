@@ -8,7 +8,7 @@ import { availabilityOf } from '@nexttransit/maintenance';
 import { Controller, Get, Inject, Query } from '@nestjs/common';
 import type { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
-import { page } from './assets.controller.js';
+import { pageSize } from './assets.controller.js';
 import { Backend } from './backend.js';
 import { readers } from './callers.js';
 import { Refusal } from './refusal.js';
@@ -21,7 +21,7 @@ export class AvailabilityController {
   @Get('availability')
   availability(
     @CurrentSession() session: Session,
-    @Query(new Valid(availabilityQuery)) { from, to }: z.infer<typeof availabilityQuery>,
+    @Query(new Valid(availabilityQuery)) { from, to, page }: z.infer<typeof availabilityQuery>,
   ): Promise<AvailabilityResponse> {
     return this.backend.inActiveTenant(session, async (transaction, actor) => {
       const reader = readers(transaction, actor);
@@ -33,7 +33,8 @@ export class AvailabilityController {
         to: period.to,
         tracked: assets,
       });
-      const items = rows.map(({ asset, trackedSince, lastInformationAt, result }): AvailabilityResponse['items'][number] => {
+      const shown = rows.slice((page - 1) * pageSize, page * pageSize);
+      const items = shown.map(({ asset, trackedSince, lastInformationAt, result }): AvailabilityResponse['items'][number] => {
         const facts = {
           assetId: asset.id,
           internalCode: asset.internalCode,
@@ -52,7 +53,9 @@ export class AvailabilityController {
         period: { ...period, from: period.from.toISOString(), to: period.to.toISOString() },
         fleet,
         counts: { measured, unknown: rows.length - measured, ...excluded },
-        ...page(items),
+        items,
+        page,
+        pages: Math.max(1, Math.ceil(rows.length / pageSize)),
       };
     });
   }

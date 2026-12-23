@@ -50,7 +50,7 @@ export type AssetState = 'AVAILABLE' | 'PLANNED' | 'UNPLANNED';
 
 export type AssetAvailability<Id extends string = string> =
   | { readonly id: Id; readonly status: 'MEASURED'; readonly totals: AvailabilityTotals; readonly stateAtEnd: AssetState | null }
-  /** Suivi, mais aucun fait dans la période : ni disponible ni arrêté, « inconnu » (§11.6). Hors du taux. */
+  /** Suivi, mais aucun fait dans la période depuis l'activation : ni disponible ni arrêté, « inconnu » (§11.6). Hors du taux. */
   | { readonly id: Id; readonly status: 'UNKNOWN'; readonly tracked: number }
   /** Jamais activé, activé après la période ou sorti avant. */
   | { readonly id: Id; readonly status: 'NOT_TRACKED' };
@@ -119,8 +119,8 @@ function measure<Id extends string>(asset: TrackedAsset<Id>, period: Span): Asse
   const span = { start: Math.max(life.start, period.start), end: Math.min(life.end, period.end) };
 
   const last = asset.lastInformationAt === null ? -Infinity : parseInstant(asset.lastInformationAt, 'lastInformationAt');
-  // Un arrêt en cours pendant la période est lui-même un fait.
-  if (last < period.start && !stops.some((stop) => overlap(stop, period) > 0)) return { id, status: 'UNKNOWN', tracked };
+  // Un arrêt en cours pendant le suivi est lui-même un fait. Ce qui précède l'activation ne dit rien du temps suivi.
+  if (last < span.start && !stops.some((stop) => overlap(stop, span) > 0)) return { id, status: 'UNKNOWN', tracked };
 
   let planned = 0;
   let unplanned = 0;
@@ -131,7 +131,7 @@ function measure<Id extends string>(asset: TrackedAsset<Id>, period: Span): Asse
     unplanned += over;
     if (over > 0) unplannedStops += 1;
   }
-  const current = stops.find(({ start, end }) => start <= period.end && period.end < end);
+  const current = stops.find(({ start, end }) => start < period.end && period.end < end);
   const state = !current ? 'AVAILABLE' : period.end < current.unplannedFrom ? 'PLANNED' : 'UNPLANNED';
   return {
     id,

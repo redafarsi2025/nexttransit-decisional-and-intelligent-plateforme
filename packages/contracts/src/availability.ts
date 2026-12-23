@@ -10,7 +10,7 @@ const duration = z.number().int().nonnegative();
 
 /** Les deux jours, inclus, au calendrier du client ; aucun des deux : le mois en cours. */
 export const availabilityQuery = z
-  .strictObject({ from: day.optional(), to: day.optional() })
+  .strictObject({ from: day.optional(), to: day.optional(), page: z.coerce.number().int().min(1).max(10_000).default(1) })
   .refine(({ from, to }) => (from === undefined) === (to === undefined), { path: ['to'] })
   .refine(({ from, to }) => from === undefined || to === undefined || from <= to, { path: ['to'] })
   // PostgreSQL ne connaît pas l'an 0, et aucun parc n'a d'arrêt enregistré avant 1900.
@@ -50,7 +50,7 @@ export const availabilityResponse = z.strictObject({
   fleet: totals,
   counts: z.strictObject({
     measured: z.number().int().nonnegative(),
-    /** Suivis, sans aucun fait dans la période : hors du taux. */
+    /** Suivis, sans aucun fait dans la période depuis leur activation : hors du taux. */
     unknown: z.number().int().nonnegative(),
     /** Jamais activés. */
     draft: z.number().int().nonnegative(),
@@ -68,7 +68,9 @@ export const availabilityResponse = z.strictObject({
       z.strictObject({ ...assetFacts, status: z.literal('UNKNOWN') }),
     ]),
   ),
-  truncated: z.boolean(),
+  /** Tous les actifs suivis se lisent, page par page ; les inconnus à la fin. */
+  page: z.number().int().positive(),
+  pages: z.number().int().positive(),
 });
 
 export type AvailabilityStateCode = (typeof availabilityStates)[number];
