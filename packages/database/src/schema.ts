@@ -227,6 +227,9 @@ export interface Schema {
       /** Date « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char), pas en Date JavaScript. */
       commissioned_on: ColumnType<Date | null, string | null | undefined, never>;
       source_record_id: Once<SourceRecordId | null>;
+      /** Première activation ; NULL : brouillon. La disponibilité se compte à partir d'elle (2.6). */
+      activated_at: ByDatabase<Date | null>;
+      retired_at: ByDatabase<Date | null>;
     };
   'assets.asset_identifier': {
     id: Fixed<string>;

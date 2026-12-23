@@ -49,3 +49,37 @@ export async function tenantLocalTime(transaction: TenantTransaction, local: str
   const row = rows[0];
   return row?.exact === true && !row.twice ? row.at : null;
 }
+
+/** Une période en jours du client : ses bornes en instants (`to` exclu), et les jours vraiment couverts. */
+export interface TenantPeriod {
+  from: Date;
+  to: Date;
+  firstDay: string;
+  lastDay: string;
+}
+
+/**
+ * Du premier jour à minuit au dernier jour inclus, dans le fuseau du client, sans dépasser maintenant. Sans jours
+ * donnés : le mois en cours. `null` : la période commence après aujourd'hui. Les jours doivent exister au calendrier.
+ */
+export async function tenantPeriod(
+  transaction: TenantTransaction,
+  days: { from: string; to: string } | null,
+): Promise<TenantPeriod | null> {
+  const { rows } = await sql<TenantPeriod & { started: boolean }>`
+    SELECT d.first <= d.today AS started,
+      d.first::timestamp AT TIME ZONE d.zone AS "from",
+      least((d.last + 1)::timestamp AT TIME ZONE d.zone, statement_timestamp()) AS "to",
+      to_char(d.first, 'YYYY-MM-DD') AS "firstDay", to_char(d.last, 'YYYY-MM-DD') AS "lastDay"
+    FROM (
+      SELECT t.zone, t.today, coalesce(${days?.from ?? null}::date, date_trunc('month', t.today)::date) AS first,
+        least(coalesce(${days?.to ?? null}::date, t.today), t.today) AS last
+      FROM (
+        SELECT timezone AS zone, (statement_timestamp() AT TIME ZONE timezone)::date AS today FROM iam.tenant
+      ) t
+    ) d`.execute(transaction);
+  const [found] = rows;
+  if (!found?.started) return null;
+  const { from, to, firstDay, lastDay } = found;
+  return { from, to, firstDay, lastDay };
+}

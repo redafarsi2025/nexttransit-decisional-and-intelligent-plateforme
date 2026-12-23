@@ -1,0 +1,433 @@
+// Disponibilité du parc (mission 2.6) avec la vraie base : suivi posé par la base, arrêts et faits lus dans la
+// période, au calendrier du client, droits par nœud et isolation entre clients.
+import { listTracking } from '@nexttransit/assets';
+import { openDatabase, tenantPeriod, withTenant, type Database } from '@nexttransit/database';
+import type { AssetId, MembershipId, OrgNodeId, TenantId } from '@nexttransit/domain';
+import { authorize } from '@nexttransit/identity';
+import { availabilityOf } from '@nexttransit/maintenance';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { root } from '../../tools/database.ts';
+import { startProductDatabase, type ProductDatabase } from './database.ts';
+import { fixture } from './fixture.ts';
+import { inTenant } from './two-tenants.ts';
+
+let database: ProductDatabase;
+let api: Database;
+let make: ReturnType<typeof fixture>;
+let app: pg.Client;
+let admin: pg.Client;
+
+beforeAll(async () => {
+  database = await startProductDatabase();
+  api = openDatabase(database.urlOf('nt_app'), {
+    maxConnections: 2,
+    onError: (error) => {
+      throw error;
+    },
+  });
+  make = fixture(await database.connect('nt_owner'));
+  app = await database.connect('nt_app');
+  admin = await database.connect();
+});
+afterAll(async () => {
+  await (api as Database | undefined)?.close();
+  await (database as ProductDatabase | undefined)?.stop();
+});
+
+const hour = 3_600_000;
+const day = 24 * hour;
+/** Octobre 2026 à l'heure d'Alger (UTC+1), entièrement passé. */
+const at = (date: number, hours = 0) => new Date(Date.UTC(2026, 9, date, hours - 1));
+const october = { from: at(1), to: at(32) };
+
+/** Écrit l'histoire que la base refuse de recevoir après coup : superutilisateur, sans déclencheur. */
+async function history(text: string, values: unknown[]): Promise<void> {
+  await admin.query('BEGIN');
+  try {
+    await admin.query('SET LOCAL session_replication_role = replica');
+    await admin.query(text, values);
+    await admin.query('COMMIT');
+  } catch (error) {
+    await admin.query('ROLLBACK');
+    throw error;
+  }
+}
+
+/** Un actif activé à cette heure ; `null` : resté en brouillon. */
+async function assetSince(tenant: TenantId, activatedAt: Date | null): Promise<{ id: AssetId; site: OrgNodeId }> {
+  const { id } = await make.asset(tenant);
+  if (activatedAt) {
+    await history("UPDATE assets.asset SET lifecycle = 'ACTIVE', activated_at = $2 WHERE id = $1", [id, activatedAt]);
+  }
+  const { rows } = await admin.query<{ site: OrgNodeId }>(
+    'SELECT e.org_node_id AS site FROM assets.asset a JOIN org.operational_entity e ON e.id = a.entity_id WHERE a.id = $1',
+    [id],
+  );
+  const site = rows[0]?.site;
+  if (!site) throw new Error('actif sans site');
+  return { id, site };
+}
+
+const stop = (tenant: TenantId, member: MembershipId, asset: AssetId, start: Date, plannedEnd: Date | null, end: Date | null) =>
+  history(
+    `INSERT INTO maintenance.downtime_event
+       (tenant_id, asset_id, cause, started_at, planned_end_at, ended_at, note, declared_by, ended_by)
+     VALUES ($1, $2, $3, $4, $5, $6, 'Motif fictif', $7, $8)`,
+    [tenant, asset, plannedEnd ? 'WORKSHOP_SLOT' : 'BREAKDOWN', start, plannedEnd, end, member, end && member],
+  );
+
+const defect = (tenant: TenantId, member: MembershipId, asset: AssetId, observed: Date, status: 'TRIAGED' | 'REJECTED') =>
+  history(
+    `INSERT INTO maintenance.defect (tenant_id, asset_id, reported_severity, severity, description, observed_at,
+       reported_by, reported_at, status, triaged_by, triaged_at, rejection_reason)
+     VALUES ($1, $2, 'LOW', 'LOW', 'Anomalie fictive', $3, $4, $3, $5, $4, $3, $6)`,
+    [tenant, asset, observed, member, status, status === 'REJECTED' ? 'Motif fictif' : null],
+  );
+
+async function reading(tenant: TenantId, asset: AssetId, readAt: Date, quality: 'VALID' | 'QUARANTINED'): Promise<void> {
+  const { rows } = await admin.query<{ class_id: string }>('SELECT class_id FROM assets.asset WHERE id = $1', [asset]);
+  const meter = await make.add(tenant, 'assets.asset_meter', { asset_id: asset, class_id: rows[0]?.class_id, kind: 'KM' });
+  await history(
+    `INSERT INTO assets.meter_reading (tenant_id, asset_meter_id, unit_code, value, read_at, source_level, quality, quality_reason)
+     VALUES ($1, $2, 'KM', 10, $3, 'N0', $4, $5)`,
+    [tenant, meter, readAt, quality, quality === 'VALID' ? null : 'JUMP'],
+  );
+}
+
+/** Comme l'API : les droits relus en base, le suivi du module Actifs, puis les arrêts du module Maintenance. */
+function availability(tenant: TenantId, membershipId: MembershipId, { from, to } = october) {
+  const actor = { kind: 'MEMBER', membershipId } as const;
+  return withTenant(
+    api,
+    tenant,
+    async (transaction) => {
+      const authorization = authorize(transaction, actor);
+      const reader = {
+        can: authorization.can.bind(authorization),
+        visibleNodes: authorization.visibleNodes.bind(authorization),
+        self: membershipId,
+      };
+      const assets = await listTracking(transaction, reader, { until: to });
+      return availabilityOf(transaction, reader, { from, to, tracked: assets });
+    },
+    actor,
+  );
+}
+
+async function client(role = 'TENANT_ADMIN') {
+  const tenant = await make.tenant();
+  const { id: member } = await make.member(tenant);
+  await make.role(tenant, member, role, null);
+  return { tenant, member };
+}
+
+describe('calcul sur les enregistrements', () => {
+  it('additionne le parc, applique O-03 et classe les actifs ; brouillon, inconnu et hors période à part', async () => {
+    const { tenant, member } = await client();
+    const broken = await assetSince(tenant, at(-60));
+    await stop(tenant, member, broken.id, at(-2), null, at(5)); // 4 jours dans octobre
+    await stop(tenant, member, broken.id, at(10), null, at(10, 12)); // une demi-journée
+    const overrun = await assetSince(tenant, at(-60));
+    await stop(tenant, member, overrun.id, at(20), at(22), at(23)); // 2 jours planifiés, 1 de débordement
+    const running = await assetSince(tenant, at(22)); // activé le 22 : 10 jours suivis
+    await reading(tenant, running.id, at(25), 'VALID');
+    const silent = await assetSince(tenant, at(-60));
+    await assetSince(tenant, null);
+    await assetSince(tenant, at(40));
+
+    const report = await availability(tenant, member);
+    // 31 + 31 + 10 = 72 jours suivis ; 5,5 non planifiés, 2 planifiés ; 64,5 / 72 = 89,58… %.
+    expect(report.fleet).toEqual({
+      tracked: 72 * day,
+      available: 64.5 * day,
+      planned: 2 * day,
+      unplanned: 5.5 * day,
+      unplannedStops: 3,
+      rate: '89.5',
+    });
+    expect(report.rows.map(({ asset, result }) => [asset.id, result.status])).toEqual([
+      [broken.id, 'MEASURED'],
+      [overrun.id, 'MEASURED'],
+      [running.id, 'MEASURED'],
+      [silent.id, 'UNKNOWN'],
+    ]);
+    expect(report.rows[0]?.lastInformationAt).toEqual(at(10, 12));
+    expect(report.excluded).toEqual({ draft: 1, outside: 1 });
+    expect(report.unknown).toBe(31 * day);
+  });
+
+  it('un fait hors de la période, un relevé en quarantaine ou une anomalie rejetée ne disent rien de l’état', async () => {
+    const { tenant, member } = await client();
+    const cases: [write: (id: AssetId) => Promise<void>, status: string][] = [
+      [(id) => reading(tenant, id, at(3), 'VALID'), 'MEASURED'],
+      [(id) => reading(tenant, id, at(3), 'QUARANTINED'), 'UNKNOWN'],
+      [(id) => reading(tenant, id, at(-3), 'VALID'), 'UNKNOWN'],
+      [(id) => reading(tenant, id, at(33), 'VALID'), 'UNKNOWN'],
+      // Le 1er novembre à minuit n'est plus octobre.
+      [(id) => reading(tenant, id, at(32), 'VALID'), 'UNKNOWN'],
+      [(id) => defect(tenant, member, id, at(32), 'TRIAGED'), 'UNKNOWN'],
+      [(id) => stop(tenant, member, id, at(32), null, null), 'UNKNOWN'],
+      [(id) => defect(tenant, member, id, at(3), 'TRIAGED'), 'MEASURED'],
+      [(id) => defect(tenant, member, id, at(3), 'REJECTED'), 'UNKNOWN'],
+      [(id) => stop(tenant, member, id, at(-3), null, at(-2)), 'UNKNOWN'],
+      [(id) => stop(tenant, member, id, at(-3), null, null), 'MEASURED'],
+    ];
+    const expected = new Map<AssetId, string>();
+    for (const [write, status] of cases) {
+      const { id } = await assetSince(tenant, at(-60));
+      await write(id);
+      expected.set(id, status);
+    }
+    const { rows } = await availability(tenant, member);
+    expect(new Map(rows.map(({ asset, result }) => [asset.id, result.status]))).toEqual(expected);
+  });
+
+  it("un relevé ou une panne d'avant l'activation ne rend pas l'actif disponible", async () => {
+    const { tenant, member } = await client();
+    const read = await assetSince(tenant, at(20));
+    await reading(tenant, read.id, at(5), 'VALID');
+    const repaired = await assetSince(tenant, at(20));
+    await stop(tenant, member, repaired.id, at(5), null, at(6));
+    const { rows, fleet } = await availability(tenant, member);
+    expect(rows.map(({ result }) => result.status)).toEqual(['UNKNOWN', 'UNKNOWN']);
+    expect(fleet.rate).toBeNull();
+  });
+
+  it('un ordre signé dit que l’actif a été vu, pas qu’il est disponible : l’arrêt ouvert continue', async () => {
+    const { tenant, member } = await client();
+    const signed = async (id: AssetId) => {
+      const order = await make.add(tenant, 'maintenance.work_order', {
+        asset_id: id,
+        kind: 'CORRECTIVE',
+        description: 'Travail fictif',
+        proposed_by: member,
+        status_by: member,
+      });
+      await history(
+        'INSERT INTO maintenance.technical_release (tenant_id, work_order_id, signed_by, signed_at) VALUES ($1, $2, $3, $4)',
+        [tenant, order, member, at(12)],
+      );
+    };
+    const idle = await assetSince(tenant, at(-60));
+    await signed(idle.id);
+    const down = await assetSince(tenant, at(-60));
+    await stop(tenant, member, down.id, at(11), null, null);
+    await signed(down.id);
+    const { rows } = await availability(tenant, member);
+    expect(rows.map(({ asset, result, lastInformationAt }) => [asset.id, result.status === 'MEASURED' && result.totals.rate, lastInformationAt])).toEqual([
+      [down.id, '32.2', at(12)], // 10 / 31
+      [idle.id, '100.0', at(12)],
+    ]);
+  });
+});
+
+describe('droits et isolation', () => {
+  it('chacun ne compte que les actifs de ses sites, et jamais ceux d’un autre client', async () => {
+    const { tenant, member } = await client();
+    const other = await client();
+    const mine = await assetSince(tenant, at(-60));
+    const elsewhere = await assetSince(tenant, at(-60));
+    const foreign = await assetSince(other.tenant, at(-60));
+    await stop(tenant, member, mine.id, at(1), null, at(2));
+    await stop(tenant, member, elsewhere.id, at(1), null, at(11));
+    await stop(other.tenant, other.member, foreign.id, at(1), null, at(21));
+
+    const { id: local } = await make.member(tenant);
+    await make.role(tenant, local, 'WORKSHOP_MANAGER', mine.site);
+    const { id: nobody } = await make.member(tenant);
+    const seen = async (of: TenantId, as: MembershipId) => {
+      const { rows, fleet } = await availability(of, as);
+      return { ids: rows.map(({ asset }) => asset.id), unplanned: fleet.unplanned / day, rate: fleet.rate };
+    };
+    expect(await seen(tenant, member)).toEqual({ ids: [elsewhere.id, mine.id], unplanned: 11, rate: '82.2' });
+    expect(await seen(tenant, local)).toEqual({ ids: [mine.id], unplanned: 1, rate: '96.7' });
+    expect(await seen(tenant, nobody)).toEqual({ ids: [], unplanned: 0, rate: null });
+    expect(await seen(other.tenant, other.member)).toEqual({ ids: [foreign.id], unplanned: 20, rate: '35.4' });
+  });
+});
+
+describe('actif déplacé', () => {
+  it('suit son site actuel : le nouveau site lit tout son passé, l’ancien ne le lit plus', async () => {
+    const { tenant, member } = await client();
+    const moved = await assetSince(tenant, at(-60));
+    const destination = await assetSince(tenant, null);
+    await stop(tenant, member, moved.id, at(1), null, at(2));
+    const readerOf = async (site: OrgNodeId) => {
+      const { id } = await make.member(tenant);
+      await make.role(tenant, id, 'WORKSHOP_MANAGER', site);
+      return id;
+    };
+    const [before, after] = [await readerOf(moved.site), await readerOf(destination.site)];
+    const seen = async (as: MembershipId) => {
+      const { rows, excluded } = await availability(tenant, as);
+      return { ids: rows.map(({ asset }) => asset.id), excluded };
+    };
+    expect(await seen(before)).toEqual({ ids: [moved.id], excluded: { draft: 0, outside: 0 } });
+    expect(await seen(after)).toEqual({ ids: [], excluded: { draft: 1, outside: 0 } });
+    await history(
+      'UPDATE org.operational_entity SET org_node_id = $2 WHERE id = (SELECT entity_id FROM assets.asset WHERE id = $1)',
+      [moved.id, destination.site],
+    );
+    expect(await seen(before)).toEqual({ ids: [], excluded: { draft: 0, outside: 0 } });
+    expect(await seen(after)).toEqual({ ids: [moved.id], excluded: { draft: 1, outside: 0 } });
+  });
+});
+
+describe('période au calendrier du client', () => {
+  const periodOf = (tenant: TenantId, days: { from: string; to: string } | null) =>
+    withTenant(api, tenant, (transaction) => tenantPeriod(transaction, days));
+
+  it('va de minuit à minuit dans le fuseau du client, dernier jour inclus', async () => {
+    const tenant = await make.tenant();
+    const days = { from: '2026-10-01', to: '2026-10-31' };
+    expect(await periodOf(tenant, days)).toEqual({ ...october, firstDay: days.from, lastDay: days.to });
+    await history("UPDATE iam.tenant SET timezone = 'Europe/Paris' WHERE id = $1", [tenant]);
+    // Passage à l'heure d'hiver le 25 octobre : 31 jours et une heure.
+    const paris = await periodOf(tenant, days);
+    expect(paris?.from.toISOString()).toBe('2026-09-30T22:00:00.000Z');
+    expect((paris?.to.getTime() ?? 0) - (paris?.from.getTime() ?? 0)).toBe(31 * day + hour);
+  });
+
+  it('sans jours, prend le mois en cours ; ne dépasse jamais maintenant ; une période future est refusée', async () => {
+    const tenant = await make.tenant();
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(new Date());
+    const before = Date.now();
+    const month = await periodOf(tenant, null);
+    expect(month).toMatchObject({ firstDay: `${today.slice(0, 8)}01`, lastDay: today });
+    expect(Math.abs((month?.to.getTime() ?? 0) - before)).toBeLessThan(5_000);
+    const long = await periodOf(tenant, { from: '2026-10-01', to: '2099-12-31' });
+    expect(long?.lastDay).toBe(today);
+    expect(Math.abs((long?.to.getTime() ?? 0) - before)).toBeLessThan(5_000);
+    expect(await periodOf(tenant, { from: '2099-01-01', to: '2099-12-31' })).toBeNull();
+  });
+});
+
+describe('suivi posé par la base', () => {
+  const lifecycle = (tenant: TenantId, id: AssetId, to: string) =>
+    inTenant(app, tenant, async () => {
+      const { rows } = await app.query<{ activated_at: Date | null; retired_at: Date | null }>(
+        'UPDATE assets.asset SET lifecycle = $2 WHERE id = $1 RETURNING activated_at, retired_at',
+        [id, to],
+      );
+      return rows[0];
+    });
+
+  it("l'activation et la sortie prennent l'heure de la base ; un transfert ne coupe pas le suivi", async () => {
+    const tenant = await make.tenant();
+    const { id } = await make.asset(tenant);
+    const activated = await lifecycle(tenant, id, 'ACTIVE');
+    expect(Math.abs((activated?.activated_at?.getTime() ?? 0) - Date.now())).toBeLessThan(5_000);
+    expect(activated?.retired_at).toBeNull();
+    for (const step of ['IN_TRANSFER', 'ACTIVE']) expect(await lifecycle(tenant, id, step)).toEqual(activated);
+    const retired = await lifecycle(tenant, id, 'RETIRED');
+    expect(retired?.activated_at).toEqual(activated?.activated_at);
+    expect(retired?.retired_at?.getTime()).toBeGreaterThanOrEqual(activated?.activated_at?.getTime() ?? Infinity);
+  });
+
+  it("l'application n'écrit pas ces heures, et le propriétaire n'en choisit pas d'autres", async () => {
+    const tenant = await make.tenant();
+    const { id } = await make.asset(tenant);
+    for (const column of ['activated_at', 'retired_at']) {
+      await expect(
+        inTenant(app, tenant, () => app.query(`UPDATE assets.asset SET ${column} = now() WHERE id = $1`, [id])),
+      ).rejects.toMatchObject({ code: '42501' });
+    }
+    const owner = await database.connect('nt_owner');
+    const forged = await inTenant(owner, tenant, async () => {
+      await owner.query("UPDATE assets.asset SET lifecycle = 'ACTIVE' WHERE id = $1", [id]);
+      const { rows } = await owner.query<{ activated_at: Date; retired_at: Date | null }>(
+        "UPDATE assets.asset SET activated_at = '2020-01-01', retired_at = '2020-01-02' WHERE id = $1 RETURNING activated_at, retired_at",
+        [id],
+      );
+      return rows[0];
+    });
+    expect(forged?.activated_at.getFullYear()).toBeGreaterThan(2020);
+    expect(forged?.retired_at).toBeNull();
+    const born = await make.add<AssetId>(tenant, 'assets.asset', {
+      entity_id: await make.assetEntity(tenant),
+      class_id: await make.assetClass(tenant),
+      internal_code: 'NÉ-ACTIF',
+      lifecycle: 'ACTIVE',
+      activated_at: at(1),
+    });
+    const { rows } = await admin.query<{ activated_at: Date }>('SELECT activated_at FROM assets.asset WHERE id = $1', [born]);
+    expect(rows[0]?.activated_at.getTime()).toBeGreaterThan(at(32).getTime());
+  });
+
+  it('un état et ses heures ne se contredisent jamais', async () => {
+    const tenant = await make.tenant();
+    const { id } = await make.asset(tenant);
+    const broken = async (set: string) => {
+      try {
+        await history(`UPDATE assets.asset SET ${set} WHERE id = $1`, [id]);
+        return 'accepté';
+      } catch (error) {
+        return (error as pg.DatabaseError).constraint;
+      }
+    };
+    expect(await broken("lifecycle = 'ACTIVE'")).toBe('asset_activated_check');
+    expect(await broken('activated_at = now()')).toBe('asset_activated_check');
+    expect(await broken("lifecycle = 'RETIRED', activated_at = now()")).toBe('asset_retired_check');
+    expect(await broken("lifecycle = 'ACTIVE', activated_at = now(), retired_at = now()")).toBe('asset_retired_check');
+    expect(await broken("lifecycle = 'RETIRED', activated_at = now(), retired_at = '2020-01-01'")).toBe('asset_tracking_order_check');
+  });
+
+  it("le rattrapage de la migration retrouve ces heures dans le journal d'audit, client par client", async () => {
+    // Le passage n° 1 du journal a lieu le 1er octobre, le n° 2 le 2, etc. : aucune heure ne se confond avec une autre.
+    const cases: { steps: string[]; logged: boolean; activated: Date | 'now' | null; retired: Date | 'now' | null }[] = [
+      { steps: ['ACTIVE', 'IN_TRANSFER', 'ACTIVE'], logged: true, activated: at(1), retired: null },
+      { steps: ['ACTIVE', 'RETIRED'], logged: true, activated: at(1), retired: at(2) },
+      { steps: ['ACTIVE', 'RETIRED'], logged: false, activated: 'now', retired: 'now' },
+      { steps: [], logged: true, activated: null, retired: null },
+    ];
+    const expected = new Map<AssetId, (typeof cases)[number]>();
+    for (const tenant of [await make.tenant(), await make.tenant()]) {
+      for (const one of cases) {
+        const { id } = await make.asset(tenant);
+        for (const step of one.steps) await lifecycle(tenant, id, step);
+        expected.set(id, one);
+      }
+    }
+    const ids = [...expected.keys()];
+    const unlogged = ids.filter((id) => expected.get(id)?.logged === false);
+    const file = readFileSync(join(root, 'database/migrations/socle/20261223010000_suivi_des_actifs.sql'), 'utf8');
+    const start = file.indexOf('ALTER TABLE iam.tenant NO FORCE');
+    const last = 'ALTER TABLE iam.tenant FORCE ROW LEVEL SECURITY;';
+    const catchUp = file.slice(start, file.indexOf(last) + last.length);
+    expect(start).toBeGreaterThan(0);
+    // L'état d'avant la migration : des actifs activés ou sortis, sans leurs heures.
+    await admin.query('BEGIN');
+    try {
+      await admin.query(`ALTER TABLE assets.asset DROP CONSTRAINT asset_activated_check, DROP CONSTRAINT asset_retired_check`);
+      await admin.query('SET LOCAL session_replication_role = replica');
+      await admin.query('UPDATE assets.asset SET activated_at = NULL, retired_at = NULL');
+      await admin.query('DELETE FROM ops.audit_log WHERE object_id = ANY($1)', [unlogged]);
+      await admin.query(
+        `UPDATE ops.audit_log l SET at = $2::timestamptz + (step.rank - 1) * interval '1 day'
+         FROM (SELECT id, row_number() OVER (PARTITION BY object_id ORDER BY at, id) AS rank FROM ops.audit_log
+               WHERE object_id = ANY($1) AND object_type = 'assets.asset' AND after ->> 'lifecycle' <> 'DRAFT') step
+         WHERE step.id = l.id`,
+        [ids, at(1)],
+      );
+      await admin.query('SET LOCAL session_replication_role = origin');
+      await admin.query('SET LOCAL ROLE nt_owner');
+      await admin.query(catchUp);
+      await admin.query('RESET ROLE');
+      const { rows } = await admin.query<{ id: AssetId; activated_at: Date | null; retired_at: Date | null }>(
+        'SELECT id, activated_at, retired_at FROM assets.asset WHERE id = ANY($1)',
+        [ids],
+      );
+      expect(rows).toHaveLength(expected.size);
+      const readable = (found: Date | null) => (found && Math.abs(found.getTime() - Date.now()) < 60_000 ? 'now' : found);
+      for (const { id, activated_at, retired_at } of rows) {
+        const { steps, activated, retired } = expected.get(id) ?? {};
+        expect({ activated: readable(activated_at), retired: readable(retired_at) }, steps?.join()).toEqual({ activated, retired });
+      }
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+  });
+});

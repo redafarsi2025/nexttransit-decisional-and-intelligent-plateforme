@@ -16,7 +16,9 @@
 | 2.2 Routes et écrans du parc, des relevés et de l'import | Fusionnée dans `main` (demande 11) ; fiche `docs/missions/2.2-ecrans-du-parc.md` |
 | 2.3 Anomalies et immobilisations | Fusionnée dans `main` (demande 14) ; fiche `docs/missions/2.3-anomalies-et-immobilisations.md` |
 | 2.4 Ordre de travail et remise en service signée | Fusionnée dans `main` (demande 15), et sa correction après contrôle (demande 16, le 22/12/2026) ; fiche `docs/missions/2.4-ordre-de-travail.md` |
-| 2.5 Dossier et décision | Sur `claude/project-thread-k1fh42`, contrôle séparé puis fusion par le porteur ; fiche `docs/missions/2.5-dossier-et-decision.md`. Suite : 2.6 disponibilité calculée et indicateur FL-01 |
+| 2.5 Dossier et décision | Fusionnée dans `main` (demande 18) ; fiche `docs/missions/2.5-dossier-et-decision.md` |
+| 2.6 Disponibilité du parc (FL-01, FL-02) | Sur `claude/project-thread-g1zjh0`, contrôle séparé puis fusion par le porteur ; fiche `docs/missions/2.6-disponibilite.md`. Fin de l'étape 2 |
+| 3.20 Calcul de la tendance d'usure | Fusionnée dans `main` (demande 19) ; fiche `docs/missions/3.20-calcul-tendance-usure.md`. Écrans avec les 3.6, 3.9 et 3.10 |
 
 ## Ce qu'apporte la 1.3b
 
@@ -76,6 +78,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Module `maintenance` (2.3) : une permission ne commence jamais par `maintenance.` (lue comme une table). Un motif de tri passe par `triage_reason`, que la base range dans l'historique puis remet à NULL ; l'historique (`defect_transition`) ne s'écrit que par le déclencheur. Un nom de contrainte posé à la main ne doit pas reprendre le nom automatique d'une contrainte de colonne (`<table>_<colonne>_check`) : la migration échoue.
 - Ordres de travail (2.4) : `Clos` ne s'écrit que par la signature (`maintenance.technical_release`) ; la liste des éléments de clôture manquants vient de `maintenance.work_order_missing`. Dans un déclencheur partagé par plusieurs tables, ne lire `NEW.colonne` que dans la branche de la table qui l'a (sinon « record new has no field »). Un déclencheur qui ne trouve pas la ligne visée doit rendre `NEW` pour laisser la clé étrangère refuser (23503), sinon l'erreur trompe. `VehicleReleased` ne veut pas dire « actif disponible » : lire les immobilisations.
 - Dossiers et décisions (2.5) : un dossier vise un actif ou un nœud de l'organisation, avec ou sans anomalie d'origine ; un module qui apporte une autre origine (contrat, chantier) ajoute sa colonne facultative à `decision.control_case` et à `decision.case_item`, sans réécrire la table. « Décidé » et « Abstention » ne s'écrivent que par l'insertion d'une décision (`decision.decision`), qui fige les données d'entrée et leur empreinte ; un dossier décidé ne change plus, un autre choix est un autre dossier. Hors du module `decision`, tout texte `decision.mot` est lu comme une table : les permissions s'appellent `decision_case.*`, et une variable ne s'appelle pas `decision` si l'on en lit un champ. `DecisionApproved` ne part que pour un choix : une abstention se lit dans l'historique.
+- Disponibilité (2.6) : le suivi d'un actif va de `activated_at` à `retired_at`, posés par la base ; un essai qui a besoin d'une activation ancienne l'écrit en superutilisateur, sans déclencheur (`tests/isolation/availability.test.ts`). Une période en jours du client se lit par `tenantPeriod`. Aucun registre d'indicateurs (`kpi_*`) n'existe : le chiffre se calcule à la lecture. Une variable `assets` suivie d'un point est lue comme une table hors du module Actifs.
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 
 ## Questions ouvertes

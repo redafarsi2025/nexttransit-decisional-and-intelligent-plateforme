@@ -1,5 +1,15 @@
 // Calculs partagés et versionnés. Des fonctions pures : aucune lecture de base, aucune horloge, aucun texte affiché.
 // Aucune valeur par défaut non plus : limites, minimums et précisions viennent du client ou de son pack.
+export {
+  fleetAvailability,
+  type AssetAvailability,
+  type AssetState,
+  type Availability,
+  type AvailabilityInput,
+  type AvailabilityTotals,
+  type Stop,
+  type TrackedAsset,
+} from './availability.js';
 export type { Fitting, MeterReading, UsageUnit } from './part-usage.js';
 export { unevenWear, type TireZone, type UnevenWear, type UnevenWearInput } from './uneven-wear.js';
 export {

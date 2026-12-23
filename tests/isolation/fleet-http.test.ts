@@ -5,6 +5,7 @@ import {
   assetClassesResponse,
   assetsResponse,
   assetSummary,
+  availabilityResponse,
   batchesResponse,
   batchResponse,
   decisionCaseCreatedResponse,
@@ -745,5 +746,111 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
     expect(errorOf(await send(outsider.cookie, 'POST', defects, body))).toBe('403 access_denied');
     expect((await send(admin.cookie, 'POST', defects, body)).status).toBe(201);
     expect(defectsResponse.parse(await call(product, admin.cookie, 'GET', defects)).items).toHaveLength(1);
+  });
+});
+
+describe('disponibilité du parc (mission 2.6)', () => {
+  it("un brouillon ne compte pas ; activé puis immobilisé, l'actif compte ; chacun lit ses sites", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const { nodeId: elsewhere } = await call<{ nodeId: string }>(product, admin.cookie, 'POST', '/organization/sites', {
+      parentId: fleet.entity.nodeId,
+      code: `AUTRE-${randomUUID().slice(0, 6)}`,
+      name: 'Autre dépôt',
+    });
+    const operator = await product.colleague(admin, 'OPERATOR', fleet.site);
+    const outsider = await product.colleague(admin, 'FLEET_MANAGER', elsewhere);
+    const read = async (cookie: string) => availabilityResponse.parse(await call(product, cookie, 'GET', '/availability'));
+
+    expect(await read(admin.cookie)).toMatchObject({
+      fleet: { tracked: 0, rate: null },
+      counts: { measured: 0, unknown: 0, draft: 1, outside: 0 },
+      items: [],
+    });
+    await call(product, admin.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
+    expect(await read(admin.cookie)).toMatchObject({
+      fleet: { tracked: 0, rate: null },
+      counts: { measured: 0, unknown: 1, draft: 0, outside: 0 },
+      items: [{ assetId: fleet.assetId, status: 'UNKNOWN' }],
+    });
+    await call(product, operator.cookie, 'POST', `/assets/${fleet.assetId}/defects`, {
+      severity: 'CRITICAL',
+      description: 'Frein qui grince',
+      observedAt: '2026-12-10T07:30',
+      immobilize: true,
+    });
+    const report = await read(operator.cookie);
+    expect(report.counts).toEqual({ measured: 1, unknown: 0, draft: 0, outside: 0 });
+    expect(report.items).toMatchObject([
+      { assetId: fleet.assetId, internalCode: fleet.internalCode.toUpperCase(), siteName: 'Dépôt fictif', status: 'MEASURED', stateAtEnd: 'UNPLANNED' },
+    ]);
+    expect(report.fleet.unplannedStops).toBe(1);
+    expect(report.fleet.available + report.fleet.unplanned).toBe(report.fleet.tracked);
+    expect(await read(outsider.cookie)).toMatchObject({
+      counts: { measured: 0, unknown: 0, draft: 0, outside: 0 },
+      items: [],
+    });
+  });
+
+  it('au-delà de deux cents actifs, chacun se lit encore, page par page, les inconnus à la fin', async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    await call(product, admin.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
+    await call(product, admin.cookie, 'POST', `/assets/${fleet.assetId}/defects`, {
+      severity: 'CRITICAL',
+      description: 'Frein qui grince',
+      observedAt: '2026-12-10T07:30',
+      immobilize: true,
+    });
+    const database = await product.database.connect();
+    await database.query(
+      `WITH model AS (SELECT * FROM assets.asset WHERE id = $1), copies AS (
+         INSERT INTO org.operational_entity (tenant_id, entity_type, org_node_id, label)
+         SELECT m.tenant_id, 'ASSET', e.org_node_id, 'Copie fictive'
+         FROM model m JOIN org.operational_entity e ON e.id = m.entity_id, generate_series(1, 200)
+         RETURNING id, tenant_id
+       ) SELECT set_config('essai.copies', string_agg(id::text, ','), false) FROM copies`,
+      [fleet.assetId],
+    );
+    await database.query(
+      `INSERT INTO assets.asset (tenant_id, entity_id, class_id, internal_code, lifecycle)
+       SELECT m.tenant_id, copy.id::uuid, m.class_id, 'COPIE-' || copy.rank, 'ACTIVE'
+       FROM assets.asset m, unnest(string_to_array(current_setting('essai.copies'), ',')) WITH ORDINALITY AS copy (id, rank)
+       WHERE m.id = $1`,
+      [fleet.assetId],
+    );
+    const read = async (page: number) =>
+      availabilityResponse.parse(await call(product, admin.cookie, 'GET', `/availability?page=${String(page)}`));
+    const [first, second, beyond] = [await read(1), await read(2), await read(3)];
+    expect(first).toMatchObject({ page: 1, pages: 2, counts: { measured: 1, unknown: 200 } });
+    expect(first.items).toHaveLength(200);
+    expect(first.items[0]?.status).toBe('MEASURED');
+    expect(second).toMatchObject({ page: 2, pages: 2, items: [{ status: 'UNKNOWN' }] });
+    expect(new Set([...first.items, ...second.items].map(({ assetId }) => assetId)).size).toBe(201);
+    expect(beyond.items).toEqual([]);
+  });
+
+  it('une période incomplète, inversée, impossible ou future est refusée, comme un paramètre inconnu', async () => {
+    const { cookie } = await product.signUp();
+    const cases: [query: string, refusal: string][] = [
+      ['from=2026-12-01', '400 invalid_request to'],
+      ['to=2026-12-01', '400 invalid_request to'],
+      ['from=2026-12-02&to=2026-12-01', '400 invalid_request to'],
+      ['from=2026-02-30&to=2026-03-01', '400 invalid_request from'],
+      ['from=0000-01-01&to=2026-03-01', '400 invalid_request from'],
+      ['from=2099-01-01&to=2099-01-02', '400 invalid_request from'],
+      ['page=0', '400 invalid_request page'],
+      [`tenantId=${randomUUID()}`, '400 invalid_request'],
+    ];
+    for (const [query, refusal] of cases) {
+      expect(errorOf(await send(cookie, 'GET', `/availability?${query}`)), query).toBe(refusal);
+    }
+    const past = availabilityResponse.parse(await call(product, cookie, 'GET', '/availability?from=2026-11-01&to=2026-11-30'));
+    expect(past.period).toEqual({
+      firstDay: '2026-11-01',
+      lastDay: '2026-11-30',
+      from: '2026-10-31T23:00:00.000Z',
+      to: '2026-11-30T23:00:00.000Z',
+    });
   });
 });
