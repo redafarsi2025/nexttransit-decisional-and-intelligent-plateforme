@@ -224,6 +224,56 @@ describe('calcul sur les enregistrements', () => {
   });
 });
 
+describe('actif sorti du parc', () => {
+  /** Sorti ce jour-là selon le client (`null` : inconnu), enregistré à cette heure. */
+  const exited = (id: AssetId, exitedOn: string | null, recordedAt: Date) =>
+    history("UPDATE assets.asset SET lifecycle = 'RETIRED', exited_on = $2, retired_at = $3 WHERE id = $1", [id, exitedOn, recordedAt]);
+
+  it('le suivi s’arrête à la fin du jour de sortie, pas à l’enregistrement', async () => {
+    const { tenant, member } = await client();
+    const late = await assetSince(tenant, at(-60));
+    await reading(tenant, late.id, at(3), 'VALID');
+    await stop(tenant, member, late.id, at(9), null, at(15)); // en panne à la sortie : 2 jours suivis
+    await exited(late.id, '2026-10-10', at(25));
+    const unknown = await assetSince(tenant, at(-60));
+    await reading(tenant, unknown.id, at(3), 'VALID');
+    await exited(unknown.id, null, at(25));
+    const sameDay = await assetSince(tenant, at(-60));
+    await reading(tenant, sameDay.id, at(3), 'VALID');
+    await exited(sameDay.id, '2026-10-20', at(20, 8)); // enregistré à 8 h le jour même : rien n'est suivi après
+    const { rows, fleet } = await availability(tenant, member);
+    const measured = new Map(rows.map(({ asset, result }) => [asset.id, result.status === 'MEASURED' ? result : null]));
+    expect(measured.get(late.id)).toMatchObject({ totals: { tracked: 10 * day, unplanned: 2 * day, rate: '80.0' }, stateAtEnd: null });
+    expect(measured.get(unknown.id)?.totals.tracked).toBe(24 * day);
+    expect(measured.get(sameDay.id)?.totals.tracked).toBe(19 * day + 8 * hour);
+    expect(fleet.tracked).toBe(53 * day + 8 * hour);
+  });
+
+  it('un fait d’après la sortie ne dit rien du temps suivi', async () => {
+    const { tenant, member } = await client();
+    const read = await assetSince(tenant, at(-60));
+    await reading(tenant, read.id, at(11), 'VALID'); // minuit, le lendemain de la sortie
+    const reported = await assetSince(tenant, at(-60));
+    await defect(tenant, member, reported.id, at(11), 'TRIAGED');
+    for (const { id } of [read, reported]) await exited(id, '2026-10-10', at(25));
+    const { rows } = await availability(tenant, member);
+    expect(rows.map(({ result, lastInformationAt }) => [result.status, lastInformationAt])).toEqual([['UNKNOWN', null], ['UNKNOWN', null]]);
+  });
+
+  it('sorti avant la période, ou avant d’avoir été activé : hors du calcul', async () => {
+    const { tenant, member } = await client();
+    const before = await assetSince(tenant, at(-60));
+    await reading(tenant, before.id, at(-5), 'VALID');
+    await exited(before.id, '2026-09-30', at(25));
+    const never = await assetSince(tenant, at(12));
+    await exited(never.id, '2026-10-05', at(25));
+    const { rows, excluded, fleet } = await availability(tenant, member);
+    expect(rows).toEqual([]);
+    expect(excluded).toEqual({ draft: 0, outside: 2 });
+    expect(fleet.rate).toBeNull();
+  });
+});
+
 describe('droits et isolation', () => {
   it('chacun ne compte que les actifs de ses sites, et jamais ceux d’un autre client', async () => {
     const { tenant, member } = await client();

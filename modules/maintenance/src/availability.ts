@@ -73,7 +73,8 @@ export async function availabilityOf<T extends TrackedAsset>(
     WHERE d.started_at < ${to} AND (d.ended_at IS NULL OR d.ended_at >= ${from}) AND e.org_node_id IN ${nodes}`.execute(
     transaction,
   );
-  // Une anomalie rejetée n'est pas un fait ; la signature d'un ordre dit que quelqu'un a vu l'actif.
+  // Une anomalie rejetée n'est pas un fait ; la signature d'un ordre dit que quelqu'un a vu l'actif. Un fait d'après
+  // la sortie ne dit rien du temps suivi.
   const { rows: factRows } = await sql<{ asset_id: AssetId; at: Date }>`
     SELECT f.asset_id, max(f.at) AS at FROM (
       SELECT d.tenant_id, d.asset_id, d.observed_at AS at FROM maintenance.defect d WHERE d.status <> 'REJECTED'
@@ -84,7 +85,10 @@ export async function availabilityOf<T extends TrackedAsset>(
     ) f
     JOIN assets.asset a ON a.tenant_id = f.tenant_id AND a.id = f.asset_id
     JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
-    WHERE f.at < ${to} AND e.org_node_id IN ${nodes}
+    LEFT JOIN jsonb_to_recordset(${JSON.stringify(
+      tracked.flatMap(({ id, retiredAt }) => (retiredAt ? [{ id, until: retiredAt.toISOString() }] : [])),
+    )}::jsonb) AS gone(id uuid, until timestamptz) ON gone.id = a.id
+    WHERE f.at < least(${to}, gone.until) AND e.org_node_id IN ${nodes}
     GROUP BY f.asset_id`.execute(transaction);
 
   const stops = new Map<AssetId, Stop[]>();

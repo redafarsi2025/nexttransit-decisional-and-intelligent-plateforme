@@ -733,7 +733,7 @@
       "retireTitle": "Sortir cet actif du parc",
       "retireLead": "Définitif : l'actif ne change plus et ne reçoit plus de relevé. Son historique et ses dépenses restent lisibles.",
       "retireDate": "Jour de la sortie",
-      "retireDateHint": "Laissez vide si vous ne le connaissez pas : toute dépense de cet actif sera alors à vérifier.",
+      "retireDateHint": "Le dernier jour où sa disponibilité est comptée. Laissez vide si vous ne le connaissez pas : elle est alors comptée jusqu'à maintenant, et toute dépense de cet actif sera à vérifier.",
       "retireConfirm": "Je confirme que cet actif a quitté le parc.",
       "retire": "Sortir du parc"
     },
