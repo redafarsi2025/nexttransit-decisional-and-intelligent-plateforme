@@ -27,8 +27,11 @@ import {
   type Caller,
   type NewDefect,
 } from '@nexttransit/maintenance';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { root } from '../../tools/database.ts';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
 import { race } from './race.ts';
@@ -397,8 +400,31 @@ describe('système touché (mission 3.3)', () => {
     const add = (columns: string, values: string) =>
       refusal(() => owner.query(`INSERT INTO packs.taxonomy_item (taxonomy, code, ${columns}) VALUES ('ASSET_SYSTEM', 'ESSAI', ${values})`));
     await listed('AUTRE_PARENT', 'ESSAI_LISTE');
-    expect(await add('position, label_fr, label_en', "90, 'x', 'x'")).toBe('23502');
-    expect(await add('position, label_fr, label_ar, label_en', "90, 'x', ' ', 'x'")).toBe('23514 taxonomy_item_label_ar_check');
+    const labels = ['label_fr', 'label_ar', 'label_en'];
+    const examples = ['examples_fr', 'examples_ar', 'examples_en'];
+    const all = `position, ${[...labels, ...examples].join(', ')}`;
+    for (const [index, label] of labels.entries()) {
+      const others = labels.filter((one) => one !== label);
+      expect(await add(`position, ${others.join(', ')}`, "90, 'x', 'x'"), label).toBe('23502');
+      const blank = [...labels, ...examples].map((_one, at) => (at === index ? "' '" : "'x'")).join(', ');
+      expect(await add(all, `90, ${blank}`), label).toBe(`23514 taxonomy_item_${label}_check`);
+    }
+    for (const [index, example] of examples.entries()) {
+      const blank = [...labels, ...examples].map((_one, at) => (at === index + 3 ? "' '" : "'x'")).join(', ');
+      expect(await add(all, `90, ${blank}`), example).toBe(`23514 taxonomy_item_${example}_check`);
+    }
+    expect(await add('position, label_fr, label_ar, label_en', "0, 'x', 'x', 'x'")).toBe('23514 taxonomy_item_position_check');
+    // Un code est son propre parent ; un nom de liste ou un code mal formé, ou trop long.
+    expect(await add('position, label_fr, label_ar, label_en, parent_code', "90, 'x', 'x', 'x', 'ESSAI'")).toBe(
+      '23514 taxonomy_item_check',
+    );
+    for (const [taxonomy, code, rule] of [
+      ['essai', 'ESSAI', 'taxonomy_item_taxonomy_check'],
+      ['ASSET_SYSTEM', 'essai', 'taxonomy_item_code_check'],
+      ['ASSET_SYSTEM', 'X'.repeat(41), 'taxonomy_item_code_check'],
+    ] as const) {
+      expect(await refusal(() => listed(code, taxonomy)), code).toBe(`23514 ${rule}`);
+    }
     expect(await add('position, label_fr, label_ar, label_en, examples_fr', "90, 'x', 'x', 'x', 'x'")).toBe(
       '23514 taxonomy_item_examples_check',
     );
@@ -410,6 +436,30 @@ describe('système touché (mission 3.3)', () => {
     const org = await organization();
     await report(org, org.admin, defectOf(await assetOf(org), { systemCode: 'BRAKES' }));
     expect(await refusal(() => owner.query("DELETE FROM packs.taxonomy_item WHERE code = 'BRAKES'"))).toBe('23503 defect_system_fkey');
+  });
+
+  it('la migration refuse une anomalie déjà là avec un système hors de la liste, au lieu de la laisser passer', async () => {
+    const org = await organization();
+    const { defectId } = await report(org, org.admin, defectOf(await assetOf(org)));
+    const file = readFileSync(join(root, 'database/migrations/socle/20261224200000_systeme_touche.sql'), 'utf8');
+    const added = /ALTER TABLE maintenance\.defect NO FORCE[^]*?ALTER TABLE maintenance\.defect FORCE ROW LEVEL SECURITY;/.exec(file)?.[0];
+    const superuser = await database.connect();
+    // La table revient à son état d'avant la migration, avec ou sans un code hors liste, puis rejoue l'ajout. Rien ne reste.
+    const replay = async (code: string | null) => {
+      await superuser.query('BEGIN');
+      try {
+        await superuser.query('ALTER TABLE maintenance.defect DROP COLUMN system_taxonomy');
+        await superuser.query('SET LOCAL session_replication_role = replica');
+        await superuser.query('UPDATE maintenance.defect SET system_code = $2 WHERE id = $1', [defectId, code]);
+        await superuser.query('SET LOCAL ROLE nt_owner');
+        return await refusal(() => superuser.query(added ?? ''));
+      } finally {
+        await superuser.query('ROLLBACK');
+      }
+    };
+    expect(await replay('ZZZ')).toBe('23503 defect_system_fkey');
+    expect(await replay('BRAKES')).toBe('accepté');
+    expect(await replay(null)).toBe('accepté');
   });
 
   it('se dit au signalement, ou reste « non précisé » ; l’événement le porte', async () => {

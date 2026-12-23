@@ -621,8 +621,13 @@ function TriageForms({ defect, systems, onChanged }: { defect: Defect; systems: 
   const m = useTranslations('Maintenance');
   // Le déclarant ne baisse pas la gravité : les gravités plus basses ne lui sont pas proposées.
   const offered = defectSeverities.filter((one) => !defect.reportedByMe || rank[one] >= rank[defect.severity]);
-  const [severity, setSeverity] = useState<DefectSeverityCode>(defect.severity);
-  const [system, setSystem] = useState(systemAnswer(defect.systemCode));
+  // `null` : pas touché. Le champ suit alors la fiche rechargée, sans remettre ce qu'une autre personne a corrigé.
+  const [chosenSeverity, setSeverity] = useState<DefectSeverityCode | null>(null);
+  const [chosenSystem, setSystem] = useState<string | null>(null);
+  const severity = chosenSeverity ?? defect.severity;
+  // Au premier tri, un système encore inconnu se demande : le champ part vide.
+  const asked = defect.status === 'REPORTED' && defect.systemCode === null;
+  const system = chosenSystem ?? (asked ? '' : systemAnswer(defect.systemCode));
   const [reason, setReason] = useState('');
   const [rejection, setRejection] = useState('');
   const triage = useSubmit();
@@ -636,9 +641,12 @@ function TriageForms({ defect, systems, onChanged }: { defect: Defect; systems: 
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            triage.send(`/defects/${defect.id}/triage`, { severity, systemCode: systemCodeOf(system), reason }, async () => {
+            const body = { severity, reason, ...(chosenSystem !== null && { systemCode: systemCodeOf(chosenSystem) }) };
+            triage.send(`/defects/${defect.id}/triage`, body, async () => {
               setReason('');
               await onChanged();
+              setSeverity(null);
+              setSystem(null);
               return t('triaged');
             });
           }}

@@ -186,7 +186,8 @@ describe('Données de démonstration', () => {
     const starts = [...rates.classes, ...rates.assets].flatMap(({ history }) => history.map(({ validFrom }) => validFrom));
     expect(starts.every((start) => start < rates.today)).toBe(true);
 
-    // Chaque panne réparée nomme son système, celui du conducteur et celui de l'atelier ; une seule attend d'être complétée au tri.
+    // Chaque panne réparée nomme son système, celui du conducteur et celui de l'atelier. Sans système : celle à trier en direct, et au BTPH
+    // une vibration que personne n'a su expliquer.
     const known = assetSystemsResponse.parse(await get('/asset-systems')).items.map(({ code }) => code);
     const idOf = (code: string) => assets.find(({ internalCode }) => internalCode === code)?.id ?? '';
     const defectsOf = async (code: string) => defectsResponse.parse(await get(`/assets/${idOf(code)}/defects`)).items;
