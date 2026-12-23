@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useRouter } from '../i18n/navigation';
 import { get, post } from '../lib/api';
 import type { Failure } from '../lib/api';
+import { card } from './card';
 import { AccountLanguages } from './account-languages';
 import { Field, Problem, Submit, useSubmit } from './form';
 import { QrCode } from './qr-code';
@@ -83,7 +84,7 @@ function SecondFactor({ me, onChange }: { me: MeResponse; onChange: () => Promis
 
   if (codes) {
     return (
-      <section aria-labelledby="factor-title">
+      <section {...card('evidence')} aria-labelledby="factor-title">
         <h2 id="factor-title">{t('codesTitle')}</h2>
         <p>{t('codesHelp')}</p>
         <ul className="codes" dir="ltr">
@@ -107,7 +108,7 @@ function SecondFactor({ me, onChange }: { me: MeResponse; onChange: () => Promis
   }
 
   return (
-    <section aria-labelledby="factor-title">
+    <section {...card('evidence')} aria-labelledby="factor-title">
       <h2 id="factor-title">{t('title')}</h2>
       {me.secondFactor.required && (
         <p className="notice" role="alert">

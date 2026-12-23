@@ -17,6 +17,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
+import { card } from '../card';
 import { Done, SeverityBadge, Submit, TimeField, useSubmit } from './asset-maintenance';
 import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 
@@ -49,7 +50,7 @@ export function WorkOrdersPanel({
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
   return (
-    <section className="panel" aria-labelledby="work-orders-title">
+    <section {...card('workshop')} aria-labelledby="work-orders-title">
       <h2 id="work-orders-title">{t('title')}</h2>
       {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
@@ -216,13 +217,13 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
   const working = data.status === 'IN_PROGRESS' || data.status === 'WAITING_PARTS';
   const partsOpen = working || data.status === 'APPROVED';
   return (
-    <>
+    <div className="stack">
       <p>
         <Link href={`/assets/${data.assetId}`}>{t('back')}</Link>
       </p>
       <PageHead title={t('title', { number: data.number })} lead={<StatusBadge status={data.status} />} />
       <div className="grid-2 align-start">
-        <section className="panel" aria-labelledby="order-facts">
+        <section {...card('workshop')} aria-labelledby="order-facts">
           <h2 id="order-facts">{t('description')}</h2>
           <dl className="facts">
             <dt>{t('asset')}</dt>
@@ -275,7 +276,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
           <MoveForms order={data} can={can} onChanged={reload} />
         </section>
 
-        <section className="panel" aria-labelledby="order-closure">
+        <section {...card('evidence')} aria-labelledby="order-closure">
           <h2 id="order-closure">{t('closure')}</h2>
           <ul className="closure">
             {(['LABOUR', 'PARTS', 'FINDING'] as const).map((element) => {
@@ -297,7 +298,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
         <PartsPanel order={data} canRecord={partsOpen && can('work_order.execute')} canDeclare={data.status === 'IN_PROGRESS' && can('work_order.execute')} onChanged={reload} />
       </div>
       <FindingsPanel order={data} active={active} canRecord={working && can('work_order.execute')} onChanged={reload} />
-    </>
+    </div>
   );
 }
 
@@ -361,7 +362,7 @@ function LabourPanel({ order, active, canRecord, onChanged }: { order: Detail; a
   const [endedAt, setEndedAt] = useState('');
   const { busy, refusal, done, send } = useSubmit();
   return (
-    <section className="panel" aria-labelledby="labour-title">
+    <section {...card('time')} aria-labelledby="labour-title">
       <h2 id="labour-title">{t('labour')}</h2>
       {order.labour.length === 0 ? (
         <p className="muted">{t('noLabour')}</p>
@@ -426,7 +427,7 @@ function PartsPanel({
   const none = useSubmit();
   const declared = order.noPartsReason !== null;
   return (
-    <section className="panel" aria-labelledby="parts-title">
+    <section {...card('workshop')} aria-labelledby="parts-title">
       <h2 id="parts-title">{t('parts')}</h2>
       <p className="hint">{t('manual')}</p>
       {declared && (
@@ -537,7 +538,7 @@ function FindingsPanel({ order, active, canRecord, onChanged }: { order: Detail;
   const [confidence, setConfidence] = useState<CausalConfidenceCode | ''>('');
   const { busy, refusal, done, send } = useSubmit();
   return (
-    <section className="panel" aria-labelledby="findings-title">
+    <section {...card('evidence')} aria-labelledby="findings-title">
       <h2 id="findings-title">{t('findings')}</h2>
       {order.findings.length === 0 ? (
         <p className="muted">{t('noFindings')}</p>

@@ -760,6 +760,7 @@
     "cases": {
       "title": "Dossiers de décision",
       "lead": "Une question, ses preuves, ses options, et la décision d’une personne. Les plus urgents d’abord.",
+      "list": "Dossiers ouverts et décidés",
       "empty": "Aucun dossier dans votre périmètre.",
       "emptyHint": "Un dossier s’ouvre depuis une anomalie triée, un contrat ou un chantier.",
       "none": "Aucun dossier pour cet actif.",
@@ -833,6 +834,7 @@
     "newAsset": {
       "title": "Ajouter un actif",
       "lead": "Saisie sans télématique. Un champ laissé vide reste à compléter ; rien n'est rempli d'office.",
+      "identity": "L'actif et son lieu",
       "needSite": "Créez d'abord un site : un actif se rattache toujours à un site.",
       "needClass": "Créez d'abord une classe d'actif : elle fixe les compteurs et les identifiants réclamés.",
       "openSettings": "Ouvrir les réglages du parc",
@@ -1474,6 +1476,7 @@
     "list": {
       "title": "Contrats et chantiers",
       "lead": "Ce que l’entreprise s’est engagée à faire ou à payer. Les dépenses s’y rattachent par le code.",
+      "records": "Fiches enregistrées",
       "empty": "Aucune fiche dans votre périmètre.",
       "emptyHint": "Créez une fiche à la main ou importez votre fichier.",
       "code": "Code",
@@ -1555,6 +1558,7 @@
     "parties": {
       "title": "Clients et fournisseurs",
       "lead": "Une seule fiche par tiers, commune à toute l’entreprise. Ni téléphone, ni adresse, ni numéro fiscal.",
+      "records": "Fiches enregistrées",
       "filter": "Afficher",
       "all": "Tous",
       "customers": "Clients",

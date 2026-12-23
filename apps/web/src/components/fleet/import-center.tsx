@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
 import { post, type Answer } from '../../lib/api';
+import { card } from '../card';
 import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad } from './common';
 
 /** Le contenu d'un fichier en base64, lu dans le navigateur : rien ne part avant l'envoi du formulaire. */
@@ -63,7 +64,7 @@ export function ImportCenter() {
       <PageHead title={t('title')} lead={t('lead')} />
       {canManage && <Deposit sources={sources.data} places={places.data} spending={spending.data ?? []} contracting={contracting.data ?? []} />}
       {canManage && <NewSource onCreated={sources.reload} />}
-      <section aria-labelledby="batches-title">
+      <section {...card('evidence')} aria-labelledby="batches-title">
         <h2 id="batches-title">{t('batchesTitle')}</h2>
         {batches.data.length === 0 ? (
           <p className="muted">{t('noBatches')}</p>
@@ -145,7 +146,7 @@ function Deposit({
 
   if (sources.length === 0 || (kind === '' && entities.length === 0)) {
     return (
-      <section className="panel" aria-labelledby="deposit-title">
+      <section {...card('evidence')} aria-labelledby="deposit-title">
         <h2 id="deposit-title">{t('depositTitle')}</h2>
         <p className="muted">{sources.length === 0 ? t('needSource') : t('needEntity')}</p>
       </section>
@@ -181,7 +182,7 @@ function Deposit({
   };
 
   return (
-    <section className="panel" aria-labelledby="deposit-title">
+    <section {...card('evidence')} aria-labelledby="deposit-title">
       <h2 id="deposit-title">{t('depositTitle')}</h2>
       <p className="hint">{t('depositLead')}</p>
       <form onSubmit={submit}>
@@ -295,7 +296,7 @@ function NewSource({ onCreated }: { onCreated: () => Promise<unknown> }) {
     });
   };
   return (
-    <details className="panel">
+    <details {...card('organization')}>
       <summary>{t('newSource')}</summary>
       <form onSubmit={submit}>
         <p className="hint">{t('sourceLead')}</p>

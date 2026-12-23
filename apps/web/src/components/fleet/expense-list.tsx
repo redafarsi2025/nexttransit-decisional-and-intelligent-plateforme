@@ -20,6 +20,7 @@ import {
   useDynamic,
   useLoad,
 } from './common';
+import { card } from '../card';
 import { ExpenseLinks } from './expense-costs';
 import { listHref, type Criteria } from './expense-criteria';
 import { SubmitButton, useSend } from './fleet-settings';
@@ -71,7 +72,8 @@ export function ExpenseList({ query }: { query: Criteria }) {
       <RefusalText answer={refusal} />
       {!page && !refusal && <Loading />}
       {page && (
-        <section aria-label={t('title')}>
+        <section {...card('money')} aria-labelledby="expenses-title">
+          <h2 id="expenses-title">{t('caption')}</h2>
           <ul className="counts">
             {page.totals.map(({ currency, amount, count }) => (
               <li key={currency} className="count">
@@ -131,7 +133,8 @@ function Filters({
     router.push(listHref(Object.fromEntries(Object.entries(chosen).filter(([, value]) => value !== ''))));
   };
   return (
-    <form className="panel" onSubmit={apply} aria-label={t('filters')}>
+    <form {...card('organization')} onSubmit={apply} aria-labelledby="filters-title">
+      <h2 id="filters-title">{t('filters')}</h2>
       {(query.currency ?? query.asset ?? query.noContract ?? query.setAside ?? query.supplier) !== undefined && (
         <p>
           {query.currency && <span className="badge">{t('onlyCurrency', { currency: query.currency })}</span>}{' '}
@@ -213,8 +216,7 @@ function Table({
   const costs = useTranslations('Expenses.costs');
   return (
     <div className="table-wrap">
-      <table className="expenses">
-        <caption className="visually-hidden">{t('caption')}</caption>
+      <table className="expenses" aria-labelledby="expenses-title">
         <thead>
           <tr>
             <th scope="col">{t('date')}</th>

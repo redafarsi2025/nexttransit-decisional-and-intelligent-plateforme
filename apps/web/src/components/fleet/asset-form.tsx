@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
 import { post, type Answer } from '../../lib/api';
+import { card } from '../card';
 import { Failed, Labeled, Loading, nowIn, PageHead, RefusalText, useActive, useLoad } from './common';
 
 type Readings = Partial<Record<MeterKindCode, { value: string; readAt: string }>>;
@@ -92,51 +93,54 @@ export function AssetForm() {
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
-      <form className="panel" onSubmit={submit}>
-        <div className="grid-2">
-          <Labeled id="asset-site" label={t('site')}>
-            <select id="asset-site" required value={siteNodeId} onChange={(event) => { setSite(event.target.value); }}>
-              <option value="">{fleet('choose')}</option>
-              {sites.map(({ id, code, name }) => (
-                <option key={id} value={id}>
-                  {name} ({code})
-                </option>
-              ))}
-            </select>
-          </Labeled>
-          <Labeled id="asset-class" label={t('class')} hint={t('classHint')}>
-            <select
-              id="asset-class"
+      <form onSubmit={submit}>
+        <fieldset {...card('asset')}>
+          <legend>{t('identity')}</legend>
+          <div className="grid-2">
+            <Labeled id="asset-site" label={t('site')}>
+              <select id="asset-site" required value={siteNodeId} onChange={(event) => { setSite(event.target.value); }}>
+                <option value="">{fleet('choose')}</option>
+                {sites.map(({ id, code, name }) => (
+                  <option key={id} value={id}>
+                    {name} ({code})
+                  </option>
+                ))}
+              </select>
+            </Labeled>
+            <Labeled id="asset-class" label={t('class')} hint={t('classHint')}>
+              <select
+                id="asset-class"
+                required
+                value={classId}
+                aria-describedby="asset-class-hint"
+                onChange={(event) => {
+                  setClass(event.target.value);
+                  setReadings({});
+                }}
+              >
+                <option value="">{fleet('choose')}</option>
+                {classes.data.map(({ id, code, name }) => (
+                  <option key={id} value={id}>
+                    {name} ({code})
+                  </option>
+                ))}
+              </select>
+            </Labeled>
+          </div>
+          <Labeled id="asset-code" label={t('internalCode')} hint={t('internalCodeHint')}>
+            <input
+              id="asset-code"
               required
-              value={classId}
-              aria-describedby="asset-class-hint"
-              onChange={(event) => {
-                setClass(event.target.value);
-                setReadings({});
-              }}
-            >
-              <option value="">{fleet('choose')}</option>
-              {classes.data.map(({ id, code, name }) => (
-                <option key={id} value={id}>
-                  {name} ({code})
-                </option>
-              ))}
-            </select>
+              maxLength={64}
+              dir="ltr"
+              autoComplete="off"
+              aria-describedby="asset-code-hint"
+              value={internalCode}
+              onChange={(event) => { setCode(event.target.value); }}
+            />
           </Labeled>
-        </div>
-        <Labeled id="asset-code" label={t('internalCode')} hint={t('internalCodeHint')}>
-          <input
-            id="asset-code"
-            required
-            maxLength={64}
-            dir="ltr"
-            autoComplete="off"
-            aria-describedby="asset-code-hint"
-            value={internalCode}
-            onChange={(event) => { setCode(event.target.value); }}
-          />
-        </Labeled>
-        <fieldset>
+        </fieldset>
+        <fieldset {...card('evidence')}>
           <legend>{t('identifiers')}</legend>
           <div className="grid-3">
             {identifierKinds.map((kind) => (
@@ -160,7 +164,7 @@ export function AssetForm() {
             ))}
           </div>
         </fieldset>
-        <fieldset>
+        <fieldset {...card('organization')}>
           <legend>{t('description')}</legend>
           <div className="grid-2">
             <Labeled id="asset-make" label={assets('missing.make')}>
@@ -194,7 +198,7 @@ export function AssetForm() {
           </div>
         </fieldset>
         {chosen && chosen.meters.length > 0 && (
-          <fieldset>
+          <fieldset {...card('time')}>
             <legend>{t('firstReadings')}</legend>
             <p className="hint">{t('firstReadingsHint', { timeZone: active.timeZone })}</p>
             {chosen.meters.map(({ kind }) => {

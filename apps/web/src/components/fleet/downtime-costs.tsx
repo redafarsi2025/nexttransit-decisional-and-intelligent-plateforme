@@ -5,6 +5,7 @@ import type { DowntimeCostsResponse, DowntimeStepCode } from '@nexttransit/contr
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
+import { card } from '../card';
 import { Hypothesis, PeriodChoice, Tile, useDays, type Days } from './availability';
 import { CalendarDate, Failed, Instant, Loading, Money, PageHead, useActive, useLoad, type Active } from './common';
 
@@ -104,7 +105,7 @@ function Report({ data, active, onStep, onPage }: ReportProps) {
         </div>
       ) : (
         <>
-          <section className="panel" aria-labelledby="downtime-total">
+          <section {...card('money')} aria-labelledby="downtime-total">
             <h2 id="downtime-total">{t('total')}</h2>
             <dl className="tiles">
               <Tile label={<>{shared('unplanned')} <Hypothesis /></>} value={inDays(total.unplanned)}>
@@ -160,7 +161,7 @@ function Steps({ data, money, onStep }: { data: DowntimeCostsResponse; money: bo
   const inDays = useDays();
   const longest = Math.max(...data.steps.map(({ unplanned }) => unplanned));
   return (
-    <section aria-labelledby="downtime-steps">
+    <section {...card('workshop')} aria-labelledby="downtime-steps">
       <h2 id="downtime-steps">{t('steps')}</h2>
       <p className="hint">{t('stepsLead')}</p>
       <div className="table-wrap">
@@ -218,7 +219,7 @@ function Stops({ data, active, money, onStep, onPage }: ReportProps & { money: b
   const shared = useTranslations('Availability');
   const names = useTranslations('Downtime.stepName');
   return (
-    <section aria-labelledby="downtime-stops">
+    <section {...card('time')} aria-labelledby="downtime-stops">
       <h2 id="downtime-stops">{data.step ? t('listOf', { step: names(data.step) }) : t('list')}</h2>
       {data.step && (
         <button type="button" className="link" onClick={() => { onStep(null); }}>

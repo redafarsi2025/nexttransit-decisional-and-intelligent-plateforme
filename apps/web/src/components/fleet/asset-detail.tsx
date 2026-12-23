@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent, type ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
 import { post, type Answer } from '../../lib/api';
+import { card } from '../card';
 import { AssetMaintenance } from './asset-maintenance';
 import {
   CalendarDate,
@@ -90,7 +91,7 @@ export function AssetDetail({ id }: { id: string }) {
       {data.lifecycle === 'DRAFT' && <p className="hint">{t('draftHint')}</p>}
 
       <div className="grid-2 align-start">
-        <section className="panel" aria-labelledby="asset-facts">
+        <section {...card('asset')} aria-labelledby="asset-facts">
           <h2 id="asset-facts">{t('facts')}</h2>
           <dl className="facts">
             <dt>{t('class')}</dt>
@@ -137,7 +138,7 @@ export function AssetDetail({ id }: { id: string }) {
           )}
         </section>
 
-        <section className="panel" aria-labelledby="asset-meters">
+        <section {...card('time')} aria-labelledby="asset-meters">
           <h2 id="asset-meters">{t('meters')}</h2>
           {data.meters.length === 0 ? (
             <p className="muted">{t('noMeters')}</p>
@@ -170,7 +171,7 @@ export function AssetDetail({ id }: { id: string }) {
 
       <AssetMaintenance assetId={id} active={active} retired={data.lifecycle === 'RETIRED'} />
 
-      <section aria-labelledby="asset-readings">
+      <section {...card('evidence')} aria-labelledby="asset-readings">
         <h2 id="asset-readings">{t('readings')}</h2>
         {readings.data.items.length === 0 ? (
           <p className="muted">{t('noReadings')}</p>
@@ -232,7 +233,7 @@ function Retirement({ assetId, onRetired }: { assetId: string; onRetired: () => 
   const [confirmed, setConfirmed] = useState(false);
   const { busy, refusal, send } = useSend();
   return (
-    <details className="panel danger-zone">
+    <details {...card('danger')}>
       <summary>{t('retireTitle')}</summary>
       <form onSubmit={send(() => post(`/assets/${assetId}/retire`, { exitedOn: exitedOn === '' ? null : exitedOn }), onRetired)}>
         <p className="hint">{t('retireLead')}</p>
