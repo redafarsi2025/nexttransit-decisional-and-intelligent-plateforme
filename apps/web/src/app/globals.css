@@ -216,7 +216,6 @@ a.button:hover { background: var(--accent-hover); color: #fff; }
 a.button.secondary { background: var(--surface); color: var(--accent); }
 a.button.secondary:hover { background: var(--accent-wash); }
 button.danger { background: var(--danger); border-color: var(--danger); }
-.danger-zone > summary { color: var(--danger); }
 .success { color: #14532d; background: #f0fdf4; border-inline-start: 3px solid #15803d; border-radius: 4px; padding: 0.5rem 0.75rem; margin: 0; }
 .warning { color: #78350f; background: #fffbeb; border-inline-start: 3px solid var(--amber-700); border-radius: 4px; padding: 0.5rem 0.75rem; margin: 0; }
 
@@ -320,8 +319,8 @@ th .badge.hypothesis { display: block; inline-size: fit-content; margin-block-st
 
 /* Dépenses */
 .block { display: block; }
-form.period { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 0.75rem 1rem; }
-form.period .field { inline-size: 12rem; }
+.period { display: flex; flex-flow: row wrap; align-items: flex-end; gap: 0.75rem 1rem; }
+.period .field { inline-size: 12rem; }
 .hint + .table-wrap, .hint + .counts { margin-block-start: 0.5rem; }
 th .hint { font-weight: 400; }
 .use-detail > summary { cursor: pointer; font-size: 0.875rem; }
@@ -357,3 +356,53 @@ tr.cancelled { color: var(--muted); }
 .defect-list h3 { margin: 0; }
 .defect-list details > summary { cursor: pointer; }
 .filters a[aria-current='true'] { background: var(--accent); color: #fff; }
+
+/* Cartes colorées (docs/interface-cartes.md) : une section, une carte. La couleur dit le sujet, jamais un état.
+   Le titre (h2, summary ou legend, premier enfant direct) devient le bandeau, avec l'icône de son sujet. */
+.card { --pad: clamp(1rem, 3vw, 1.5rem); --wash: color-mix(in srgb, var(--tone) 5%, #fff); --soft: color-mix(in srgb, var(--tone) 12%, #fff); --edge: color-mix(in srgb, var(--tone) 32%, #fff); min-inline-size: 0; padding: 0 var(--pad) 1.25rem; border-color: var(--edge); background: var(--wash); box-shadow: 0 1px 2px color-mix(in srgb, var(--tone) 14%, transparent); }
+.tone-asset { --tone: #0e5560; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6h12v10H2zM14 10h4l4 3v3h-8'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3C/svg%3E"); } /* Équipements : fiche, registre, classes */
+.tone-time { --tone: #2a55bd; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); } /* Temps : compteurs, arrêts, durées, historique */
+.tone-money { --tone: #6a3fb0; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='20' height='12' rx='2'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3Cpath d='M6 12h.01M18 12h.01'/%3E%3C/svg%3E"); } /* Argent : dépenses, coûts, montants */
+.tone-workshop { --tone: #95481a; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 6.5a4 4 0 0 1 5-3.8L17 5.2 18.8 7l2.5-2.5a4 4 0 0 1-5.3 5L7 18.5a2 2 0 0 1-3-3L13 7.5'/%3E%3C/svg%3E"); } /* Atelier : anomalies, ordres, pièces */
+.tone-decision { --tone: #9c2a6c; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v6M12 9 6 15M12 9l6 6'/%3E%3Ccircle cx='5' cy='18' r='2.5'/%3E%3Ccircle cx='19' cy='18' r='2.5'/%3E%3C/svg%3E"); } /* Décision : dossiers, choix, publication */
+.tone-contract { --tone: #58650f; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h5'/%3E%3C/svg%3E"); } /* Contrats, chantiers, clients et fournisseurs */
+.tone-evidence { --tone: #0b6a94; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='18' rx='2'/%3E%3Cpath d='M9 2h6v4H9zM8.5 14l2.5 2.5 4.5-5'/%3E%3C/svg%3E"); } /* Preuves et contrôles : ce que valent les données */
+.tone-organization { --tone: #475868; --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h9M19 7h1M4 17h1M11 17h9'/%3E%3Ccircle cx='16' cy='7' r='2.5'/%3E%3Ccircle cx='8' cy='17' r='2.5'/%3E%3C/svg%3E"); } /* Lieux, réglages, choix de ce qui est affiché */
+.tone-danger { --tone: var(--danger); --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20zM12 10v4M12 17h.01'/%3E%3C/svg%3E"); } /* Geste définitif */
+.card > h2:first-child, .card > summary, .card > legend { display: flex; align-items: center; gap: 0.625rem; inline-size: auto; margin: 0 calc(-1 * var(--pad)) 1rem; padding: 0.625rem var(--pad); border-start-start-radius: calc(var(--radius) - 1px); border-start-end-radius: calc(var(--radius) - 1px); background: var(--tone); color: #fff; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; }
+.card > h2:first-child::before, .card > summary::before, .card > legend::before { content: ''; flex: none; inline-size: 1.25rem; block-size: 1.25rem; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+.card h3 { color: var(--tone); }
+fieldset.card { gap: 1rem; }
+fieldset.card > legend { float: inline-start; margin-block-end: 0; }
+/* Carte repliée : le bandeau seul, et un chevron qui dit si elle est ouverte. */
+.card > summary { list-style: none; margin-block-end: 0; border-radius: calc(var(--radius) - 1px); }
+.card > summary::-webkit-details-marker { display: none; }
+.card > summary::after { content: ''; flex: none; inline-size: 0.5rem; block-size: 0.5rem; margin-inline-start: auto; border-block-end: 2px solid; border-inline-end: 2px solid; transform: translateY(-25%) rotate(45deg); }
+[dir='rtl'] .card > summary::after { transform: translateY(-25%) rotate(-45deg); }
+details.card:not([open]) { padding-block-end: 0; }
+details.card[open] > summary { margin-block-end: 1rem; border-end-start-radius: 0; border-end-end-radius: 0; }
+details.card[open] > summary::after { transform: translateY(25%) rotate(-135deg); }
+[dir='rtl'] details.card[open] > summary::after { transform: translateY(25%) rotate(135deg); }
+.card > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* Un geste définitif ne crie pas tant qu'on ne l'ouvre pas : bandeau clair, texte rouge. */
+.card.tone-danger > summary { background: var(--danger-wash); color: var(--danger); }
+/* Dans la carte, ce qui se lit ou se compare reste sur fond blanc. */
+.card .table-wrap { border-color: var(--edge); }
+.card thead th { background: var(--soft); color: var(--tone); border-color: var(--edge); }
+.card .tile, .card .count, .card .defect-list > li, .card .class-list > li { background: var(--surface); border-color: var(--edge); }
+.card fieldset:not(.card) { background: var(--surface); border-color: var(--edge); }
+.card .warning + form, .card .hint + .defect-list, .card .hint + .class-list, .card form + .defect-list, .card .hint + form, .card .hint + .actions, .card .counts + .table-wrap, .card .closure + .hint, .card .warning + .hint { margin-block-start: 0.75rem; }
+.card .tiles { grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); }
+.card .tile { padding: 0.75rem 1rem; border: 1px solid var(--edge); border-radius: var(--radius-sm); }
+.card .tile-value, .card .total { color: var(--tone); }
+.card .bar { background: var(--soft); }
+.card .bar > span { background: var(--tone); }
+/* Imprimé sans les fonds, le bandeau garde un titre foncé et son icône ; en couleurs forcées, l'icône reste visible. */
+@media print {
+  .card { break-inside: auto; box-shadow: none; }
+  .card > h2:first-child, .card > summary, .card > legend { background: none; color: var(--tone); border-block-end: 2px solid var(--tone); break-after: avoid; }
+  .card > h2:first-child::before, .card > summary::before, .card > legend::before { print-color-adjust: exact; }
+}
+@media (forced-colors: active) {
+  .card > h2:first-child::before, .card > summary::before, .card > legend::before { forced-color-adjust: none; background: CanvasText; }
+}

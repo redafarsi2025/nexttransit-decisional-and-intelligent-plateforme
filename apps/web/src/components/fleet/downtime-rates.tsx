@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
 import { post } from '../../lib/api';
+import { card } from '../card';
 import { CalendarDate, Failed, Instant, Labeled, Loading, Money, PageHead, RefusalText, useActive, useLoad } from './common';
 import { SubmitButton, useSend } from './fleet-settings';
 
@@ -30,7 +31,7 @@ export function DowntimeRates() {
           {t('back')}
         </Link>
       </PageHead>
-      <section className="panel" aria-labelledby="rate-classes">
+      <section {...card('money')} aria-labelledby="rate-classes">
         <h2 id="rate-classes">{t('rate.classes')}</h2>
         <p className="hint">{t('rate.classesLead')}</p>
         {classes.length === 0 ? (
@@ -44,7 +45,7 @@ export function DowntimeRates() {
           />
         )}
       </section>
-      <section className="panel" aria-labelledby="rate-assets">
+      <section {...card('asset')} aria-labelledby="rate-assets">
         <h2 id="rate-assets">{t('rate.assets')}</h2>
         <p className="hint">{t('rate.assetsLead')}</p>
         {assets.length === 0 ? (

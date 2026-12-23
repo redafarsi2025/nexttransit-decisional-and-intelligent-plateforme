@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
 import { post } from '../../lib/api';
+import { card } from '../card';
 import { Failed, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 import { Closing, CommercialLinks, ContractsTable, MoreButton, SpentPanel } from './contracts';
 import { SubmitButton, useSend } from './fleet-settings';
@@ -50,41 +51,44 @@ export function ThirdPartyRegister() {
       {rows === null && !refusal && <Loading />}
       {rows?.length === 0 && <p className="empty">{t('empty')}</p>}
       {rows !== null && rows.length > 0 && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('name')}</th>
-                <th scope="col">{t('code')}</th>
-                <th scope="col">{t('roles')}</th>
-                <th scope="col">{t('nature')}</th>
-                <th scope="col">{t('state')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((one) => (
-                <tr key={one.id}>
-                  <th scope="row">
-                    <Link href={`/third-parties/${one.id}`}>
-                      <bdi>{one.name}</bdi>
-                    </Link>
-                    {one.sameName > 0 && <span className="reason">{t('sameName', { count: one.sameName })}</span>}
-                  </th>
-                  <td>
-                    <bdi>{one.code}</bdi>
-                  </td>
-                  <td>
-                    <Roles party={one} />
-                  </td>
-                  <td>{c(`legalNature.${one.legalNature ?? 'UNSAID'}`)}</td>
-                  <td>{one.closed ? <span className="badge retired">{c('closed')}</span> : t('open')}</td>
+        <section {...card('contract')} aria-labelledby="parties-title">
+          <h2 id="parties-title">{t('records')}</h2>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t('name')}</th>
+                  <th scope="col">{t('code')}</th>
+                  <th scope="col">{t('roles')}</th>
+                  <th scope="col">{t('nature')}</th>
+                  <th scope="col">{t('state')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {rows.map((one) => (
+                  <tr key={one.id}>
+                    <th scope="row">
+                      <Link href={`/third-parties/${one.id}`}>
+                        <bdi>{one.name}</bdi>
+                      </Link>
+                      {one.sameName > 0 && <span className="reason">{t('sameName', { count: one.sameName })}</span>}
+                    </th>
+                    <td>
+                      <bdi>{one.code}</bdi>
+                    </td>
+                    <td>
+                      <Roles party={one} />
+                    </td>
+                    <td>{c(`legalNature.${one.legalNature ?? 'UNSAID'}`)}</td>
+                    <td>{one.closed ? <span className="badge retired">{c('closed')}</span> : t('open')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {truncated && <MoreButton onMore={next} />}
+        </section>
       )}
-      {truncated && <MoreButton onMore={next} />}
     </div>
   );
 }
@@ -167,6 +171,7 @@ function DetailFields({ form }: { form: ReturnType<typeof useDetails> }) {
 
 export function ThirdPartyForm() {
   const t = useTranslations('Contracts.party');
+  const c = useTranslations('Contracts');
   const router = useRouter();
   const { active, failure } = useActive();
   const form = useDetails(null);
@@ -181,7 +186,8 @@ export function ThirdPartyForm() {
         <CommercialLinks active={active} current="form" />
       </PageHead>
       <form
-        className="panel"
+        {...card('contract')}
+        aria-labelledby="party-form"
         onSubmit={send(
           async () => {
             const answer = await post<CreatedThirdPartyResponse>('/third-parties', { code, ...form.body });
@@ -194,6 +200,7 @@ export function ThirdPartyForm() {
           () => undefined,
         )}
       >
+        <h2 id="party-form">{c('form.what')}</h2>
         <Labeled id="party-code" label={t('code')} hint={t('codeHint')}>
           <input
             id="party-code"
@@ -245,7 +252,7 @@ function ThirdPartyPage({ id, active }: { id: string; active: Active }) {
       <PageHead title={<bdi>{data.name}</bdi>} lead={<Roles party={data} />}>
         {data.closed && <span className="badge retired">{c('closed')}</span>}
       </PageHead>
-      <section className="panel" aria-labelledby="party-record">
+      <section {...card('contract')} aria-labelledby="party-record">
         <h2 id="party-record">{t('record')}</h2>
         <dl className="facts">
           <dt>{t('code')}</dt>
@@ -259,7 +266,7 @@ function ThirdPartyPage({ id, active }: { id: string; active: Active }) {
         </dl>
         {data.sameName > 0 && <p className="warning">{list('sameName', { count: data.sameName })}</p>}
       </section>
-      <section aria-labelledby="party-contracts">
+      <section {...card('contract')} aria-labelledby="party-contracts">
         <h2 id="party-contracts">{t('contracts')}</h2>
         <RefusalText answer={contracts.refusal} />
         {contracts.rows?.length === 0 && <p className="muted">{t('noContract')}</p>}
@@ -287,7 +294,7 @@ function EditThirdParty({ data, onChanged }: { data: ThirdParty; onChanged: () =
   const form = useDetails(data);
   const { busy, refusal, send } = useSend();
   return (
-    <details className="panel">
+    <details {...card('organization')}>
       <summary>{t('edit')}</summary>
       <form onSubmit={send(() => post(`/third-parties/${data.id}/details`, { ...form.body, version: data.version }), onChanged)}>
         <DetailFields form={form} />

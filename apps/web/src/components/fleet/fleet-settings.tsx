@@ -12,6 +12,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
+import { card } from '../card';
 import { Failed, Labeled, Loading, PageHead, RefusalText, useActive, useLoad } from './common';
 
 /** Un formulaire qui envoie une fois à la fois, et garde le refus de l'API pour l'afficher. */
@@ -82,7 +83,7 @@ function Places({
   const byId = new Map(places.map((place) => [place.id, place]));
 
   return (
-    <section className="panel" aria-labelledby="places-title">
+    <section {...card('organization')} aria-labelledby="places-title">
       <h2 id="places-title">{t('placesTitle')}</h2>
       <p className="hint">{t('placesLead')}</p>
       {places.length === 0 ? (
@@ -201,7 +202,7 @@ function Classes({
   const [required, setRequired] = useState<IdentifierKindCode[]>([]);
 
   return (
-    <section className="panel" aria-labelledby="classes-title">
+    <section {...card('asset')} aria-labelledby="classes-title">
       <h2 id="classes-title">{t('classesTitle')}</h2>
       <p className="hint">{t('classesLead')}</p>
       {classes.length === 0 ? (

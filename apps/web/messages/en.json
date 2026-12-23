@@ -769,6 +769,7 @@
     "cases": {
       "title": "Decision cases",
       "lead": "A question, its evidence, its options, and a person’s decision. Most urgent first.",
+      "list": "Open and decided cases",
       "empty": "No case within your scope.",
       "emptyHint": "A case is opened from a triaged defect, a contract or a worksite.",
       "none": "No case for this asset.",
@@ -843,6 +844,7 @@
     "newAsset": {
       "title": "Add an asset",
       "lead": "Entry without telematics. A field left empty stays to be completed; nothing is filled in for you.",
+      "identity": "The asset and its place",
       "needSite": "Create a site first: an asset always belongs to a site.",
       "needClass": "Create an asset class first: it sets the meters and the identifiers required.",
       "openSettings": "Open fleet settings",
@@ -1484,6 +1486,7 @@
     "list": {
       "title": "Contracts and worksites",
       "lead": "What the company has committed to do or to pay. Expenses are linked by the code.",
+      "records": "Records",
       "empty": "No record within your scope.",
       "emptyHint": "Create a record by hand or import your file.",
       "code": "Code",
@@ -1565,6 +1568,7 @@
     "parties": {
       "title": "Customers and suppliers",
       "lead": "One record per third party, shared by the whole company. No phone, address or tax number.",
+      "records": "Records",
       "filter": "Show",
       "all": "All",
       "customers": "Customers",
@@ -1796,6 +1800,7 @@
       "subject_refused": "This indicator cannot be calculated on this subject."
     },
     "panel": {
+      "choices": "Place, currency and meter",
       "subject": "Subject",
       "period": "Period",
       "value": "Value",

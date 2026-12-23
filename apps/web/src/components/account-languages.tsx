@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { useRouter } from '../i18n/navigation';
 import { post } from '../lib/api';
+import { card } from './card';
 import { Problem, Submit, useSubmit } from './form';
 
 type Active = NonNullable<MeResponse['active']>;
@@ -39,7 +40,7 @@ export function AccountLanguages({ active, onChange }: { active: Active; onChang
     ...locales.map((locale) => ({ value: locale, label: nativeName(locale) })),
   ];
   return (
-    <section aria-labelledby="language-title">
+    <section {...card('organization')} aria-labelledby="language-title">
       <h2 id="language-title">{t('title')}</h2>
       <ul className="choices" aria-describedby="language-help">
         {choices.map(({ value, label }) => (

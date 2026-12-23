@@ -27,6 +27,7 @@ import {
   useLoad,
   type Active,
 } from './common';
+import { card, type Tone } from '../card';
 import { ExpenseChecks } from './expense-settings';
 
 const openStatuses = ['RECEIVED', 'MAPPED', 'CHECKED'];
@@ -150,7 +151,7 @@ function Mapping({ batch, onSaved }: { batch: BatchResponse; onSaved: () => Prom
   };
 
   return (
-    <section className="panel" aria-labelledby="mapping-title">
+    <section {...card('organization')} aria-labelledby="mapping-title">
       <h2 id="mapping-title">{t('mappingTitle')}</h2>
       <p className="hint">{batch.mapping && batch.status === 'RECEIVED' ? t('mappingProposed') : t('mappingLead')}</p>
       <form onSubmit={submit}>
@@ -235,7 +236,7 @@ function Check({ batch, onChecked }: { batch: BatchResponse; onChecked: () => Pr
     });
   };
   return (
-    <section className="panel" aria-labelledby="check-title">
+    <section {...card('evidence')} aria-labelledby="check-title">
       <h2 id="check-title">{t('checkTitle')}</h2>
       <p className="hint">{t(batch.kind === 'EXPENSE' ? 'checkLeadExpense' : batch.kind === 'THIRD_PARTY' || batch.kind === 'CONTRACT' ? 'checkLeadRecords' : 'checkLead')}</p>
       <RefusalText answer={refusal} />
@@ -247,6 +248,15 @@ function Check({ batch, onChecked }: { batch: BatchResponse; onChecked: () => Pr
     </section>
   );
 }
+
+/** Les lignes prennent la couleur de ce qu'elles décrivent. */
+const recordTone = {
+  ASSET_REGISTER: 'asset',
+  METER_READING: 'time',
+  EXPENSE: 'money',
+  THIRD_PARTY: 'contract',
+  CONTRACT: 'contract',
+} as const satisfies Record<BatchResponse['kind'], Tone>;
 
 function Records({
   batch,
@@ -295,7 +305,7 @@ function Records({
   const issueText = useIssueText();
 
   return (
-    <section aria-labelledby="records-title">
+    <section {...card(recordTone[batch.kind])} aria-labelledby="records-title">
       <h2 id="records-title">{t('recordsTitle')}</h2>
       <div className="filters" role="group" aria-label={t('filterLabel')}>
         {(['', 'INVALID', 'WARNING', 'VALID', 'EXCLUDED', 'PUBLISHED', 'DUPLICATE'] as const).map((status) => (
@@ -454,7 +464,7 @@ function Publish({ batch, onDone }: { batch: BatchResponse; onDone: () => Promis
     });
   };
   return (
-    <section className="panel" aria-labelledby="publish-title">
+    <section {...card('decision')} aria-labelledby="publish-title">
       <h2 id="publish-title">{t('publishTitle')}</h2>
       {outcome && outcome.outcome !== 'PUBLISHED' && (
         <p className="warning" role="status">
@@ -502,7 +512,7 @@ function Reject({ batchId, onDone }: { batchId: string; onDone: () => Promise<un
     });
   };
   return (
-    <details className="panel danger-zone">
+    <details {...card('danger')}>
       <summary>{t('rejectTitle')}</summary>
       <form onSubmit={submit}>
         <p className="hint">{t('rejectLead')}</p>
