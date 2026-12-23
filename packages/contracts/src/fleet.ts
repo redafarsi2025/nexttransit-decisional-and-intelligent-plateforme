@@ -68,6 +68,7 @@ export const placePurposes = [
   'contract.confirm',
   'import.read',
   'import.manage',
+  'alert.treat',
 ] as const;
 export const placesQuery = z.strictObject({ for: z.enum(placePurposes) });
 export const legalEntityRequest = z.strictObject({ code: line(40), name: line(120) });

@@ -15,6 +15,7 @@ export {
 export type { CategorySummary, ExpenseSettings, NewCategory, NewReferencePrice } from './expense-settings.js';
 export { cancelExpense, listExpenses, listUnregisteredContracts, recordExpense } from './expenses.js';
 export type { ExpenseFilter, ExpenseOutcome, ExpensePage, ExpenseSummary, NewExpense, UnregisteredContract } from './expenses.js';
+export { findQuarantinedReadings } from './findings.js';
 export { assetImportRegistry } from './import-registry.js';
 export { spendingIndicators } from './indicators.js';
 export { listReadings, recordReading } from './readings.js';

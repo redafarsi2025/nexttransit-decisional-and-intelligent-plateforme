@@ -177,18 +177,36 @@ importers:
 
   apps/workers:
     dependencies:
+      '@nexttransit/assets':
+        specifier: workspace:*
+        version: link:../../modules/assets
+      '@nexttransit/commercial':
+        specifier: workspace:*
+        version: link:../../modules/commercial
       '@nexttransit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@nexttransit/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@nexttransit/decision':
+        specifier: workspace:*
+        version: link:../../modules/decision
       '@nexttransit/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       '@nexttransit/identity':
         specifier: workspace:*
         version: link:../../modules/identity
+      '@nexttransit/ingestion':
+        specifier: workspace:*
+        version: link:../../modules/ingestion
+      '@nexttransit/kpi':
+        specifier: workspace:*
+        version: link:../../modules/kpi
+      '@nexttransit/maintenance':
+        specifier: workspace:*
+        version: link:../../modules/maintenance
       bullmq:
         specifier: 6.9.0
         version: 6.9.0(ioredis@6.2.0(supports-color@7.2.0))(pg@8.23.1)

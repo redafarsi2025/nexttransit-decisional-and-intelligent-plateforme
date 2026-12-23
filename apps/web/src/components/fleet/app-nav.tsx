@@ -3,9 +3,10 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '../../i18n/navigation';
 
-export type Section = 'assets' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'contracts' | 'decisions' | 'settings' | 'imports';
+export type Section = 'alerts' | 'assets' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'contracts' | 'decisions' | 'settings' | 'imports';
 
 const links: { section: Section | 'account'; href: string }[] = [
+  { section: 'alerts', href: '/alerts' },
   { section: 'assets', href: '/assets' },
   { section: 'availability', href: '/availability' },
   { section: 'indicators', href: '/indicators' },

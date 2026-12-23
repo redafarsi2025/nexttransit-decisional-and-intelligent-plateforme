@@ -29,7 +29,7 @@ import {
   type TenantId,
   type UserId,
 } from '@nexttransit/domain';
-import { authorize } from '@nexttransit/identity';
+import { authorize, membersWith } from '@nexttransit/identity';
 import {
   addFinding,
   declareNoParts,
@@ -117,6 +117,7 @@ function as<T>(org: Organization, member: Member, work: (transaction: TenantTran
         self: member.id,
         can: (permission, node) => authorization.can(permission, node),
         visibleNodes: (permission) => authorization.visibleNodes(permission),
+        membersWith: (permissions, node) => membersWith(transaction, permissions, node),
       };
       return work(transaction, { decisions: caller, maintenance: caller });
     },

@@ -533,6 +533,7 @@ function ContractPage({ id, active }: { id: string; active: Active }) {
   const c = useTranslations('Contracts');
   const list = useTranslations('Contracts.list');
   const f = useTranslations('Contracts.form');
+  const observe = useTranslations('Alerts.nav');
   const { data, failure, reload } = useLoad<ContractResponse>(`/contracts/${id}`);
   const can = (permission: string) => active.permissions.includes(permission);
   const cases = useLoad<DecisionCasesResponse>(can('decision_case.read') ? `/contracts/${id}/decision-cases` : null);
@@ -557,6 +558,11 @@ function ContractPage({ id, active }: { id: string; active: Active }) {
       >
         <ConfirmedBadge confirmed={data.confirmed} />
         {data.closed && <span className="badge retired">{c('closed')}</span>}
+        {can('alert.treat') && (
+          <Link className="button secondary" href={`/alerts/new?contract=${id}`}>
+            {observe('observe')}
+          </Link>
+        )}
       </PageHead>
       <div className="grid-2 align-start">
         <section {...card('contract')} aria-labelledby="contract-record">

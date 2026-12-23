@@ -322,6 +322,11 @@ describe("journal d'audit", () => {
       'events.consumer_receipt': 'réception technique, en ajout seul',
       'events.dead_letter': "file d'exploitation, sans donnée métier",
       'kpi.kpi_input_link': 'en ajout seul, écrite avec son résultat, dont le nombre de lignes est au journal',
+      'decision.rule_run': "passage du moteur, réécrit toutes les quelques minutes, sans donnée métier",
+      'decision.rule_exception': 'recalculée par le moteur ; chaque jugement qui change est gardé dans rule_evaluation',
+      'decision.rule_evaluation': 'en ajout seul, écrite par la base',
+      'decision.alert_event': "l'historique d'une alerte, en ajout seul, écrit par la base",
+      'decision.alert_link': 'en ajout seul, écrit par la base',
     };
     const { tables } = readDeclaration(root);
     const tenantTables = Object.entries(tables)

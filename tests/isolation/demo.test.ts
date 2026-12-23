@@ -1,5 +1,8 @@
 // La démonstration se charge à côté des vrais clients, montre des écrans remplis, puis se retire sans laisser de trace.
 import {
+  alertResponse,
+  alertRulesResponse,
+  alertsResponse,
   availabilityResponse,
   decisionCaseResponse,
   decisionCasesResponse,
@@ -13,6 +16,7 @@ import {
   downtimeCostsResponse,
   downtimeRatesResponse,
   downtimeSteps,
+  exceptionsResponse,
   expenseSummaryResponse,
   thirdPartiesResponse,
   unregisteredContractsResponse,
@@ -76,6 +80,9 @@ async function misplaced(): Promise<unknown[]> {
        WHERE s.at < c.opened_at OR (s.from_status IS NOT NULL AND s.at = c.opened_at) OR c.opened_at > now() - interval '6 hours'
      UNION ALL SELECT 'site ' || n.name FROM org.org_node n JOIN assets.asset a ON a.tenant_id = n.tenant_id
        WHERE n.name LIKE '%(démo)' AND n.created_at > a.activated_at
+     UNION ALL SELECT 'alerte ' || a.number FROM decision.alert a
+       JOIN decision.alert_event h ON h.tenant_id = a.tenant_id AND h.alert_id = a.id
+       WHERE h.at < a.raised_at OR (h.kind <> 'RAISED' AND h.at = a.raised_at) OR a.due_at <= a.raised_at OR a.window_from > a.raised_at
      UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
   return rows;
@@ -219,6 +226,21 @@ describe('Données de démonstration', () => {
     expect(figures.map((result) => result?.code).sort()).toEqual(['DP-01', 'FL-02', 'FL-08']);
     for (const result of figures) expect(result?.outcome).toMatchObject({ status: 'COMPUTED' });
     expect(figures.map((result) => result?.outcome.status === 'COMPUTED' && Number(result.outcome.value) > 0)).toEqual([true, true, true]);
+
+    // Des alertes de plusieurs domaines, rapprochées, avec un responsable ; un registre vérifié, un verdict déjà noté.
+    const alerts = alertsResponse.parse(await get('/alerts'));
+    expect(alerts.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['HU-OBS-01', 'CN-END-01']));
+    expect(alerts.open).toMatchObject({ unowned: 0, overdue: 0 });
+    const complaint = alerts.items.find(({ ruleCode }) => ruleCode === 'HU-OBS-01');
+    const { related } = alertResponse.parse(await get(`/alerts/${complaint?.id ?? ''}`));
+    expect(related.map(({ alert }) => alert.ruleCode)).toEqual(['CN-END-01']);
+    const exceptions = exceptionsResponse.parse(await get('/exceptions'));
+    // Un site sous la cible s'y ajoute selon le mois écoulé.
+    expect(exceptions.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['CN-END-01', 'DQ-IMP-01']));
+    expect(exceptions.checks.every(({ succeededAt, failed }) => succeededAt !== null && !failed)).toBe(true);
+    const { policy, rules } = alertRulesResponse.parse(await get('/alert-rules'));
+    expect(policy).not.toBeNull();
+    expect(rules.find(({ code }) => code === 'HU-OBS-01')?.verdicts).toEqual({ confirmed: 0, notConfirmed: 1, unknown: 0, open: 1 });
 
     const batches = batchesResponse.parse(await get('/import/batches'));
     expect(batches.filter(({ status }) => status === 'CHECKED')).toHaveLength(1);

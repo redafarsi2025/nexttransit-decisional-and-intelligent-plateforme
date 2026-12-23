@@ -2,6 +2,7 @@
 // soumettre, la fiabilité, la séparation des tâches et l'empreinte des données d'entrée sont tenus par la base ; le
 // module contrôle les droits, traduit les refus, écrit les événements et inscrit au carnet la lecture des décisions
 // des autres (donnée personnelle D-08).
+import type { AlertDomain, AlertOutcome, AlertSeverity, AlertStatus, AlertVerdict, RuleCode, RuleFacts } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -19,6 +20,7 @@ import {
 } from '@nexttransit/database';
 import {
   AccessDenied,
+  type AlertId,
   type AssetId,
   type ContractId,
   type DecisionCaseId,
@@ -27,8 +29,10 @@ import {
   type DefectId,
   type DowntimeEventId,
   type KpiResultId,
+  type OrgNodeId,
   type WorkOrderId,
 } from '@nexttransit/domain';
+import { readableAlerts } from './alerts.js';
 import { refuse, translated, type Caller, type DecisionPermission, type Reader } from './caller.js';
 import { recordDecisionEvent } from './outbox.js';
 import { contractTarget, targetAt, targetOf, type Target } from './places.js';
@@ -64,7 +68,7 @@ export async function openCase(
 ): Promise<{ caseId: DecisionCaseId; number: number }> {
   const target = await targetOf(transaction, assetId);
   if (!(await caller.can('decision_case.prepare', target.site))) throw new AccessDenied();
-  return insertCase(transaction, caller, target, { question, dueAt }, defectId);
+  return insertCase(transaction, caller, target, { question, dueAt }, { defectId });
 }
 
 export interface NewContractCase {
@@ -84,7 +88,43 @@ export async function openContractCase(
 ): Promise<{ caseId: DecisionCaseId; number: number }> {
   const target = await contractTarget(transaction, contractId);
   if (!(await allowed(caller, 'decision_case.prepare', target))) throw new AccessDenied();
-  return insertCase(transaction, caller, target, { question, dueAt }, null);
+  return insertCase(transaction, caller, target, { question, dueAt }, {});
+}
+
+export interface NewAlertCase {
+  alertId: AlertId;
+  question: string;
+  dueAt: Date;
+  /** Alertes rapprochées à verser au dossier. */
+  related: readonly AlertId[];
+  /** Causes possibles, relues par la personne : des hypothèses. */
+  causes: readonly string[];
+  options: readonly NewOption[];
+}
+
+/**
+ * « Décider » : ouvre un dossier sur ce que vise une alerte ouverte que la personne peut lire (`decision_case.prepare` sur son
+ * lieu). La base verse l'alerte comme première preuve. Rien n'est décidé ni lancé ; l'alerte garde son responsable.
+ */
+export async function openAlertCase(
+  transaction: TenantTransaction,
+  caller: Caller,
+  { alertId, question, dueAt, related, causes, options }: NewAlertCase,
+): Promise<{ caseId: DecisionCaseId; number: number; target: Target }> {
+  if (!(await readableAlerts(transaction, caller, [alertId])).has(alertId)) throw new AccessDenied();
+  const { rows } = await sql<{ assetId: AssetId | null; contractId: ContractId | null; nodeId: OrgNodeId | null }>`
+    SELECT s.id AS "assetId", k.id AS "contractId", coalesce(a.org_node_id, e.org_node_id) AS "nodeId" FROM decision.alert a
+    LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
+    LEFT JOIN assets.asset s ON s.tenant_id = a.tenant_id AND s.entity_id = a.entity_id
+    LEFT JOIN commercial.contract k ON k.tenant_id = a.tenant_id AND k.entity_id = a.entity_id
+    WHERE a.id = ${alertId}`.execute(transaction);
+  const target = await targetFrom(transaction, rows[0]);
+  if (!(await allowed(caller, 'decision_case.prepare', target))) throw new AccessDenied();
+  const { caseId, number } = await insertCase(transaction, caller, target, { question, dueAt }, { alertId });
+  for (const one of new Set(related)) await addEvidence(transaction, caller, caseId, { kind: 'ALERT', alertId: one });
+  for (const cause of causes) await addHypothesis(transaction, caller, caseId, cause);
+  for (const option of options) await addOption(transaction, caller, caseId, option);
+  return { caseId, number, target };
 }
 
 /** Le droit demandé sur le lieu du dossier, et celui de lire la fiche s'il vise un contrat. */
@@ -100,7 +140,7 @@ async function insertCase(
   caller: Caller,
   target: Target,
   { question, dueAt }: { question: string; dueAt: Date },
-  defectId: DefectId | null,
+  { defectId, alertId }: { defectId?: DefectId; alertId?: AlertId },
 ): Promise<{ caseId: DecisionCaseId; number: number }> {
   const row = await translated(() =>
     transaction
@@ -109,7 +149,10 @@ async function insertCase(
         tenant_id: activeTenant,
         asset_id: target.assetId,
         contract_id: target.contractId,
-        origin_defect_id: defectId,
+        // Un seul des trois : un dossier sans actif ni contrat porte sur un lieu.
+        org_node_id: target.entityId === null ? target.site : null,
+        origin_defect_id: defectId ?? null,
+        origin_alert_id: alertId ?? null,
         question: textLine(question),
         due_at: dueAt,
         opened_by: caller.membershipId,
@@ -121,12 +164,23 @@ async function insertCase(
     type: 'DecisionCaseOpened',
     aggregateType: 'control_case',
     aggregateId: row.id,
-    caseId: row.id,
+    affairId: row.id,
     payload: { ownerMembershipId: caller.membershipId, dueAt: dueAt.toISOString() },
     occurredAt: row.opened_at,
     target,
   });
   return { caseId: row.id, number: row.number };
+}
+
+/** Ce que vise un dossier ou une alerte : la base garantit un seul des trois. */
+async function targetFrom(
+  transaction: TenantTransaction,
+  found: { assetId: AssetId | null; contractId: ContractId | null; nodeId: OrgNodeId | null } | undefined,
+): Promise<Target> {
+  if (found?.assetId) return targetOf(transaction, found.assetId);
+  if (found?.contractId) return contractTarget(transaction, found.contractId);
+  if (found?.nodeId) return targetAt(transaction, found.nodeId);
+  throw new AccessDenied();
 }
 
 /** Le dossier, verrouillé pour le changement ; refus d'accès sans la permission sur le lieu qu'il vise. */
@@ -138,17 +192,12 @@ async function forChange(
 ): Promise<{ status: DecisionCaseStatus; target: Target }> {
   const found = await transaction
     .selectFrom('decision.control_case')
-    .select(['asset_id', 'contract_id', 'org_node_id', 'status'])
+    .select(['asset_id as assetId', 'contract_id as contractId', 'org_node_id as nodeId', 'status'])
     .where('id', '=', caseId)
     .forNoKeyUpdate()
     .executeTakeFirst();
   if (!found) throw new AccessDenied();
-  // La base garantit un seul des trois (control_case_scope).
-  let target: Target;
-  if (found.asset_id !== null) target = await targetOf(transaction, found.asset_id);
-  else if (found.contract_id !== null) target = await contractTarget(transaction, found.contract_id);
-  else if (found.org_node_id !== null) target = await targetAt(transaction, found.org_node_id);
-  else throw new AccessDenied();
+  const target = await targetFrom(transaction, found);
   if (!(await allowed(caller, permission(found.status), target))) throw new AccessDenied();
   return { status: found.status, target };
 }
@@ -160,7 +209,9 @@ export type NewEvidence =
   /** La fiche du contrat que vise le dossier, telle qu'elle est maintenant. */
   | { kind: 'CONTRACT' }
   /** Un résultat déjà figé par le registre des indicateurs, pour ce que vise le dossier (`evidenceTarget`). */
-  | { kind: 'INDICATOR'; resultId: KpiResultId };
+  | { kind: 'INDICATOR'; resultId: KpiResultId }
+  /** Une alerte lisible, du même sujet ou rapprochée de l'alerte d'origine. */
+  | { kind: 'ALERT'; alertId: AlertId };
 
 /** Ce que vise un dossier que la personne instruit, verrouillé : de quoi calculer un indicateur sur le même sujet. */
 export async function evidenceTarget(transaction: TenantTransaction, caller: Caller, caseId: DecisionCaseId): Promise<Target> {
@@ -178,6 +229,9 @@ export async function addEvidence(
   // Comme l'enregistrement d'un autre actif : sans actif ou sans contrat, il n'y en a aucun à relever.
   if (target.assetId === null && (evidence.kind === 'DEFECT' || evidence.kind === 'DOWNTIME')) throw new AccessDenied();
   if (target.contractId === null && evidence.kind === 'CONTRACT') throw new AccessDenied();
+  if (evidence.kind === 'ALERT' && !(await readableAlerts(transaction, caller, [evidence.alertId])).has(evidence.alertId)) {
+    throw new AccessDenied();
+  }
   await translated(() =>
     transaction
       .insertInto('decision.case_item')
@@ -190,9 +244,26 @@ export async function addEvidence(
         downtime_id: evidence.kind === 'DOWNTIME' ? evidence.downtimeId : null,
         contract_id: evidence.kind === 'CONTRACT' ? target.contractId : null,
         kpi_result_id: evidence.kind === 'INDICATOR' ? evidence.resultId : null,
+        alert_id: evidence.kind === 'ALERT' ? evidence.alertId : null,
         statement: evidence.kind === 'STATEMENT' ? paragraph(evidence.statement) : null,
         added_by: caller.membershipId,
       })
+      .execute(),
+  );
+}
+
+/** Ajoute une cause possible à un dossier ouvert : une hypothèse, qui ne compte jamais comme preuve. */
+export async function addHypothesis(
+  transaction: TenantTransaction,
+  caller: Caller,
+  caseId: DecisionCaseId,
+  statement: string,
+): Promise<void> {
+  await forChange(transaction, caller, caseId, () => 'decision_case.prepare');
+  await translated(() =>
+    transaction
+      .insertInto('decision.case_hypothesis')
+      .values({ tenant_id: activeTenant, case_id: caseId, statement: textLine(statement), added_by: caller.membershipId })
       .execute(),
   );
 }
@@ -309,7 +380,7 @@ export async function decideCase(
       type: 'DecisionApproved',
       aggregateType: 'decision',
       aggregateId: row.id,
-      caseId,
+      affairId: caseId,
       payload: { caseId, decidedBy: caller.membershipId, reviewOn: choice.reviewOn, inputsHash: row.inputs_hash },
       occurredAt: row.decided_at,
       target,
@@ -409,6 +480,24 @@ export type EvidenceDetail = { id: string; addedAt: Date; byMe: boolean; corrobo
   /** Le registre le lit avec les droits de ses données : la valeur n'est pas rendue ici. */
   | { kind: 'INDICATOR'; resultId: KpiResultId }
   | {
+      kind: 'ALERT';
+      alertId: AlertId;
+      /** `null` : la personne n'a pas le droit de lire les données de cette alerte. */
+      alert: {
+        number: number;
+        ruleCode: RuleCode;
+        domain: AlertDomain;
+        severity: AlertSeverity;
+        status: AlertStatus;
+        label: string | null;
+        facts: RuleFacts | null;
+        statement: string | null;
+        window: { from: string; to: string | null };
+        verdict: AlertVerdict | null;
+        outcome: AlertOutcome | null;
+      } | null;
+    }
+  | {
       kind: 'CONTRACT';
       contractId: ContractId;
       contractKind: ContractKind;
@@ -440,6 +529,10 @@ export interface CaseDetail extends CaseSummary {
   } | null;
   /** La fiche du contrat maintenant ; `changed` : depuis son dernier relevé dans le dossier. */
   contractNow: { confirmed: boolean; closed: boolean; changed: boolean } | null;
+  /** L'alerte d'origine maintenant ; `null` : aucune, ou illisible pour la personne. */
+  originAlert: { id: AlertId; number: number; status: AlertStatus; severity: AlertSeverity } | null;
+  /** Causes possibles : des hypothèses, jamais comptées comme des preuves. */
+  hypotheses: { id: string; statement: string; addedAt: Date; byMe: boolean }[];
   evidence: EvidenceDetail[];
   options: {
     id: DecisionOptionId;
@@ -487,6 +580,10 @@ export async function readCase(
     .leftJoin('maintenance.work_order as w', (join) =>
       join.onRef('w.tenant_id', '=', 'd.tenant_id').onRef('w.id', '=', 'd.work_order_id'),
     )
+    .leftJoin('decision.alert as al', (join) =>
+      join.onRef('al.tenant_id', '=', 'c.tenant_id').onRef('al.id', '=', 'c.origin_alert_id'),
+    )
+    .select(['al.id as alert_id', 'al.number as alert_number', 'al.status as alert_status', 'al.severity as alert_severity'])
     .select([
       'c.reliability',
       'c.version',
@@ -505,10 +602,11 @@ export async function readCase(
     .where('c.id', '=', caseId)
     .executeTakeFirst();
   if (!row) throw new AccessDenied();
-  const [items, options, history, decisions] = await Promise.all([
+  const [items, options, history, hypotheses, decisions] = await Promise.all([
     transaction.selectFrom('decision.case_item').selectAll().where('case_id', '=', caseId).orderBy('id').execute(),
     transaction.selectFrom('decision.decision_option').selectAll().where('case_id', '=', caseId).orderBy('id').execute(),
     transaction.selectFrom('decision.case_transition').selectAll().where('case_id', '=', caseId).orderBy('id').execute(),
+    transaction.selectFrom('decision.case_hypothesis').selectAll().where('case_id', '=', caseId).orderBy('id').execute(),
     transaction
       .selectFrom('decision.decision')
       .select(['kind', 'option_id', 'reason', 'expected_effect', 'exception_reason', 'decided_at', 'decided_by', 'inputs_hash'])
@@ -517,6 +615,12 @@ export async function readCase(
       .orderBy('id')
       .execute(),
   ]);
+  // Une alerte se lit avec les droits de ses données, pas avec ceux du dossier.
+  const readable = await readableAlerts(
+    transaction,
+    reader,
+    items.flatMap(({ alert_id }) => (alert_id === null ? [] : [alert_id])),
+  );
   const me = (id: string) => id === reader.self;
   const instant = (value: unknown) => (typeof value === 'string' ? new Date(value) : null);
   const lastRecorded = Math.max(0, ...items.flatMap(({ kind, source_version }) => (kind === 'CONTRACT' ? [source_version ?? 0] : [])));
@@ -558,6 +662,11 @@ export async function readCase(
             closed: row.contract_closed_at !== null,
             changed: row.contract_version !== lastRecorded,
           },
+    originAlert:
+      row.alert_id !== null && row.alert_number !== null && row.alert_status !== null && row.alert_severity !== null && readable.has(row.alert_id)
+        ? { id: row.alert_id, number: row.alert_number, status: row.alert_status, severity: row.alert_severity }
+        : null,
+    hypotheses: hypotheses.map((one) => ({ id: one.id, statement: one.statement, addedAt: one.added_at, byMe: me(one.added_by) })),
     evidence: items.map((item) => {
       const common = { id: item.id, addedAt: item.added_at, byMe: me(item.added_by), corroborated: item.corroborated };
       // Un relevé figé par la base : sa forme dépend du genre de preuve (decision.guard_case_entry).
@@ -608,6 +717,30 @@ export async function readCase(
         };
       }
       if (item.kind === 'INDICATOR') return { ...common, kind: 'INDICATOR', resultId: item.kpi_result_id as KpiResultId };
+      if (item.kind === 'ALERT') {
+        const alertId = item.alert_id as AlertId;
+        const statement = facts['statement'] as string | null;
+        return {
+          ...common,
+          kind: 'ALERT',
+          alertId,
+          alert: readable.has(alertId)
+            ? {
+                number: facts['number'] as number,
+                ruleCode: facts['ruleCode'] as RuleCode,
+                domain: facts['domain'] as AlertDomain,
+                severity: facts['severity'] as AlertSeverity,
+                status: facts['status'] as AlertStatus,
+                label: facts['label'] as string | null,
+                facts: statement === null ? (facts['facts'] as RuleFacts) : null,
+                statement,
+                window: { from: facts['windowFrom'] as string, to: facts['windowTo'] as string | null },
+                verdict: facts['verdict'] as AlertVerdict | null,
+                outcome: facts['outcome'] as AlertOutcome | null,
+              }
+            : null,
+        };
+      }
       return { ...common, kind: 'STATEMENT', statement: item.statement ?? '' };
     }),
     options: options.map((option) => ({
@@ -632,6 +765,7 @@ export async function readCase(
       me(row.opened_by) ||
       items.some(({ added_by }) => me(added_by)) ||
       options.some(({ added_by }) => me(added_by)) ||
+      hypotheses.some(({ added_by }) => me(added_by)) ||
       history.some(({ actor_id, to_status }) => to_status === 'PREPARED' && me(actor_id)),
     decisions: decisions.map((one) => ({
       kind: one.kind,

@@ -1,7 +1,8 @@
-import { eventQueueName, eventRelayQueueName, mailQueueName } from '@nexttransit/contracts';
+import { alertQueueName, alertWatchQueueName, eventQueueName, eventRelayQueueName, mailQueueName } from '@nexttransit/contracts';
 import type { EventConsumer } from '@nexttransit/database';
 import { Queue, Worker as QueueWorker } from 'bullmq';
 import { Redis } from 'ioredis';
+import { alertWatch, runAlertEngine, watchTenants } from './alerts.js';
 import { deliverEvent, eventDelivery, relayEvents } from './events.js';
 import { runMailJob, type MailServices } from './mail-job.js';
 
@@ -62,9 +63,16 @@ export async function startWorker(valkeyUrl: string, services: WorkerServices): 
     connection,
     concurrency: 1,
   });
+  const alerts = new Queue(alertQueueName, { connection });
+  const alertWorker = new QueueWorker(alertQueueName, (job) => runAlertEngine(services.jobs, job.data), { connection, concurrency: 2 });
+  const watch = new Queue(alertWatchQueueName, { connection });
+  await watch.upsertJobScheduler('watch', { every: alertWatch.everyMs });
+  const watchWorker = new QueueWorker(alertWatchQueueName, () => watchTenants(services.jobs, alerts), { connection, concurrency: 1 });
   for (const [name, worker] of [
     ['Livraison des événements', delivery],
     ['Publication des événements', relayWorker],
+    ["Moteur d'alertes", alertWorker],
+    ['Tour des clients', watchWorker],
   ] as const) {
     worker.on('error', (error) => {
       console.error(`${name} : ${error.message}`);
@@ -75,8 +83,8 @@ export async function startWorker(valkeyUrl: string, services: WorkerServices): 
   }
   return {
     stop: async () => {
-      await Promise.all([mail.close(), delivery.close(), relayWorker.close()]);
-      await Promise.all([events.close(), relay.close()]);
+      await Promise.all([mail.close(), delivery.close(), relayWorker.close(), alertWorker.close(), watchWorker.close()]);
+      await Promise.all([events.close(), relay.close(), alerts.close(), watch.close()]);
       await connection.quit();
     },
   };

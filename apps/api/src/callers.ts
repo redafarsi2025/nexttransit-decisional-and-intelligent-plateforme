@@ -5,7 +5,7 @@ import type { Caller as CommercialCaller, Reader as CommercialReader } from '@ne
 import type { TenantTransaction } from '@nexttransit/database';
 import type { Caller as DecisionCaller, Reader as DecisionReader } from '@nexttransit/decision';
 import type { MembershipId } from '@nexttransit/domain';
-import { authorize, type Actor, type Session } from '@nexttransit/identity';
+import { authorize, membersWith, type Actor, type Session } from '@nexttransit/identity';
 import type { Caller as ImportCaller, Reader as ImportReader } from '@nexttransit/ingestion';
 import type { Caller as IndicatorCaller, Reader as IndicatorReader } from '@nexttransit/kpi';
 import type { Caller as MaintenanceCaller, Reader as MaintenanceReader } from '@nexttransit/maintenance';
@@ -31,6 +31,7 @@ export function readers(transaction: TenantTransaction, actor: Actor) {
     self: actor.kind === 'MEMBER' ? actor.membershipId : null,
   };
   const decisions: DecisionReader = {
+    membersWith: (permissions, node) => membersWith(transaction, permissions, node),
     visibleNodes: (permission) => authorization.visibleNodes(permission),
     can: (permission, node) => authorization.can(permission, node),
     self: actor.kind === 'MEMBER' ? actor.membershipId : null,
@@ -68,6 +69,7 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
     visibleNodes: (permission) => authorization.visibleNodes(permission),
   };
   const decisions: DecisionCaller = {
+    membersWith: (permissions, node) => membersWith(transaction, permissions, node),
     membershipId,
     userId: session.userId,
     channel: 'web',

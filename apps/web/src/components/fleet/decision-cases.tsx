@@ -4,6 +4,7 @@
 // aide : l'API et la base décident.
 import {
   decisionOptionKinds,
+  type AlertResponse,
   type ContractResponse,
   type DecisionCaseCreatedResponse,
   type DecisionCaseMoveCode,
@@ -20,6 +21,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
 import { card } from '../card';
+import { AlertSeverityBadge, AlertStatusBadge, Facts, WindowText } from './alert-parts';
 import { Done, SeverityBadge, Submit, useSubmit } from './asset-maintenance';
 import {
   CalendarDate,
@@ -36,6 +38,7 @@ import {
   useLoad,
   type Active,
 } from './common';
+import { Hypothesis } from './availability';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
 
 type Detail = DecisionCaseResponse;
@@ -331,6 +334,7 @@ function CasePage({ id, active }: { id: string; active: Active }) {
   const d = useTranslations('Decision');
   const m = useTranslations('Maintenance');
   const c = useTranslations('Contracts');
+  const alerts = useTranslations('Alerts');
   const loaded = useLoad<Detail>(`/decision-cases/${id}`);
   if (loaded.failure) return <Failed failure={loaded.failure} />;
   if (!loaded.data) return <Loading />;
@@ -378,6 +382,15 @@ function CasePage({ id, active }: { id: string; active: Active }) {
               </dd>
             </>
           )}
+          {data.originAlert !== null && (
+            <>
+              <dt>{t('originAlert')}</dt>
+              <dd>
+                <Link href={`/alerts/${data.originAlert.id}`}>{alerts('number', { number: String(data.originAlert.number) })}</Link>{' '}
+                <AlertSeverityBadge severity={data.originAlert.severity} /> <AlertStatusBadge status={data.originAlert.status} />
+              </dd>
+            </>
+          )}
           {data.contractNow !== null && (
             <>
               <dt>{t('contractNow')}</dt>
@@ -395,6 +408,7 @@ function CasePage({ id, active }: { id: string; active: Active }) {
         <EvidencePanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />
         <OptionsPanel data={data} canAdd={canPrepare} onChanged={reload} />
       </div>
+      <Hypotheses data={data} active={active} canAdd={canPrepare} onChanged={reload} />
       <div className="grid-2 align-start">
         <DecisionPanel data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
         <section {...card('time')} aria-labelledby="case-history">
@@ -492,6 +506,41 @@ function IndicatorFacts({ one: { resultId, result }, active }: { one: Extract<Ev
   );
 }
 
+/** L'alerte telle qu'elle était à son ajout ; masquée à qui ne lit pas ses données. */
+function AlertFacts({ one: { alertId, alert }, active }: { one: Extract<Evidence, { kind: 'ALERT' }>; active: Active }) {
+  const t = useTranslations('Decision.case');
+  const a = useTranslations('Alerts');
+  if (alert === null) return <p className="muted">{t('alertHidden')}</p>;
+  return (
+    <>
+      <div className="defect-head">
+        <AlertSeverityBadge severity={alert.severity} />
+        <AlertStatusBadge status={alert.status} />
+      </div>
+      <p className="description">
+        <Link href={`/alerts/${alertId}`}>{a('numbered', { number: String(alert.number), name: a(`rule.${alert.ruleCode}.name`) })}</Link>
+      </p>
+      {alert.facts !== null && <Facts facts={alert.facts} active={active} />}
+      {alert.statement !== null && (
+        <p className="description">
+          <bdi>{alert.statement}</bdi>
+        </p>
+      )}
+      <p className="hint">
+        <WindowText window={alert.window} />
+        {alert.label !== null && (
+          <>
+            {' '}
+            · <bdi>{alert.label}</bdi>
+          </>
+        )}
+        {alert.outcome !== null && <> · {a(`outcome.${alert.outcome}`)}</>}
+        {alert.verdict !== null && <> · {a(`verdict.${alert.verdict}`)}</>}
+      </p>
+    </>
+  );
+}
+
 function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
   const t = useTranslations('Decision.case');
   const d = useTranslations('Decision');
@@ -542,6 +591,8 @@ function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
     body = <ContractFacts one={one} />;
   } else if (one.kind === 'INDICATOR') {
     body = <IndicatorFacts one={one} active={active} />;
+  } else if (one.kind === 'ALERT') {
+    body = <AlertFacts one={one} active={active} />;
   } else {
     body = (
       <p className="description">
@@ -557,7 +608,17 @@ function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
       </p>
       {body}
       <p className="hint">
-        {t(one.kind === 'INDICATOR' ? 'indicatorFrozen' : one.corroborated ? 'corroborated' : 'notCorroborated')}
+        {t(
+          one.kind === 'INDICATOR'
+            ? 'indicatorFrozen'
+            : one.kind === 'ALERT'
+              ? one.corroborated
+                ? 'alertCorroborated'
+                : 'alertNotCorroborated'
+              : one.corroborated
+                ? 'corroborated'
+                : 'notCorroborated',
+        )}
       </p>
     </li>
   );
@@ -579,6 +640,57 @@ function EvidencePanel({ data, active, canAdd, onChanged }: { data: Detail; acti
   );
 }
 
+/** Les causes possibles : écrites par une personne ou proposées par une règle, marquées « hypothèse ». */
+function Hypotheses({ data, active, canAdd, onChanged }: { data: Detail; active: Active; canAdd: boolean; onChanged: () => Promise<void> }) {
+  const t = useTranslations('Decision.case');
+  const [statement, setStatement] = useState('');
+  const { busy, refusal, done, send } = useSubmit();
+  if (data.hypotheses.length === 0 && !canAdd) return null;
+  return (
+    <section {...card('organization')} aria-labelledby="hypotheses-title">
+      <h2 id="hypotheses-title">{t('hypotheses')}</h2>
+      <p className="hint">
+        <Hypothesis /> {t('hypothesesHint')}
+      </p>
+      {data.hypotheses.length === 0 ? (
+        <p className="muted">{t('noHypothesis')}</p>
+      ) : (
+        <ul>
+          {data.hypotheses.map((one) => (
+            <li key={one.id}>
+              <bdi>{one.statement}</bdi>{' '}
+              <span className="sub">
+                {t('addedAt')} <Instant value={one.addedAt} timeZone={active.timeZone} />
+                {one.byMe && <> · {t('byMe')}</>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canAdd && (
+        <form
+          aria-label={t('hypothesisAdd')}
+          onSubmit={(event) => {
+            event.preventDefault();
+            send(`/decision-cases/${data.id}/hypotheses`, { statement }, async () => {
+              setStatement('');
+              await onChanged();
+              return t('hypothesisDone');
+            });
+          }}
+        >
+          <Labeled id="hypothesis" label={t('hypothesisAdd')}>
+            <input id="hypothesis" required maxLength={500} value={statement} onChange={(event) => { setStatement(event.target.value); }} />
+          </Labeled>
+          <RefusalText answer={refusal} />
+          <Done text={done} />
+          <Submit busy={busy}>{t('hypothesisSubmit')}</Submit>
+        </form>
+      )}
+    </section>
+  );
+}
+
 function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Active; onChanged: () => Promise<void> }) {
   const t = useTranslations('Decision.case');
   const d = useTranslations('Decision');
@@ -586,6 +698,8 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
   const defects = useLoad<DefectsResponse>(data.assetId === null ? null : `/assets/${data.assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(data.assetId === null ? null : `/assets/${data.assetId}/downtimes`);
   const registry = useLoad<IndicatorsResponse>('/indicators');
+  const a = useTranslations('Alerts');
+  const origin = useLoad<AlertResponse>(data.originAlert === null ? null : `/alerts/${data.originAlert.id}`);
   const i = useTranslations('Indicators');
   const locale = useLocale();
   // Le sujet du chiffre est celui du dossier.
@@ -608,6 +722,8 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
         ? { kind, downtimeId: recordId }
         : kind === 'CONTRACT'
           ? { kind }
+          : kind === 'ALERT'
+            ? { kind, alertId: recordId }
           : kind === 'INDICATOR'
             ? { kind, code: recordId, from, to, currency: currency === '' ? null : currency, meter }
             : { kind, statement };
@@ -630,6 +746,12 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
         <select id="evidence-source" aria-describedby="evidence-source-hint" value={source} onChange={(event) => { setSource(event.target.value); }}>
           <option value="STATEMENT">{d('evidenceKind.STATEMENT')}</option>
           {data.contractNow?.changed && <option value="CONTRACT">{t('contractAgain')}</option>}
+          {data.originAlert !== null && <option value={`ALERT:${data.originAlert.id}`}>{t('alertAgain')}</option>}
+          {(origin.data?.related ?? []).map(({ alert }) => (
+            <option key={alert.id} value={`ALERT:${alert.id}`}>
+              {d('evidenceKind.ALERT')} · {a('numbered', { number: String(alert.number), name: a(`rule.${alert.ruleCode}.name`) })}
+            </option>
+          ))}
           {(defects.data?.items ?? [])
             .filter(({ status }) => status !== 'REPORTED' && status !== 'REJECTED')
             .map((one) => (
@@ -939,7 +1061,13 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
   // Le dernier relevé de l'anomalie d'origine : un autre fait confirmé ne la rend pas plus sûre.
   // De même pour une fiche de contrat, qui doit en plus être restée telle qu'elle a été relevée.
   const last = data.evidence
-    .filter((one) => (one.kind === 'DEFECT' && one.defectId === data.origin?.defectId) || one.kind === 'CONTRACT')
+    .filter(
+      (one) =>
+        (one.kind === 'DEFECT' && one.defectId === data.origin?.defectId) ||
+        one.kind === 'CONTRACT' ||
+        // Sur un contrat, c'est sa fiche confirmée qui compte, pas l'alerte.
+        (one.kind === 'ALERT' && data.contract === null && data.origin === null && one.alertId === data.originAlert?.id),
+    )
     .at(-1);
   const corroborated = last?.corroborated === true && data.contractNow?.changed !== true;
   if (data.origin?.status === 'REJECTED') return <p className="reason">{t('originRejected')}</p>;
@@ -967,9 +1095,11 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
         })}
       </ul>
       <Labeled id="case-reliability" label={t('reliability')} hint={
-          data.contract === null
-            ? t(corroborated ? 'reliabilityHint' : 'reliabilityLowOnly')
-            : t(corroborated ? 'reliabilityHintContract' : 'reliabilityLowContract')
+          data.contract !== null
+            ? t(corroborated ? 'reliabilityHintContract' : 'reliabilityLowContract')
+            : data.originAlert !== null
+              ? t(corroborated ? 'reliabilityHintAlert' : 'reliabilityLowAlert')
+              : t(corroborated ? 'reliabilityHint' : 'reliabilityLowOnly')
         }>
         <select
           id="case-reliability"

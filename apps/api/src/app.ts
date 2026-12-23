@@ -4,6 +4,7 @@ import { NestFactory, Reflector } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AccessGuard } from './access.guard.js';
 import { AccountsController } from './accounts.controller.js';
+import { AlertsController } from './alerts.controller.js';
 import { AssetsController } from './assets.controller.js';
 import { AvailabilityController } from './availability.controller.js';
 import { Backend } from './backend.js';
@@ -43,6 +44,7 @@ class AppModule {
         ContractsController,
         MaintenanceController,
         DecisionsController,
+        AlertsController,
         AvailabilityController,
         DowntimeCostsController,
         IndicatorsController,

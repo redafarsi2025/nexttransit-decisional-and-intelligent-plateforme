@@ -9,6 +9,7 @@ export {
   updateContract,
 } from './contracts.js';
 export type { ContractDetail, ContractDetails, ContractSummary, NewContract, PartySide } from './contracts.js';
+export { findContractsPastEnd } from './findings.js';
 export { commercialImportRegistry } from './import-registry.js';
 export {
   createThirdParty,
