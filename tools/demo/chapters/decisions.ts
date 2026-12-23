@@ -1,4 +1,6 @@
 // Les dossiers de décision : un à trancher devant le prospect, un déjà décidé et suivi, une abstention motivée.
+import type { IndicatorCode } from '@nexttransit/contracts';
+import { historyDays } from '../calendar.ts';
 import { idOf, type Chapter, type Person, type Stage, type Story } from '../story.ts';
 import { fix, report } from './workshop.ts';
 
@@ -46,6 +48,14 @@ export async function weigh(
   }
 }
 
+/** Des indicateurs calculés sur le sujet du dossier, de l'ouverture du client fictif à l'avant-veille, puis figés. */
+export async function cite({ post, calendar }: Stage, person: Person, url: string, codes: readonly IndicatorCode[]): Promise<void> {
+  for (const code of codes) {
+    const period = { from: calendar.day(historyDays), to: calendar.day(3) };
+    await post(person, `${url}/evidence`, { kind: 'INDICATOR', code, ...period, currency: null, meter: null });
+  }
+}
+
 export const submit = ({ post }: Stage, person: Person, url: string, reliability: 'LOW' | 'MEDIUM') =>
   post(person, `${url}/status`, { to: 'PREPARED', reason: null, reliability });
 
@@ -90,6 +100,8 @@ async function* repeated(stage: Stage): Story {
     },
     { kind: 'DO_NOTHING', summary: 'Laisser à l’arrêt', consequences: texts.idleConsequences, estimatedCost: null, estimatedDelayHours: null },
   ]);
+  // Ce que l'équipement a coûté, et le temps qu'il a passé à l'arrêt sans que ce soit prévu.
+  await cite(stage, 'parc', url, ['FL-08', 'FL-02']);
   yield [1, '08:50'];
   await submit(stage, 'parc', url, 'MEDIUM');
 }

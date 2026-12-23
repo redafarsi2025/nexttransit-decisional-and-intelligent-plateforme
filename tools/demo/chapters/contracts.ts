@@ -2,7 +2,7 @@
 // une, laissée au prospect, et un dossier de décision ouvert depuis un contrat.
 import { historyDays } from '../calendar.ts';
 import { frenchDate, importFile, type Chapter, type Stage, type Story } from '../story.ts';
-import { submit, weigh } from './decisions.ts';
+import { cite, submit, weigh } from './decisions.ts';
 
 interface Listed {
   items: { id: string; code: string }[];
@@ -97,6 +97,7 @@ async function* renewal(stage: Stage): Story {
     ],
     'finances',
   );
+  await cite(stage, 'finances', url, ['DP-01']);
   yield [1, '15:00'];
   await submit(stage, 'finances', url, 'MEDIUM');
 }

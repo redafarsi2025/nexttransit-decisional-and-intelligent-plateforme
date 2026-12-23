@@ -67,7 +67,7 @@ INSERT INTO kpi.kpi_version (kpi_code, version, since, assumption) VALUES
   ('FL-01', 2, '2026-12-23', 'O-03'),
   ('FL-02', 2, '2026-12-23', 'O-03'),
   ('FL-20', 1, '2026-12-23', 'O-03'),
-  ('DP-01', 1, '2026-12-24', NULL),
+  ('DP-01', 1, '2026-12-23', NULL),
   ('FL-08', 1, '2026-12-23', NULL),
   ('FL-09', 1, '2026-12-23', NULL);
 

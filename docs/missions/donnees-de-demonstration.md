@@ -38,7 +38,7 @@ Un compte n'a qu'un client : pour changer de secteur, se déconnecter et prendre
 
 | Compte | À montrer |
 |---|---|
-| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Disponibilité |
+| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Indicateurs : ouvrir un chiffre sur ses lignes, ou le chiffre figé cité par les dossiers n° 3 et n° 4. Disponibilité |
 | `parc` | Parc, relevés (un relevé impossible en quarantaine), équipement sorti, brouillon. Import : `depenses-a-controler-demo.csv` attend, avec une dépense écrite deux fois, un prix au litre anormal, une dépense sur un équipement sorti et une ligne bloquante |
 | `atelier` | Une anomalie signalée en arabe à trier, un ordre de travail à signer (n° 8) |
 | `finances` | Dépenses de toute l'entreprise, réglages. Contrats : fiches, dépenses rattachées, un code sans fiche (`DEMO-CT-SANS-FICHE`) à créer |
@@ -102,6 +102,8 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 `tests/demo-amounts.test.ts` garde ces ordres de grandeur : prix du litre, d'un pneu et de l'huile, salaires par personne, loyers, réparations, assurance, compteur selon l'âge, plein dans le réservoir, part de chaque poste, contrats rapportés aux dépenses. Quand un prix officiel change, le changer dans `sectors.ts` ou `chapters/expenses.ts`, et ici.
 
 **Contrôle séparé des montants, 23/12/2026 :** aucun point bloquant, trois importants et huit mineurs, tous corrigés. Le contrôle n'a pas ouvert les pages web citées.
+
+**Cible.** La direction fictive vise 95 % de disponibilité : un exemple de réglage, à confirmer par Akram. Le produit ne propose aucune cible.
 
 ## À confirmer
 

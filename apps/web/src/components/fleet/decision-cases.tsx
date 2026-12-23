@@ -476,7 +476,7 @@ function IndicatorFacts({ one: { resultId, result }, active }: { one: Extract<Ev
         <strong>{i(`name.${result.code}`)}</strong>
         <IndicatorMarks {...result} />
       </p>
-      <p className="tile-value">
+      <p className="figure tile-value">
         <IndicatorOutcome data={result} />
       </p>
       <p className="hint">
