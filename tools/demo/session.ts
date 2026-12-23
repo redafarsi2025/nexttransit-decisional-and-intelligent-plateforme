@@ -19,6 +19,7 @@ import {
 import pg from 'pg';
 import { createApp } from '../../apps/api/dist/app.js';
 import type { ApiConfig } from '../../apps/api/dist/config.js';
+import { runAlertEngine } from '../../apps/workers/dist/alerts.js';
 import { fromBase32, hotp, stepAt } from '../../modules/identity/dist/second-factor.js';
 import { timezone } from './calendar.ts';
 
@@ -41,6 +42,8 @@ export interface OpenTenant {
   call: <T = null>(email: string, method: 'GET' | 'POST', url: string, body?: unknown) => Promise<T>;
   /** Exécute `work`, puis recule à cette heure locale tout ce que la base a daté pendant ce temps. */
   at: <T>(moment: string, work: () => Promise<T>) => Promise<T>;
+  /** Un passage du moteur d'alertes, comme le worker en fait toutes les quelques minutes. */
+  watch: () => Promise<void>;
   /** Pour que l'administrateur puisse se connecter : sa clé d'application d'authentification et ses codes de secours. */
   secondFactor: { secret: string; recoveryCodes: string[] };
 }
@@ -87,6 +90,13 @@ async function backdate(admin: pg.Client, tenantId: TenantId, since: string, mom
       `UPDATE decision.control_case SET due_at = due_at
          - (($3::timestamptz AT TIME ZONE $5)::date - ($4::timestamp)::date) * interval '1 day'
        WHERE tenant_id = $1 AND opened_at BETWEEN $2::timestamptz AND $3::timestamptz`,
+      values,
+    );
+    // De même, le délai d'une alerte.
+    await admin.query(
+      `UPDATE decision.alert SET due_at = due_at
+         - (($3::timestamptz AT TIME ZONE $5)::date - ($4::timestamp)::date) * interval '1 day'
+       WHERE tenant_id = $1 AND raised_at BETWEEN $2::timestamptz AND $3::timestamptz`,
       values,
     );
     for (const { name, columns } of tables) {
@@ -173,7 +183,11 @@ export async function openDemoSession(target: DemoTarget): Promise<DemoSession> 
       await backdate(admin, tenantId, found('heure de la base absente', clock).now, moment);
       return result;
     };
-    return { call, at, secondFactor: { secret, recoveryCodes: factor.recoveryCodes } };
+    const watch: OpenTenant['watch'] = async () => {
+      const failed = await runAlertEngine(worker, { tenantId });
+      if (failed.length > 0) throw new Error(`Démonstration : règles en défaut : ${failed.join(', ')}`);
+    };
+    return { call, at, watch, secondFactor: { secret, recoveryCodes: factor.recoveryCodes } };
   }
 
   return {

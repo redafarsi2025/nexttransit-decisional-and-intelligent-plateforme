@@ -1,0 +1,376 @@
+// Alertes, registre des exceptions et réglages des règles (§13.1, §14.8, §14.11, §14.12). Deux contrats : celui des
+// modules qui lisent leurs faits, rendus au moteur (modules/decision) sans que l'un importe l'autre ; et celui de l'API,
+// le même pour tous les domaines.
+import type {
+  AlertId,
+  AssetId,
+  ContractId,
+  DecisionCaseId,
+  MembershipId,
+  OperationalEntityId,
+  OrgNodeId,
+  RuleExceptionId,
+} from '@nexttransit/domain';
+import { z } from 'zod';
+import { localDateTime, optionalTextLine, textLine } from './fleet.js';
+import { indicatorCodes } from './indicators.js';
+
+const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
+const instant = z.iso.datetime({ offset: true });
+const day = z.iso.date();
+const exact = z.string().regex(/^-?\d+(\.\d{1,6})?$/);
+const count = z.int().nonnegative();
+
+/** Les règles du catalogue, dans l'ordre d'affichage. Leurs définitions sont en base (decision.rule). */
+export const ruleCodes = ['KP-TGT-01', 'CN-END-01', 'DC-OPN-01', 'DQ-IMP-01', 'DQ-RDG-01', 'HU-OBS-01'] as const;
+export type RuleCode = (typeof ruleCodes)[number];
+/** Celle des constats écrits par une personne. */
+export const observationRule = 'HU-OBS-01';
+export type EngineRuleCode = Exclude<RuleCode, typeof observationRule>;
+
+/** Domaines d'une alerte : toute l'entreprise, pas seulement ses équipements. */
+export const alertDomains = [
+  'EQUIPMENT',
+  'CONTRACT',
+  'OPERATION',
+  'PURCHASE',
+  'STOCK',
+  'SPENDING',
+  'OBLIGATION',
+  'DECISION',
+  'DATA',
+  'OTHER',
+] as const;
+export type AlertDomain = (typeof alertDomains)[number];
+export const alertSeverities = ['CRITICAL', 'HIGH', 'MEDIUM', 'INFO'] as const;
+export type AlertSeverity = (typeof alertSeverities)[number];
+export const alertStatuses = ['RAISED', 'ACKNOWLEDGED', 'SNOOZED', 'CLOSED'] as const;
+export type AlertStatus = (typeof alertStatuses)[number];
+/** Le fait était-il vrai ? */
+export const alertVerdicts = ['CONFIRMED', 'NOT_CONFIRMED', 'UNKNOWN'] as const;
+export type AlertVerdict = (typeof alertVerdicts)[number];
+/** La suite donnée ; aucune fermeture sans elle (S-12). */
+export const alertOutcomes = ['ACTION_DONE', 'RISK_ACCEPTED', 'FALSE_ALARM', 'DATA_ERROR', 'DUPLICATE', 'REPLACED'] as const;
+export type AlertOutcome = (typeof alertOutcomes)[number];
+/** Verdicts que permet chaque suite : une fausse alerte n'est jamais « confirmée ». Tenu aussi par la base. */
+export const outcomeVerdicts: Record<AlertOutcome, readonly AlertVerdict[]> = {
+  ACTION_DONE: ['CONFIRMED', 'UNKNOWN'],
+  RISK_ACCEPTED: ['CONFIRMED', 'UNKNOWN'],
+  FALSE_ALARM: ['NOT_CONFIRMED'],
+  DATA_ERROR: ['NOT_CONFIRMED'],
+  DUPLICATE: alertVerdicts,
+  REPLACED: alertVerdicts,
+};
+export const alertEventKinds = [
+  'RAISED',
+  'SCHEDULED',
+  'CLEARED',
+  'RETURNED',
+  'UNCHECKED',
+  'RECHECKED',
+  'ACKNOWLEDGED',
+  'ASSIGNED',
+  'UNASSIGNED',
+  'SNOOZED',
+  'RESUMED',
+  'ESCALATED',
+  'VERIFIED',
+  'CLOSED',
+] as const;
+export type AlertEventKind = (typeof alertEventKinds)[number];
+export const alertLinkReasons = ['SAME_SUBJECT', 'SAME_PLACE'] as const;
+export type AlertLinkReason = (typeof alertLinkReasons)[number];
+export const alertRecords = ['ORG_NODE', 'CONTRACT', 'DECISION_CASE', 'IMPORT_BATCH', 'ASSET'] as const;
+export type AlertRecord = (typeof alertRecords)[number];
+/** Droits que peut demander la lecture d'une alerte ou d'une exception, en plus de `alert.read` : ceux de ses données. */
+export const alertDataPermissions = ['asset.read', 'contract.read', 'expense.read', 'import.read', 'decision_case.read'] as const;
+export type AlertDataPermission = (typeof alertDataPermissions)[number];
+
+/** Les faits lus par une règle. Des codes et des nombres : aucun nom de personne ni de tiers. */
+export const ruleFacts = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('INDICATOR_BELOW_TARGET'),
+    indicator: z.enum(indicatorCodes),
+    version: z.int().positive(),
+    /** Hypothèse ouverte dont dépend la formule (« O-03 »). */
+    assumption: z.string().nullable(),
+    value: exact,
+    target: exact,
+    firstDay: day,
+    lastDay: day,
+  }),
+  z.strictObject({ kind: z.literal('CONTRACT_PAST_END'), endsOn: day }),
+  z.strictObject({ kind: z.literal('CASE_OVERDUE'), number: z.int().positive(), dueAt: instant }),
+  z.strictObject({ kind: z.literal('IMPORT_BLOCKED'), invalid: z.int().positive() }),
+  z.strictObject({ kind: z.literal('READINGS_QUARANTINED'), readings: z.int().positive(), lastAt: instant }),
+]);
+export type RuleFacts = z.infer<typeof ruleFacts>;
+
+// ————— Ce qu'un module rend au moteur —————
+
+/** La règle juge l'état du moment, sans période. */
+export const ongoing = 'ONGOING';
+
+/** Un enregistrement que la règle juge non conforme. */
+export interface RuleFinding {
+  recordType: AlertRecord;
+  recordId: string;
+  /** La période jugée, ou `ongoing`. */
+  periodKey: string;
+  /** L'entité opérationnelle en cause, ou à défaut un lieu : un seul des deux. */
+  subject: { entityId: OperationalEntityId } | { nodeId: OrgNodeId };
+  /** Un code ou un numéro, jamais une personne ni un tiers (loi 18-07). */
+  label: string;
+  /** Droits nécessaires en plus de ceux de la règle. */
+  permissions?: readonly AlertDataPermission[];
+  /** Qui répond de cet enregistrement, quand son module le sait. */
+  responsibleId: MembershipId | null;
+  facts: RuleFacts;
+  /** Les jours que couvre le constat, au calendrier du client ; `to` à `null` : il dure encore. */
+  window: { from: string; to: string | null };
+}
+export interface RuleReport {
+  /** Tout ce qui n'est pas conforme maintenant : ce qui n'y est plus a cessé. */
+  findings: RuleFinding[];
+  /** Périodes vraiment jugées ; une exception d'une autre période s'arrête sans être corrigée. */
+  periods: readonly string[];
+  /** Ce que la règle n'a pas pu juger : rien n'est conclu, une exception ouverte le reste. */
+  insufficient: { recordId: string; periodKey: string }[];
+}
+
+// ————— API —————
+
+const member = z.strictObject({ membershipId: id<MembershipId>(), /** `null` : plus membre. */ name: z.string().nullable() });
+const members = z.array(z.strictObject({ membershipId: id<MembershipId>(), name: z.string() }));
+/** Ce que vise une alerte ; la fiche à ouvrir, s'il y en a une. */
+const subject = z.strictObject({
+  kind: z.enum(['ASSET', 'CONTRACT', 'ENTITY', 'NODE']),
+  id: z.uuid(),
+  label: z.string(),
+  place: z.string(),
+  nodeId: id<OrgNodeId>(),
+});
+const record = z.strictObject({ type: z.enum(alertRecords), id: z.uuid(), label: z.string() });
+const window = z.strictObject({ from: day, to: day.nullable() });
+
+const summary = {
+  id: id<AlertId>(),
+  number: z.int().positive(),
+  ruleCode: z.enum(ruleCodes),
+  domain: z.enum(alertDomains),
+  severity: z.enum(alertSeverities),
+  status: z.enum(alertStatuses),
+  subject,
+  /** `null` : le constat d'une personne. */
+  record: record.nullable(),
+  facts: ruleFacts.nullable(),
+  statement: z.string().nullable(),
+  window,
+  /** `null` : sans responsable. */
+  owner: member.nullable(),
+  mine: z.boolean(),
+  dueAt: instant.nullable(),
+  overdue: z.boolean(),
+  escalated: z.boolean(),
+  snoozedUntil: instant.nullable(),
+  /** Le fait a cessé : il reste à dire ce qu'il en était. */
+  clearedAt: instant.nullable(),
+  /** La règle ne vérifie plus ce fait : rien ne dit qu'il a cessé. */
+  uncheckedAt: instant.nullable(),
+  recurrences: count,
+  raisedAt: instant,
+  verdict: z.enum(alertVerdicts).nullable(),
+  outcome: z.enum(alertOutcomes).nullable(),
+  /** Dossier en cours ouvert depuis cette alerte, que la personne peut lire. */
+  openCase: z.strictObject({ id: id<DecisionCaseId>(), number: z.int().positive() }).nullable(),
+};
+export const alertSummary = z.strictObject(summary);
+export const alertsQuery = z.strictObject({
+  scope: z.enum(['all', 'mine']).default('all'),
+  state: z.enum(['open', 'closed']).default('open'),
+  domain: z.enum(alertDomains).optional(),
+  severity: z.enum(alertSeverities).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export const alertsResponse = z.strictObject({
+  items: z.array(alertSummary),
+  page: z.int().positive(),
+  truncated: z.boolean(),
+  /** Alertes ouvertes que la personne peut lire, tous critères oubliés. */
+  open: z.strictObject({ total: count, mine: count, unowned: count, overdue: count, critical: count }),
+  /** Lieux où les alertes critiques dépassent le budget que le client a confirmé (S-19). Aucune n'est cachée. */
+  triage: z.array(z.strictObject({ place: z.string(), critical: z.int().positive(), budget: z.int().positive() })),
+  /** La personne peut écrire un constat quelque part. */
+  canObserve: z.boolean(),
+});
+export const alertResponse = z.strictObject({
+  ...summary,
+  ruleVersion: z.int().positive(),
+  version: z.int().positive(),
+  /** Les faits d'aujourd'hui, s'ils ont changé depuis l'alerte. */
+  factsNow: ruleFacts.nullable(),
+  /** Dernière vérification du fait par le moteur ; `null` pour le constat d'une personne. */
+  checkedAt: instant.nullable(),
+  raisedBy: member.nullable(),
+  escalation: member.nullable(),
+  /** Vérifié par une autre personne que celle qui l'a signalé : le dossier peut alors conclure. */
+  corroborated: z.boolean(),
+  /** Rapprochées par une règle écrite ; aucune cause n'est affirmée. */
+  related: z.array(z.strictObject({ reason: z.enum(alertLinkReasons), alert: alertSummary })),
+  history: z.array(
+    z.strictObject({
+      kind: z.enum(alertEventKinds),
+      at: instant,
+      /** `null` : le moteur. */
+      by: member.nullable(),
+      owner: member.nullable(),
+      until: instant.nullable(),
+      verdict: z.enum(alertVerdicts).nullable(),
+      outcome: z.enum(alertOutcomes).nullable(),
+      note: z.string().nullable(),
+    }),
+  ),
+  canTreat: z.boolean(),
+  canDecide: z.boolean(),
+  /** Ceux qui peuvent en répondre : ils ont le droit de traiter et de lire ses données, sur son lieu. */
+  owners: members,
+});
+
+/** Le constat d'une personne, sur ce qu'elle a le droit de lire. */
+export const observationRequest = z.strictObject({
+  subject: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('ASSET'), id: id<AssetId>() }),
+    z.strictObject({ kind: z.literal('CONTRACT'), id: id<ContractId>() }),
+    z.strictObject({ kind: z.literal('NODE'), id: id<OrgNodeId>() }),
+  ]),
+  domain: z.enum(alertDomains),
+  severity: z.enum(alertSeverities),
+  statement: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1000)
+    .regex(/^(?:[^\p{Cc}\p{Zl}\p{Zp}]|\n)+$/u),
+  observedOn: day,
+});
+export const alertCreatedResponse = z.strictObject({ alertId: id<AlertId>(), number: z.int().positive() });
+
+export const alertActionRequest = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('ACKNOWLEDGE') }),
+  z.strictObject({ action: z.literal('ASSIGN'), ownerId: id<MembershipId>() }),
+  /** Heure locale du client. */
+  z.strictObject({ action: z.literal('SNOOZE'), until: localDateTime, note: textLine(500) }),
+  z.strictObject({ action: z.literal('RESUME') }),
+  z.strictObject({ action: z.literal('VERIFY'), verdict: z.enum(alertVerdicts), note: optionalTextLine(500) }),
+  z.strictObject({
+    action: z.literal('CLOSE'),
+    outcome: z.enum(alertOutcomes),
+    verdict: z.enum(alertVerdicts),
+    /** Obligatoire, sauf quand l'action est faite. */
+    note: optionalTextLine(500),
+  }),
+]);
+export type AlertAction = z.infer<typeof alertActionRequest>;
+
+export const exceptionsQuery = z.strictObject({
+  state: z.enum(['open', 'ended']).default('open'),
+  domain: z.enum(alertDomains).optional(),
+  node: id<OrgNodeId>().optional(),
+  responsible: id<MembershipId>().optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export const exceptionsResponse = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: id<RuleExceptionId>(),
+      ruleCode: z.enum(ruleCodes),
+      domain: z.enum(alertDomains),
+      subject,
+      record,
+      facts: ruleFacts,
+      window,
+      openedAt: instant,
+      endedAt: instant.nullable(),
+      endReason: z.enum(['PASS', 'NO_LONGER_CHECKED']).nullable(),
+      responsible: member.nullable(),
+      alert: z.strictObject({ id: id<AlertId>(), number: z.int().positive(), status: z.enum(alertStatuses) }).nullable(),
+    }),
+  ),
+  page: z.int().positive(),
+  truncated: z.boolean(),
+  /** Ce que le registre a vérifié : sans vérification, une liste vide ne dit rien. */
+  checks: z.array(
+    z.strictObject({
+      ruleCode: z.enum(ruleCodes),
+      /** `null` : jamais vérifiée. */
+      succeededAt: instant.nullable(),
+      failed: z.boolean(),
+      /** `null` : la personne ne lit pas toute l'entreprise. */
+      insufficient: count.nullable(),
+    }),
+  ),
+  /** Pour filtrer : les lieux et les responsables des exceptions que la personne peut lire. */
+  places: z.array(z.strictObject({ id: id<OrgNodeId>(), name: z.string() })),
+  responsibles: members,
+});
+
+const policy = {
+  /** Heures continues. */
+  criticalHours: z.int().min(1).max(720),
+  /** Jours travaillés. */
+  highDays: z.int().min(1).max(90),
+  mediumDays: z.int().min(1).max(90),
+  /** 1 : lundi, 7 : dimanche. */
+  restDays: z
+    .array(z.int().min(1).max(7))
+    .max(6)
+    .refine((days) => new Set(days).size === days.length),
+  criticalBudget: z.int().min(1).max(100),
+};
+export const alertPolicyRequest = z.strictObject(policy);
+export type AlertPolicy = z.infer<typeof alertPolicyRequest>;
+/** Proposées par le document maître (SD-07, SD-08, SD-11), marquées « hypothèse » tant que le client n'a pas confirmé. */
+export const suggestedPolicy: AlertPolicy = { criticalHours: 4, highDays: 2, mediumDays: 5, restDays: [5, 6], criticalBudget: 5 };
+
+const setting = {
+  mode: z.enum(['OBSERVATION', 'ACTIVE']),
+  severity: z.enum(alertSeverities).nullable(),
+  /** Jours d'attente entre le constat et l'alerte. */
+  waitDays: z.int().min(0).max(90),
+};
+export const ruleSettingRequest = z
+  .strictObject({ ...setting, responsibleId: id<MembershipId>().nullable(), escalationId: id<MembershipId>().nullable() })
+  .refine(({ mode, severity }) => mode === 'OBSERVATION' || severity !== null, { path: ['severity'] })
+  .refine(({ mode, responsibleId }) => mode === 'OBSERVATION' || responsibleId !== null, { path: ['responsibleId'] });
+export const alertRulesResponse = z.strictObject({
+  /** `null` : jamais confirmés ; aucune règle ne peut alors alerter. */
+  policy: z.strictObject({ ...policy, setAt: instant, setBy: z.string().nullable() }).nullable(),
+  rules: z.array(
+    z.strictObject({
+      code: z.enum(ruleCodes),
+      version: z.int().positive(),
+      domain: z.enum(alertDomains),
+      source: z.enum(['ENGINE', 'PERSON']),
+      suggestedSeverity: z.enum(alertSeverities),
+      /** Faux : elle remplit le registre des exceptions, sans alerte possible pour l'instant. */
+      raises: z.boolean(),
+      ...setting,
+      responsible: member.nullable(),
+      escalation: member.nullable(),
+      setBy: z.strictObject({ at: instant, name: z.string().nullable() }).nullable(),
+      /** `null` : masqué, faute de droit sur les données de la règle. Exceptions en cours : autant d'alertes si la règle est activée sans attente. */
+      openExceptions: count.nullable(),
+      /** Issues notées à la fermeture. Des comptes, pas un taux : la mission 3.38 le calculera. */
+      verdicts: z.strictObject({ confirmed: count, notConfirmed: count, unknown: count, open: count }).nullable(),
+    }),
+  ),
+  canManage: z.boolean(),
+  /** Pour nommer un responsable ; vide sans `canManage`. */
+  members,
+});
+
+export type AlertSummary = z.infer<typeof alertSummary>;
+export type AlertsResponse = z.infer<typeof alertsResponse>;
+export type AlertResponse = z.infer<typeof alertResponse>;
+export type ExceptionsResponse = z.infer<typeof exceptionsResponse>;
+export type AlertRulesResponse = z.infer<typeof alertRulesResponse>;

@@ -10,10 +10,16 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@nexttransit/assets": "workspace:*",
+    "@nexttransit/commercial": "workspace:*",
     "@nexttransit/contracts": "workspace:*",
     "@nexttransit/database": "workspace:*",
+    "@nexttransit/decision": "workspace:*",
     "@nexttransit/domain": "workspace:*",
     "@nexttransit/identity": "workspace:*",
+    "@nexttransit/ingestion": "workspace:*",
+    "@nexttransit/kpi": "workspace:*",
+    "@nexttransit/maintenance": "workspace:*",
     "bullmq": "6.9.0",
     "ioredis": "6.2.0",
     "nodemailer": "10.6.8",

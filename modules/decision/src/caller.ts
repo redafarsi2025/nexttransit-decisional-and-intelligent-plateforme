@@ -1,10 +1,14 @@
 // Ce que l'application fournit au module : qui agit, la décision du module identity, et le canal de la commande.
+import type { AlertDataPermission } from '@nexttransit/contracts';
 import type { Expression } from '@nexttransit/database';
 import { RuleViolation, type MembershipId, type OrgNodeId, type UserId } from '@nexttransit/domain';
 
 export type DecisionPermission = 'decision_case.read' | 'decision_case.prepare' | 'decision_case.decide';
-/** Un dossier de contrat montre sa fiche : il demande aussi de la lire. */
-export type NodePermission = DecisionPermission | 'contract.read';
+export type AlertPermission = 'alert.read' | 'alert.treat' | 'alert_rule.manage';
+/** Un dossier de contrat montre sa fiche, une alerte montre ses faits : il faut aussi le droit de les lire. */
+export type NodePermission = DecisionPermission | AlertPermission | AlertDataPermission;
+/** Les membres actifs qui ont toutes ces permissions sur ce lieu (`membersWith` du module identity). */
+export type MembersWith = (permissions: readonly NodePermission[], node: OrgNodeId) => Promise<MembershipId[]>;
 
 export interface Reader {
   /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */
@@ -12,7 +16,14 @@ export interface Reader {
   can: (permission: NodePermission, node: OrgNodeId | null) => Promise<boolean>;
   /** L'appartenance de la personne qui lit ; `null` pour un accès support. */
   self: MembershipId | null;
+  membersWith: MembersWith;
 }
+/** La personne a-t-elle toutes ces permissions sur tout le client ? */
+export async function canEverywhere(reader: Reader, permissions: readonly NodePermission[]): Promise<boolean> {
+  for (const permission of permissions) if (!(await reader.can(permission, null))) return false;
+  return true;
+}
+
 export interface Caller extends Reader {
   membershipId: MembershipId;
   /** La personne, pour l'acteur des événements (§8.1). */
@@ -46,6 +57,19 @@ export const decisionRefusals = [
   'decision.low_reliability',
   'decision.own_case',
   'decision.needless_exception',
+  'decision.alert_closed',
+  'decision.alert_transition',
+  'decision.alert_owner',
+  'decision.alert_future',
+  'decision.alert_snooze_date',
+  'decision.alert_snooze_critical',
+  'decision.alert_outcome',
+  'decision.alert_subject',
+  'decision.alert_refuted',
+  'decision.rule_policy',
+  'decision.rule_raises',
+  'decision.rule_responsible',
+  'decision.rule_escalation',
 ] as const;
 export type DecisionRefusal = (typeof decisionRefusals)[number];
 
@@ -83,6 +107,24 @@ const refusals: Record<string, DecisionRefusal> = {
   decision_low_reliability: 'decision.low_reliability',
   decision_own_case: 'decision.own_case',
   decision_needless_exception: 'decision.needless_exception',
+  alert_closed: 'decision.alert_closed',
+  alert_transition: 'decision.alert_transition',
+  alert_owner: 'decision.alert_owner',
+  alert_future: 'decision.alert_future',
+  alert_snooze_date: 'decision.alert_snooze_date',
+  alert_snooze_critical: 'decision.alert_snooze_critical',
+  alert_outcome_verdict: 'decision.alert_outcome',
+  alert_event_justified: 'decision.reason_required',
+  control_case_alert_closed: 'decision.alert_closed',
+  control_case_alert_subject: 'decision.alert_subject',
+  control_case_alert_open_key: 'decision.case_already_open',
+  case_item_alert_subject: 'decision.alert_subject',
+  control_case_alert_refuted: 'decision.alert_refuted',
+  decision_alert_refuted: 'decision.alert_refuted',
+  case_item_alert_key: 'decision.evidence_exists',
+  rule_setting_policy: 'decision.rule_policy',
+  rule_setting_raises: 'decision.rule_raises',
+  rule_setting_responsible: 'decision.rule_responsible',
 };
 
 /** Une autre erreur passe telle quelle. Après un refus, la transaction entière est annulée. */

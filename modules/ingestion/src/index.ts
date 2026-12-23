@@ -29,6 +29,7 @@ export type {
 } from './batches.js';
 export { issueCodes, mappingRefusals } from './check.js';
 export type { Issue, IssueCode, Mapping, Severity } from './check.js';
+export { findBlockedBatches } from './findings.js';
 export { fileRefusals } from './csv.js';
 export type { FileLimits, FileRefusal } from './csv.js';
 export { kinds } from './kinds.js';

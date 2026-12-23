@@ -243,6 +243,7 @@ export async function callAuthFunction<Name extends keyof AuthFunctions>(
 /** Fonctions étroites de nt_worker, pour trouver le travail en attente sans lire un client. */
 export interface WorkerFunctions {
   'events.tenants_with_pending_events': { parameters: []; row: { tenant_id: TenantId } };
+  'decision.tenants_to_watch': { parameters: []; row: { tenant_id: TenantId } };
 }
 
 export async function callWorkerFunction<Name extends keyof WorkerFunctions>(

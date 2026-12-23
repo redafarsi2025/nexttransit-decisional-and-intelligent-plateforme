@@ -1,6 +1,26 @@
 export { decisionRefusals } from './caller.js';
-export type { Caller, DecisionPermission, DecisionRefusal, NodePermission, Reader } from './caller.js';
-export { addEvidence, addOption, decideCase, evidenceTarget, listCases, moveCase, openCase, openContractCase, readCase } from './cases.js';
+export type { AlertPermission, Caller, DecisionPermission, DecisionRefusal, MembersWith, NodePermission, Reader } from './caller.js';
+export {
+  addEvidence,
+  addHypothesis,
+  addOption,
+  decideCase,
+  evidenceTarget,
+  listCases,
+  moveCase,
+  openAlertCase,
+  openCase,
+  openContractCase,
+  readCase,
+} from './cases.js';
+export { listAlerts, observe, readAlert, treatAlert } from './alerts.js';
+export { applyReport, followAlerts, followedPeriods, recordFailure } from './engine.js';
+export { findOverdueCases, listExceptions } from './exceptions.js';
+export { listRules, setAlertPolicy, setRule } from './rules.js';
+export type { AlertFilter, AlertGesture, NewObservation } from './alerts.js';
+export type { Engine } from './engine.js';
+export type { ExceptionFilter } from './exceptions.js';
+export type { RuleChoice } from './rules.js';
 export type { Target } from './places.js';
 export type {
   CaseDetail,
@@ -8,6 +28,7 @@ export type {
   CaseSummary,
   EvidenceDetail,
   MissingElement,
+  NewAlertCase,
   NewCase,
   NewContractCase,
   NewDecision,

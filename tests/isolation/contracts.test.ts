@@ -52,7 +52,7 @@ import {
   type ThirdPartyId,
   type UserId,
 } from '@nexttransit/domain';
-import { authorize } from '@nexttransit/identity';
+import { authorize, membersWith } from '@nexttransit/identity';
 import {
   checkBatch,
   createSource,
@@ -148,6 +148,7 @@ function as<T>({ tenant }: Company, member: Member, work: (transaction: TenantTr
         self: member.id,
         can: (permission, node) => authorization.can(permission, node),
         visibleNodes: (permission) => authorization.visibleNodes(permission),
+        membersWith: (permissions, node) => membersWith(transaction, permissions, node),
       };
       return work(transaction, { contracts: caller, decisions: caller, assets: caller, import: caller });
     },
@@ -860,7 +861,7 @@ describe('dossier de décision ouvert depuis un contrat', () => {
       owner.query<{ inputs: Record<string, unknown> }>('SELECT inputs FROM decision.decision WHERE case_id = $1', [caseId]),
     );
     expect(rows[0]?.inputs).toMatchObject({
-      format: 'case_inputs/3',
+      format: 'case_inputs/4',
       contractId: id,
       originDefectId: null,
       contractNow: { code: 'CT-1', partyCode: 'CL-1', confirmed: true, version: 2 },

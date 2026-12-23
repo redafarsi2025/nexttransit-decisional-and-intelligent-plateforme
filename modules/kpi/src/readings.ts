@@ -19,6 +19,16 @@ export interface CheckedReading {
 
 /** Ce que rend un module, vérifié. Une erreur ici est un défaut du module, jamais une faute de la personne. */
 export function checkReading(definition: IndicatorDefinition, question: IndicatorQuestion, reading: IndicatorReading): CheckedReading {
+  verifyReading(definition, question, reading);
+  return { definition, question, reading };
+}
+
+/** Les mêmes contrôles, pour un calcul que personne ne demande : celui d'une règle d'alerte. */
+export function verifyReading(
+  definition: Pick<IndicatorDefinition, 'code' | 'version' | 'subjects' | 'unit' | 'nature'>,
+  question: IndicatorQuestion,
+  reading: IndicatorReading,
+): void {
   const wrong = (what: string): never => {
     throw new Error(`Indicateur ${definition.code} : ${what}`);
   };
@@ -30,7 +40,7 @@ export function checkReading(definition: IndicatorDefinition, question: Indicato
   const counted = reading.lines.filter((line) => line.counted);
   if (reading.outcome.status !== 'COMPUTED') {
     if (counted.length > 0) wrong('des lignes comptées sans valeur');
-    return { definition, question, reading };
+    return;
   }
   const { numerator, denominator } = reading.outcome;
   const money = definition.unit === 'MONEY' || definition.unit === 'MONEY_PER_USE';
@@ -42,7 +52,6 @@ export function checkReading(definition: IndicatorDefinition, question: Indicato
   if (compareExact(gap, allowed) > 0) wrong('le numérateur n’est pas la somme de ses lignes');
   const bases = counted.flatMap(({ base }) => (base === null ? [] : [base]));
   if (denominator !== null && compareExact(sumExact(bases), denominator) !== 0) wrong('le dénominateur n’est pas la somme de ses lignes');
-  return { definition, question, reading };
 }
 
 /** Le numérateur moins la somme des lignes comptées : chacune est arrondie au centième ; `null` : aucun écart. */

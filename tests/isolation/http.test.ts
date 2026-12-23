@@ -311,7 +311,34 @@ describe('toutes les routes', () => {
     const cited = await call<{ evidence: { resultId?: string }[] }>(product, victim.cookie, 'GET', `/decision-cases/${contractCaseId}`);
     const resultId = cited.evidence.flatMap(({ resultId: one }) => one ?? [])[0] ?? '';
     expect(resultId).not.toBe('');
+    // Des alertes chez la victime : ses délais, une règle réglée, un constat sur son actif et le dossier qu'il ouvre.
+    const policy = { criticalHours: 4, highDays: 2, mediumDays: 5, restDays: [5, 6], criticalBudget: 5 };
+    await call(product, victim.cookie, 'POST', '/alert-policy', policy);
+    const setting = { mode: 'ACTIVE', severity: 'MEDIUM', waitDays: 0, responsibleId: id, escalationId: null };
+    await call(product, victim.cookie, 'POST', '/alert-rules/CN-END-01/settings', setting);
+    const observation = {
+      subject: { kind: 'ASSET', id: fleet.assetId },
+      domain: 'EQUIPMENT',
+      severity: 'HIGH',
+      statement: 'CONSTAT-VICTIME',
+      observedOn: '2026-12-02',
+    };
+    const { alertId } = await call<{ alertId: string }>(product, victim.cookie, 'POST', '/alerts', observation);
+    const caseOnAlert = { question: 'Que faire ?', dueAt: '2099-12-31T08:00', related: [], causes: ['Cause possible'], options: [] };
+    const { caseId: alertCaseId, indicators } = await call<{ caseId: string; indicators: { code: string }[] }>(
+      product,
+      victim.cookie,
+      'POST',
+      `/alerts/${alertId}/case`,
+      caseOnAlert,
+    );
+    expect(indicators.map(({ code }) => code)).toEqual(['FL-02', 'FL-20', 'FL-08']);
     const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', '/alerts'),
+      await call(product, victim.cookie, 'GET', `/alerts/${alertId}`),
+      await call(product, victim.cookie, 'GET', '/exceptions'),
+      await call(product, victim.cookie, 'GET', '/alert-rules'),
+      await call(product, victim.cookie, 'GET', `/decision-cases/${alertCaseId}`),
       await call(product, victim.cookie, 'GET', '/indicators'),
       await call(product, victim.cookie, 'GET', `/indicator-results/${resultId}`),
       await call(product, victim.cookie, 'GET', `/decision-cases/${contractCaseId}`),
@@ -361,6 +388,9 @@ describe('toutes les routes', () => {
       contractId,
       contractCaseId,
       resultId,
+      alertId,
+      alertCaseId,
+      'CONSTAT-VICTIME',
       '96.5',
       'CL-VICTIME',
       'CT-VICTIME',
@@ -600,6 +630,20 @@ describe('toutes les routes', () => {
         expect(foreign.text).toContain('kpi.responsible_left');
         await call(product, intruder.cookie, 'POST', '/indicators/FL-01/settings', { target: '50', responsibleId: null });
       },
+      'GET /alerts': async () => {
+        for (const filter of ['', '?state=closed', '?scope=mine', '?domain=EQUIPMENT']) await own(`/alerts${filter}`);
+      },
+      'GET /alerts/:id': () => peek(`/alerts/${alertId}`),
+      'POST /alerts': () => attempt('/alerts', observation),
+      'POST /alerts/:id/actions': () => attempt(`/alerts/${alertId}/actions`, { action: 'ACKNOWLEDGE' }),
+      'POST /alerts/:id/case': () => attempt(`/alerts/${alertId}/case`, caseOnAlert),
+      'POST /decision-cases/:id/hypotheses': () => attempt(`/decision-cases/${alertCaseId}/hypotheses`, { statement: 'Intrus' }),
+      'GET /exceptions': async () => {
+        for (const filter of ['', '?state=ended', `?node=${fleet.site}`, `?responsible=${id}`]) await own(`/exceptions${filter}`);
+      },
+      'GET /alert-rules': () => own('/alert-rules'),
+      'POST /alert-policy': () => call(product, intruder.cookie, 'POST', '/alert-policy', { ...policy, criticalHours: 1 }).then(() => undefined),
+      'POST /alert-rules/:code/settings': () => attempt('/alert-rules/CN-END-01/settings', setting),
       'POST /invitations': nothingToReach,
       'POST /me/password': nothingToReach,
       'POST /me/second-factor/setup': nothingToReach,
@@ -630,7 +674,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(69);
+    expect(writes).toHaveLength(75);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

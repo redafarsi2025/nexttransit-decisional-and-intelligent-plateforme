@@ -516,12 +516,89 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "decision.rule": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": {
+        "nt_app": ["SELECT"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.rule_version": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": {
+        "nt_app": ["SELECT"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.alert_policy": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, critical_hours, high_days, medium_days, rest_days, critical_budget, created_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.rule_setting": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, rule_code, mode, severity, responsible_id, escalation_id, wait_days, created_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.rule_run": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT"],
+        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient)", "UPDATE (ran_at, succeeded_at, status, failing, insufficient)"]
+      }
+    },
+    "decision.rule_exception": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT"],
+        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, rule_version, record_type, record_id, period_key, entity_id, org_node_id, label, permissions, responsible_id, facts, window_from, window_to)", "UPDATE (rule_version, label, responsible_id, facts, window_from, window_to, end_reason)"]
+      }
+    },
+    "decision.rule_evaluation": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT"],
+        "nt_worker": ["SELECT", "INSERT (tenant_id, exception_id, rule_code, rule_version, result, facts)"]
+      }
+    },
+    "decision.alert": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, rule_code, domain, entity_id, org_node_id, severity, statement, window_from, window_to, owner_id, raised_by)", "UPDATE (status, owner_id, snoozed_until, verdict, verified_by, outcome, changed_by, note)"],
+        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, exception_id, owner_id)", "UPDATE (status, owner_id, exception_id, cleared_at, due_at, escalated_at, escalation_id, changed_by)"]
+      }
+    },
+    "decision.alert_event": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, alert_id, kind, actor_id, note, owner_id, until, verdict, outcome)"],
+        "nt_worker": ["SELECT", "INSERT (tenant_id, alert_id, kind, actor_id, note, owner_id, until, verdict, outcome)"]
+      }
+    },
+    "decision.alert_link": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, alert_id, related_id, reason)"],
+        "nt_worker": ["SELECT", "INSERT (tenant_id, alert_id, related_id, reason)"]
+      }
+    },
+    "decision.case_hypothesis": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, case_id, statement, added_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "decision.control_case": {
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by, contract_id)",
+          "INSERT (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by, contract_id, origin_alert_id)",
           "UPDATE (status, status_by, status_reason, reliability)"
         ],
         "nt_worker": ["SELECT"]
@@ -542,7 +619,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, case_id, asset_id, kind, defect_id, downtime_id, statement, added_by, contract_id, kpi_result_id)"
+          "INSERT (tenant_id, case_id, asset_id, kind, defect_id, downtime_id, statement, added_by, contract_id, kpi_result_id, alert_id)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -679,6 +756,7 @@
     "ops.current_actor(p_tenant_id uuid, OUT kind text, OUT actor_id uuid)": [],
     "privacy.stamp_processing()": [],
     "events.chain_event()": [],
-    "events.tenants_with_pending_events()": ["nt_worker"]
+    "events.tenants_with_pending_events()": ["nt_worker"],
+    "decision.tenants_to_watch()": ["nt_worker"]
   }
 }
