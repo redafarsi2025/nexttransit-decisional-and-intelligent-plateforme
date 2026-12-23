@@ -60,7 +60,7 @@ beforeAll(async () => {
       ('ESSAI_ROLES', 'role.assign'), ('ESSAI_ROLES', 'organization.read'),
       ('ESSAI_ROLES', 'import.read'), ('ESSAI_ROLES', 'import.manage'),
       ('ESSAI_ROLES', 'asset.read'), ('ESSAI_ROLES', 'asset.manage'), ('ESSAI_ROLES', 'meter.record'),
-      ('ESSAI_ROLES', 'expense.read'), ('ESSAI_ROLES', 'expense.manage'),
+      ('ESSAI_ROLES', 'expense.read'), ('ESSAI_ROLES', 'downtime_cost.read'), ('ESSAI_ROLES', 'expense.manage'),
       ('ESSAI_ROLES', 'contract.read'), ('ESSAI_ROLES', 'contract.manage'), ('ESSAI_ROLES', 'contract.confirm'),
       ('ESSAI_ROLES', 'defect.report'), ('ESSAI_ROLES', 'downtime.declare'), ('ESSAI_ROLES', 'downtime.plan'),
       ('ESSAI_ROLES', 'work_order.propose'),
@@ -653,7 +653,7 @@ describe('au même moment', () => {
 
 describe('catalogue des rôles', () => {
   const read = async (query: string) =>
-    (await owner.query<{ code: string }>(`${query} ORDER BY 1`)).rows.map(({ code }) => code);
+    (await owner.query<{ code: string }>(query)).rows.map(({ code }) => code).sort();
 
   it('le code et la base connaissent les mêmes permissions et les mêmes rôles', async () => {
     expect(await read('SELECT code FROM iam.permission')).toEqual([...permissions].sort());

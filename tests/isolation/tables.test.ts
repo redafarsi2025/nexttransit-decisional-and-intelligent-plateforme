@@ -474,6 +474,19 @@ describe('aucune fuite entre deux clients', () => {
       foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
     },
     {
+      table: 'maintenance.downtime_rate',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'daily_cost',
+      row: async (tenant) => ({
+        class_id: await make.assetClass(tenant as TenantId),
+        valid_from: '2026-01-01',
+        daily_cost: '15000.5',
+        currency: 'DZD',
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'class_id', target: (tenant) => make.assetClass(tenant as TenantId) },
+    },
+    {
       table: 'maintenance.downtime_event',
       operations: ['SELECT', 'INSERT', 'UPDATE'],
       updatable: 'end_note',
@@ -679,6 +692,7 @@ describe('aucune fuite entre deux clients', () => {
     ['commercial.contract', 'created_by'],
     ['maintenance.defect', 'reported_by'],
     ['maintenance.downtime_event', 'declared_by'],
+    ['maintenance.downtime_rate', 'created_by'],
     ['maintenance.work_order', 'proposed_by'],
     ['maintenance.labour_entry', 'recorded_by'],
     ['maintenance.part_requirement', 'recorded_by'],

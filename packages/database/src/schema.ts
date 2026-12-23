@@ -454,6 +454,20 @@ export interface Schema {
     created_at: Fixed<Date>;
     version: ByDatabase<number>;
   };
+  /** Coût d'une journée d'arrêt, en ajout seul : pour une classe ou pour un actif, l'un des deux. */
+  'maintenance.downtime_rate': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    class_id: Once<AssetClassId | null>;
+    asset_id: Once<AssetId | null>;
+    /** Date « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char), pas en Date JavaScript. */
+    valid_from: ColumnType<Date, string, never>;
+    /** Décimale exacte, en texte ; NULL : retiré à partir de ce jour. */
+    daily_cost: Once<string | null>;
+    currency: Once<string | null>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+  };
   'maintenance.work_order': {
     id: Fixed<WorkOrderId>;
     tenant_id: Once<TenantId>;

@@ -36,6 +36,9 @@
     "commercial.third_party": {
       "assets": "Les dépenses d'un fournisseur se retrouvent par son nom, dans la même forme de comparaison : lecture seule"
     },
+    "assets.asset_class": {
+      "maintenance": "Un coût de journée d'arrêt vaut pour une classe d'actifs : modules/maintenance vérifie qu'elle existe chez le client, lecture seule"
+    },
     "org.operational_entity": {
       "commercial": "Un contrat est une entité opérationnelle rattachée à un lieu : la fiche lit son nœud pour la portée, sans l'écrire. L'entité est créée et déplacée par packages/database",
       "decision": "Le site de l'actif décide qui peut lire, instruire et décider un dossier : lecture seule de son nœud",
@@ -67,9 +70,11 @@
       "assets": "Une dépense importée montre le fichier dont elle vient : lecture seule du nom du fichier"
     },
     "iam.tenant_member_view": {
-      "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client"
+      "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client",
+      "maintenance": "Un coût de journée d'arrêt montre qui l'a saisi : lecture seule du nom affiché des membres du client"
     },
     "iam.tenant": {
+      "maintenance": "Un coût de journée d'arrêt vaut à partir de minuit chez le client : lecture seule de timezone",
       "ingestion": "Les dates d'un fichier se lisent dans le fuseau du client : lecture seule de timezone"
     }
   }

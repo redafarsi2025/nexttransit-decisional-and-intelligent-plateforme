@@ -333,7 +333,8 @@ button.today { justify-self: start; align-self: flex-start; font-size: 0.875rem;
 .bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
 table.expenses td:first-child { white-space: nowrap; }
 table.expenses td:nth-child(5) { min-inline-size: 13rem; }
-table.expenses button.link { text-align: start; }
+table button.link { text-align: start; }
+.table-wrap + .actions { margin-block-start: 1rem; }
 table.expenses .amount + .badge { margin-inline-start: 0.5rem; }
 tr.cancelled .amount { text-decoration: line-through; }
 tr.cancelled { color: var(--muted); }

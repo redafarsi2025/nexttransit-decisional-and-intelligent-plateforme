@@ -463,6 +463,16 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "maintenance.downtime_rate": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, class_id, asset_id, valid_from, daily_cost, currency, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "maintenance.technical_release": {
       "scope": "TENANT_SCOPED",
       "rights": {

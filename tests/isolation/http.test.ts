@@ -298,6 +298,11 @@ describe('toutes les routes', () => {
       acceptedIssues: ['UNKNOWN_CONTRACT'],
     });
     const december = '?from=2026-12-01&to=2026-12-31';
+    // Le coût d'une journée d'arrêt de la victime, pour sa classe et pour son actif.
+    const dailyCost = { cost: { amount: '15000.5', currency: 'DZD' }, validFrom: '2026-01-01' };
+    const classRate = { ...dailyCost, classId: fleet.classId, assetCode: null };
+    const assetRate = { ...dailyCost, classId: null, assetCode: fleet.internalCode };
+    for (const rate of [classRate, assetRate]) await call(product, victim.cookie, 'POST', '/downtime-rates', rate);
     const fleetBefore = async () => [
       await call(product, victim.cookie, 'GET', '/third-parties'),
       await call(product, victim.cookie, 'GET', `/third-parties/${partyId}`),
@@ -305,6 +310,7 @@ describe('toutes les routes', () => {
       await call(product, victim.cookie, 'GET', `/contracts/${contractId}`),
       await call(product, victim.cookie, 'GET', `/contracts/${contractId}/decision-cases`),
       await call(product, victim.cookie, 'GET', '/unregistered-contract-codes'),
+      await call(product, victim.cookie, 'GET', '/downtime-rates'),
       await call(product, victim.cookie, 'GET', '/expense-categories'),
       await call(product, victim.cookie, 'GET', '/expense-settings'),
       await call(product, victim.cookie, 'GET', '/expenses'),
@@ -388,6 +394,14 @@ describe('toutes les routes', () => {
       'GET /asset-classes': () => own('/asset-classes'),
       'GET /assets': () => own('/assets'),
       'GET /availability': () => own('/availability?from=2026-01-01&to=2099-12-31'),
+      'GET /downtime-costs': () => own('/downtime-costs?from=2026-01-01&to=2099-12-31'),
+      'GET /downtime-rates': () => own('/downtime-rates'),
+      'POST /downtime-rates': async () => {
+        await attempt('/downtime-rates', classRate);
+        // Le code d'un actif de la victime est inconnu chez l'intrus, comme un code qui n'existe pas.
+        const blind = await product.send('POST', '/downtime-rates', { cookie: intruder.cookie, body: assetRate });
+        expect(blind.text).toContain('maintenance.asset_unknown');
+      },
       'GET /assets/:id': () => peek(`/assets/${fleet.assetId}`),
       'GET /assets/:id/readings': () => peek(`/assets/${fleet.assetId}/readings`),
       'GET /import/sources': () => own('/import/sources'),
@@ -586,7 +600,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(67);
+    expect(writes).toHaveLength(68);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {
