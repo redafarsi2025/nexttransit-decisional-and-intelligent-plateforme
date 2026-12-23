@@ -37,6 +37,9 @@ export const permissions = [
   'decision_case.read',
   'decision_case.prepare',
   'decision_case.decide',
+  'alert.read',
+  'alert.treat',
+  'alert_rule.manage',
 ] as const;
 export type Permission = (typeof permissions)[number];
 
@@ -141,4 +144,32 @@ export function authorize(transaction: TenantTransaction, actor: Actor): Authori
       return rows[0]?.allowed === true;
     },
   };
+}
+
+/**
+ * Les membres actifs qui ont toutes ces permissions sur ce nœud, maintenant : ceux à qui confier un travail. Même
+ * règle qu'`authorize` : un droit descend l'arbre, et rien ne se confie sous un nœud terminé.
+ */
+export async function membersWith(
+  transaction: TenantTransaction,
+  required: readonly Permission[],
+  node: OrgNodeId,
+): Promise<MembershipId[]> {
+  const { rows } = await sql<{ id: MembershipId }>`
+    WITH RECURSIVE line AS (
+      SELECT n.tenant_id, n.id, n.parent_id, ${isCurrent('n')} AS current FROM org.org_node n WHERE n.id = ${node}
+      UNION ALL
+      SELECT n.tenant_id, n.id, n.parent_id, ${isCurrent('n')}
+      FROM line JOIN org.org_node n ON n.tenant_id = line.tenant_id AND n.id = line.parent_id
+    )
+    SELECT m.id FROM iam.tenant_membership m
+    JOIN iam.tenant t ON t.tenant_id = m.tenant_id AND t.status = 'ACTIVE'
+    JOIN iam.role_assignment a ON a.tenant_id = m.tenant_id AND a.membership_id = m.id
+    JOIN iam.role_permission p ON p.role_code = a.role_code
+    WHERE m.status = 'ACTIVE' AND p.permission_code = ANY (${[...required]}::text[]) AND ${isCurrent('a')}
+      AND (a.org_node_id IS NULL OR a.org_node_id IN (SELECT id FROM line))
+      AND EXISTS (SELECT FROM line) AND NOT EXISTS (SELECT FROM line WHERE NOT current)
+    GROUP BY m.id HAVING count(DISTINCT p.permission_code) = ${new Set(required).size}
+    ORDER BY m.id`.execute(transaction);
+  return rows.map(({ id }) => id);
 }

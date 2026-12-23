@@ -1,6 +1,7 @@
 // Ce que l'API accepte et rend pour les dossiers et les décisions (§14.9, §14.10, §14.13, annexe D « Dossier de
 // décision »). Les règles métier restent dans modules/decision et dans la base.
 import type {
+  AlertId,
   AssetId,
   ContractId,
   DecisionCaseId,
@@ -12,9 +13,18 @@ import type {
   WorkOrderId,
 } from '@nexttransit/domain';
 import { z } from 'zod';
+import {
+  alertDomains,
+  alertOutcomes,
+  alertSeverities,
+  alertStatuses,
+  alertVerdicts,
+  ruleCodes,
+  ruleFacts,
+} from './alerts.js';
 import { contractKinds, partySides } from './commercial.js';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
-import { indicatorEvidence, indicatorSummary } from './indicators.js';
+import { indicatorCodes, indicatorEvidence, indicatorSummary } from './indicators.js';
 import { defectSeverities, defectStatuses, downtimeCauses, workOrderStatuses } from './maintenance.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
@@ -27,7 +37,7 @@ const instant = z.iso.datetime({ offset: true });
 export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
 /** États qu'une personne demande ; « Décidé » et « Abstention » viennent de la décision elle-même. */
 export const decisionCaseMoves = ['PREPARED', 'OPEN', 'DROPPED'] as const;
-export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT', 'INDICATOR'] as const;
+export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT', 'INDICATOR', 'ALERT'] as const;
 /** §7.5 : « haute » demande une source N2 ou N3, ou deux sources concordantes. Aucune n'existe encore. */
 export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
 export const decisionOptionKinds = ['INSPECT', 'ACT', 'DO_NOTHING'] as const;
@@ -57,6 +67,8 @@ export const evidenceRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph }),
   /** La fiche du contrat du dossier, telle qu'elle est maintenant. */
   z.strictObject({ kind: z.literal('CONTRACT') }),
+  /** Une alerte du même sujet, ou rapprochée de l'alerte d'origine. */
+  z.strictObject({ kind: z.literal('ALERT'), alertId: id<AlertId>() }),
   indicatorEvidence,
 ]);
 export const decisionOptionRequest = z.strictObject({
@@ -67,6 +79,26 @@ export const decisionOptionRequest = z.strictObject({
   estimatedCost: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).nullable(),
   estimatedDelayHours: z.int().min(0).max(100_000).nullable(),
 });
+/** « Décider » : un dossier prérempli, relu par la personne avant de l'ouvrir. Il n'autorise aucune action. */
+export const alertCaseRequest = z.strictObject({
+  question: textLine(500),
+  dueAt: localDateTime,
+  /** Alertes rapprochées à verser au dossier. */
+  related: z.array(id<AlertId>()).max(20),
+  /** Causes possibles : des hypothèses, jamais des preuves. */
+  causes: z.array(textLine(500)).max(10),
+  options: z.array(decisionOptionRequest).max(10),
+});
+/** Les indicateurs cherchés : versés au dossier (`NO_DATA` : la preuve dit que la donnée manque), ou absents et pourquoi. */
+export const alertCaseResponse = z.strictObject({
+  caseId: id<DecisionCaseId>(),
+  number: z.int().positive(),
+  indicators: z.array(
+    z.strictObject({ code: z.enum(indicatorCodes), state: z.enum(['CITED', 'NO_DATA', 'NOT_READABLE', 'TOO_LONG']) }),
+  ),
+});
+export const hypothesisRequest = z.strictObject({ statement: textLine(500) });
+
 export const decisionCaseMoveRequest = z.strictObject({
   to: z.enum(decisionCaseMoves),
   /** Obligatoire pour renvoyer, reprendre ou classer sans suite. */
@@ -140,6 +172,12 @@ export const decisionCaseResponse = z.strictObject({
       changed: z.boolean(),
     })
     .nullable(),
+  /** L'alerte qui a ouvert le dossier, telle qu'elle est maintenant ; `null` : aucune, ou illisible pour la personne. */
+  originAlert: z
+    .strictObject({ id: id<AlertId>(), number: z.int().positive(), status: z.enum(alertStatuses), severity: z.enum(alertSeverities) })
+    .nullable(),
+  /** Causes possibles, jamais comptées comme des preuves (« hypothèse »). */
+  hypotheses: z.array(z.strictObject({ id: z.uuid(), statement: z.string(), addedAt: instant, byMe: z.boolean() })),
   /** Chaque preuve telle qu'elle était à son ajout. */
   evidence: z.array(
     z.discriminatedUnion('kind', [
@@ -191,6 +229,28 @@ export const decisionCaseResponse = z.strictObject({
         /** `null` : la personne n'a pas le droit de lire les données de ce chiffre. */
         result: indicatorSummary.nullable(),
       }),
+      z.strictObject({
+        ...evidenceBase,
+        kind: z.literal('ALERT'),
+        alertId: id<AlertId>(),
+        /** L'alerte à son ajout ; `null` : la personne n'a pas le droit de lire ses données. */
+        alert: z
+          .strictObject({
+            number: z.int().positive(),
+            ruleCode: z.enum(ruleCodes),
+            domain: z.enum(alertDomains),
+            severity: z.enum(alertSeverities),
+            status: z.enum(alertStatuses),
+            label: z.string().nullable(),
+            /** `null` : le constat d'une personne. */
+            facts: ruleFacts.nullable(),
+            statement: z.string().nullable(),
+            window: z.strictObject({ from: z.iso.date(), to: z.iso.date().nullable() }),
+            verdict: z.enum(alertVerdicts).nullable(),
+            outcome: z.enum(alertOutcomes).nullable(),
+          })
+          .nullable(),
+      }),
     ]),
   ),
   options: z.array(
@@ -239,3 +299,4 @@ export type DecisionOptionKindCode = (typeof decisionOptionKinds)[number];
 export type DecisionCasesResponse = z.infer<typeof decisionCasesResponse>;
 export type DecisionCaseResponse = z.infer<typeof decisionCaseResponse>;
 export type DecisionCaseCreatedResponse = z.infer<typeof decisionCaseCreatedResponse>;
+export type AlertCaseResponse = z.infer<typeof alertCaseResponse>;

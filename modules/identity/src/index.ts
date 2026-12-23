@@ -40,7 +40,7 @@ export {
 export type { InvitationMessage, InvitationSummary, NewInvitation } from './invitations.js';
 export { listMembers } from './members.js';
 export type { MemberSummary } from './members.js';
-export { authorize, permissions } from './authorization.js';
+export { authorize, membersWith, permissions } from './authorization.js';
 export type { Actor, Authorization, Permission } from './authorization.js';
 export { changeDefaultLocale, choosePersonalLocale, readLanguageSettings } from './languages.js';
 export type { LanguageSettings } from './languages.js';

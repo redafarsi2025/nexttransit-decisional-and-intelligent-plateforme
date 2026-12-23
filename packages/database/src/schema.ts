@@ -1,6 +1,16 @@
 // Les tables telles que l'application les lit et les écrit. Tenu avec les migrations.
 // Les droits réels sont ceux de la base (database/isolation.json), pas ceux de ces types.
 import type {
+  AlertDomain,
+  AlertEventKind,
+  AlertLinkReason,
+  AlertOutcome,
+  AlertSeverity,
+  AlertStatus,
+  AlertVerdict,
+} from '@nexttransit/contracts';
+import type {
+  AlertId,
   AssetClassId,
   AssetId,
   AssetMeterId,
@@ -20,6 +30,7 @@ import type {
   MeterReadingId,
   OperationalEntityId,
   OrgNodeId,
+  RuleExceptionId,
   SourceRecordId,
   SourceSystemId,
   TenantId,
@@ -98,7 +109,7 @@ export const causalConfidences = ['UNKNOWN', 'POSSIBLE', 'SUPPORTED', 'CONFIRMED
 export type CausalConfidence = (typeof causalConfidences)[number];
 export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
 export type DecisionCaseStatus = (typeof decisionCaseStatuses)[number];
-export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT', 'INDICATOR'] as const;
+export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT', 'INDICATOR', 'ALERT'] as const;
 export type EvidenceKind = (typeof evidenceKinds)[number];
 export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
 export type EvidenceReliability = (typeof evidenceReliabilities)[number];
@@ -617,6 +628,154 @@ export interface Schema {
     exception_reason: Once<string | null>;
     note: Once<string | null>;
   };
+  /** Règles et versions communes à tous les clients, écrites par les migrations seulement. */
+  'decision.rule': {
+    code: Fixed<string>;
+    domain: Fixed<AlertDomain>;
+    source: Fixed<'ENGINE' | 'PERSON'>;
+    permissions: Fixed<string[]>;
+    suggested_severity: Fixed<AlertSeverity>;
+    raises: Fixed<boolean>;
+    position: Fixed<number>;
+  };
+  'decision.rule_version': { rule_code: Fixed<string>; version: Fixed<number>; since: Fixed<Date> };
+  'decision.alert_policy': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    critical_hours: Once<number>;
+    high_days: Once<number>;
+    medium_days: Once<number>;
+    rest_days: Once<number[]>;
+    critical_budget: Once<number>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+  };
+  'decision.rule_setting': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    rule_code: Once<string>;
+    mode: Once<'OBSERVATION' | 'ACTIVE'>;
+    severity: Once<AlertSeverity | null>;
+    responsible_id: Once<MembershipId | null>;
+    escalation_id: Once<MembershipId | null>;
+    wait_days: Once<number>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+  };
+  'decision.rule_run': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    rule_code: Once<string>;
+    ran_at: ColumnType<Date, unknown, unknown>;
+    succeeded_at: ColumnType<Date | null, unknown, unknown>;
+    status: 'OK' | 'ERROR';
+    failing: number;
+    insufficient: number;
+  };
+  'decision.rule_exception': {
+    id: Fixed<RuleExceptionId>;
+    tenant_id: Once<TenantId>;
+    rule_code: Once<string>;
+    rule_version: number;
+    record_type: Once<string>;
+    record_id: Once<string>;
+    period_key: Once<string>;
+    entity_id: Once<OperationalEntityId | null>;
+    org_node_id: Once<OrgNodeId | null>;
+    label: string;
+    permissions: Once<string[]>;
+    responsible_id: MembershipId | null;
+    facts: Json<Record<string, unknown>>;
+    /** Dates « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char). */
+    window_from: ColumnType<Date, string, string>;
+    window_to: ColumnType<Date | null, string | null, string | null>;
+    opened_at: Fixed<Date>;
+    ended_at: ByDatabase<Date | null>;
+    end_reason: ColumnType<string | null, never, 'PASS' | 'NO_LONGER_CHECKED'>;
+  };
+  'decision.rule_evaluation': {
+    id: Fixed<string>;
+    tenant_id: Fixed<TenantId>;
+    exception_id: Fixed<RuleExceptionId>;
+    rule_code: Fixed<string>;
+    rule_version: Fixed<number>;
+    result: Fixed<string>;
+    facts: Fixed<Record<string, unknown>>;
+    at: Fixed<Date>;
+  };
+  /** Une personne écrit son constat ; le moteur ne donne que l'exception et le responsable, la base remplit le reste. */
+  'decision.alert': {
+    id: Fixed<AlertId>;
+    tenant_id: Once<TenantId>;
+    number: ByDatabase<number>;
+    rule_code: Once<string>;
+    rule_version: ByDatabase<number>;
+    exception_id: ColumnType<RuleExceptionId | null, RuleExceptionId | undefined, never>;
+    record_type: ByDatabase<string | null>;
+    record_id: ByDatabase<string | null>;
+    period_key: ByDatabase<string | null>;
+    entity_id: ColumnType<OperationalEntityId | null, OperationalEntityId | null | undefined, never>;
+    org_node_id: ColumnType<OrgNodeId | null, OrgNodeId | null | undefined, never>;
+    domain: ColumnType<AlertDomain, AlertDomain | undefined, never>;
+    permissions: ByDatabase<string[]>;
+    severity: ColumnType<AlertSeverity, AlertSeverity | undefined, never>;
+    label: ByDatabase<string | null>;
+    statement: ColumnType<string | null, string | undefined, never>;
+    facts: ByDatabase<Record<string, unknown>>;
+    window_from: ColumnType<Date, string | undefined, never>;
+    window_to: ColumnType<Date | null, string | null | undefined, never>;
+    status: ColumnType<AlertStatus, never, 'ACKNOWLEDGED' | 'SNOOZED' | 'CLOSED'>;
+    owner_id: MembershipId | null;
+    escalation_id: ByDatabase<MembershipId | null>;
+    due_at: ByDatabase<Date | null>;
+    escalated_at: ColumnType<Date | null, never, unknown>;
+    snoozed_until: ColumnType<Date | null, never, Date>;
+    snooze_count: ByDatabase<number>;
+    cleared_at: ByDatabase<Date | null>;
+    recurrences: ByDatabase<number>;
+    verdict: ColumnType<AlertVerdict | null, never, AlertVerdict>;
+    /** Qui vérifie : la base refuse un autre que l'auteur du changement. */
+    verified_by: ColumnType<MembershipId | null, never, MembershipId>;
+    verified_at: ByDatabase<Date | null>;
+    outcome: ColumnType<AlertOutcome | null, never, AlertOutcome>;
+    closed_at: ByDatabase<Date | null>;
+    raised_by: ColumnType<MembershipId | null, MembershipId | undefined, never>;
+    raised_at: Fixed<Date>;
+    /** NULL : le moteur. */
+    changed_by: ColumnType<MembershipId | null, never, MembershipId | null>;
+    /** Mot du geste en cours : la base le range dans l'historique et la remet à NULL. */
+    note: ColumnType<null, never, string | null>;
+    version: ByDatabase<number>;
+  };
+  'decision.alert_event': {
+    id: Fixed<string>;
+    tenant_id: Fixed<TenantId>;
+    alert_id: Fixed<AlertId>;
+    kind: Fixed<AlertEventKind>;
+    actor_id: Fixed<MembershipId | null>;
+    at: Fixed<Date>;
+    note: Fixed<string | null>;
+    owner_id: Fixed<MembershipId | null>;
+    until: Fixed<Date | null>;
+    verdict: Fixed<AlertVerdict | null>;
+    outcome: Fixed<AlertOutcome | null>;
+  };
+  'decision.alert_link': {
+    id: Fixed<string>;
+    tenant_id: Fixed<TenantId>;
+    alert_id: Fixed<AlertId>;
+    related_id: Fixed<AlertId>;
+    reason: Fixed<AlertLinkReason>;
+    at: Fixed<Date>;
+  };
+  'decision.case_hypothesis': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    case_id: Once<DecisionCaseId>;
+    statement: Once<string>;
+    added_by: Once<MembershipId>;
+    added_at: Fixed<Date>;
+  };
   'decision.control_case': {
     id: Fixed<DecisionCaseId>;
     tenant_id: Once<TenantId>;
@@ -627,6 +786,7 @@ export interface Schema {
     org_node_id: Once<OrgNodeId | null>;
     contract_id: Once<ContractId | null>;
     origin_defect_id: Once<DefectId | null>;
+    origin_alert_id: Once<AlertId | null>;
     question: Once<string>;
     due_at: Once<Date>;
     status: ColumnType<DecisionCaseStatus, never, DecisionCaseStatus>;
@@ -662,6 +822,7 @@ export interface Schema {
     downtime_id: Once<DowntimeEventId | null>;
     contract_id: Once<ContractId | null>;
     kpi_result_id: Once<KpiResultId | null>;
+    alert_id: Once<AlertId | null>;
     statement: Once<string | null>;
     /** L'enregistrement tel qu'il était à l'ajout, relevé par la base. */
     snapshot: Fixed<Record<string, unknown>>;

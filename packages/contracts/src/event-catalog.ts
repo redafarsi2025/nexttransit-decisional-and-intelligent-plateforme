@@ -76,6 +76,8 @@ const membership = z.uuid() as unknown as z.ZodType<MembershipId, string>;
 const utc = z.iso.datetime();
 /** Code stable en majuscules ; son libellé vient d'un référentiel traduit. */
 const code = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
+/** Code d'une règle du catalogue (« CN-END-01 »). */
+const ruleCode = z.string().regex(/^[A-Z0-9]{2}-[A-Z]{3}-\d{2}$/);
 /** Décimale exacte, en texte : jamais un nombre flottant. */
 const decimal = z.string().regex(/^-?\d{1,18}(\.\d{1,6})?$/);
 
@@ -169,6 +171,25 @@ export const eventPayloads = {
       /** Signataire égal au technicien : motif obligatoire, sinon `false`. */
       withException: z.boolean(),
     }),
+  },
+  // Mission 3.25 : contenus PROPOSÉS, à accepter par Redha. Ni la personne qui signale, ni ce qu'elle écrit.
+  AlertRaised: {
+    1: z.strictObject({
+      number: z.int().positive(),
+      ruleCode,
+      ruleVersion: z.int().positive(),
+      severity: code,
+      domain: code,
+      /** L'enregistrement en cause ; `null` : le constat d'une personne. */
+      recordType: code.nullable(),
+      recordId: uuid.nullable(),
+      /** `null` : sans responsable. */
+      ownerMembershipId: membership.nullable(),
+      dueAt: utc.nullable(),
+    }),
+  },
+  AlertClosed: {
+    1: z.strictObject({ ruleCode, outcome: code, verdict: code, closedBy: membership }),
   },
   DecisionCaseOpened: {
     1: z.strictObject({ ownerMembershipId: membership, dueAt: utc.nullable() }),

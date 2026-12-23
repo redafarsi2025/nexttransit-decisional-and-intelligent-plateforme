@@ -1,19 +1,22 @@
 // Événements du module (annexe C), écrits dans l'outbox de la transaction de la commande.
 import type { NewEvent } from '@nexttransit/contracts';
 import { recordEvent, type TenantTransaction } from '@nexttransit/database';
-import type { DecisionCaseId } from '@nexttransit/domain';
+import type { UserId } from '@nexttransit/domain';
 import type { Caller } from './caller.js';
 import type { Target } from './places.js';
 
 export async function recordDecisionEvent(
   transaction: TenantTransaction,
-  caller: Caller,
+  /** Qui agit ; `null` : le moteur d'alertes. */
+  caller: Pick<Caller, 'channel'> & { userId: UserId } | null,
   event: {
-    type: 'DecisionCaseOpened' | 'DecisionApproved';
-    aggregateType: 'control_case' | 'decision';
+    type: 'DecisionCaseOpened' | 'DecisionApproved' | 'AlertRaised' | 'AlertClosed';
+    aggregateType: 'control_case' | 'decision' | 'alert';
     aggregateId: string;
-    /** Le dossier relie les événements d'une même affaire. */
-    caseId: DecisionCaseId;
+    /** Le dossier ou l'alerte relie les événements d'une même affaire. */
+    affairId: string;
+    /** Un dossier s'ouvre une fois, une décision s'écrit une fois : la première. Une alerte change avant sa fermeture. */
+    version?: number;
     payload: NewEvent['payload'];
     occurredAt: Date;
     target: Target;
@@ -22,7 +25,7 @@ export async function recordDecisionEvent(
   await recordEvent(transaction, {
     event_type: event.type,
     schema_version: 1,
-    // Un dossier s'ouvre une fois, une décision s'écrit une fois : leur version est toujours la première.
+    // Chacun de ces événements n'arrive qu'une fois à son objet.
     idempotency_key: `decision:${event.aggregateType}:${event.aggregateId}:${event.type}:1`,
     occurred_at: event.occurredAt.toISOString(),
     legal_entity_id: event.target.legalEntityId,
@@ -30,12 +33,12 @@ export async function recordDecisionEvent(
     source_module: 'decision',
     aggregate_type: event.aggregateType,
     aggregate_id: event.aggregateId,
-    aggregate_version: 1,
-    actor_id: caller.userId,
-    system_actor: null,
+    aggregate_version: event.version ?? 1,
+    actor_id: caller?.userId ?? null,
+    system_actor: caller === null ? 'alert-engine' : null,
     actor_role: null,
-    source_channel: caller.channel,
-    correlation_id: event.caseId,
+    source_channel: caller?.channel ?? 'job',
+    correlation_id: event.affairId,
     causation_id: null,
     workflow_id: null,
     source_record_id: null,

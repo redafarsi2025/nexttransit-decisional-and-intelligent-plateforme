@@ -39,6 +39,27 @@ export async function readDefinition(transaction: TenantTransaction, code: Indic
   return found;
 }
 
+/** Un indicateur qui a une cible chez ce client, et qui en répond : ce qu'il faut pour vérifier la cible, sans aucun nom. */
+export type IndicatorTarget = Pick<
+  IndicatorDefinition,
+  'code' | 'version' | 'assumption' | 'subjects' | 'unit' | 'nature' | 'direction' | 'permissions'
+> & { target: string; responsibleId: MembershipId | null };
+
+export async function listTargets(transaction: TenantTransaction): Promise<IndicatorTarget[]> {
+  const { rows } = await sql<IndicatorTarget>`
+    SELECT d.code, v.version, v.assumption, d.subjects, d.unit, d.nature, d.direction, d.permissions,
+      trim_scale(s.target)::text AS target, s.responsible_id AS "responsibleId"
+    FROM kpi.kpi_definition d
+    CROSS JOIN LATERAL (
+      SELECT * FROM kpi.kpi_version v WHERE v.kpi_code = d.code ORDER BY v.version DESC LIMIT 1
+    ) v
+    CROSS JOIN LATERAL (
+      SELECT * FROM kpi.kpi_setting s WHERE s.kpi_code = d.code ORDER BY s.created_at DESC, s.id DESC LIMIT 1
+    ) s
+    WHERE d.accepts_target AND s.target IS NOT NULL ORDER BY d.position`.execute(transaction);
+  return rows;
+}
+
 /** Les définitions se lisent par tout membre du client ; un chiffre demande les droits de ses données. */
 export async function listIndicators(transaction: TenantTransaction, reader: Reader): Promise<IndicatorsResponse> {
   const definitions = await definitionsOf(transaction, null);

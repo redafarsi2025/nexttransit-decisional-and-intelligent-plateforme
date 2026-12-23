@@ -57,6 +57,9 @@ const alsoDemanded: Partial<
   CONTRACT: { 'import.read': 'contract.read', 'import.manage': 'contract.manage' },
 };
 
+/** Le droit que demande la lecture d'un fichier de cette nature, en plus de `import.read`. */
+export const alsoToRead = (kind: ImportKind) => alsoDemanded[kind]?.['import.read'];
+
 /** Refus d'une étape du centre d'import, par un code stable traduit à l'écran. */
 export const stepRefusals = [
   'import.owner_inactive',

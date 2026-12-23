@@ -1,0 +1,237 @@
+// Le moteur d'alertes (§14.8, §14.12) : il reçoit ce que chaque règle trouve non conforme, tient le registre des
+// exceptions, lève les alertes des règles activées et suit leurs délais. Il ne connaît aucun métier, ne juge pas si un
+// fait est vrai et n'ouvre ni ordre ni dossier. La base tient les règles ; ici, l'ordre des gestes.
+import { isDeepStrictEqual } from 'node:util';
+import type { AlertDataPermission, EngineRuleCode, RuleFinding, RuleReport } from '@nexttransit/contracts';
+import { activeTenant, sql, type TenantTransaction } from '@nexttransit/database';
+import type { AlertId, MembershipId, OrgNodeId, RuleExceptionId } from '@nexttransit/domain';
+import type { MembersWith } from './caller.js';
+import { recordDecisionEvent } from './outbox.js';
+import { targetAt } from './places.js';
+
+/** Le moteur n'est personne : il sait seulement à qui une alerte peut être confiée. */
+export interface Engine {
+  membersWith: MembersWith;
+}
+
+const keyOf = (one: { recordType: string; recordId: string; periodKey: string }) =>
+  `${one.recordType}/${one.recordId}/${one.periodKey}`;
+
+/** Un seul passage à la fois par client et par règle ; le second s'en va, sans attendre. */
+async function alone(transaction: TenantTransaction, what: string): Promise<boolean> {
+  const { rows } = await sql<{ alone: boolean }>`
+    SELECT pg_try_advisory_xact_lock(hashtextextended('decision.engine:' || ${activeTenant}::text || ':' || ${what}, 0)) AS alone`.execute(
+    transaction,
+  );
+  return rows[0]?.alone === true;
+}
+
+/** Les périodes d'une règle dont une alerte est encore ouverte : elles se vérifient tant qu'elle n'est pas fermée. */
+export async function followedPeriods(transaction: TenantTransaction, code: EngineRuleCode): Promise<string[]> {
+  const { rows } = await sql<{ period: string }>`
+    SELECT DISTINCT a.period_key AS period FROM decision.alert a
+    WHERE a.rule_code = ${code} AND a.status <> 'CLOSED' ORDER BY 1`.execute(transaction);
+  return rows.map(({ period }) => period);
+}
+
+interface OpenException {
+  id: RuleExceptionId;
+  recordType: string;
+  recordId: string;
+  periodKey: string;
+  version: number;
+  label: string;
+  responsibleId: MembershipId | null;
+  facts: unknown;
+  from: string;
+  to: string | null;
+}
+
+/**
+ * Lit ce qu'une règle trouve non conforme et met le registre à jour, puis lève les alertes si elle est activée. Ce qui n'est
+ * plus dans le rapport a cessé, sauf ce que la règle dit n'avoir pas pu juger.
+ */
+export async function applyReport(
+  transaction: TenantTransaction,
+  engine: Engine,
+  code: EngineRuleCode,
+  /** Lit les faits : après le verrou, sinon un passage lent écrirait des faits déjà dépassés. */
+  judge: () => Promise<RuleReport>,
+): Promise<{ raised: number }> {
+  if (!(await alone(transaction, code))) return { raised: 0 };
+  const { findings, periods, insufficient } = await judge();
+  const { version } = await transaction
+    .selectFrom('decision.rule_version')
+    .select((eb) => eb.fn.max('version').as('version'))
+    .where('rule_code', '=', code)
+    .executeTakeFirstOrThrow();
+  const { rows } = await sql<OpenException>`
+    SELECT x.id, x.record_type AS "recordType", x.record_id AS "recordId", x.period_key AS "periodKey", x.rule_version AS version,
+      x.label, x.responsible_id AS "responsibleId", x.facts, to_char(x.window_from, 'YYYY-MM-DD') AS "from",
+      to_char(x.window_to, 'YYYY-MM-DD') AS "to"
+    FROM decision.rule_exception x WHERE x.rule_code = ${code} AND x.ended_at IS NULL`.execute(transaction);
+  const open = new Map(rows.map((row) => [keyOf(row), row]));
+  for (const finding of findings) {
+    const known = open.get(keyOf(finding));
+    open.delete(keyOf(finding));
+    if (!known) await openException(transaction, code, version, finding);
+    else await updateException(transaction, version, known, finding);
+  }
+  const unjudged = new Set(insufficient.map(({ recordId, periodKey }) => `${recordId}/${periodKey}`));
+  for (const { id, recordId, periodKey } of open.values()) {
+    if (unjudged.has(`${recordId}/${periodKey}`)) continue;
+    await transaction
+      .updateTable('decision.rule_exception')
+      .set({ end_reason: periods.includes(periodKey) ? 'PASS' : 'NO_LONGER_CHECKED' })
+      .where('id', '=', id)
+      .execute();
+  }
+  const raised = await raiseAlerts(transaction, engine, code);
+  await sql`
+    INSERT INTO decision.rule_run (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient)
+    VALUES (${activeTenant}, ${code}, statement_timestamp(), statement_timestamp(), 'OK', ${findings.length}, ${insufficient.length})
+    ON CONFLICT (tenant_id, rule_code) DO UPDATE SET ran_at = excluded.ran_at, succeeded_at = excluded.succeeded_at,
+      status = 'OK', failing = excluded.failing, insufficient = excluded.insufficient`.execute(transaction);
+  return { raised };
+}
+
+/** La règle n'a pas pu être vérifiée : le registre garde ce qu'il sait, et l'écran le dit. */
+export async function recordFailure(transaction: TenantTransaction, code: EngineRuleCode): Promise<void> {
+  await sql`
+    INSERT INTO decision.rule_run (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient)
+    VALUES (${activeTenant}, ${code}, statement_timestamp(), NULL, 'ERROR', 0, 0)
+    ON CONFLICT (tenant_id, rule_code) DO UPDATE SET ran_at = excluded.ran_at, status = 'ERROR'`.execute(transaction);
+}
+
+async function openException(
+  transaction: TenantTransaction,
+  code: EngineRuleCode,
+  version: number,
+  { recordType, recordId, periodKey, subject, label, permissions, responsibleId, facts, window }: RuleFinding,
+): Promise<void> {
+  await transaction
+    .insertInto('decision.rule_exception')
+    .values({
+      tenant_id: activeTenant,
+      rule_code: code,
+      rule_version: version,
+      record_type: recordType,
+      record_id: recordId,
+      period_key: periodKey,
+      entity_id: 'entityId' in subject ? subject.entityId : null,
+      org_node_id: 'nodeId' in subject ? subject.nodeId : null,
+      label,
+      permissions: [...(permissions ?? [])],
+      responsible_id: responsibleId,
+      facts: JSON.stringify(facts),
+      window_from: window.from,
+      window_to: window.to,
+    })
+    .execute();
+}
+
+/** Rien n'est écrit si rien n'a changé : le moteur passe toutes les quelques minutes. */
+async function updateException(
+  transaction: TenantTransaction,
+  version: number,
+  known: OpenException,
+  { label, responsibleId, facts, window }: RuleFinding,
+): Promise<void> {
+  const before = { version: known.version, label: known.label, responsibleId: known.responsibleId, facts: known.facts, from: known.from, to: known.to };
+  if (isDeepStrictEqual(before, { version, label, responsibleId, facts, from: window.from, to: window.to })) return;
+  await transaction
+    .updateTable('decision.rule_exception')
+    .set({
+      rule_version: version,
+      label,
+      responsible_id: responsibleId,
+      facts: JSON.stringify(facts),
+      window_from: window.from,
+      window_to: window.to,
+    })
+    .where('id', '=', known.id)
+    .execute();
+}
+
+/** Une alerte par exception en cours qui n'en a jamais eu, passé le temps d'attente choisi par le client. */
+async function raiseAlerts(transaction: TenantTransaction, engine: Engine, code: EngineRuleCode): Promise<number> {
+  const { rows } = await sql<{
+    id: RuleExceptionId;
+    place: OrgNodeId;
+    permissions: AlertDataPermission[];
+    candidates: (MembershipId | null)[];
+  }>`
+    SELECT x.id, coalesce(x.org_node_id, e.org_node_id) AS place, x.permissions,
+      ARRAY[x.responsible_id, s.responsible_id] AS candidates
+    FROM decision.rule_exception x
+    JOIN decision.rule r ON r.code = x.rule_code AND r.raises
+    CROSS JOIN LATERAL (
+      SELECT * FROM decision.rule_setting s WHERE s.rule_code = x.rule_code ORDER BY s.created_at DESC, s.id DESC LIMIT 1
+    ) s
+    LEFT JOIN org.operational_entity e ON e.tenant_id = x.tenant_id AND e.id = x.entity_id
+    WHERE x.rule_code = ${code} AND x.ended_at IS NULL AND s.mode = 'ACTIVE'
+      AND x.opened_at <= statement_timestamp() - make_interval(days => s.wait_days)
+      AND NOT EXISTS (SELECT FROM decision.alert a WHERE a.tenant_id = x.tenant_id AND a.exception_id = x.id)
+    ORDER BY x.id`.execute(transaction);
+  for (const { id, place, permissions, candidates } of rows) {
+    // Le responsable de l'enregistrement d'abord, puis celui de la règle ; aucun des deux n'a le droit : personne.
+    const able = await engine.membersWith(['alert.read', 'alert.treat', ...permissions], place);
+    const owner = candidates.find((one) => one !== null && able.includes(one)) ?? null;
+    const alert = await transaction
+      .insertInto('decision.alert')
+      .values({ tenant_id: activeTenant, rule_code: code, exception_id: id, owner_id: owner })
+      .returning(['id', 'number', 'rule_version', 'severity', 'domain', 'record_type', 'record_id', 'due_at', 'raised_at'])
+      .executeTakeFirstOrThrow();
+    await recordDecisionEvent(transaction, null, {
+      type: 'AlertRaised',
+      aggregateType: 'alert',
+      aggregateId: alert.id,
+      affairId: alert.id,
+      payload: {
+        number: alert.number,
+        ruleCode: code,
+        ruleVersion: alert.rule_version,
+        severity: alert.severity,
+        domain: alert.domain,
+        recordType: alert.record_type,
+        recordId: alert.record_id,
+        ownerMembershipId: owner,
+        dueAt: alert.due_at?.toISOString() ?? null,
+      },
+      occurredAt: alert.raised_at,
+      target: await targetAt(transaction, place),
+    });
+  }
+  return rows.length;
+}
+
+/** Ce que le temps change : un report fini, un délai passé, un responsable parti ou sans droit. */
+export async function followAlerts(transaction: TenantTransaction, engine: Engine): Promise<void> {
+  if (!(await alone(transaction, 'follow'))) return;
+  await transaction
+    .updateTable('decision.alert')
+    .set({ status: 'ACKNOWLEDGED', changed_by: null })
+    .where('status', '=', 'SNOOZED')
+    .where('snoozed_until', '<=', sql<Date>`statement_timestamp()`)
+    .execute();
+  // Un responsable qui n'a plus le droit de la traiter la perd : elle repasse en tête, « sans responsable ».
+  const { rows } = await sql<{ id: AlertId; owner: MembershipId; place: OrgNodeId; permissions: AlertDataPermission[] }>`
+    SELECT a.id, a.owner_id AS owner, coalesce(a.org_node_id, e.org_node_id) AS place, a.permissions
+    FROM decision.alert a LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
+    WHERE a.status <> 'CLOSED' AND a.owner_id IS NOT NULL ORDER BY a.id`.execute(transaction);
+  const able = new Map<string, readonly MembershipId[]>();
+  for (const { id, owner, place, permissions } of rows) {
+    const key = [place, ...permissions].join(' ');
+    const members = able.get(key) ?? (await engine.membersWith(['alert.read', 'alert.treat', ...permissions], place));
+    able.set(key, members);
+    if (members.includes(owner)) continue;
+    await transaction.updateTable('decision.alert').set({ owner_id: null, changed_by: null }).where('id', '=', id).execute();
+  }
+  await transaction
+    .updateTable('decision.alert')
+    .set({ escalated_at: sql`statement_timestamp()`, changed_by: null })
+    .where('status', 'in', ['RAISED', 'ACKNOWLEDGED'])
+    .where('escalated_at', 'is', null)
+    .where('due_at', '<=', sql<Date>`statement_timestamp()`)
+    .execute();
+}

@@ -6,6 +6,9 @@ import { z } from 'zod';
 export const eventQueueName = 'events';
 /** Tâche répétée qui publie l'outbox de chaque client. */
 export const eventRelayQueueName = 'events-relay';
+/** Un passage du moteur d'alertes par client, et la tâche répétée qui les met en file. */
+export const alertQueueName = 'alerts';
+export const alertWatchQueueName = 'alerts-watch';
 
 export const eventJobSchema = z.strictObject({
   tenantId: z.uuid() as unknown as z.ZodType<TenantId, string>,
