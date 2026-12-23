@@ -91,6 +91,10 @@ describe.each(sectors.map((sector) => [sector.slug, sector] as const))('Montants
     between('équipement neuf', amounts.replacement, range.replacement);
     between('réparation rapportée au neuf', (amounts.part + amounts.labour) / amounts.replacement, [0.01, 0.06]);
     for (const { name, insurance } of classes) between(`assurance : ${name}`, insurance, [12_000, 120_000]);
+    for (const { name, dailyStop } of classes) if (dailyStop !== null) between(`journée d’arrêt : ${name}`, dailyStop, [5_000, 35_000]);
+    const repeated = sector.vehicles.find(({ code }) => code === sector.cast.repeat);
+    const usual = classes.find(({ code }) => code === repeated?.classCode)?.dailyStop ?? 0;
+    between('journée d’arrêt de l’équipement souvent en panne', amounts.repeatStop / usual, [1.1, 1.6]);
     for (const { amount, litres = 0 } of lines.filter(({ nature }) => nature === 'LUBRICANTS')) {
       between('un litre d’huile', amount / litres, [550, 860]);
     }
