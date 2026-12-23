@@ -42,7 +42,7 @@ import {
   type Active,
 } from './common';
 import { Hypothesis } from './availability';
-import { ActionFields, BaselineText, CaseFollowUp, DecisionLinks, emptyAction, tomorrowIn } from './decision-follow-up';
+import { ActionFields, BaselineText, CaseFollowUp, DecisionLinks, emptyAction, limitOn, tomorrowIn } from './decision-follow-up';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
 
 type Detail = DecisionCaseResponse;
@@ -1192,18 +1192,6 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
 
 const abstain = 'ABSTENTION';
 
-/** Un montant exact en centimes : un nombre à virgule arrondirait les plus grands. */
-function cents(amount: string): bigint {
-  const [whole = '0', part = ''] = amount.split('.');
-  return BigInt(whole) * 100n + BigInt(part.padEnd(2, '0').slice(0, 2));
-}
-/** Ce qui empêche cette personne de prendre cette option : le plafond du dossier, ou un coût que personne n'a estimé. */
-function limitOn({ approval }: Detail, option: Option): 'overLimit' | 'costUnknown' | null {
-  if (approval === null || approval.unlimited || option.kind === 'DO_NOTHING') return null;
-  if (approval.limit === null) return 'overLimit';
-  if (option.estimatedCost === null || option.currency !== approval.currency) return 'costUnknown';
-  return cents(option.estimatedCost) > cents(approval.limit) ? 'overLimit' : null;
-}
 const inWords = 'STATEMENT';
 
 /** Monté de nouveau quand le dossier change de version : on décide sur ce qu'on vient de lire. */

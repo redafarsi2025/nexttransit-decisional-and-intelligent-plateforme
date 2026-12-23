@@ -139,8 +139,9 @@ export class DecisionsController {
         followUp: found.followUp && {
           ...found.followUp,
           outcomes: found.followUp.outcomes.map(({ resultId, ...outcome }) => {
-            const result = resultId === null ? undefined : results.get(resultId);
-            return { ...outcome, measure: result ? { state: 'READ', result } : { state: resultId === null ? 'NONE' : 'HIDDEN' } };
+            if (resultId === null) return { ...outcome, measure: { state: 'NONE' } };
+            const result = results.get(resultId);
+            return { ...outcome, measure: result ? { state: 'READ', resultId, result } : { state: 'HIDDEN' } };
           }),
         },
       };

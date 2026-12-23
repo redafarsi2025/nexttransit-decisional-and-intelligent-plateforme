@@ -91,6 +91,21 @@ export function DecisionLinks({ current }: { current: 'cases' | 'followUp' | 'li
     ));
 }
 
+// ————— Plafonds de la personne —————
+
+/** Un montant exact en centimes : un nombre à virgule arrondirait les plus grands. */
+function cents(amount: string): bigint {
+  const [whole = '0', part = ''] = amount.split('.');
+  return BigInt(whole) * 100n + BigInt(part.padEnd(2, '0').slice(0, 2));
+}
+/** Ce qui empêche cette personne de prendre cette option : le plafond du dossier, ou un coût que personne n'a estimé. */
+export function limitOn({ approval }: Case, option: Case['options'][number]): 'overLimit' | 'costUnknown' | null {
+  if (approval === null || approval.unlimited || option.kind === 'DO_NOTHING') return null;
+  if (approval.limit === null) return 'overLimit';
+  if (option.estimatedCost === null || option.currency !== approval.currency) return 'costUnknown';
+  return cents(option.estimatedCost) > cents(approval.limit) ? 'overLimit' : null;
+}
+
 // ————— Valeur de référence —————
 
 /** Le point de départ : un chiffre versé au dossier, ou la situation en mots. */
@@ -102,7 +117,7 @@ export function BaselineText({ baseline, evidence, active }: { baseline: Baselin
   return <Measure result={cited.result} resultId={cited.resultId} active={active} />;
 }
 
-function Measure({ result, resultId, active }: { result: IndicatorSummary; resultId?: string; active: Active }) {
+function Measure({ result, resultId, active }: { result: IndicatorSummary; resultId: string; active: Active }) {
   const i = useTranslations('Indicators');
   return (
     <>
@@ -119,7 +134,7 @@ function Measure({ result, resultId, active }: { result: IndicatorSummary; resul
         <IndicatorPeriod period={result.period} active={active} />
       </p>
       <IndicatorGaps gaps={result.gaps} frozen />
-      {resultId !== undefined && <Link href={`/indicators/results/${resultId}`}>{i('open')}</Link>}
+      <Link href={`/indicators/results/${resultId}`}>{i('open')}</Link>
     </>
   );
 }
@@ -245,6 +260,7 @@ function Proof({ proof }: { proof: NonNullable<Action['proof']> }) {
           ) : (
             <>
               <CalendarDate value={proof.expense.spentOn} /> · <Money amount={proof.expense.amount} currency={proof.expense.currency} />
+              {proof.expense.cancelled && <span className="reason">{t('expenseCancelled')}</span>}
             </>
           )}
         </>
@@ -256,6 +272,7 @@ function Proof({ proof }: { proof: NonNullable<Action['proof']> }) {
           <Link href={`/contracts/${proof.contractId}`}>
             <bdi>{proof.code}</bdi>
           </Link>
+          <span className="reason">{t('declaredDay')}</span>
         </>
       );
     case 'STATEMENT':
@@ -529,18 +546,23 @@ export function CaseFollowUp({
   const suite = data.followUp;
   const choice = data.decisions.find(({ kind }) => kind === 'CHOICE');
   if (suite === null || !choice) return null;
-  const nothingToDo = data.options.find(({ id }) => id === choice.optionId)?.kind === 'DO_NOTHING';
+  const chosen = data.options.find(({ id }) => id === choice.optionId);
+  const nothingToDo = chosen?.kind === 'DO_NOTHING';
   const closed = suite.stage === 'CLOSED';
+  // Changer ou clore une décision demande le plafond qu'il fallait pour la prendre.
+  const capped = canDecide && chosen !== undefined && limitOn(data, chosen) !== null;
+  const decides = canDecide && !capped;
   return (
     <div className="grid-2 align-start">
       <section {...card('time')} aria-labelledby="actions-title">
         <h2 id="actions-title">{t('actions')}</h2>
         <p className="hint">{t(nothingToDo ? 'nothingToDo' : 'actionsHint')}</p>
+        {capped && !closed && <p className="reason">{t('capped')}</p>}
         {!nothingToDo && suite.actions.length === 0 && <p className="muted">{t('noAction')}</p>}
         {suite.actions.length > 0 && (
           <ul className="defect-list">
             {suite.actions.map((one) => (
-              <ActionItem key={one.id} one={one} data={data} active={active} canDecide={canDecide} onChanged={onChanged} />
+              <ActionItem key={one.id} one={one} data={data} active={active} canDecide={decides} onChanged={onChanged} />
             ))}
           </ul>
         )}
@@ -570,8 +592,8 @@ export function CaseFollowUp({
         {suite.outcomes.map((one) => (
           <OutcomeItem key={one.position} one={one} before={baselineFigure(data, choice.baseline)} active={active} />
         ))}
-        {!closed && canDecide && <Review data={data} suite={suite} choice={choice} nothingToDo={nothingToDo} active={active} onChanged={onChanged} />}
-        {!closed && !canDecide && suite.reviewDue && <p className="hint">{t('waitingReview')}</p>}
+        {!closed && decides && <Review data={data} suite={suite} choice={choice} nothingToDo={nothingToDo} active={active} onChanged={onChanged} />}
+        {!closed && !decides && suite.reviewDue && <p className="hint">{t('waitingReview')}</p>}
       </section>
     </div>
   );
@@ -610,7 +632,7 @@ function OutcomeItem({ one, before, active }: { one: Outcome; before: IndicatorS
       {one.measure.state === 'HIDDEN' && <p className="muted">{d('indicatorHidden')}</p>}
       {one.measure.state === 'READ' && (
         <>
-          <Measure result={one.measure.result} active={active} />
+          <Measure result={one.measure.result} resultId={one.measure.resultId} active={active} />
           {before !== null && <Comparability before={before} after={one.measure.result} />}
         </>
       )}
@@ -694,7 +716,7 @@ function ReviewForm({
   const c = useTranslations('Decision.case');
   const [result, setResult] = useState<OutcomeResultCode | ''>(reason === null ? '' : 'NOT_MEASURABLE');
   const [observation, setObservation] = useState('');
-  const [from, setFrom] = useState(suite.decidedOn);
+  const [from, setFrom] = useState(suite.measureFrom);
   const [to, setTo] = useState(suite.today);
   const [distortions, setDistortions] = useState('');
   const [lesson, setLesson] = useState('');
@@ -746,7 +768,7 @@ function ReviewForm({
           <p className="hint">{t('measureHint')}</p>
           <div className="grid-2">
             <Labeled id="review-from" label={c('indicatorFrom')}>
-              <input id="review-from" type="date" required dir="ltr" min={suite.decidedOn} max={suite.today} value={from} onChange={(event) => { setFrom(event.target.value); }} />
+              <input id="review-from" type="date" required dir="ltr" min={suite.measureFrom} max={suite.today} value={from} onChange={(event) => { setFrom(event.target.value); }} />
             </Labeled>
             <Labeled id="review-to" label={c('indicatorTo')}>
               <input id="review-to" type="date" required dir="ltr" min={from} max={suite.today} value={to} onChange={(event) => { setTo(event.target.value); }} />

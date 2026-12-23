@@ -1,7 +1,7 @@
 // De la décision au résultat (mission 3.35), avec la vraie base. Presque tout part d'un contrat ou d'un lieu : rien ici ne
 // suppose un équipement. L'action, son responsable et sa preuve ; la revue à la date dite, jugée contre la valeur de
 // référence ; les plafonds (S-17) et la solidité ; chaque règle tenue par la base en SQL direct, avec ses verrous.
-import { createClass, createExpenseCategories, recordExpense, registerAsset, type Caller as AssetsCaller } from '@nexttransit/assets';
+import { cancelExpense, createClass, createExpenseCategories, recordExpense, registerAsset, type Caller as AssetsCaller } from '@nexttransit/assets';
 import { confirmContract, createContract, createThirdParty, readContract, updateContract, type Caller as ContractsCaller } from '@nexttransit/commercial';
 import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
 import {
@@ -29,6 +29,8 @@ import {
   RuleViolation,
   type DecisionActionId,
   type DecisionCaseId,
+  type ExpenseCategoryId,
+  type ExpenseId,
   type LegalEntityId,
   type MembershipId,
   type OrgNodeId,
@@ -39,7 +41,7 @@ import { authorize, membersWith } from '@nexttransit/identity';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
-import { baseline, firstAction, strength } from './decision-inputs.ts';
+import { baseline, dayIn, firstAction, strength } from './decision-inputs.ts';
 import { fixture } from './fixture.ts';
 import { race } from './race.ts';
 import { inTenant } from './two-tenants.ts';
@@ -136,7 +138,6 @@ async function refusal(work: () => Promise<unknown>): Promise<string> {
   }
 }
 
-const dayIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 const tomorrow = () => new Date(Date.now() + 86_400_000);
 
 /** SQL direct de l'application, sans le module : la base seule tient la règle. */
@@ -251,6 +252,114 @@ const review = (org: Company, member: Member, caseId: DecisionCaseId, more: Part
 const eventsOf = async (org: Company, type: string) =>
   (await admin.query<{ payload: Record<string, unknown> }>('SELECT payload FROM events.outbox_event WHERE tenant_id = $1 AND event_type = $2', [org.tenant, type])).rows.map(
     ({ payload }) => payload,
+  );
+
+/** Une dépense fictive du site, faite aujourd'hui. */
+async function spend(
+  org: Company,
+  {
+    amount = '7',
+    contractCode = null,
+    assetCode = null,
+    nodeId = org.site,
+    spentOn = dayIn(0),
+    acceptedIssues = [],
+  }: { amount?: string; contractCode?: string | null; assetCode?: string | null; nodeId?: OrgNodeId; spentOn?: string; acceptedIssues?: string[] } = {},
+): Promise<ExpenseId> {
+  const { rows } = await admin.query<{ id: ExpenseCategoryId }>('SELECT id FROM assets.expense_category WHERE tenant_id = $1', [org.tenant]);
+  return as(org, org.admin, async (t, caller) => {
+    const [categoryId] = rows.length > 0 ? rows.map(({ id }) => id) : await createExpenseCategories(t, caller, [{ nature: 'PARTS', name: 'Frais' }]);
+    if (!categoryId) throw new Error('Catégorie absente');
+    const outcome = await recordExpense(t, caller, {
+      spentOn,
+      categoryId,
+      amount,
+      currency: null,
+      assetCode,
+      nodeId,
+      contractCode,
+      litres: null,
+      fullTank: null,
+      quantity: null,
+      kmValue: null,
+      hoursValue: null,
+      supplier: null,
+      invoiceNumber: null,
+      periodic: null,
+      acceptedIssues,
+    });
+    if (outcome.outcome !== 'RECORDED') throw new Error(JSON.stringify(outcome));
+    return outcome.expenseId;
+  });
+}
+const assetOf = (org: Company, siteNodeId: OrgNodeId = org.site) =>
+  as(org, org.admin, async (t, caller) => {
+    const classId = await createClass(t, caller, { code: `C${String(Math.random()).slice(2, 10)}`, name: 'Classe fictive', meters: [{ kind: 'KM', maxDailyUsage: null }], requiredIdentifiers: [] });
+    return (await registerAsset(t, caller, { siteNodeId, classId, internalCode: `CAM-${String(Math.random()).slice(2, 10)}`, identifiers: {}, readings: [] })).assetId;
+  });
+/** Un ordre de travail signé : seule sa ligne compte ici, son parcours est l'affaire du module Maintenance. */
+async function order(org: Company, asset: string, closedAt = 'now()'): Promise<string> {
+  const { rows } = await admin.query<{ number: number }>('SELECT coalesce(max(number), 0) + 1 AS number FROM maintenance.work_order WHERE tenant_id = $1', [org.tenant]);
+  await admin.query('BEGIN');
+  await admin.query('SET LOCAL session_replication_role = replica');
+  const made = await admin.query<{ id: string }>(
+    `INSERT INTO maintenance.work_order (tenant_id, asset_id, number, kind, status, description, proposed_by, status_by, closed_at)
+     VALUES ($1, $2, $3, 'CORRECTIVE', 'CLOSED', 'Freins', $4, $4, ${closedAt}) RETURNING id`,
+    [org.tenant, asset, rows[0]?.number, org.admin.id],
+  );
+  await admin.query('COMMIT');
+  return made.rows[0]?.id ?? '';
+}
+/** Un dossier instruit sur un actif ou un lieu, sans anomalie : la ligne qu'écrira le module qui apportera cette origine. */
+async function inspected(org: Company, { assetId = null, nodeId = null }: { assetId?: string | null; nodeId?: OrgNodeId | null }) {
+  const [opened] = await directly(
+    org,
+    org.admin,
+    `INSERT INTO decision.control_case (tenant_id, asset_id, org_node_id, question, due_at, opened_by) VALUES ($1, $2, $3, 'Le garder ?', now() + interval '1 day', $4) RETURNING id`,
+    [org.tenant, assetId, nodeId, org.admin.id],
+  );
+  const caseId = opened?.['id'] as DecisionCaseId;
+  await directly(org, org.admin, `INSERT INTO decision.case_item (tenant_id, case_id, asset_id, kind, statement, added_by) VALUES ($1, $2, $3, 'STATEMENT', 'Bruit au freinage', $4)`, [org.tenant, caseId, assetId, org.admin.id]);
+  for (const kind of ['INSPECT', 'DO_NOTHING'] as const) await option(org, org.admin, caseId, kind);
+  await as(org, org.admin, (t, caller) => moveCase(t, caller, caseId, { to: 'PREPARED', reliability: 'LOW', ...strength }));
+  const { version, options } = await read(org, org.admin, caseId);
+  const choice = (owner: Member): NewDecision => ({
+    kind: 'CHOICE',
+    optionId: options.find(({ kind }) => kind === 'INSPECT')?.id ?? ('' as never),
+    caseVersion: version,
+    reason: 'Mesurer',
+    expectedEffect: 'Une réponse',
+    reviewOn: dayIn(30),
+    baseline,
+    action: firstAction(owner.id),
+  });
+  return { caseId, choice };
+}
+/** Le même, décidé : inspecter, avec une action confiée à `owner`. */
+async function inspecting(org: Company, subject: { assetId?: string; nodeId?: OrgNodeId }, owner?: Member) {
+  const manager = await memberWith(org, 'EXECUTIVE');
+  const { caseId, choice } = await inspected(org, subject);
+  const { decisionId } = await decide(org, manager, caseId, choice(owner ?? manager));
+  const actionId = (await read(org, manager, caseId)).followUp?.actions[0]?.id as DecisionActionId;
+  return { org, manager, caseId, decisionId, actionId };
+}
+const proofsFor = (org: Company, member: Member, id: DecisionActionId) => as(org, member, (t, caller) => listProofs(t, caller, id, { limit: 5 }));
+const byWorkOrder = (workOrderId: string): Change => ({ to: 'DONE', proof: { kind: 'WORK_ORDER', workOrderId: workOrderId as never } });
+const byExpense = (expenseId: ExpenseId): Change => ({ to: 'DONE', proof: { kind: 'EXPENSE', expenseId } });
+/** Cite une preuve en SQL direct : la base seule dit si elle vaut. */
+const citeDirectly = (org: Company, member: Member, id: DecisionActionId, kind: 'WORK_ORDER' | 'EXPENSE' | 'CONTRACT', record: string) =>
+  direct(org, member, `UPDATE decision.action SET status = 'DONE', proof_kind = $2, ${kind.toLowerCase()}_id = $3, done_on = $5, changed_by = $4 WHERE id = $1`, [id, kind, record, member.id, dayIn(0)]);
+/** Un rôle d'essai, avec ces seuls droits. */
+async function onlyRole(code: string, permissions: string[]) {
+  await admin.query('INSERT INTO iam.role VALUES ($1) ON CONFLICT DO NOTHING', [code]);
+  for (const one of permissions) await admin.query('INSERT INTO iam.role_permission VALUES ($1, $2) ON CONFLICT DO NOTHING', [code, one]);
+  return code;
+}
+const setLimits = (org: Company, member: Member, FLEET_MANAGER: string | null, more: Record<string, string | null> = {}) =>
+  as(org, member, (t, caller) =>
+    setApprovalLimits(t, caller, {
+      limits: Object.entries({ TENANT_ADMIN: null, EXECUTIVE: null, FLEET_MANAGER, ...more }).map(([role, amount]) => ({ role: role as never, amount })),
+    }),
   );
 
 describe('de la décision au résultat, depuis un contrat', () => {
@@ -421,44 +530,36 @@ describe('une action : qui, quand, avec quelle preuve', () => {
     expect(await as(org, chief, (t, caller) => listProofs(t, caller, actionId, { limit: 5 }))).toMatchObject({ workOrders: [], expenses: [], contractChanged: false });
     expect(await refusal(() => change(org, chief, actionId, proof))).toBe('decision.action_proof');
     const contract = await as(org, manager, (t, caller) => readContract(t, caller, contractId));
-    await as(org, org.admin, (t, caller) =>
-      updateContract(t, caller, contractId, { ...contractFacts(contract.code, org.site), endsOn: '2027-12-31', version: contract.version }),
-    );
+    const rewrite = async (endsOn: string) => {
+      const { version } = await as(org, manager, (t, caller) => readContract(t, caller, contractId));
+      await as(org, org.admin, (t, caller) => updateContract(t, caller, contractId, { ...contractFacts(contract.code, org.site), endsOn, version }));
+    };
+    // Une fiche remise comme elle était, puis confirmée de nouveau : trois versions de plus, et rien n'a changé.
+    await rewrite('2027-06-30');
+    await rewrite('2026-12-31');
+    for (const confirmed of [false, true]) {
+      if (confirmed) {
+        const { version } = await as(org, manager, (t, caller) => readContract(t, caller, contractId));
+        await as(org, manager, (t, caller) => confirmContract(t, caller, contractId, { version }));
+      }
+      expect((await proofsFor(org, chief, actionId)).contractChanged).toBe(false);
+      expect(await citeDirectly(org, chief, actionId, 'CONTRACT', contractId)).toBe('action_proof');
+    }
+    await rewrite('2027-12-31');
     expect((await as(org, chief, (t, caller) => listProofs(t, caller, actionId, { limit: 5 }))).contractChanged).toBe(true);
     await change(org, chief, actionId, proof);
     const { rows } = await admin.query('SELECT snapshot FROM decision.action WHERE id = $1', [actionId]);
-    expect(rows).toMatchObject([{ snapshot: { code: contract.code, endsOn: '2027-12-31', version: contract.version + 1 } }]);
+    expect(rows).toMatchObject([{ snapshot: { code: contract.code, endsOn: '2027-12-31' } }]);
+    // La fiche d'un autre contrat, même changée, ne prouve rien.
+    const other = await decided();
+    expect(await citeDirectly(other.org, other.chief, other.actionId, 'CONTRACT', await contractOf(other.org))).toBe('action_proof');
   });
 
   it('une dépense citée prouve l’action ; son montant se lit avec le droit de lire les dépenses', async () => {
     const { org, manager, contractId, caseId, actionId } = await decided();
     const { code } = await as(org, manager, (t, caller) => readContract(t, caller, contractId));
-    const [categoryId] = await as(org, org.admin, (t, caller) => createExpenseCategories(t, caller, [{ nature: 'PARTS', name: 'Frais' }]));
-    if (!categoryId) throw new Error('Catégorie absente');
-    const spend = (contractCode: string, amount: string, acceptedIssues: string[] = []) =>
-      as(org, org.admin, async (t, caller) => {
-        const outcome = await recordExpense(t, caller, {
-          spentOn: dayIn(0),
-          categoryId,
-          amount,
-          currency: null,
-          assetCode: null,
-          nodeId: org.site,
-          contractCode,
-          litres: null,
-          fullTank: null,
-          quantity: null,
-          kmValue: null,
-          hoursValue: null,
-          supplier: null,
-          invoiceNumber: null,
-          periodic: null,
-          acceptedIssues,
-        });
-        if (outcome.outcome !== 'RECORDED') throw new Error(JSON.stringify(outcome));
-        return outcome.expenseId;
-      });
-    const [mine, foreign] = [await spend(code, '1200.5'), await spend(`${code}-X`, '7', ['UNKNOWN_CONTRACT'])];
+    const mine = await spend(org, { contractCode: code, amount: '1200.5' });
+    const foreign = await spend(org, { contractCode: `${code}-X`, acceptedIssues: ['UNKNOWN_CONTRACT'] });
     expect((await as(org, manager, (t, caller) => listProofs(t, caller, actionId, { limit: 5 }))).expenses).toMatchObject([{ id: mine, amount: '1200.5', currency: 'DZD' }]);
     expect(await refusal(() => change(org, manager, actionId, { to: 'DONE', proof: { kind: 'EXPENSE', expenseId: foreign } }))).toBe('decision.action_proof');
     expect(await direct(org, manager, `UPDATE decision.action SET status = 'DONE', proof_kind = 'EXPENSE', expense_id = $2, changed_by = $3 WHERE id = $1`, [actionId, foreign, manager.id])).toBe(
@@ -466,12 +567,12 @@ describe('une action : qui, quand, avec quelle preuve', () => {
     );
     await change(org, manager, actionId, { to: 'DONE', proof: { kind: 'EXPENSE', expenseId: mine } });
     const proofFor = async (member: Member) => (await read(org, member, caseId)).followUp?.actions[0]?.proof;
-    expect(await proofFor(manager)).toMatchObject({ kind: 'EXPENSE', expense: { spentOn: dayIn(0), currency: 'DZD' } });
+    expect(await proofFor(manager)).toMatchObject({ kind: 'EXPENSE', expense: { spentOn: dayIn(0), currency: 'DZD', cancelled: false } });
+    // Annulée ensuite : la preuve reste ce qui a été cité, et dit qu'elle ne vaut plus.
+    await as(org, org.admin, (t, caller) => cancelExpense(t, caller, mine, 'Saisie en double'));
+    expect(await proofFor(manager)).toMatchObject({ expense: { cancelled: true } });
     // Un rôle qui lit le dossier et le contrat, sans les dépenses : la preuve existe, son montant reste caché.
-    await admin.query("INSERT INTO iam.role VALUES ('ESSAI_SUIVI') ON CONFLICT DO NOTHING");
-    for (const one of ['decision_case.read', 'contract.read']) {
-      await admin.query("INSERT INTO iam.role_permission VALUES ('ESSAI_SUIVI', $1) ON CONFLICT DO NOTHING", [one]);
-    }
+    await onlyRole('ESSAI_SUIVI', ['decision_case.read', 'contract.read']);
     expect(await proofFor(await memberWith(org, 'ESSAI_SUIVI'))).toEqual({ kind: 'EXPENSE', expense: null });
   });
 
@@ -576,44 +677,13 @@ describe('un équipement : l’ordre de travail prouve l’action', () => {
   it('signé après la décision, et sur le bon actif seulement', async () => {
     const org = await company();
     const manager = await memberWith(org, 'EXECUTIVE');
-    const assetOf = () =>
-      as(org, org.admin, async (t, caller) => {
-        const classId = await createClass(t, caller, { code: `C${String(Math.random()).slice(2, 10)}`, name: 'Classe fictive', meters: [{ kind: 'KM', maxDailyUsage: null }], requiredIdentifiers: [] });
-        return (await registerAsset(t, caller, { siteNodeId: org.site, classId, internalCode: `CAM-${String(Math.random()).slice(2, 10)}`, identifiers: {}, readings: [] })).assetId;
-      });
-    const [truck, neighbour] = [await assetOf(), await assetOf()];
-    // Un dossier sur l'actif, sans anomalie : la ligne qu'écrira le module qui apportera cette origine.
-    const caseId = (await directly(org, org.admin, `INSERT INTO decision.control_case (tenant_id, asset_id, question, due_at, opened_by) VALUES ($1, $2, 'Le garder ?', now() + interval '1 day', $3) RETURNING id`, [org.tenant, truck, org.admin.id]))[0]?.['id'] as DecisionCaseId;
-    await directly(org, org.admin, `INSERT INTO decision.case_item (tenant_id, case_id, asset_id, kind, statement, added_by) VALUES ($1, $2, $3, 'STATEMENT', 'Bruit au freinage', $4)`, [org.tenant, caseId, truck, org.admin.id]);
-    for (const kind of ['INSPECT', 'DO_NOTHING'] as const) await option(org, org.admin, caseId, kind);
-    await as(org, org.admin, (t, caller) => moveCase(t, caller, caseId, { to: 'PREPARED', reliability: 'LOW', ...strength }));
-    const { version, options } = await read(org, manager, caseId);
+    const [truck, neighbour] = [await assetOf(org), await assetOf(org)];
+    const { caseId, choice } = await inspected(org, { assetId: truck });
     // Un ordre signé le jour même, avant la décision : il ne la suit pas.
-    const order = async (asset: string, closedAt: string) => {
-      const { rows } = await admin.query<{ number: number }>('SELECT coalesce(max(number), 0) + 1 AS number FROM maintenance.work_order WHERE tenant_id = $1', [org.tenant]);
-      await admin.query('BEGIN');
-      await admin.query('SET LOCAL session_replication_role = replica');
-      const made = await admin.query<{ id: string }>(
-        `INSERT INTO maintenance.work_order (tenant_id, asset_id, number, kind, status, description, proposed_by, status_by, closed_at)
-         VALUES ($1, $2, $3, 'CORRECTIVE', 'CLOSED', 'Freins', $4, $4, ${closedAt}) RETURNING id`,
-        [org.tenant, asset, rows[0]?.number, org.admin.id],
-      );
-      await admin.query('COMMIT');
-      return made.rows[0]?.id ?? '';
-    };
-    const before = await order(truck, "now() - interval '1 hour'");
-    await decide(org, manager, caseId, {
-      kind: 'CHOICE',
-      optionId: options.find(({ kind }) => kind === 'INSPECT')?.id ?? ('' as never),
-      caseVersion: version,
-      reason: 'Mesurer',
-      expectedEffect: 'Une réponse',
-      reviewOn: dayIn(30),
-      baseline,
-      action: firstAction(manager.id),
-    });
+    const before = await order(org, truck, "now() - interval '1 hour'");
+    await decide(org, manager, caseId, choice(manager));
     const actionId = (await read(org, manager, caseId)).followUp?.actions[0]?.id as DecisionActionId;
-    const [after, elsewhere] = [await order(truck, 'now()'), await order(neighbour, 'now()')];
+    const [after, elsewhere] = [await order(org, truck), await order(org, neighbour)];
     const cite = (workOrderId: string) => refusal(() => change(org, manager, actionId, { to: 'DONE', proof: { kind: 'WORK_ORDER', workOrderId: workOrderId as never } }));
     expect((await as(org, manager, (t, caller) => listProofs(t, caller, actionId, { limit: 5 }))).workOrders.map(({ id }) => id)).toEqual([after]);
     expect(await cite(before)).toBe('decision.action_proof');
@@ -623,6 +693,80 @@ describe('un équipement : l’ordre de travail prouve l’action', () => {
     }
     expect(await cite(after)).toBe('accepté');
     expect((await read(org, manager, caseId)).followUp?.actions[0]).toMatchObject({ doneOn: dayIn(0), proof: { kind: 'WORK_ORDER', workOrderId: after } });
+  });
+});
+
+describe('ce qui prouve une action, et ce qui ne la prouve pas', () => {
+  it('une dépense : faite depuis la décision, pour le sujet du dossier, et pas annulée', async () => {
+    const org = await company();
+    const [truck, neighbour] = [await assetOf(org), await assetOf(org)];
+    const { rows } = await admin.query<{ id: string; internal_code: string }>('SELECT id, internal_code FROM assets.asset WHERE tenant_id = $1', [org.tenant]);
+    const codeOf = (id: string) => rows.find((one) => one.id === id)?.internal_code ?? '';
+    const { manager, actionId } = await inspecting(org, { assetId: truck });
+    const good = await spend(org, { assetCode: codeOf(truck) });
+    const cancelled = await spend(org, { assetCode: codeOf(truck), amount: '8' });
+    await as(org, org.admin, (t, caller) => cancelExpense(t, caller, cancelled, 'Saisie en double'));
+    const early = await spend(org, { assetCode: codeOf(truck), amount: '9', spentOn: dayIn(-1) });
+    const elsewhere = await spend(org, { assetCode: codeOf(neighbour) });
+    const noAsset = await spend(org, { amount: '11' });
+    expect((await proofsFor(org, manager, actionId)).expenses.map(({ id }) => id)).toEqual([good]);
+    for (const id of [cancelled, early, elsewhere, noAsset]) {
+      expect(await refusal(() => change(org, manager, actionId, byExpense(id)))).toBe('decision.action_proof');
+      expect(await citeDirectly(org, manager, actionId, 'EXPENSE', id)).toBe('action_proof');
+    }
+    // Annulée au même moment qu'elle est citée : la preuve attend, puis se voit annulée.
+    const verdict = await race(
+      admin,
+      (hold) =>
+        as(org, org.admin, async (t, caller) => {
+          await cancelExpense(t, caller, good, 'Erreur');
+          await hold();
+        }),
+      () => citeDirectly(org, manager, actionId, 'EXPENSE', good),
+    );
+    expect(verdict).toBe('action_proof');
+  });
+
+  it('un dossier sur une société se prouve par ce qui se fait dans ses sites, pas ailleurs', async () => {
+    const org = await company();
+    const onSite = await assetOf(org, org.site);
+    const foreign = await assetOf(org, org.otherSite);
+    // Sur la société : les deux sites comptent. Sur un site : lui seul.
+    const whole = await inspecting(org, { nodeId: org.entity.nodeId });
+    const part = await inspecting(org, { nodeId: org.site });
+    const [near, far] = [await order(org, onSite), await order(org, foreign)];
+    const [here, there] = [await spend(org), await spend(org, { nodeId: org.otherSite })];
+    const seen = async ({ manager, actionId }: typeof whole) => {
+      const { workOrders, expenses } = await proofsFor(org, manager, actionId);
+      return [workOrders.map(({ id }) => id).sort(), expenses.map(({ id }) => id).sort()];
+    };
+    expect(await seen(whole)).toEqual([[near, far].sort(), [here, there].sort()]);
+    expect(await seen(part)).toEqual([[near], [here]]);
+    expect(await refusal(() => change(org, part.manager, part.actionId, byWorkOrder(far)))).toBe('decision.action_proof');
+    expect(await citeDirectly(org, part.manager, part.actionId, 'WORK_ORDER', far)).toBe('action_proof');
+    expect(await citeDirectly(org, part.manager, part.actionId, 'EXPENSE', there)).toBe('action_proof');
+    await change(org, part.manager, part.actionId, byWorkOrder(near));
+    await change(org, whole.manager, whole.actionId, byExpense(there));
+  });
+
+  it('se propose et se cite seulement par qui la lit', async () => {
+    const org = await company();
+    const truck = await assetOf(org);
+    const { rows } = await admin.query<{ internal_code: string }>('SELECT internal_code FROM assets.asset WHERE id = $1', [truck]);
+    const workshop = await memberWith(org, 'WORKSHOP_MANAGER', org.site);
+    const { actionId } = await inspecting(org, { assetId: truck }, workshop);
+    const [expense, work] = [await spend(org, { assetCode: rows[0]?.internal_code ?? '' }), await order(org, truck)];
+    // Le chef d'atelier lit les équipements, pas les dépenses.
+    expect(await proofsFor(org, workshop, actionId)).toMatchObject({ workOrders: [{ id: work }], expenses: [] });
+    expect(await refusal(() => change(org, workshop, actionId, byExpense(expense)))).toBe('decision.action_proof');
+    // Un rôle qui répond d'une action sans lire les équipements.
+    await onlyRole('ESSAI_ACTION', ['decision_case.read', 'decision_action.execute']);
+    const helper = await memberWith(org, 'ESSAI_ACTION', org.site);
+    const second = await inspecting(org, { assetId: truck }, helper);
+    const later = await order(org, truck);
+    expect(await proofsFor(org, helper, second.actionId)).toMatchObject({ workOrders: [], expenses: [] });
+    expect(await refusal(() => change(org, helper, second.actionId, byWorkOrder(later)))).toBe('decision.action_proof');
+    expect(await refusal(() => change(org, helper, second.actionId, said()))).toBe('accepté');
   });
 });
 
@@ -674,16 +818,16 @@ describe('une revue : ce que la base refuse seule', () => {
     const found = await prepared(org);
     const { rows } = await admin.query<{ entity_id: string }>('SELECT entity_id FROM commercial.contract WHERE id = $1', [found.contractId]);
     const entity = rows[0]?.entity_id;
-    const kpi = async (member: Member, more: Record<string, unknown> = {}) => {
+    const kpiRow = (member: Member, more: Record<string, unknown> = {}): [string, unknown[]] => {
       const row: Record<string, unknown> = {
         tenant_id: org.tenant, kpi_code: 'DP-01', kpi_version: 1, entity_id: entity, org_node_id: null, first_day: dayIn(-20), last_day: dayIn(-11),
         period_from: new Date(Date.now() - 20 * 86_400_000), period_to: new Date(Date.now() - 10 * 86_400_000), currency: 'DZD', status: 'COMPUTED', missing: null,
         value: '900', numerator: '900', denominator: null, gaps: '[]', line_count: 0, computed_by: member.id, ...more,
       };
       const names = Object.keys(row);
-      const made = await directly(org, member, `INSERT INTO kpi.kpi_result (${names.join(', ')}) VALUES (${names.map((_, i) => `$${String(i + 1)}`).join(', ')}) RETURNING id`, Object.values(row));
-      return made[0]?.['id'] as string;
+      return [`INSERT INTO kpi.kpi_result (${names.join(', ')}) VALUES (${names.map((_, i) => `$${String(i + 1)}`).join(', ')}) RETURNING id`, Object.values(row)];
     };
+    const kpi = async (member: Member, more: Record<string, unknown> = {}) => (await directly(org, member, ...kpiRow(member, more)))[0]?.['id'] as string;
     // Le chiffre de départ entre au dossier, renvoyé à l'instruction ; un chiffre non calculé ne fait pas une référence.
     await as(org, found.manager, (t, caller) => moveCase(t, caller, found.caseId, { to: 'OPEN', reason: 'Ajouter les dépenses' }));
     const cite = `INSERT INTO decision.case_item (tenant_id, case_id, kind, kpi_result_id, added_by) VALUES ($1, $2, 'INDICATOR', $3, $4) RETURNING id`;
@@ -697,31 +841,58 @@ describe('une revue : ce que la base refuse seule', () => {
     const { decisionId } = await decide(org, found.manager, found.caseId, by(good));
     const seen = await read(org, found.manager, found.caseId);
     expect(seen.decisions[0]?.baseline).toEqual({ kind: 'INDICATOR', itemId: good });
+    expect(seen.followUp?.measureFrom).toBe(dayIn(0));
+    // Le chiffre d'un autre dossier n'est pas une référence.
+    const { manager } = found;
+    const stranger = await prepared(org);
+    expect(
+      await direct(
+        org,
+        manager,
+        `INSERT INTO decision.decision (tenant_id, case_id, kind, option_id, reason, expected_effect, review_on, decided_by, case_version, baseline_item_id)
+         VALUES ($1, $2, 'CHOICE', $3, 'x', 'x', $4, $5, $6, $7)`,
+        [org.tenant, stranger.caseId, stranger.optionOf('ACT'), dayIn(3), manager.id, stranger.version, good],
+      ),
+    ).toBe('decision_baseline_fkey');
+    // Décidée il y a quarante jours, faite il y a trente : l'effet se mesure depuis le jour où c'est fait.
+    await pass(org, 10);
     await change(org, found.chief, seen.followUp?.actions[0]?.id as DecisionActionId, said());
     await pass(org, 30);
+    expect((await read(org, manager, found.caseId)).followUp?.measureFrom).toBe(dayIn(-30));
 
-    const { manager } = found;
-    const attempt = async (resultId: string | null, result = 'CONFIRMED') => direct(org, manager, outcome, [org.tenant, found.caseId, decisionId, result, resultId, null, null, manager.id]);
+    const attempt = async (resultId: string | null, result = 'CONFIRMED', next: string | null = null) =>
+      direct(org, manager, outcome, [org.tenant, found.caseId, decisionId, result, resultId, null, next, manager.id]);
     expect(await attempt(null)).toBe('outcome_not_measured');
     expect(await refusal(() => review(org, manager, found.caseId))).toBe('decision.review_not_measured');
     expect(await attempt(await kpi(manager, { entity_id: null, org_node_id: org.site }))).toBe('outcome_indicator');
     expect(await attempt(await kpi(manager, { currency: 'EUR' }))).toBe('outcome_indicator');
-    expect(await attempt(await kpi(manager, { first_day: dayIn(-40) }))).toBe('outcome_period');
+    expect(await attempt(await kpi(manager, { kpi_code: 'FL-20' }))).toBe('outcome_indicator');
+    expect(await attempt(await kpi(manager, { per_unit: 'KM' }))).toBe('outcome_indicator');
+    expect(await attempt(await kpi(manager, { first_day: dayIn(-45) }))).toBe('outcome_period');
+    // Après la décision, mais avant que l'action soit faite : c'est encore l'ancienne situation.
+    expect(await attempt(await kpi(manager, { first_day: dayIn(-31) }))).toBe('outcome_period');
+    // Une ligne annoncée manque : refusé avant même la fin de la transaction.
+    const partial = await refusal(() =>
+      inTenant(app, org.tenant, async () => {
+        await app.query("SELECT set_config('app.actor_kind', 'MEMBER', true), set_config('app.actor_id', $1, true)", [manager.id]);
+        const made = await app.query<{ id: string }>(...kpiRow(manager, { line_count: 1 }));
+        await app.query(outcome, [org.tenant, found.caseId, decisionId, 'CONFIRMED', made.rows[0]?.id, null, null, manager.id]);
+      }),
+    );
+    expect(partial).toBe('outcome_indicator_author');
     expect(await attempt(await kpi(org.admin))).toBe('outcome_indicator_author');
     expect(await attempt(await kpi(manager, { status: 'INSUFFICIENT_DATA', value: null, numerator: null, missing: 'EXPENSES' }))).toBe('outcome_not_measured');
-    expect(await attempt(await kpi(manager, { value: '400', numerator: '400' }))).toBe('accepté');
+    const measured = await kpi(manager, { first_day: dayIn(-30), value: '400', numerator: '400' });
+    expect(await attempt(measured, 'CONFIRMED', dayIn(5))).toBe('accepté');
+    // Le même calcul ne sert pas à deux revues.
+    await pass(org, 5);
+    expect(await attempt(measured)).toBe('outcome_kpi_result_key');
     const { rows: stored } = await admin.query('SELECT snapshot FROM decision.outcome WHERE decision_id = $1', [decisionId]);
     expect(stored).toMatchObject([{ snapshot: { code: 'DP-01', status: 'COMPUTED' } }]);
   });
 });
 
 describe('plafonds de montant (S-17)', () => {
-  const setLimits = (org: Company, member: Member, FLEET_MANAGER: string | null, more: Record<string, string | null> = {}) =>
-    as(org, member, (t, caller) =>
-      setApprovalLimits(t, caller, {
-        limits: Object.entries({ TENANT_ADMIN: null, EXECUTIVE: null, FLEET_MANAGER, ...more }).map(([role, amount]) => ({ role: role as never, amount })),
-      }),
-    );
   /** Un second responsable du site, qui n'a pas instruit : il décide jusqu'à son plafond. */
   const decider = (org: Company) => memberWith(org, 'FLEET_MANAGER', org.site);
 
@@ -785,6 +956,53 @@ describe('plafonds de montant (S-17)', () => {
     expect(await set({ ...limits, FLEET_MANAGER: '-5' })).toBe('approval_policy_limits');
     expect(await set(limits)).toBe('accepté');
     expect((await as(org, org.admin, (t, caller) => readApprovalLimits(t, caller))).policy).toMatchObject({ limits: [{ role: 'TENANT_ADMIN', amount: null }, { role: 'EXECUTIVE', amount: null }, { role: 'FLEET_MANAGER', amount: '5' }], currency: 'DZD' });
+  });
+
+  it('changer ou clore une décision demande le plafond qu’il fallait pour la prendre', async () => {
+    const org = await company();
+    await setLimits(org, org.admin, '1000');
+    const capped = await decider(org);
+    const taken = async (cost: string | null) => {
+      const found = await prepared(org, { cost });
+      await decide(org, found.manager, found.caseId, found.choice('ACT'));
+      return { ...found, actionId: (await read(org, found.manager, found.caseId)).followUp?.actions[0]?.id as DecisionActionId };
+    };
+    const over = await taken('5000');
+    const gestures: Change[] = [{ to: 'CANCELLED', note: 'Inutile' }, { to: 'RESCHEDULED', dueOn: dayIn(9), note: 'Plus tard' }, { to: 'REASSIGNED', ownerId: capped.id }, said()];
+    for (const gesture of gestures) expect(await refusal(() => change(org, capped, over.actionId, gesture))).toBe('decision.over_limit');
+    expect(await direct(org, capped, `UPDATE decision.action SET status = 'CANCELLED', note = 'x', changed_by = $2 WHERE id = $1`, [over.actionId, capped.id])).toBe('decision_over_limit');
+    const unknown = await taken(null);
+    expect(await refusal(() => change(org, capped, unknown.actionId, { to: 'CANCELLED', note: 'Inutile' }))).toBe('decision.cost_unknown');
+    // Son responsable, au même plafond, la dit faite : il exécute, il ne décide pas.
+    expect(await refusal(() => change(org, over.chief, over.actionId, { to: 'CANCELLED', note: 'x' }))).toBe('decision.over_limit');
+    await change(org, over.chief, over.actionId, said());
+    await pass(org, 30);
+    expect(await refusal(() => review(org, capped, over.caseId))).toBe('decision.over_limit');
+    await review(org, over.manager, over.caseId);
+    // Sous son plafond, il change et revoit.
+    const under = await taken('900');
+    await change(org, capped, under.actionId, { to: 'RESCHEDULED', dueOn: dayIn(9), note: 'Plus tard' });
+    await change(org, under.chief, under.actionId, said());
+    await pass(org, 30);
+    await review(org, capped, under.caseId);
+  });
+
+  it('les plafonds d’un dossier et sa solidité ne se posent pas à la main', async () => {
+    const org = await company();
+    await setLimits(org, org.admin, '1000');
+    const { caseId } = await prepared(org);
+    await setLimits(org, org.admin, '10');
+    const { rows } = await admin.query<{ id: string }>('SELECT id FROM decision.approval_policy WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 1', [org.tenant]);
+    expect(await direct(org, org.admin, 'UPDATE decision.control_case SET approval_policy_id = NULL WHERE id = $1', [caseId])).toBe('42501');
+    expect(await refusal(() => admin.query('UPDATE decision.control_case SET approval_policy_id = $2 WHERE id = $1', [caseId, rows[0]?.id]))).toBe('control_case_fixed');
+    expect(
+      await refusal(() =>
+        admin.query(
+          `INSERT INTO decision.control_case (tenant_id, org_node_id, question, due_at, opened_by, strength, strength_reason) VALUES ($1, $2, 'x', now() + interval '1 day', $3, 'WEAK', 'x')`,
+          [org.tenant, org.site, org.admin.id],
+        ),
+      ),
+    ).toBe('control_case_new');
   });
 
   it('le plafond suit les rôles que la personne a maintenant, sur le lieu du dossier', async () => {
@@ -900,6 +1118,68 @@ describe('droits et isolation', () => {
     }
     const { rows } = await admin.query('SELECT status FROM decision.action WHERE case_id = $1', [caseId]);
     expect(rows).toEqual([{ status: 'DONE' }]);
+  });
+
+  it('un dossier de contrat demande de lire les contrats, même à qui instruit et exécute', async () => {
+    const { org, manager, caseId, actionId } = await decided();
+    // Le chef d'atelier lit et instruit les dossiers, répond d'actions, mais ne lit pas les contrats.
+    const workshop = await memberWith(org, 'WORKSHOP_MANAGER', org.site);
+    expect(await as(org, workshop, (t, caller) => listFollowUp(t, caller, { limit: 5 }))).toMatchObject({ actions: [], reviews: [] });
+    expect(await refusal(() => read(org, workshop, caseId))).toBe('refusé');
+    expect(await refusal(() => proofsFor(org, workshop, actionId))).toBe('refusé');
+    expect(await refusal(() => as(org, workshop, (t, caller) => planAction(t, caller, caseId, firstAction(workshop.id))))).toBe('refusé');
+    expect(await refusal(() => change(org, manager, actionId, { to: 'REASSIGNED', ownerId: workshop.id }))).toBe('decision.action_owner');
+  });
+
+  it('un responsable qui a perdu son droit ne dit plus son action faite', async () => {
+    const { org, manager, actionId } = await decided();
+    const owner = await memberWith(org, 'CONTROLLER');
+    await change(org, manager, actionId, { to: 'REASSIGNED', ownerId: owner.id });
+    await admin.query("UPDATE iam.role_assignment SET valid_to = greatest(statement_timestamp(), valid_from + interval '1 microsecond') WHERE membership_id = $1", [owner.id]);
+    // Il lit encore le dossier et le contrat.
+    await make.role(org.tenant, owner.id, 'AUDITOR', null);
+    expect(await refusal(() => change(org, owner, actionId, said()))).toBe('refusé');
+  });
+
+  it('chaque écriture du suivi entre au journal d’audit, avec son auteur', async () => {
+    const { org, chief, manager, caseId, actionId } = await decided();
+    await setLimits(org, org.admin, '1000');
+    await change(org, chief, actionId, said());
+    await pass(org, 30);
+    await review(org, manager, caseId);
+    const { rows } = await admin.query<{ what: string }>(
+      `SELECT concat_ws(' ', object_type, action, count(*), string_agg(DISTINCT actor_id::text, ',')) AS what FROM ops.audit_log
+       WHERE tenant_id = $1 AND object_type IN ('decision.action', 'decision.action_event', 'decision.outcome', 'decision.approval_policy') GROUP BY object_type, action`,
+      [org.tenant],
+    );
+    expect(rows.map(({ what }) => what).sort()).toEqual([
+      `decision.action INSERT 1 ${manager.id}`,
+      `decision.action UPDATE 1 ${chief.id}`,
+      `decision.action_event INSERT 2 ${[chief.id, manager.id].sort().join(',')}`,
+      `decision.approval_policy INSERT 1 ${org.admin.id}`,
+      `decision.outcome INSERT 1 ${manager.id}`,
+    ].sort());
+  });
+
+  it('lire un nom dans un dossier, le suivi ou les plafonds s’inscrit au carnet', async () => {
+    const { org, chief, manager, caseId, actionId } = await decided();
+    await setLimits(org, org.admin, '1000');
+    // Un ancien responsable, qui ne peut plus répondre d'une action : seul l'historique le nomme encore.
+    const former = await memberWith(org, 'CONTROLLER');
+    await change(org, manager, actionId, { to: 'REASSIGNED', ownerId: former.id });
+    await change(org, manager, actionId, { to: 'REASSIGNED', ownerId: chief.id });
+    await admin.query("UPDATE iam.role_assignment SET valid_to = greatest(statement_timestamp(), valid_from + interval '1 microsecond') WHERE membership_id = $1", [former.id]);
+    const auditor = await memberWith(org, 'AUDITOR');
+    const seenBy = async (work: () => Promise<unknown>) => {
+      const latest = "SELECT id, subject_id FROM privacy.processing_activity_log WHERE tenant_id = $1 AND purpose = 'decision_follow_up' AND operation = 'READ'";
+      const before = new Set((await admin.query<{ id: string }>(latest, [org.tenant])).rows.map(({ id }) => id));
+      await work();
+      return (await admin.query<{ id: string; subject_id: string }>(latest, [org.tenant])).rows.filter(({ id }) => !before.has(id)).map(({ subject_id }) => subject_id).sort();
+    };
+    expect(await seenBy(() => as(org, auditor, (t, caller) => listFollowUp(t, caller, { limit: 5 })))).toEqual([chief.id]);
+    expect(await seenBy(() => as(org, chief, (t, caller) => listFollowUp(t, caller, { limit: 5 })))).toEqual([]);
+    expect(await seenBy(() => as(org, auditor, (t, caller) => readApprovalLimits(t, caller)))).toEqual([org.admin.id]);
+    expect(await seenBy(() => read(org, auditor, caseId))).toEqual(expect.arrayContaining([chief.id, manager.id, former.id]));
   });
 
   it('confier une action, la dire faite et revoir s’inscrivent au carnet', async () => {

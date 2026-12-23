@@ -452,8 +452,8 @@ describe('un contrat dont la fin est passée', () => {
     await rule(org, 'DC-OUT-01');
     await pass(org);
     expect((await register(org)).items.map(({ ruleCode }) => ruleCode)).not.toContain('DC-ACT-01');
-    await history(`UPDATE decision.action SET due_on = current_date - 2 WHERE case_id = $1`, [caseId]);
-    await history(`UPDATE decision.decision SET review_on = current_date - 2 WHERE case_id = $1`, [caseId]);
+    await history(`UPDATE decision.action SET due_on = $2 WHERE case_id = $1`, [caseId, daysAgo(2)]);
+    await history(`UPDATE decision.decision SET review_on = $2 WHERE case_id = $1`, [caseId, daysAgo(2)]);
     await pass(org);
     const late = (await list(org, { domain: 'DECISION' })).items;
     expect(late.map(({ ruleCode, owner: responsible }) => [ruleCode, responsible?.membershipId]).sort()).toEqual([

@@ -226,6 +226,8 @@ describe('Données de démonstration', () => {
         ]),
       ),
     ).toEqual({ CONFIRMED: false, NOT_CONFIRMED: true, NOT_MEASURABLE: null });
+    // Chaque chiffre mène à ses lignes.
+    for (const { measure } of measured) if (measure.state === 'READ') await get(`/indicator-results/${measure.resultId}`);
     const limits = approvalLimitsResponse.parse(await call(product, await product.logIn(emailOf(sector, 'direction'), password), 'GET', '/approval-limits'));
     expect(limits.policy?.limits).toContainEqual({ role: 'FLEET_MANAGER', amount: '200000' });
 

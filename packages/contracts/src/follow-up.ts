@@ -6,6 +6,7 @@ import {
   type DecisionActionId,
   type DecisionCaseId,
   type ExpenseId,
+  type KpiResultId,
   type MembershipId,
   type WorkOrderId,
 } from '@nexttransit/domain';
@@ -119,8 +120,8 @@ export const followUp = z.strictObject({
   reviewOn: day.nullable(),
   /** Le jour de la revue est arrivé. */
   reviewDue: z.boolean(),
-  /** Le jour de la décision, au calendrier du client : la mesure d'après ne commence pas avant. */
-  decidedOn: day,
+  /** Le premier jour d'une mesure d'après : celui de la décision, ou de la dernière action faite. */
+  measureFrom: day,
   today: day,
   actions: z.array(
     z.strictObject({
@@ -133,7 +134,9 @@ export const followUp = z.strictObject({
           /** `expense` à `null` : la personne n'a pas le droit de lire les dépenses de ce lieu. */
           z.strictObject({
             kind: z.literal('EXPENSE'),
-            expense: z.strictObject({ spentOn: day, amount: z.string(), currency: z.string() }).nullable(),
+            expense: z
+              .strictObject({ spentOn: day, amount: z.string(), currency: z.string(), /** Annulée depuis : elle ne prouve plus rien. */ cancelled: z.boolean() })
+              .nullable(),
           }),
           z.strictObject({ kind: z.literal('CONTRACT'), contractId: id<ContractId>(), code: z.string() }),
           z.strictObject({ kind: z.literal('STATEMENT'), statement: z.string() }),
@@ -161,7 +164,7 @@ export const followUp = z.strictObject({
         z.strictObject({ state: z.literal('NONE') }),
         /** La personne n'a pas le droit de lire les données de ce chiffre. */
         z.strictObject({ state: z.literal('HIDDEN') }),
-        z.strictObject({ state: z.literal('READ'), result: indicatorSummary }),
+        z.strictObject({ state: z.literal('READ'), resultId: id<KpiResultId>(), result: indicatorSummary }),
       ]),
       distortions: z.string().nullable(),
       lesson: z.string().nullable(),
@@ -179,7 +182,7 @@ export const actionProofsResponse = z.strictObject({
   expenses: z.array(
     z.strictObject({ id: id<ExpenseId>(), spentOn: day, category: z.string(), amount: z.string(), currency: z.string() }),
   ),
-  /** La fiche du contrat a changé depuis la décision. */
+  /** Ce que dit la fiche du contrat a changé depuis la décision ; la confirmer ne compte pas. */
   contractChanged: z.boolean(),
   decidedOn: day,
   today: day,

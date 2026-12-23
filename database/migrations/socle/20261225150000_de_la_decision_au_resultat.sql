@@ -217,6 +217,28 @@ CREATE FUNCTION decision.today(p_tenant uuid) RETURNS date LANGUAGE sql STABLE S
   SELECT (statement_timestamp() AT TIME ZONE t.timezone)::date FROM iam.tenant t WHERE t.tenant_id = p_tenant
 $$;
 
+-- Le jour d'un instant, au calendrier du client.
+CREATE FUNCTION decision.local_day(p_tenant uuid, p_at timestamptz) RETURNS date LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT (p_at AT TIME ZONE t.timezone)::date FROM iam.tenant t WHERE t.tenant_id = p_tenant
+$$;
+
+-- Un lieu et tout ce qu'il contient : un dossier ouvert sur une région se prouve aussi par ce qui s'y fait, site par site.
+CREATE FUNCTION decision.places_under(p_tenant uuid, p_node uuid) RETURNS SETOF uuid LANGUAGE sql STABLE SET search_path = '' AS $$
+  WITH RECURSIVE branch AS (
+    SELECT n.id FROM org.org_node n WHERE n.tenant_id = p_tenant AND n.id = p_node
+    UNION ALL
+    SELECT n.id FROM branch JOIN org.org_node n ON n.tenant_id = p_tenant AND n.parent_id = branch.id
+  )
+  SELECT branch.id FROM branch
+$$;
+
+-- Ce que dit la fiche d'un contrat a changé depuis ces faits. La confirmer n'y change rien : ce n'est pas une action.
+CREATE FUNCTION decision.contract_changed(k commercial.contract, p_before jsonb) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT CASE WHEN jsonb_typeof(p_before) = 'object'
+    THEN decision.contract_facts(k) - 'confirmed' IS DISTINCT FROM p_before - 'confirmed' - 'version' ELSE false END
+$$;
+
 -- Le lieu qui dit qui a le droit sur un dossier : celui de son actif, de son contrat, ou le sien.
 CREATE FUNCTION decision.case_place(c decision.control_case) RETURNS uuid LANGUAGE sql STABLE SET search_path = '' AS $$
   SELECT coalesce(c.org_node_id, (
@@ -243,8 +265,35 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
     AND a.valid_from <= statement_timestamp() AND (a.valid_to IS NULL OR a.valid_to > statement_timestamp())
     AND (a.org_node_id IS NULL OR a.org_node_id IN (SELECT line.id FROM line))
 $$;
-GRANT EXECUTE ON FUNCTION decision.today(uuid), decision.case_place(decision.control_case),
-  decision.member_limit(uuid, uuid, uuid, uuid) TO nt_app, nt_worker;
+
+-- Refuse une personne dont le plafond, sur ce dossier, n'atteint pas l'option choisie : au moment de décider, puis pour
+-- changer ou clore ce qu'une autre a décidé. Ne rien faire n'engage aucun montant.
+CREATE FUNCTION decision.demand_limit(p_tenant uuid, p_case uuid, p_option uuid, p_member uuid) RETURNS void
+LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+DECLARE
+  chosen record;
+BEGIN
+  SELECT o.estimated_cost, o.currency IS NOT DISTINCT FROM p.currency AS comparable,
+    decision.member_limit(c.tenant_id, p.id, p_member, decision.case_place(c)) AS amount
+  INTO chosen FROM decision.control_case c
+  JOIN decision.approval_policy p ON p.tenant_id = c.tenant_id AND p.id = c.approval_policy_id
+  JOIN decision.decision_option o ON o.tenant_id = c.tenant_id AND o.case_id = c.id AND o.id = p_option AND o.kind <> 'DO_NOTHING'
+  WHERE c.tenant_id = p_tenant AND c.id = p_case;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  -- Un coût non estimé peut dépasser tout plafond : seul un rôle sans plafond l'engage.
+  IF chosen.amount < 'Infinity' AND NOT chosen.comparable THEN
+    RAISE EXCEPTION 'Coût non estimé' USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_cost_unknown';
+  END IF;
+  IF chosen.amount IS NULL OR chosen.estimated_cost > chosen.amount THEN
+    RAISE EXCEPTION 'Au-dessus du plafond de la personne' USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_over_limit';
+  END IF;
+END
+$$;
+GRANT EXECUTE ON FUNCTION decision.today(uuid), decision.local_day(uuid, timestamptz), decision.places_under(uuid, uuid),
+  decision.contract_changed(commercial.contract, jsonb), decision.case_place(decision.control_case),
+  decision.member_limit(uuid, uuid, uuid, uuid), decision.demand_limit(uuid, uuid, uuid, uuid) TO nt_app, nt_worker;
 
 -- ————— Gardes —————
 
@@ -328,8 +377,8 @@ BEGIN
   ELSE
     SELECT c.* INTO target FROM decision.control_case c WHERE c.tenant_id = NEW.tenant_id AND c.id = NEW.case_id;
   END IF;
-  SELECT d.kind, o.kind AS option_kind, d.inputs, (d.decided_at AT TIME ZONE t.timezone)::date AS day, d.decided_at, t.timezone
-  INTO choice FROM decision.decision d JOIN iam.tenant t ON t.tenant_id = d.tenant_id
+  SELECT d.kind, d.option_id, o.kind AS option_kind, d.inputs, decision.local_day(d.tenant_id, d.decided_at) AS day, d.decided_at
+  INTO choice FROM decision.decision d
   LEFT JOIN decision.decision_option o ON o.tenant_id = d.tenant_id AND o.id = d.option_id
   WHERE d.tenant_id = NEW.tenant_id AND d.id = NEW.decision_id AND d.case_id = NEW.case_id;
   -- Décision absente chez ce client ou d'un autre dossier : la clé étrangère refusera.
@@ -347,6 +396,10 @@ BEGIN
     NEW.planned_at := statement_timestamp();
     SELECT coalesce(max(a.position), 0) + 1 INTO NEW.position FROM decision.action a
     WHERE a.tenant_id = NEW.tenant_id AND a.case_id = NEW.case_id;
+  END IF;
+  -- Le responsable dit faite sa propre action. Tout autre geste revient à qui aurait pu prendre la décision (S-17).
+  IF TG_OP = 'UPDATE' AND NOT (happened = 'DONE' AND NEW.changed_by = OLD.owner_id) THEN
+    PERFORM decision.demand_limit(NEW.tenant_id, NEW.case_id, choice.option_id, NEW.changed_by);
   END IF;
   IF (TG_OP = 'INSERT' OR happened = 'RESCHEDULED') AND NEW.due_on < today THEN
     RAISE EXCEPTION 'Date passée' USING ERRCODE = 'check_violation', CONSTRAINT = 'action_due_past';
@@ -366,23 +419,25 @@ BEGIN
   IF happened = 'DONE' THEN
     NEW.snapshot := '{}';
     IF NEW.proof_kind = 'WORK_ORDER' THEN
-      -- Un ordre signé après la décision, sur l'actif du dossier ; pour un lieu, sur un actif de ce lieu.
+      -- Un ordre signé après la décision, sur l'actif du dossier ; pour un lieu, sur un actif qui s'y trouve.
       SELECT w.status = 'CLOSED' AND w.closed_at >= choice.decided_at AND (w.asset_id = target.asset_id OR (target.org_node_id IS NOT NULL
           AND EXISTS (SELECT FROM assets.asset a JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
-            WHERE a.tenant_id = w.tenant_id AND a.id = w.asset_id AND e.org_node_id = target.org_node_id))) AS proves,
-        (w.closed_at AT TIME ZONE choice.timezone)::date AS day,
+            WHERE a.tenant_id = w.tenant_id AND a.id = w.asset_id
+              AND e.org_node_id IN (SELECT decision.places_under(target.tenant_id, target.org_node_id))))) AS proves,
+        decision.local_day(w.tenant_id, w.closed_at) AS day,
         jsonb_build_object('number', w.number, 'assetId', w.asset_id, 'closedAt', decision.utc_text(w.closed_at)) AS facts
       INTO source FROM maintenance.work_order w WHERE w.tenant_id = NEW.tenant_id AND w.id = NEW.work_order_id FOR SHARE;
     ELSIF NEW.proof_kind = 'EXPENSE' THEN
       -- Une dépense faite depuis le jour de la décision, pour ce que vise le dossier.
-      SELECT e.cancelled_at IS NULL AND e.spent_on >= choice.day AND (e.asset_id = target.asset_id OR e.org_node_id = target.org_node_id
+      SELECT e.cancelled_at IS NULL AND e.spent_on >= choice.day AND (e.asset_id = target.asset_id
+          OR (target.org_node_id IS NOT NULL AND e.org_node_id IN (SELECT decision.places_under(target.tenant_id, target.org_node_id)))
           OR e.contract_code = (SELECT k.code FROM commercial.contract k WHERE k.tenant_id = target.tenant_id AND k.id = target.contract_id)) AS proves,
         e.spent_on AS day,
         jsonb_build_object('spentOn', to_char(e.spent_on, 'YYYY-MM-DD'), 'amount', e.amount::text, 'currency', e.currency) AS facts
       INTO source FROM assets.expense e WHERE e.tenant_id = NEW.tenant_id AND e.id = NEW.expense_id FOR SHARE;
     ELSIF NEW.proof_kind = 'CONTRACT' THEN
-      -- La fiche du contrat du dossier, changée depuis la décision.
-      SELECT k.id = target.contract_id AND k.version > (choice.inputs #>> '{contractNow,version}')::integer AS proves, NEW.done_on AS day,
+      -- La fiche du contrat du dossier, changée depuis la décision. Elle ne dit pas quel jour : la date est déclarée.
+      SELECT k.id = target.contract_id AND decision.contract_changed(k, choice.inputs -> 'contractNow') AS proves, NEW.done_on AS day,
         decision.contract_facts(k) || jsonb_build_object('version', k.version) AS facts
       INTO source FROM commercial.contract k WHERE k.tenant_id = NEW.tenant_id AND k.id = NEW.contract_id FOR SHARE;
     END IF;
@@ -457,9 +512,9 @@ BEGIN
   NEW.position := 1;
   -- Le même verrou que pour prévoir une action : deux revues, ou une revue et une action, passent l'une après l'autre.
   PERFORM FROM decision.control_case c WHERE c.tenant_id = NEW.tenant_id AND c.id = NEW.case_id FOR NO KEY UPDATE;
-  SELECT d.kind, o.kind AS option_kind, d.review_on, d.baseline_item_id, d.baseline_statement, i.snapshot AS baseline,
-    (d.decided_at AT TIME ZONE t.timezone)::date AS day
-  INTO choice FROM decision.decision d JOIN iam.tenant t ON t.tenant_id = d.tenant_id
+  SELECT d.kind, d.option_id, o.kind AS option_kind, d.review_on, d.baseline_item_id, d.baseline_statement, i.snapshot AS baseline,
+    decision.local_day(d.tenant_id, d.decided_at) AS day
+  INTO choice FROM decision.decision d
   LEFT JOIN decision.decision_option o ON o.tenant_id = d.tenant_id AND o.id = d.option_id
   LEFT JOIN decision.case_item i ON i.tenant_id = d.tenant_id AND i.id = d.baseline_item_id
   WHERE d.tenant_id = NEW.tenant_id AND d.id = NEW.decision_id AND d.case_id = NEW.case_id;
@@ -470,6 +525,8 @@ BEGIN
   IF choice.kind <> 'CHOICE' THEN
     RAISE EXCEPTION 'Une abstention se reprend' USING ERRCODE = 'check_violation', CONSTRAINT = 'outcome_decision';
   END IF;
+  -- Dire le résultat peut clore le suivi : à qui aurait pu prendre la décision (S-17).
+  PERFORM decision.demand_limit(NEW.tenant_id, NEW.case_id, choice.option_id, NEW.reviewed_by);
   SELECT r.position, r.next_review_on INTO previous FROM decision.outcome r
   WHERE r.tenant_id = NEW.tenant_id AND r.decision_id = NEW.decision_id ORDER BY r.position DESC LIMIT 1;
   IF FOUND THEN
@@ -482,7 +539,7 @@ BEGIN
   IF today < coalesce(previous.next_review_on, choice.review_on) THEN
     RAISE EXCEPTION 'Revue avant sa date' USING ERRCODE = 'check_violation', CONSTRAINT = 'outcome_early';
   END IF;
-  SELECT coalesce(bool_or(a.status = 'OPEN'), false) AS pending, coalesce(bool_or(a.status = 'DONE'), false) AS done INTO actions
+  SELECT coalesce(bool_or(a.status = 'OPEN'), false) AS pending, coalesce(bool_or(a.status = 'DONE'), false) AS done, max(a.done_on) AS last_done INTO actions
   FROM decision.action a WHERE a.tenant_id = NEW.tenant_id AND a.decision_id = NEW.decision_id;
   IF actions.pending THEN
     RAISE EXCEPTION 'Action en cours' USING ERRCODE = 'check_violation', CONSTRAINT = 'outcome_action_open';
@@ -514,8 +571,9 @@ BEGIN
         measure.facts -> 'currency', measure.facts -> 'perUnit') THEN
       RAISE EXCEPTION 'Un autre chiffre que la référence' USING ERRCODE = 'check_violation', CONSTRAINT = 'outcome_indicator';
     END IF;
-    IF measure.first_day < choice.day THEN
-      RAISE EXCEPTION 'Période d''avant la décision' USING ERRCODE = 'check_violation', CONSTRAINT = 'outcome_period';
+    -- L'effet se mesure une fois tout fait : des jours d'avant la dernière action diraient l'ancienne situation.
+    IF measure.first_day < greatest(choice.day, actions.last_done) THEN
+      RAISE EXCEPTION 'Période d''avant la dernière action' USING ERRCODE = 'check_violation', CONSTRAINT = 'outcome_period';
     END IF;
     -- Qui cite un résultat l'a calculé, avec ses propres droits, et toutes ses lignes sont là.
     IF measure.computed_by <> NEW.reviewed_by OR measure.lines <> measure.line_count THEN
@@ -763,8 +821,6 @@ DECLARE
   verdict text;
   contract_version integer;
   involved boolean;
-  chosen record;
-  limit_amount numeric;
 BEGIN
   IF TG_WHEN = 'AFTER' THEN
     UPDATE decision.control_case
@@ -781,8 +837,7 @@ BEGIN
   NEW.decided_at := statement_timestamp();
   NEW.inputs := '{}';
   NEW.inputs_hash := encode(sha256('{}'), 'hex');
-  SELECT c.status, c.version, c.reliability, c.opened_by, c.origin_defect_id, c.contract_id, c.origin_alert_id,
-    c.approval_policy_id, decision.case_place(c) AS place
+  SELECT c.status, c.version, c.reliability, c.opened_by, c.origin_defect_id, c.contract_id, c.origin_alert_id
   INTO target FROM decision.control_case c
   WHERE c.tenant_id = NEW.tenant_id AND c.id = NEW.case_id FOR NO KEY UPDATE;
   -- Dossier absent : la clé étrangère refusera.
@@ -840,20 +895,7 @@ BEGIN
       RAISE EXCEPTION 'Cette preuve n''est pas un chiffre calculé'
         USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_baseline_indicator';
     END IF;
-    -- Les plafonds du dossier. Ne rien faire n'engage aucun montant.
-    SELECT o.kind, o.estimated_cost, o.currency IS NOT DISTINCT FROM p.currency AS comparable INTO chosen
-    FROM decision.decision_option o JOIN decision.approval_policy p ON p.tenant_id = o.tenant_id AND p.id = target.approval_policy_id
-    WHERE o.tenant_id = NEW.tenant_id AND o.id = NEW.option_id AND o.case_id = NEW.case_id;
-    IF chosen.kind <> 'DO_NOTHING' THEN
-      limit_amount := decision.member_limit(NEW.tenant_id, target.approval_policy_id, NEW.decided_by, target.place);
-      -- Un coût non estimé peut dépasser tout plafond : seul un rôle sans plafond l'engage.
-      IF limit_amount IS NOT NULL AND limit_amount < 'Infinity' AND NOT chosen.comparable THEN
-        RAISE EXCEPTION 'Coût non estimé' USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_cost_unknown';
-      END IF;
-      IF limit_amount IS NULL OR chosen.estimated_cost > limit_amount THEN
-        RAISE EXCEPTION 'Au-dessus du plafond de la personne' USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_over_limit';
-      END IF;
-    END IF;
+    PERFORM decision.demand_limit(NEW.tenant_id, NEW.case_id, NEW.option_id, NEW.decided_by);
   END IF;
   involved := target.opened_by = NEW.decided_by
     OR EXISTS (SELECT FROM decision.case_item i

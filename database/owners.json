@@ -33,6 +33,9 @@
       "decision": "Un dossier de décision vise un actif : modules/decision lit son code, son cycle de vie et son entité, sans les écrire",
       "maintenance": "Une anomalie, une immobilisation et un ordre de travail visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
     },
+    "iam.role_permission": {
+      "decision": "Un plafond de montant se fixe pour chaque rôle qui décide : modules/decision lit quels rôles ont ce droit, lecture seule du catalogue commun"
+    },
     "assets.match_key": {
       "commercial": "Fonction pure de comparaison des noms (casse, accents, espaces) : la même que pour les fournisseurs des dépenses, sinon une fiche et ses dépenses ne se retrouveraient pas"
     },

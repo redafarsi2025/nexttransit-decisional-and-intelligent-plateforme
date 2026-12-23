@@ -214,19 +214,18 @@ function provingOrders(reader: Reader, target: Target, decisionId: DecisionId) {
     JOIN assets.asset s ON s.tenant_id = w.tenant_id AND s.id = w.asset_id
     JOIN org.operational_entity e ON e.tenant_id = s.tenant_id AND e.id = s.entity_id
     WHERE w.status = 'CLOSED' AND w.closed_at >= d.decided_at AND e.org_node_id IN ${reader.visibleNodes('asset.read')}
-      AND ${target.assetId !== null ? sql`w.asset_id = ${target.assetId}` : target.contractId !== null ? sql`false` : sql`e.org_node_id = ${target.site}`}`;
+      AND ${target.assetId !== null ? sql`w.asset_id = ${target.assetId}` : target.contractId !== null ? sql`false` : sql`e.org_node_id IN (SELECT decision.places_under(w.tenant_id, ${target.site}))`}`;
 }
 function provingExpenses(reader: Reader, target: Target, decisionId: DecisionId) {
   return sql`assets.expense e JOIN decision.decision d ON d.tenant_id = e.tenant_id AND d.id = ${decisionId}
-    JOIN iam.tenant t ON t.tenant_id = e.tenant_id
-    WHERE e.cancelled_at IS NULL AND e.spent_on >= (d.decided_at AT TIME ZONE t.timezone)::date
+    WHERE e.cancelled_at IS NULL AND e.spent_on >= decision.local_day(d.tenant_id, d.decided_at)
       AND e.org_node_id IN ${reader.visibleNodes('expense.read')}
       AND ${
         target.assetId !== null
           ? sql`e.asset_id = ${target.assetId}`
           : target.contractId !== null
             ? sql`e.contract_code = (SELECT k.code FROM commercial.contract k WHERE k.tenant_id = e.tenant_id AND k.id = ${target.contractId})`
-            : sql`e.org_node_id = ${target.site}`
+            : sql`e.org_node_id IN (SELECT decision.places_under(e.tenant_id, ${target.site}))`
       }`;
 }
 
@@ -252,17 +251,17 @@ export async function listProofs(
   const { decisionId, target } = await actionForChange(transaction, actionId);
   if (!(await allowed(caller, 'decision_case.read', target))) throw new AccessDenied();
   const { rows: workOrders } = await sql<ActionProofsResponse['workOrders'][number]>`
-    SELECT w.id, w.number, s.internal_code AS "assetCode", ${dayOf(sql`w.closed_at AT TIME ZONE (SELECT t.timezone FROM iam.tenant t WHERE t.tenant_id = w.tenant_id)`)} AS "closedOn"
+    SELECT w.id, w.number, s.internal_code AS "assetCode", ${dayOf(sql`decision.local_day(w.tenant_id, w.closed_at)`)} AS "closedOn"
     FROM ${provingOrders(caller, target, decisionId)} ORDER BY w.closed_at DESC, w.id LIMIT ${limit}`.execute(transaction);
   const { rows: expenses } = await sql<ActionProofsResponse['expenses'][number]>`
     SELECT e.id, ${dayOf(sql`e.spent_on`)} AS "spentOn", (SELECT c.name FROM assets.expense_category c
       WHERE c.tenant_id = e.tenant_id AND c.id = e.category_id) AS category, trim_scale(e.amount)::text AS amount, e.currency
     FROM ${provingExpenses(caller, target, decisionId)} ORDER BY e.spent_on DESC, e.id DESC LIMIT ${limit}`.execute(transaction);
   const { rows } = await sql<Pick<ActionProofsResponse, 'contractChanged' | 'decidedOn' | 'today'>>`
-    SELECT ${dayOf(sql`d.decided_at AT TIME ZONE t.timezone`)} AS "decidedOn", ${dayOf(sql`decision.today(d.tenant_id)`)} AS today,
-      coalesce((SELECT k.version > (d.inputs #>> '{contractNow,version}')::integer FROM commercial.contract k
+    SELECT ${dayOf(sql`decision.local_day(d.tenant_id, d.decided_at)`)} AS "decidedOn", ${dayOf(sql`decision.today(d.tenant_id)`)} AS today,
+      coalesce((SELECT decision.contract_changed(k, d.inputs -> 'contractNow') FROM commercial.contract k
         WHERE k.tenant_id = d.tenant_id AND k.id = ${target.contractId}), false) AS "contractChanged"
-    FROM decision.decision d JOIN iam.tenant t ON t.tenant_id = d.tenant_id WHERE d.id = ${decisionId}`.execute(transaction);
+    FROM decision.decision d WHERE d.id = ${decisionId}`.execute(transaction);
   const [dates] = rows;
   if (!dates) throw new AccessDenied();
   return { workOrders, expenses, ...dates };
@@ -355,8 +354,8 @@ interface ActionRow extends Omit<FollowUp['actions'][number], 'proof'> {
   contract_id: ContractId | null;
   statement: string | null;
   snapshot: Record<string, unknown> | null;
-  /** La personne lit les dépenses du lieu de celle qui prouve l'action. */
-  expense_readable: boolean;
+  /** La dépense qui prouve l'action a été annulée depuis ; `null` : la personne ne lit pas les dépenses de son lieu. */
+  expense_cancelled: boolean | null;
 }
 
 const actionColumns = (reader: Reader) => sql`a.id, a.position, a.summary, ${memberJson(sql`a.owner_id`)} AS owner,
@@ -374,14 +373,15 @@ export async function readFollowUp(
 ): Promise<{ followUp: CaseFollowUp; members: MembershipId[] } | null> {
   const { rows: stages } = await sql<Omit<CaseFollowUp, 'actions' | 'outcomes'>>`
     SELECT f.stage, ${dayOf(sql`f.review_on`)} AS "reviewOn", coalesce(f.review_on <= decision.today(f.tenant_id), false) AS "reviewDue",
-      ${dayOf(sql`f.decided_at AT TIME ZONE t.timezone`)} AS "decidedOn", ${dayOf(sql`decision.today(f.tenant_id)`)} AS today
-    FROM ${followed} f JOIN iam.tenant t ON t.tenant_id = f.tenant_id WHERE f.case_id = ${caseId}`.execute(transaction);
+      ${dayOf(sql`greatest(decision.local_day(f.tenant_id, f.decided_at), (SELECT max(a.done_on) FROM decision.action a
+        WHERE a.tenant_id = f.tenant_id AND a.decision_id = f.decision_id))`)} AS "measureFrom", ${dayOf(sql`decision.today(f.tenant_id)`)} AS today
+    FROM ${followed} f WHERE f.case_id = ${caseId}`.execute(transaction);
   const [stage] = stages;
   if (!stage) return null;
   const { rows: actions } = await sql<ActionRow>`
     SELECT ${actionColumns(reader)}, a.version, ${dayOf(sql`a.done_on`)} AS "doneOn", a.proof_kind, a.work_order_id, a.contract_id,
-      a.statement, a.snapshot, EXISTS (SELECT FROM assets.expense x WHERE x.tenant_id = a.tenant_id AND x.id = a.expense_id
-        AND x.org_node_id IN ${reader.visibleNodes('expense.read')}) AS expense_readable,
+      a.statement, a.snapshot, (SELECT x.cancelled_at IS NOT NULL FROM assets.expense x WHERE x.tenant_id = a.tenant_id AND x.id = a.expense_id
+        AND x.org_node_id IN ${reader.visibleNodes('expense.read')}) AS expense_cancelled,
       (SELECT json_agg(json_build_object('kind', h.kind, 'at', h.at, 'actor', ${memberJson(sql`h.actor_id`)}, 'note', h.note,
           'owner', ${memberJson(sql`h.owner_id`)}, 'dueOn', ${dayOf(sql`h.due_on`)}) ORDER BY h.id)
         FROM decision.action_event h WHERE h.tenant_id = a.tenant_id AND h.action_id = a.id) AS history
@@ -399,9 +399,9 @@ export async function readFollowUp(
   return {
     followUp: {
       ...stage,
-      actions: actions.map(({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_readable, ...action }) => ({
+      actions: actions.map(({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_cancelled, ...action }) => ({
         ...action,
-        proof: proofOf({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_readable }),
+        proof: proofOf({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_cancelled }),
       })),
       outcomes,
     },
@@ -409,14 +409,14 @@ export async function readFollowUp(
   };
 }
 
-function proofOf(row: Pick<ActionRow, 'proof_kind' | 'work_order_id' | 'contract_id' | 'statement' | 'snapshot' | 'expense_readable'>): FollowUp['actions'][number]['proof'] {
+function proofOf(row: Pick<ActionRow, 'proof_kind' | 'work_order_id' | 'contract_id' | 'statement' | 'snapshot' | 'expense_cancelled'>): FollowUp['actions'][number]['proof'] {
   // Un relevé figé par la base : sa forme dépend du genre de preuve (decision.guard_action).
   const facts = row.snapshot ?? {};
   switch (row.proof_kind) {
     case 'WORK_ORDER':
       return { kind: 'WORK_ORDER', workOrderId: row.work_order_id as WorkOrderId, number: facts['number'] as number };
     case 'EXPENSE':
-      return { kind: 'EXPENSE', expense: row.expense_readable ? (facts as { spentOn: string; amount: string; currency: string }) : null };
+      return { kind: 'EXPENSE', expense: row.expense_cancelled === null ? null : { ...(facts as { spentOn: string; amount: string; currency: string }), cancelled: row.expense_cancelled } };
     case 'CONTRACT':
       return { kind: 'CONTRACT', contractId: row.contract_id as ContractId, code: facts['code'] as string };
     case 'STATEMENT':
