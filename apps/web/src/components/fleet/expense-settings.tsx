@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
 import { post } from '../../lib/api';
+import { card } from '../card';
 import { CalendarDate, Failed, Labeled, Loading, PageHead, RefusalText, useActive, useLoad } from './common';
 import { ExpenseLinks } from './expense-costs';
 import { SubmitButton, useSend } from './fleet-settings';
@@ -74,7 +75,7 @@ function Checks({
     <span className={`badge ${active ? 'valid' : 'quarantined'}`}>{t(active ? 'active' : 'pending')}</span>
   );
   return (
-    <section className="panel" aria-labelledby="checks-title">
+    <section {...card('evidence')} aria-labelledby="checks-title">
       <h2 id="checks-title">{t('checksTitle')}</h2>
       <p className="hint">{t('checksLead')}</p>
       <ul className="class-list">
@@ -164,7 +165,7 @@ function Categories({
   const used = new Set(categories.filter(({ closed }) => !closed).map(({ nature }) => nature));
   const unused = expenseNatures.filter((nature) => nature !== 'OTHER' && !used.has(nature));
   return (
-    <section className="panel" aria-labelledby="categories-title">
+    <section {...card('money')} aria-labelledby="categories-title">
       <h2 id="categories-title">{t('categoriesTitle')}</h2>
       <p className="hint">{t('categoriesLead')}</p>
       {categories.length === 0 ? (

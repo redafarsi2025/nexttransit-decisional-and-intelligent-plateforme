@@ -19,6 +19,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
+import { card } from '../card';
 import { Done, SeverityBadge, Submit, useSubmit } from './asset-maintenance';
 import {
   CalendarDate,
@@ -140,12 +141,15 @@ export function DecisionCaseRegister() {
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
       {cases.data.items.length === 0 ? (
-        <div className="panel">
+        <div className="empty">
           <p>{t('empty')}</p>
           <p className="hint">{t('emptyHint')}</p>
         </div>
       ) : (
-        <CasesTable list={cases.data} active={active} withSubject />
+        <section {...card('decision')} aria-labelledby="case-list-title">
+          <h2 id="case-list-title">{t('list')}</h2>
+          <CasesTable list={cases.data} active={active} withSubject />
+        </section>
       )}
     </div>
   );
@@ -170,7 +174,7 @@ export function DecisionCasesPanel({
 }) {
   const t = useTranslations('Decision.cases');
   return (
-    <section className="panel" aria-labelledby="cases-title">
+    <section {...card('decision')} aria-labelledby="cases-title">
       <h2 id="cases-title">{t('title')}</h2>
       {list.items.length === 0 ? <p className="muted">{t('none')}</p> : <CasesTable list={list} active={active} withSubject={false} />}
       {!retired && active.permissions.includes('decision_case.prepare') && (
@@ -201,7 +205,7 @@ export function ContractCasesPanel({
   const t = useTranslations('Decision.cases');
   const ongoing = list.items.some(({ status }) => pending.includes(status));
   return (
-    <section className="panel" aria-labelledby="cases-title">
+    <section {...card('decision')} aria-labelledby="cases-title">
       <h2 id="cases-title">{t('title')}</h2>
       {list.items.length === 0 ? (
         <p className="muted">{t('noneContract')}</p>
@@ -342,7 +346,7 @@ function CasePage({ id, active }: { id: string; active: Active }) {
         <Link href="/decision-cases">{t('back')}</Link>
       </p>
       <PageHead title={t('title', { number: data.number })} lead={<StatusBadge status={data.status} />} />
-      <section className="panel" aria-labelledby="case-question-title">
+      <section {...card('decision')} aria-labelledby="case-question-title">
         <h2 id="case-question-title">
           <bdi>{data.question}</bdi>
         </h2>
@@ -393,7 +397,7 @@ function CasePage({ id, active }: { id: string; active: Active }) {
       </div>
       <div className="grid-2 align-start">
         <DecisionPanel data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
-        <section className="panel" aria-labelledby="case-history">
+        <section {...card('time')} aria-labelledby="case-history">
           <h2 id="case-history">{t('history')}</h2>
           <ul className="history">
             {data.history.map((change) => (
@@ -562,7 +566,7 @@ function EvidenceItem({ one, active }: { one: Evidence; active: Active }) {
 function EvidencePanel({ data, active, canAdd, onChanged }: { data: Detail; active: Active; canAdd: boolean; onChanged: () => Promise<void> }) {
   const t = useTranslations('Decision.case');
   return (
-    <section className="panel" aria-labelledby="evidence-title">
+    <section {...card('evidence')} aria-labelledby="evidence-title">
       <h2 id="evidence-title">{t('evidence')}</h2>
       <p className="hint">{t('evidenceHint')}</p>
       <ul className="defect-list">
@@ -755,7 +759,7 @@ function OptionsPanel({ data, canAdd, onChanged }: { data: Detail; canAdd: boole
   const { busy, refusal, done, send } = useSubmit();
   const chosen = data.decisions.find((one) => one.kind === 'CHOICE')?.optionId;
   return (
-    <section className="panel" aria-labelledby="options-title">
+    <section {...card('money')} aria-labelledby="options-title">
       <h2 id="options-title">{t('options')}</h2>
       <p className="hint">{t('optionsHint')}</p>
       {data.options.length === 0 ? (
@@ -863,7 +867,7 @@ function DecisionPanel({
 }) {
   const t = useTranslations('Decision.case');
   return (
-    <section className="panel" aria-labelledby="decision-title">
+    <section {...card('decision')} aria-labelledby="decision-title">
       <h2 id="decision-title">{t('decision')}</h2>
       {data.decisions.length === 0 && <p className="muted">{t('noDecision')}</p>}
       {data.decisions.map((one) => (

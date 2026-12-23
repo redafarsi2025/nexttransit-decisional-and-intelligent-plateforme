@@ -14,6 +14,7 @@ import type {
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
+import { card, type Tone } from '../card';
 import { Done, Submit, useSubmit } from './asset-maintenance';
 import { Hypothesis, PeriodChoice, Tile, useDays } from './availability';
 import { CalendarDate, decimalText, Failed, Instant, Labeled, Loading, Money, nowIn, PageHead, RefusalText, useActive, useDynamic, useLoad, type Active } from './common';
@@ -90,6 +91,9 @@ export function IndicatorOutcome({ data }: { data: IndicatorSummary }) {
 
 // ————— Registre —————
 
+/** Un indicateur prend la couleur du sujet qu'il mesure. */
+const domainTone = { EQUIPMENT: 'asset', SPENDING: 'money' } as const satisfies Record<Definition['domain'], Tone>;
+
 export function IndicatorRegistry() {
   const t = useTranslations('Indicators');
   const { active, failure } = useActive();
@@ -103,7 +107,7 @@ export function IndicatorRegistry() {
       <PageHead title={t('title')} lead={t('lead')} />
       <p className="hint">{t('thisMonth')}</p>
       {domains.map((domain) => (
-        <section className="panel" key={domain} aria-labelledby={`domain-${domain}`}>
+        <section {...card(domainTone[domain])} key={domain} aria-labelledby={`domain-${domain}`}>
           <h2 id={`domain-${domain}`}>{t(`domain.${domain}`)}</h2>
           <ul className="defect-list">
             {data.indicators
@@ -296,7 +300,7 @@ export function SubjectIndicators({ subject, active }: { subject: Subject; activ
   if (shown.length === 0) return null;
   const criteria = { ...twelveMonths(active.timeZone), ...subject };
   return (
-    <section className="panel" aria-labelledby="subject-indicators">
+    <section {...card('evidence')} aria-labelledby="subject-indicators">
       <h2 id="subject-indicators">{t(kind === 'ASSET' ? 'subject.asset' : 'subject.contract')}</h2>
       <dl className="tiles">
         {shown.map((one) => (
@@ -391,39 +395,42 @@ function Choices({
   const currencies = data.currency === null ? [] : [...new Set([data.currency, ...data.currencies])].sort();
   if (!placed && currencies.length < 2 && data.meter === null) return null;
   return (
-    <div className="grid-3">
-      {placed && (
-        <Labeled id="indicator-place" label={t('place')}>
-          <select id="indicator-place" value={criteria.node ?? ''} onChange={(event) => { onChoose({ node: event.target.value || undefined }); }}>
-            <option value="">{t('all')}</option>
-            {(places.data ?? []).map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </Labeled>
-      )}
-      {currencies.length > 1 && data.currency !== null && (
-        <Labeled id="indicator-currency" label={t('currency')}>
-          <select id="indicator-currency" value={data.currency} onChange={(event) => { onChoose({ currency: event.target.value }); }}>
-            {currencies.map((one) => (
-              <option key={one} value={one}>
-                {one}
-              </option>
-            ))}
-          </select>
-        </Labeled>
-      )}
-      {data.meter !== null && (
-        <Labeled id="indicator-meter" label={t('meter')}>
-          <select id="indicator-meter" value={data.meter} onChange={(event) => { onChoose({ meter: event.target.value }); }}>
-            <option value="KM">{t('km')}</option>
-            <option value="HOURS">{t('hours')}</option>
-          </select>
-        </Labeled>
-      )}
-    </div>
+    <section {...card('organization')} aria-labelledby="indicator-choices">
+      <h2 id="indicator-choices">{t('choices')}</h2>
+      <div className="grid-3">
+        {placed && (
+          <Labeled id="indicator-place" label={t('place')}>
+            <select id="indicator-place" value={criteria.node ?? ''} onChange={(event) => { onChoose({ node: event.target.value || undefined }); }}>
+              <option value="">{t('all')}</option>
+              {(places.data ?? []).map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </Labeled>
+        )}
+        {currencies.length > 1 && data.currency !== null && (
+          <Labeled id="indicator-currency" label={t('currency')}>
+            <select id="indicator-currency" value={data.currency} onChange={(event) => { onChoose({ currency: event.target.value }); }}>
+              {currencies.map((one) => (
+                <option key={one} value={one}>
+                  {one}
+                </option>
+              ))}
+            </select>
+          </Labeled>
+        )}
+        {data.meter !== null && (
+          <Labeled id="indicator-meter" label={t('meter')}>
+            <select id="indicator-meter" value={data.meter} onChange={(event) => { onChoose({ meter: event.target.value }); }}>
+              <option value="KM">{t('km')}</option>
+              <option value="HOURS">{t('hours')}</option>
+            </select>
+          </Labeled>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -434,7 +441,7 @@ function Panel({ data, active, hrefOf }: { data: IndicatorResponse; active: Acti
   const { period, frozen, outcome } = data;
   return (
     <>
-      <section className="panel" aria-labelledby="indicator-value">
+      <section {...card(domainTone[data.domain])} aria-labelledby="indicator-value">
         <h2 id="indicator-value">
           {t('panel.value')}
           <IndicatorMarks {...data} />
@@ -554,7 +561,7 @@ function Method({ data }: { data: IndicatorResponse }) {
     ],
   ];
   return (
-    <section className="panel" aria-labelledby="indicator-method">
+    <section {...card('evidence')} aria-labelledby="indicator-method">
       <h2 id="indicator-method">{t('panel.method')}</h2>
       <dl className="facts">
         {rows.map(([label, text]) => (
@@ -583,7 +590,7 @@ function Lines({ data, active, hrefOf }: { data: IndicatorResponse; active: Acti
   const { counts, part, rounding, page, pages } = data;
   const based = data.aggregation === 'RATIO' && part === 'counted';
   return (
-    <section aria-labelledby="indicator-lines">
+    <section {...card(domainTone[data.domain])} aria-labelledby="indicator-lines">
       <h2 id="indicator-lines">{t('lines')}</h2>
       <nav className="filters" aria-label={t('lines')}>
         {(['counted', 'excluded'] as const).map((one) => (

@@ -5,6 +5,7 @@ import type { ExpenseSettingsResponse, ExpenseSummaryResponse } from '@nexttrans
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
+import { card, type Tone } from '../card';
 import { CalendarDate, decimalText, Failed, Labeled, Loading, MeterValue, Money, PageHead, percentText, useActive, useLoad, type Active } from './common';
 import { listHref, type Criteria } from './expense-criteria';
 import { indicatorHref } from './indicator-criteria';
@@ -79,6 +80,7 @@ export function ExpenseCosts(asked: { from: string | null; to: string | null }) 
 
 function Period({ from, to, today }: { from: string; to: string; today: string }) {
   const t = useTranslations('Expenses.costs');
+  const shared = useTranslations('Availability.period');
   const router = useRouter();
   const [first, setFirst] = useState(from);
   const [last, setLast] = useState(to);
@@ -89,14 +91,17 @@ function Period({ from, to, today }: { from: string; to: string; today: string }
     if (first <= last) router.push(`/expenses?${new URLSearchParams({ from: first, to: last }).toString()}`);
   };
   return (
-    <form className="period" onSubmit={show}>
-      <Labeled id="costs-from" label={t('from')}>
-        <input id="costs-from" type="date" required dir="ltr" max={today} value={first} onChange={(event) => { setFirst(event.target.value); }} />
-      </Labeled>
-      <Labeled id="costs-to" label={t('to')}>
-        <input id="costs-to" type="date" required dir="ltr" value={last} onChange={(event) => { setLast(event.target.value); }} />
-      </Labeled>
-      <button type="submit">{t('show')}</button>
+    <form {...card('organization')} aria-labelledby="costs-period" onSubmit={show}>
+      <h2 id="costs-period">{shared('title')}</h2>
+      <div className="period">
+        <Labeled id="costs-from" label={t('from')}>
+          <input id="costs-from" type="date" required dir="ltr" max={today} value={first} onChange={(event) => { setFirst(event.target.value); }} />
+        </Labeled>
+        <Labeled id="costs-to" label={t('to')}>
+          <input id="costs-to" type="date" required dir="ltr" value={last} onChange={(event) => { setLast(event.target.value); }} />
+        </Labeled>
+        <button type="submit">{t('show')}</button>
+      </div>
       {invalid && (
         <p className="problem" role="alert">
           {t('periodInvalid')}
@@ -115,7 +120,7 @@ function Coverage({
 }) {
   const t = useTranslations('Expenses.costs');
   return (
-    <section className="panel" aria-labelledby="coverage-title">
+    <section {...card('evidence')} aria-labelledby="coverage-title">
       <h2 id="coverage-title">{t('coverage')}</h2>
       <dl className="facts">
         <dt>{t('monthsCovered')}</dt>
@@ -174,7 +179,7 @@ function Costs({
 
   return (
     <>
-      <section className="panel" aria-labelledby={id('total')}>
+      <section {...card('money')} aria-labelledby={id('total')}>
         <h2 id={id('total')}>{several ? t('totalIn', { currency }) : t('total')}</h2>
         <p className="total">{opened({}, costs.amount)}</p>
         <p className="hint">
@@ -185,7 +190,7 @@ function Costs({
         </p>
       </section>
 
-      <Breakdown id={id('category')} title={t('byCategory')} heads={[t('category'), t('amount'), t('share'), t('count'), ...(withLitres ? [t('litres')] : [])]}>
+      <Breakdown id={id('category')} tone="money" title={t('byCategory')} heads={[t('category'), t('amount'), t('share'), t('count'), ...(withLitres ? [t('litres')] : [])]}>
         {costs.categories.map(({ categoryId, name, amount, share, count, litres, litresCount }) => (
           <tr key={categoryId}>
             <th scope="row">
@@ -211,7 +216,7 @@ function Costs({
         ))}
       </Breakdown>
 
-      <Breakdown id={id('month')} title={t('byMonth')} heads={[t('month'), t('amount'), t('count')]}>
+      <Breakdown id={id('month')} tone="time" title={t('byMonth')} heads={[t('month'), t('amount'), t('count')]}>
         {costs.months.map(({ month, amount, count }) => (
           <tr key={month}>
             <th scope="row">{monthName(month)}</th>
@@ -230,6 +235,7 @@ function Costs({
 
       <Breakdown
         id={id('asset')}
+        tone="asset"
         title={t('byAsset')}
         lead={kinds.length > 0 ? t('perUseHint') : undefined}
         foot={costs.assetsTruncated ? t('assetsTruncated', { count: costs.assets.length }) : undefined}
@@ -274,7 +280,7 @@ function Costs({
         )}
       </Breakdown>
 
-      <Breakdown id={id('node')} title={t('byNode')} heads={[t('node'), t('amount'), t('count'), t('monthsFilled')]}>
+      <Breakdown id={id('node')} tone="organization" title={t('byNode')} heads={[t('node'), t('amount'), t('count'), t('monthsFilled')]}>
         {costs.nodes.map(({ nodeId, name, amount, count, monthsFilled }) => (
           <tr key={nodeId}>
             <th scope="row">
@@ -287,7 +293,7 @@ function Costs({
         ))}
       </Breakdown>
 
-      <Breakdown id={id('contract')} title={t('byContract')} heads={[t('contract'), t('amount'), t('count'), t('monthsFilled')]}>
+      <Breakdown id={id('contract')} tone="contract" title={t('byContract')} heads={[t('contract'), t('amount'), t('count'), t('monthsFilled')]}>
         {costs.contracts.map(({ contractCode, contractId, title, amount, count, monthsFilled }) => (
           <tr key={contractCode ?? ''}>
             <th scope="row">
@@ -320,6 +326,7 @@ function Costs({
 
 function Breakdown({
   id,
+  tone,
   title,
   lead,
   foot,
@@ -327,6 +334,7 @@ function Breakdown({
   children,
 }: {
   id: string;
+  tone: Tone;
   title: string;
   lead?: string | undefined;
   foot?: string | undefined;
@@ -334,7 +342,7 @@ function Breakdown({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id}>
+    <section {...card(tone)} aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       {lead && <p className="hint">{lead}</p>}
       <div className="table-wrap">

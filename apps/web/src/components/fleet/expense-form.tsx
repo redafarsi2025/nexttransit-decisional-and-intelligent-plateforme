@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type HTMLAttributes, type ReactNode, type SyntheticEvent } from 'react';
 import { Link } from '../../i18n/navigation';
 import { post, type Answer } from '../../lib/api';
+import { card } from '../card';
 import { Failed, Labeled, Loading, PageHead, RefusalText, useActive, useIssueText, useLoad } from './common';
 import { ExpenseLinks } from './expense-costs';
 import { SubmitButton } from './fleet-settings';
@@ -165,8 +166,8 @@ function Entry({
   );
 
   return (
-    <form className="panel" onSubmit={submit}>
-      <fieldset>
+    <form onSubmit={submit}>
+      <fieldset {...card('money')}>
         <legend>{t('what')}</legend>
         <div className="grid-2">
           <Labeled id="expense-spentOn" label={fields('spent_on')}>
@@ -217,7 +218,7 @@ function Entry({
         </div>
         {payroll && <p className="warning">{t('payrollHint')}</p>}
       </fieldset>
-      <fieldset>
+      <fieldset {...card('asset')}>
         <legend>{t('where')}</legend>
         <div className="grid-3">
           {!payroll && field('assetCode', t('asset'), { list: 'expense-assets', maxLength: 64, dir: 'ltr' }, t('assetHint'))}
@@ -245,7 +246,7 @@ function Entry({
           ))}
         </datalist>
       </fieldset>
-      <fieldset>
+      <fieldset {...card('evidence')}>
         <legend>{t('more')}</legend>
         <p className="hint">{t('moreHint')}</p>
         <div className="grid-3">

@@ -15,6 +15,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
+import { card } from '../card';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
 import { WorkOrdersPanel } from './work-orders';
@@ -210,7 +211,7 @@ function DowntimePanel({
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
   return (
-    <section className="panel" aria-labelledby="downtime-title">
+    <section {...card('time')} aria-labelledby="downtime-title">
       <h2 id="downtime-title">{t('title')}</h2>
       {open === null ? (
         <p className="muted">{t('available')}</p>
@@ -414,7 +415,7 @@ function DefectsPanel({
   const t = useTranslations('Maintenance.defects');
   const fleet = useTranslations('Fleet');
   return (
-    <section className="panel" aria-labelledby="defects-title">
+    <section {...card('workshop')} aria-labelledby="defects-title">
       <h2 id="defects-title">{t('title')}</h2>
       {canReport && <ReportForm assetId={assetId} active={active} canImmobilize={canImmobilize} onChanged={onChanged} />}
       {list.items.length === 0 ? (

@@ -33,6 +33,7 @@ import {
   useLoad,
   type Active,
 } from './common';
+import { card } from '../card';
 import { ContractCasesPanel } from './decision-cases';
 import { listHref } from './expense-criteria';
 import { SubjectIndicators } from './indicators';
@@ -177,8 +178,13 @@ export function ContractRegister() {
           {canManage && <p>{t('emptyHint')}</p>}
         </div>
       )}
-      {rows !== null && rows.length > 0 && <ContractsTable rows={rows} withParty />}
-      {truncated && <MoreButton onMore={next} />}
+      {rows !== null && rows.length > 0 && (
+        <section {...card('contract')} aria-labelledby="contracts-title">
+          <h2 id="contracts-title">{t('records')}</h2>
+          <ContractsTable rows={rows} withParty />
+          {truncated && <MoreButton onMore={next} />}
+        </section>
+      )}
       {codes.data !== null && codes.data.items.length > 0 && <Unregistered codes={codes.data} canManage={canManage} />}
     </div>
   );
@@ -198,7 +204,7 @@ export function MoreButton({ onMore }: { onMore: () => void }) {
 function Unregistered({ codes, canManage }: { codes: UnregisteredContractsResponse; canManage: boolean }) {
   const t = useTranslations('Contracts.list');
   return (
-    <section aria-labelledby="codes-title">
+    <section {...card('evidence')} aria-labelledby="codes-title">
       <h2 id="codes-title">{t('unregistered')}</h2>
       <p className="hint">{t('unregisteredHint')}</p>
       <div className="table-wrap">
@@ -308,7 +314,7 @@ function DetailFields({
   const parties = useLoad<ThirdPartiesResponse>(values.side === '' ? null : `/third-parties?role=${values.side as PartySideCode}`);
   return (
     <>
-      <fieldset>
+      <fieldset {...card('contract')}>
         <legend>{t('what')}</legend>
         <div className="grid-2">
           <Labeled id="contract-kind" label={t('kind')}>
@@ -345,7 +351,7 @@ function DetailFields({
           </Labeled>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset {...card('contract')}>
         <legend>{t('with')}</legend>
         <div className="grid-2">
           <Labeled id="contract-side" label={t('side')}>
@@ -387,7 +393,7 @@ function DetailFields({
           <Link href="/third-parties/new">{t('createParty')}</Link>
         </p>
       </fieldset>
-      <fieldset>
+      <fieldset {...card('money')}>
         <legend>{t('terms')}</legend>
         <div className="grid-2">
           <Labeled id="contract-starts" label={t('startsOn')}>
@@ -421,7 +427,7 @@ function DetailFields({
           </Labeled>
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset {...card('evidence')}>
         <legend>{t('document')}</legend>
         <p className="hint">{t('documentLead')}</p>
         <div className="grid-2">
@@ -475,7 +481,6 @@ function NewContract({ nodes, askedCode }: { nodes: PlacesResponse; askedCode: s
   const [created, setCreated] = useState(false);
   return (
     <form
-      className="panel"
       onSubmit={send(
         async () => {
           const answer = await post<CreatedContractResponse>('/contracts', { code, ...form.body });
@@ -554,7 +559,7 @@ function ContractPage({ id, active }: { id: string; active: Active }) {
         {data.closed && <span className="badge retired">{c('closed')}</span>}
       </PageHead>
       <div className="grid-2 align-start">
-        <section className="panel" aria-labelledby="contract-record">
+        <section {...card('contract')} aria-labelledby="contract-record">
           <h2 id="contract-record">{t('record')}</h2>
           <dl className="facts">
             <dt>{list('party')}</dt>
@@ -663,7 +668,7 @@ function Confirmation({ data, active, onChanged }: { data: ContractResponse; act
     );
   }
   return (
-    <section className="panel" aria-labelledby="confirmation-title">
+    <section {...card('evidence')} aria-labelledby="confirmation-title">
       <h2 id="confirmation-title">{t('confirmation')}</h2>
       {body}
       <p className="hint">{t('confirmationHint')}</p>
@@ -683,7 +688,7 @@ function EditContract({ data, onChanged }: { data: ContractResponse; onChanged: 
   // La personne n'a le droit de modifier que sur ses lieux.
   if (!nodes.some(({ id }) => id === data.nodeId)) return null;
   return (
-    <details className="panel">
+    <details {...card('organization')}>
       <summary>{t('edit')}</summary>
       {data.confirmed && <p className="warning">{f('unconfirms')}</p>}
       <form onSubmit={send(() => post(`/contracts/${data.id}/details`, { ...form.body, version: data.version }), onChanged)}>
@@ -710,7 +715,7 @@ export function Closing({
   const t = useTranslations('Contracts');
   const { busy, refusal, send } = useSend();
   return (
-    <details className="panel">
+    <details {...card('organization')}>
       <summary>{t(closed ? 'reopen' : 'otherActions')}</summary>
       <form onSubmit={send(() => post(path, { closed: !closed, version }), onChanged)}>
         {!closed && <p className="hint">{t('closeHint')}</p>}
@@ -742,7 +747,7 @@ export function SpentPanel({
   const list = useTranslations('Expenses.list');
   const { data, failure } = useLoad<ExpensesResponse>(`/expenses?${new URLSearchParams(criteria).toString()}`);
   return (
-    <section className="panel" aria-labelledby="spent-title">
+    <section {...card('money')} aria-labelledby="spent-title">
       <h2 id="spent-title">{title}</h2>
       <p className="hint">{hint}</p>
       {warning !== undefined && <p className="warning">{warning}</p>}

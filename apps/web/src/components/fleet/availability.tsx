@@ -5,6 +5,7 @@ import type { AvailabilityResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Link } from '../../i18n/navigation';
+import { card } from '../card';
 import { CalendarDate, Failed, Instant, Labeled, Loading, nowIn, PageHead, useActive, useLoad, type Active } from './common';
 import { DefinitionLink } from './indicator-links';
 
@@ -75,7 +76,7 @@ export function PeriodChoice({ active, days, onChange }: { active: Active; days:
     onChange({ from, to });
   };
   return (
-    <section className="panel" aria-labelledby="availability-period">
+    <section {...card('organization')} aria-labelledby="availability-period">
       <h2 id="availability-period">{t('title')}</h2>
       <div className="filters">
         <button type="button" className="secondary" aria-pressed={days === null} onClick={() => { onChange(null); }}>
@@ -142,7 +143,7 @@ function Report({ data, active, onPage }: { data: AvailabilityResponse; active: 
           until: () => <Instant value={period.to} timeZone={active.timeZone} />,
         })}
       </p>
-      <section className="panel" aria-labelledby="availability-fleet">
+      <section {...card('time')} aria-labelledby="availability-fleet">
         <h2 id="availability-fleet">{t('fleet')}</h2>
         {fleet.rate === null ? (
           <p>{t('noDataHint')}</p>
@@ -221,7 +222,7 @@ function AssetTable({ data, active, onPage }: { data: AvailabilityResponse; acti
   const t = useTranslations('Availability');
   const inDays = useDays();
   return (
-    <section aria-labelledby="availability-assets">
+    <section {...card('asset')} aria-labelledby="availability-assets">
       <h2 id="availability-assets">{t('assets')}</h2>
       <div className="table-wrap">
         <table>
