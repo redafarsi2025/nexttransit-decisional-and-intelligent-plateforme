@@ -792,6 +792,34 @@ describe('règles tenues par la base, en SQL direct', () => {
 });
 
 describe('droits et isolation', () => {
+  it('le temps passé se lit par l’atelier du site seulement ; hors de l’atelier, rien ne s’inscrit au carnet', async () => {
+    const org = await organization();
+    const technician = await memberWith(org, 'TECHNICIAN', org.site);
+    const workOrderId = await readyToVerify(org, technician, await assetOf(org));
+    const readings = () =>
+      inTenant(owner, org.tenant, async () => {
+        const { rows } = await owner.query<{ count: string }>(
+          "SELECT count(*) FROM privacy.processing_activity_log WHERE purpose = 'work_order_follow_up'",
+        );
+        return Number(rows[0]?.count);
+      });
+    for (const role of ['OPERATOR', 'FLEET_MANAGER']) {
+      const detail = await read(org, await memberWith(org, role, org.site), workOrderId);
+      expect([role, detail.labour, detail.workedByMe]).toEqual([role, null, false]);
+    }
+    // Technicien sur un autre site, opérateur sur celui-ci : l'atelier d'ailleurs n'est pas celui de l'actif.
+    const visitor = await memberWith(org, 'OPERATOR', org.site);
+    await make.role(org.tenant, visitor.id, 'TECHNICIAN', org.otherSite);
+    expect((await read(org, visitor, workOrderId)).labour).toBeNull();
+    expect(await readings()).toBe(0);
+    for (const role of ['TECHNICIAN', 'WORKSHOP_MANAGER', 'TENANT_ADMIN']) {
+      const detail = await read(org, await memberWith(org, role, org.site), workOrderId);
+      expect([role, detail.labour?.length, detail.labour?.[0]?.byMe]).toEqual([role, 1, false]);
+    }
+    expect(await readings()).toBe(3);
+    expect(await read(org, technician, workOrderId)).toMatchObject({ workedByMe: true, labour: [{ byMe: true }] });
+  });
+
   it('suit les rôles et la portée du site de l’actif', async () => {
     const org = await organization();
     const assetId = await assetOf(org);

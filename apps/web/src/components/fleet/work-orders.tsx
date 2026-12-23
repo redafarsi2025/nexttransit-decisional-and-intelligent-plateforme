@@ -363,7 +363,9 @@ function LabourPanel({ order, active, canRecord, onChanged }: { order: Detail; a
   return (
     <section className="panel" aria-labelledby="labour-title">
       <h2 id="labour-title">{t('labour')}</h2>
-      {order.labour.length === 0 ? (
+      {order.labour === null ? (
+        <p className="muted">{t('labourReserved')}</p>
+      ) : order.labour.length === 0 ? (
         <p className="muted">{t('noLabour')}</p>
       ) : (
         <ul className="history">
