@@ -153,9 +153,9 @@ export const transport: DemoSector = {
     { code: 'DEMO-CL-03', name: 'Distributeur démo (fictif)' },
   ],
   contracts: [
-    { code: 'DEMO-CT-CIMENT', kind: 'CONTRACT', title: 'Transport de ciment en vrac (démo)', customer: 'DEMO-CL-01', site: 'DEP-ALG', startedAgo: 320, endsIn: 45, amount: 38_500_000 },
-    { code: 'DEMO-CT-CONTENEURS', kind: 'CONTRACT', title: 'Conteneurs du port aux entrepôts (démo)', customer: 'DEMO-CL-02', site: 'DEP-ORN', startedAgo: 210, endsIn: 155, amount: 21_000_000 },
-    { code: 'DEMO-CT-DISTRIBUTION', kind: 'CONTRACT', title: 'Distribution régionale (démo)', customer: 'DEMO-CL-03', site: 'DEP-ALG', startedAgo: 190, endsIn: 175, amount: 14_200_000 },
+    { code: 'DEMO-CT-CIMENT', kind: 'CONTRACT', title: 'Transport de ciment en vrac (démo)', customer: 'DEMO-CL-01', site: 'DEP-ALG', startedAgo: 320, endsIn: 45, amount: 33_000_000 },
+    { code: 'DEMO-CT-CONTENEURS', kind: 'CONTRACT', title: 'Conteneurs du port aux entrepôts (démo)', customer: 'DEMO-CL-02', site: 'DEP-ORN', startedAgo: 210, endsIn: 155, amount: 20_500_000 },
+    { code: 'DEMO-CT-DISTRIBUTION', kind: 'CONTRACT', title: 'Distribution régionale (démo)', customer: 'DEMO-CL-03', site: 'DEP-ALG', startedAgo: 190, endsIn: 175, amount: 11_600_000 },
   ],
   suppliers: {
     fuel: 'Station démo (fictif)',
@@ -259,9 +259,9 @@ export const logistics: DemoSector = {
     { code: 'DEMO-CL-03', name: 'Industriel démo (fictif)' },
   ],
   contracts: [
-    { code: 'DEMO-CT-FRAIS', kind: 'CONTRACT', title: 'Tournées de produits frais (démo)', customer: 'DEMO-CL-01', site: 'ENT-BLI', startedAgo: 325, endsIn: 40, amount: 29_800_000 },
+    { code: 'DEMO-CT-FRAIS', kind: 'CONTRACT', title: 'Tournées de produits frais (démo)', customer: 'DEMO-CL-01', site: 'ENT-BLI', startedAgo: 325, endsIn: 40, amount: 26_000_000 },
     { code: 'DEMO-CT-MESSAGERIE', kind: 'CONTRACT', title: 'Livraison de colis (démo)', customer: 'DEMO-CL-02', site: 'ENT-BLI', startedAgo: 240, endsIn: 125, amount: 11_600_000 },
-    { code: 'DEMO-CT-ENTREPOSAGE', kind: 'CONTRACT', title: 'Entreposage et préparation (démo)', customer: 'DEMO-CL-03', site: 'ENT-BLI', startedAgo: 200, endsIn: 165, amount: 17_400_000 },
+    { code: 'DEMO-CT-ENTREPOSAGE', kind: 'CONTRACT', title: 'Entreposage et préparation (démo)', customer: 'DEMO-CL-03', site: 'ENT-BLI', startedAgo: 200, endsIn: 165, amount: 22_000_000 },
   ],
   suppliers: {
     fuel: 'Station démo (fictif)',
@@ -366,8 +366,8 @@ export const construction: DemoSector = {
     { code: 'DEMO-CL-02', name: 'Régie des eaux démo (fictif)' },
   ],
   contracts: [
-    { code: 'DEMO-CHT-ROUTE', kind: 'WORKSITE', title: 'Élargissement de route, lot terrassement (démo)', customer: 'DEMO-CL-01', site: 'CH-ROUTE', startedAgo: 260, endsIn: 60, amount: 184_000_000 },
-    { code: 'DEMO-CHT-RESEAU', kind: 'WORKSITE', title: 'Réseau d’eau, tranchées et pose (démo)', customer: 'DEMO-CL-02', site: 'CH-RESEAU', startedAgo: 205, endsIn: 190, amount: 76_500_000 },
+    { code: 'DEMO-CHT-ROUTE', kind: 'WORKSITE', title: 'Élargissement de route, lot terrassement (démo)', customer: 'DEMO-CL-01', site: 'CH-ROUTE', startedAgo: 260, endsIn: 60, amount: 48_000_000 },
+    { code: 'DEMO-CHT-RESEAU', kind: 'WORKSITE', title: 'Réseau d’eau, tranchées et pose (démo)', customer: 'DEMO-CL-02', site: 'CH-RESEAU', startedAgo: 205, endsIn: 190, amount: 27_000_000 },
   ],
   suppliers: {
     fuel: 'Citerne chantier démo (fictif)',

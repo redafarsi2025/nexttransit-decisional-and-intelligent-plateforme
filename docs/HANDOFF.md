@@ -19,7 +19,7 @@
 | 2.5 Dossier et décision | Fusionnée dans `main` (demande 18) ; fiche `docs/missions/2.5-dossier-et-decision.md` |
 | 2.6 Disponibilité du parc (FL-01, FL-02) | Fusionnée dans `main` (demande 23, le 23/12/2026) ; fiche `docs/missions/2.6-disponibilite.md`. Fin de l'étape 2 |
 | 3.20 Calcul de la tendance d'usure | Fusionnée dans `main` (demande 19) ; fiche `docs/missions/3.20-calcul-tendance-usure.md`. Écrans avec les 3.6, 3.9 et 3.10 |
-| 3.1 Coût des jours d'arrêt (FL-20) | Demande 28, contrôlée ; fusion par le porteur ; fiche `docs/missions/3.1-jours-d-arret.md` |
+| 3.1 Coût des jours d'arrêt (FL-20) | Fusionnée dans `main` (demande 28, le 23/12/2026) ; fiche `docs/missions/3.1-jours-d-arret.md` |
 | 3.2 Fichier de dépenses de l'entreprise | Fusionnée dans `main` (demande 24, le 23/12/2026) ; fiche `docs/missions/3.2-fichier-de-depenses.md`. Suite : 3.24, puis 3.37 |
 | 3.24 Clients, fournisseurs, contrats et chantiers | Écrite et contrôlée, en attente de fusion ; fiche `docs/missions/3.24-clients-contrats-chantiers.md`. Suite : 3.37 |
 
