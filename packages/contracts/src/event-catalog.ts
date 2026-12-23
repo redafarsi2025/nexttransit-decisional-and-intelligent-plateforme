@@ -203,6 +203,20 @@ export const eventPayloads = {
       inputsHash: z.string().regex(/^[0-9a-f]{64}$/),
     }),
   },
+  // Mission 3.35, contenus PROPOSÉS : des identifiants et des codes, jamais un texte ni un nom.
+  ActionValidated: {
+    1: z.strictObject({ caseId: uuid, decisionId: uuid, validatedBy: membership, doneOn: z.iso.date(), proof: code }),
+  },
+  OutcomeRecorded: {
+    1: z.strictObject({
+      caseId: uuid,
+      decisionId: uuid,
+      result: code,
+      reviewedBy: membership,
+      /** `null` : le suivi est clos. */
+      nextReviewOn: z.iso.date().nullable(),
+    }),
+  },
 } as const satisfies Partial<Record<EventType, Record<number, z.ZodType>>>;
 
 /** Le schéma d'un contenu, ou `undefined` si cette version n'existe pas. */

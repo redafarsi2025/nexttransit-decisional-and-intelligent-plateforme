@@ -1,0 +1,539 @@
+// De la décision au résultat (§13.5, §14.13) : l'action, son responsable, sa preuve ; puis, à la date de revue, ce qu'il
+// en est vraiment. « Action faite » et « résultat confirmé » sont deux faits à part. Les dates, les preuves admises, la
+// comparaison au même indicateur et l'ordre des étapes sont tenus par la base ; le module contrôle les droits, traduit
+// les refus, écrit les événements et inscrit au carnet la lecture des noms.
+import { ongoing, type ActionProofsResponse, type FollowUp, type FollowUpResponse, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
+import {
+  activeTenant,
+  recordProcessing,
+  sql,
+  tenantTimeZone,
+  type ActionProofKind,
+  type OutcomeResult,
+  type RawBuilder,
+  type TenantTransaction,
+} from '@nexttransit/database';
+import {
+  AccessDenied,
+  type ContractId,
+  type DecisionActionId,
+  type DecisionCaseId,
+  type DecisionId,
+  type ExpenseId,
+  type KpiResultId,
+  type MembershipId,
+  type WorkOrderId,
+} from '@nexttransit/domain';
+import { memberJson } from './alerts.js';
+import { refuse, translated, type Caller, type Reader } from './caller.js';
+import { allowed, forChange, lockCase, ownerPermissions, readableCase } from './case-access.js';
+import { recordDecisionEvent } from './outbox.js';
+import type { Target } from './places.js';
+import { paragraph, reason, textLine } from './values.js';
+
+const dayOf = (column: RawBuilder<unknown>) => sql`to_char(${column}, 'YYYY-MM-DD')`;
+
+/**
+ * Chaque choix et sa suite : prochaine revue (NULL : suivi clos), dernier résultat, actions ouvertes et faites. L'étape se
+ * lit d'ici, la même pour un dossier, la liste et les règles.
+ */
+const followed = sql`(
+  SELECT d.tenant_id, d.case_id, d.id AS decision_id, d.decided_by, d.decided_at, last.result,
+    CASE WHEN last.position IS NULL THEN d.review_on ELSE last.next_review_on END AS review_on,
+    CASE WHEN last.position IS NOT NULL AND last.next_review_on IS NULL THEN 'CLOSED' WHEN acts.open THEN 'IN_ACTION'
+      WHEN o.kind <> 'DO_NOTHING' AND NOT acts.done THEN 'TO_PLAN' ELSE 'TO_REVIEW' END AS stage
+  FROM decision.decision d
+  JOIN decision.decision_option o ON o.tenant_id = d.tenant_id AND o.id = d.option_id
+  LEFT JOIN LATERAL (SELECT r.position, r.result, r.next_review_on FROM decision.outcome r
+    WHERE r.tenant_id = d.tenant_id AND r.decision_id = d.id ORDER BY r.position DESC LIMIT 1) last ON true
+  CROSS JOIN LATERAL (SELECT coalesce(bool_or(a.status = 'OPEN'), false) AS open, coalesce(bool_or(a.status = 'DONE'), false) AS done
+    FROM decision.action a WHERE a.tenant_id = d.tenant_id AND a.decision_id = d.id) acts
+  WHERE d.kind = 'CHOICE')`;
+
+export interface NewAction {
+  summary: string;
+  ownerId: MembershipId;
+  /** Dernier jour, « AAAA-MM-JJ », au calendrier du client. */
+  dueOn: string;
+}
+
+/** Écrit une action d'une décision ; son responsable doit pouvoir la faire et lire le dossier. */
+export async function insertAction(
+  transaction: TenantTransaction,
+  caller: Caller,
+  target: Target,
+  { caseId, decisionId }: { caseId: DecisionCaseId; decisionId: DecisionId },
+  { summary, ownerId, dueOn }: NewAction,
+): Promise<void> {
+  if (!(await caller.membersWith(ownerPermissions(target), target.site)).includes(ownerId)) refuse('decision.action_owner');
+  await translated(() =>
+    transaction
+      .insertInto('decision.action')
+      .values({
+        tenant_id: activeTenant,
+        case_id: caseId,
+        decision_id: decisionId,
+        summary: textLine(summary, 200),
+        owner_id: ownerId,
+        due_on: dueOn,
+        planned_by: caller.membershipId,
+      })
+      .execute(),
+  );
+  await collected(transaction, [ownerId]);
+}
+
+/** Qui répond, qui a dit quoi : une donnée personnelle (D-08), sa collecte s'inscrit au carnet. */
+const collected = (transaction: TenantTransaction, subjectIds: MembershipId[]) =>
+  recordProcessing(transaction, { operation: 'COLLECT', purpose: 'decision_record', subjectType: 'membership', subjectIds });
+
+/** Le choix d'un dossier décidé ; il n'y en a qu'un. */
+async function choiceOf(transaction: TenantTransaction, caseId: DecisionCaseId): Promise<{ id: DecisionId; baseline: string | null }> {
+  const choice = await transaction
+    .selectFrom('decision.decision')
+    .select(['id', 'baseline_item_id as baseline'])
+    .where('case_id', '=', caseId)
+    .where('kind', '=', 'CHOICE')
+    .executeTakeFirst();
+  if (!choice) refuse('decision.not_decided');
+  return choice;
+}
+
+/** Prévoit une autre action d'un dossier décidé (`decision_case.prepare` ou `decision_case.decide`). */
+export async function planAction(transaction: TenantTransaction, caller: Caller, caseId: DecisionCaseId, action: NewAction): Promise<void> {
+  const { target } = await lockCase(transaction, caseId);
+  if (!(await allowed(caller, 'decision_case.prepare', target)) && !(await allowed(caller, 'decision_case.decide', target))) {
+    throw new AccessDenied();
+  }
+  const { id: decisionId } = await choiceOf(transaction, caseId);
+  await insertAction(transaction, caller, target, { caseId, decisionId }, action);
+}
+
+export type ActionProof =
+  | { kind: 'WORK_ORDER'; workOrderId: WorkOrderId }
+  | { kind: 'EXPENSE'; expenseId: ExpenseId }
+  /** La fiche du contrat du dossier, changée depuis la décision. */
+  | { kind: 'CONTRACT'; doneOn: string }
+  /** Une déclaration, sans enregistrement : elle se voit comme telle. */
+  | { kind: 'STATEMENT'; statement: string; doneOn: string };
+export type ActionChange = {
+  /** La version de l'action que la personne a lue. */
+  version: number;
+  note?: string | null;
+} & (
+  | { to: 'DONE'; proof: ActionProof }
+  | { to: 'REASSIGNED'; ownerId: MembershipId }
+  | { to: 'RESCHEDULED'; dueOn: string }
+  | { to: 'CANCELLED' }
+);
+
+/** L'action et son dossier, verrouillé ; refus d'accès si elle n'existe pas chez ce client. */
+async function actionForChange(transaction: TenantTransaction, actionId: DecisionActionId) {
+  const found = await transaction
+    .selectFrom('decision.action')
+    .select(['case_id as caseId', 'decision_id as decisionId'])
+    .where('id', '=', actionId)
+    .executeTakeFirst();
+  if (!found) throw new AccessDenied();
+  const { target } = await lockCase(transaction, found.caseId);
+  // Relue après le verrou : un geste simultané se voit.
+  const { owner_id, version } = await transaction
+    .selectFrom('decision.action')
+    .select(['owner_id', 'version'])
+    .where('id', '=', actionId)
+    .executeTakeFirstOrThrow();
+  return { ...found, target, ownerId: owner_id, version };
+}
+
+/**
+ * Dit une action faite avec sa preuve (son responsable, ou qui décide), la confie à une autre personne, la repousse ou
+ * l'abandonne (qui décide seulement, avec un motif pour les deux derniers).
+ */
+export async function changeAction(
+  transaction: TenantTransaction,
+  caller: Caller,
+  actionId: DecisionActionId,
+  change: ActionChange,
+): Promise<void> {
+  const { caseId, decisionId, target, ownerId, version } = await actionForChange(transaction, actionId);
+  const decides = await allowed(caller, 'decision_case.decide', target);
+  const answers = ownerId === caller.membershipId && (await allowed(caller, 'decision_action.execute', target));
+  if (!decides && !(change.to === 'DONE' && answers)) throw new AccessDenied();
+  if (change.version !== version) refuse('decision.action_changed');
+  const note = reason(change.note);
+  if (note === null && (change.to === 'RESCHEDULED' || change.to === 'CANCELLED')) refuse('decision.reason_required');
+  if (change.to === 'REASSIGNED' && change.ownerId === ownerId) refuse('decision.action_same');
+  if (change.to === 'REASSIGNED' && !(await caller.membersWith(ownerPermissions(target), target.site)).includes(change.ownerId)) {
+    refuse('decision.action_owner');
+  }
+  const proof = change.to === 'DONE' ? change.proof : null;
+  if (proof !== null) await demandProof(transaction, caller, target, decisionId, proof);
+  const { done_on: doneOn } = await translated(() =>
+    transaction
+      .updateTable('decision.action')
+      .set({
+        changed_by: caller.membershipId,
+        note,
+        ...(change.to === 'REASSIGNED' && { owner_id: change.ownerId }),
+        ...(change.to === 'RESCHEDULED' && { due_on: change.dueOn }),
+        ...(change.to === 'CANCELLED' && { status: 'CANCELLED' as const }),
+        ...(proof !== null && {
+          status: 'DONE' as const,
+          proof_kind: proof.kind,
+          work_order_id: proof.kind === 'WORK_ORDER' ? proof.workOrderId : null,
+          expense_id: proof.kind === 'EXPENSE' ? proof.expenseId : null,
+          contract_id: proof.kind === 'CONTRACT' ? target.contractId : null,
+          statement: proof.kind === 'STATEMENT' ? paragraph(proof.statement) : null,
+          // Le jour d'un ordre ou d'une dépense vient de l'enregistrement : la base le pose.
+          done_on: 'doneOn' in proof ? proof.doneOn : null,
+        }),
+      })
+      .where('id', '=', actionId)
+      .returning(sql<string | null>`to_char(done_on, 'YYYY-MM-DD')`.as('done_on'))
+      .executeTakeFirstOrThrow(),
+  );
+  await collected(transaction, change.to === 'REASSIGNED' ? [caller.membershipId, change.ownerId] : [caller.membershipId]);
+  if (proof !== null && doneOn !== null) {
+    const { rows } = await sql<{ now: Date }>`SELECT statement_timestamp() AS now`.execute(transaction);
+    await recordDecisionEvent(transaction, caller, {
+      type: 'ActionValidated',
+      aggregateType: 'action',
+      aggregateId: actionId,
+      affairId: caseId,
+      version: version + 1,
+      payload: { caseId, decisionId, validatedBy: caller.membershipId, doneOn, proof: proof.kind },
+      occurredAt: rows[0]?.now ?? new Date(),
+      target,
+    });
+  }
+}
+
+/** Les ordres signés et les dépenses faites depuis la décision, pour ce que vise le dossier, que la personne peut lire. */
+function provingOrders(reader: Reader, target: Target, decisionId: DecisionId) {
+  return sql`maintenance.work_order w JOIN decision.decision d ON d.tenant_id = w.tenant_id AND d.id = ${decisionId}
+    JOIN assets.asset s ON s.tenant_id = w.tenant_id AND s.id = w.asset_id
+    JOIN org.operational_entity e ON e.tenant_id = s.tenant_id AND e.id = s.entity_id
+    WHERE w.status = 'CLOSED' AND w.closed_at >= d.decided_at AND e.org_node_id IN ${reader.visibleNodes('asset.read')}
+      AND ${target.assetId !== null ? sql`w.asset_id = ${target.assetId}` : target.contractId !== null ? sql`false` : sql`e.org_node_id = ${target.site}`}`;
+}
+function provingExpenses(reader: Reader, target: Target, decisionId: DecisionId) {
+  return sql`assets.expense e JOIN decision.decision d ON d.tenant_id = e.tenant_id AND d.id = ${decisionId}
+    JOIN iam.tenant t ON t.tenant_id = e.tenant_id
+    WHERE e.cancelled_at IS NULL AND e.spent_on >= (d.decided_at AT TIME ZONE t.timezone)::date
+      AND e.org_node_id IN ${reader.visibleNodes('expense.read')}
+      AND ${
+        target.assetId !== null
+          ? sql`e.asset_id = ${target.assetId}`
+          : target.contractId !== null
+            ? sql`e.contract_code = (SELECT k.code FROM commercial.contract k WHERE k.tenant_id = e.tenant_id AND k.id = ${target.contractId})`
+            : sql`e.org_node_id = ${target.site}`
+      }`;
+}
+
+/** Une preuve se cite seulement si la personne la lit ; la base vérifie ensuite qu'elle prouve bien l'action. */
+async function demandProof(transaction: TenantTransaction, reader: Reader, target: Target, decisionId: DecisionId, proof: ActionProof): Promise<void> {
+  if (proof.kind === 'CONTRACT' && target.contractId === null) refuse('decision.action_proof');
+  if (proof.kind !== 'WORK_ORDER' && proof.kind !== 'EXPENSE') return;
+  const { rows } = await sql`SELECT FROM ${
+    proof.kind === 'WORK_ORDER'
+      ? sql`${provingOrders(reader, target, decisionId)} AND w.id = ${proof.workOrderId}`
+      : sql`${provingExpenses(reader, target, decisionId)} AND e.id = ${proof.expenseId}`
+  }`.execute(transaction);
+  if (rows.length === 0) refuse('decision.action_proof');
+}
+
+/** Les enregistrements que la personne peut citer pour dire cette action faite, du plus récent au plus ancien. */
+export async function listProofs(
+  transaction: TenantTransaction,
+  caller: Caller,
+  actionId: DecisionActionId,
+  { limit }: { limit: number },
+): Promise<ActionProofsResponse> {
+  const { decisionId, target } = await actionForChange(transaction, actionId);
+  if (!(await allowed(caller, 'decision_case.read', target))) throw new AccessDenied();
+  const { rows: workOrders } = await sql<ActionProofsResponse['workOrders'][number]>`
+    SELECT w.id, w.number, s.internal_code AS "assetCode", ${dayOf(sql`w.closed_at AT TIME ZONE (SELECT t.timezone FROM iam.tenant t WHERE t.tenant_id = w.tenant_id)`)} AS "closedOn"
+    FROM ${provingOrders(caller, target, decisionId)} ORDER BY w.closed_at DESC, w.id LIMIT ${limit}`.execute(transaction);
+  const { rows: expenses } = await sql<ActionProofsResponse['expenses'][number]>`
+    SELECT e.id, ${dayOf(sql`e.spent_on`)} AS "spentOn", (SELECT c.name FROM assets.expense_category c
+      WHERE c.tenant_id = e.tenant_id AND c.id = e.category_id) AS category, trim_scale(e.amount)::text AS amount, e.currency
+    FROM ${provingExpenses(caller, target, decisionId)} ORDER BY e.spent_on DESC, e.id DESC LIMIT ${limit}`.execute(transaction);
+  const { rows } = await sql<Pick<ActionProofsResponse, 'contractChanged' | 'decidedOn' | 'today'>>`
+    SELECT ${dayOf(sql`d.decided_at AT TIME ZONE t.timezone`)} AS "decidedOn", ${dayOf(sql`decision.today(d.tenant_id)`)} AS today,
+      coalesce((SELECT k.version > (d.inputs #>> '{contractNow,version}')::integer FROM commercial.contract k
+        WHERE k.tenant_id = d.tenant_id AND k.id = ${target.contractId}), false) AS "contractChanged"
+    FROM decision.decision d JOIN iam.tenant t ON t.tenant_id = d.tenant_id WHERE d.id = ${decisionId}`.execute(transaction);
+  const [dates] = rows;
+  if (!dates) throw new AccessDenied();
+  return { workOrders, expenses, ...dates };
+}
+
+/**
+ * Le dossier à revoir, verrouillé (`decision_case.decide`), et l'indicateur de sa référence : à recalculer sur le même
+ * sujet, dans la même devise et la même unité, avant `recordOutcome`.
+ */
+export async function reviewTarget(
+  transaction: TenantTransaction,
+  caller: Caller,
+  caseId: DecisionCaseId,
+): Promise<{ target: Target; indicator: { code: IndicatorCode; currency: string | null; meter: IndicatorMeter | null } | null }> {
+  const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.decide');
+  const { baseline } = await choiceOf(transaction, caseId);
+  if (baseline === null) return { target, indicator: null };
+  const { snapshot } = await transaction
+    .selectFrom('decision.case_item')
+    .select('snapshot')
+    .where('id', '=', baseline)
+    .executeTakeFirstOrThrow();
+  return {
+    target,
+    indicator: {
+      code: snapshot['code'] as IndicatorCode,
+      currency: snapshot['currency'] as string | null,
+      meter: snapshot['perUnit'] as IndicatorMeter | null,
+    },
+  };
+}
+
+export interface NewOutcome {
+  result: OutcomeResult;
+  observation: string;
+  /** L'indicateur de référence, recalculé et figé par le registre ; `null` : pas de chiffre. */
+  resultId: KpiResultId | null;
+  distortions?: string | null;
+  lesson?: string | null;
+  /** Une autre revue ; `null` : le suivi se clôt. */
+  nextReviewOn: string | null;
+}
+
+/** Dit le résultat d'une décision à sa date de revue (`decision_case.decide`). Il ne se réécrit pas. */
+export async function recordOutcome(transaction: TenantTransaction, caller: Caller, caseId: DecisionCaseId, outcome: NewOutcome): Promise<void> {
+  const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.decide');
+  const { id: decisionId } = await choiceOf(transaction, caseId);
+  const text = (value: string | null | undefined, max: number) => (value === null || value === undefined ? null : paragraph(value, max));
+  const row = await translated(() =>
+    transaction
+      .insertInto('decision.outcome')
+      .values({
+        tenant_id: activeTenant,
+        case_id: caseId,
+        decision_id: decisionId,
+        result: outcome.result,
+        observation: paragraph(outcome.observation),
+        kpi_result_id: outcome.resultId,
+        distortions: text(outcome.distortions, 2000),
+        lesson: text(outcome.lesson, 1000),
+        next_review_on: outcome.nextReviewOn,
+        reviewed_by: caller.membershipId,
+      })
+      .returning(['id', 'reviewed_at'])
+      .executeTakeFirstOrThrow(),
+  );
+  await collected(transaction, [caller.membershipId]);
+  await recordDecisionEvent(transaction, caller, {
+    type: 'OutcomeRecorded',
+    aggregateType: 'outcome',
+    aggregateId: row.id,
+    affairId: caseId,
+    payload: { caseId, decisionId, result: outcome.result, reviewedBy: caller.membershipId, nextReviewOn: outcome.nextReviewOn },
+    occurredAt: row.reviewed_at,
+    target,
+  });
+}
+
+// ————— Lecture —————
+
+type ReadOutcome = Omit<FollowUp['outcomes'][number], 'measure' | 'reviewedAt'> & {
+  /** Le registre le lit avec les droits de ses données : la valeur n'est pas rendue ici. */
+  resultId: KpiResultId | null;
+  reviewedAt: Date;
+};
+export type CaseFollowUp = Omit<FollowUp, 'outcomes'> & { outcomes: ReadOutcome[] };
+interface ActionRow extends Omit<FollowUp['actions'][number], 'proof'> {
+  proof_kind: ActionProofKind | null;
+  work_order_id: WorkOrderId | null;
+  contract_id: ContractId | null;
+  statement: string | null;
+  snapshot: Record<string, unknown> | null;
+  /** La personne lit les dépenses du lieu de celle qui prouve l'action. */
+  expense_readable: boolean;
+}
+
+const actionColumns = (reader: Reader) => sql`a.id, a.position, a.summary, ${memberJson(sql`a.owner_id`)} AS owner,
+  a.owner_id IS NOT DISTINCT FROM ${reader.self} AS mine, ${dayOf(sql`a.due_on`)} AS "dueOn", a.status,
+  a.status = 'OPEN' AND a.due_on < decision.today(a.tenant_id) AS overdue`;
+
+/**
+ * La suite d'un dossier que la personne lit déjà, et les membres qu'elle nomme, à inscrire au carnet par l'appelant ;
+ * `null` tant qu'aucune option n'est choisie.
+ */
+export async function readFollowUp(
+  transaction: TenantTransaction,
+  reader: Reader,
+  caseId: DecisionCaseId,
+): Promise<{ followUp: CaseFollowUp; members: MembershipId[] } | null> {
+  const { rows: stages } = await sql<Omit<CaseFollowUp, 'actions' | 'outcomes'>>`
+    SELECT f.stage, ${dayOf(sql`f.review_on`)} AS "reviewOn", coalesce(f.review_on <= decision.today(f.tenant_id), false) AS "reviewDue",
+      ${dayOf(sql`f.decided_at AT TIME ZONE t.timezone`)} AS "decidedOn", ${dayOf(sql`decision.today(f.tenant_id)`)} AS today
+    FROM ${followed} f JOIN iam.tenant t ON t.tenant_id = f.tenant_id WHERE f.case_id = ${caseId}`.execute(transaction);
+  const [stage] = stages;
+  if (!stage) return null;
+  const { rows: actions } = await sql<ActionRow>`
+    SELECT ${actionColumns(reader)}, a.version, ${dayOf(sql`a.done_on`)} AS "doneOn", a.proof_kind, a.work_order_id, a.contract_id,
+      a.statement, a.snapshot, EXISTS (SELECT FROM assets.expense x WHERE x.tenant_id = a.tenant_id AND x.id = a.expense_id
+        AND x.org_node_id IN ${reader.visibleNodes('expense.read')}) AS expense_readable,
+      (SELECT json_agg(json_build_object('kind', h.kind, 'at', h.at, 'actor', ${memberJson(sql`h.actor_id`)}, 'note', h.note,
+          'owner', ${memberJson(sql`h.owner_id`)}, 'dueOn', ${dayOf(sql`h.due_on`)}) ORDER BY h.id)
+        FROM decision.action_event h WHERE h.tenant_id = a.tenant_id AND h.action_id = a.id) AS history
+    FROM decision.action a WHERE a.case_id = ${caseId} ORDER BY a.position`.execute(transaction);
+  const { rows: outcomes } = await sql<ReadOutcome>`
+    SELECT r.position, r.result, r.observation, r.kpi_result_id AS "resultId", r.distortions, r.lesson,
+      ${dayOf(sql`r.next_review_on`)} AS "nextReviewOn", ${memberJson(sql`r.reviewed_by`)} AS reviewer, r.reviewed_by = d.decided_by AS "byDecider",
+      r.reviewed_at AS "reviewedAt"
+    FROM decision.outcome r JOIN decision.decision d ON d.tenant_id = r.tenant_id AND d.id = r.decision_id
+    WHERE r.case_id = ${caseId} ORDER BY r.position`.execute(transaction);
+  const named = [
+    ...actions.flatMap(({ owner, history }) => [owner, ...history.flatMap((event) => [event.actor, event.owner])]),
+    ...outcomes.map(({ reviewer }) => reviewer),
+  ];
+  return {
+    followUp: {
+      ...stage,
+      actions: actions.map(({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_readable, ...action }) => ({
+        ...action,
+        proof: proofOf({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_readable }),
+      })),
+      outcomes,
+    },
+    members: named.map(({ membershipId }) => membershipId),
+  };
+}
+
+function proofOf(row: Pick<ActionRow, 'proof_kind' | 'work_order_id' | 'contract_id' | 'statement' | 'snapshot' | 'expense_readable'>): FollowUp['actions'][number]['proof'] {
+  // Un relevé figé par la base : sa forme dépend du genre de preuve (decision.guard_action).
+  const facts = row.snapshot ?? {};
+  switch (row.proof_kind) {
+    case 'WORK_ORDER':
+      return { kind: 'WORK_ORDER', workOrderId: row.work_order_id as WorkOrderId, number: facts['number'] as number };
+    case 'EXPENSE':
+      return { kind: 'EXPENSE', expense: row.expense_readable ? (facts as { spentOn: string; amount: string; currency: string }) : null };
+    case 'CONTRACT':
+      return { kind: 'CONTRACT', contractId: row.contract_id as ContractId, code: facts['code'] as string };
+    case 'STATEMENT':
+      return { kind: 'STATEMENT', statement: row.statement ?? '' };
+    case null:
+      return null;
+  }
+}
+
+/** Qui peut répondre d'une action de ce dossier, par son nom ; l'appelant inscrit la lecture au carnet. */
+export async function ownersFor(
+  transaction: TenantTransaction,
+  { membersWith }: Pick<Reader, 'membersWith'>,
+  target: Target,
+): Promise<{ membershipId: MembershipId; name: string }[]> {
+  const able = await membersWith(ownerPermissions(target), target.site);
+  const { rows } = await sql<{ membershipId: MembershipId; name: string }>`
+    SELECT m.membership_id AS "membershipId", m.display_name AS name FROM iam.tenant_member_view m
+    WHERE m.status = 'ACTIVE' AND m.membership_id = ANY (${able}::uuid[]) ORDER BY m.display_name, m.membership_id`.execute(transaction);
+  return rows;
+}
+
+const caseJson = sql`json_build_object('id', c.id, 'number', c.number, 'question', c.question, 'subject', coalesce(
+  (SELECT s.internal_code FROM assets.asset s WHERE s.tenant_id = c.tenant_id AND s.id = c.asset_id),
+  (SELECT k.code FROM commercial.contract k WHERE k.tenant_id = c.tenant_id AND k.id = c.contract_id),
+  (SELECT n.name FROM org.org_node n WHERE n.tenant_id = c.tenant_id AND n.id = c.org_node_id)))`;
+
+/** Le suivi de toutes les décisions que la personne peut lire : ce qui reste à faire, à revoir, et ce qu'on en a appris. */
+export async function listFollowUp(transaction: TenantTransaction, reader: Reader, { limit }: { limit: number }): Promise<Row<FollowUpResponse>> {
+  const readable = readableCase(reader);
+  const { rows: actions } = await sql<FollowUpResponse['actions'][number]>`
+    SELECT ${actionColumns(reader)}, ${caseJson} AS case
+    FROM decision.action a JOIN decision.control_case c ON c.tenant_id = a.tenant_id AND c.id = a.case_id
+    WHERE a.status = 'OPEN' AND ${readable}
+    ORDER BY a.owner_id IS NOT DISTINCT FROM ${reader.self} DESC, a.due_on, a.id LIMIT ${limit + 1}`.execute(transaction);
+  const { rows: reviews } = await sql<FollowUpResponse['reviews'][number]>`
+    SELECT ${caseJson} AS case, f.stage, ${dayOf(sql`f.review_on`)} AS "reviewOn", f.review_on < decision.today(f.tenant_id) AS overdue
+    FROM ${followed} f JOIN decision.control_case c ON c.tenant_id = f.tenant_id AND c.id = f.case_id
+    WHERE f.stage <> 'CLOSED' AND ${readable} ORDER BY f.review_on, c.number LIMIT ${limit + 1}`.execute(transaction);
+  const { rows: results } = await sql<FollowUpResponse['results']>`
+    SELECT (count(*) FILTER (WHERE f.result = 'CONFIRMED'))::integer AS confirmed,
+      (count(*) FILTER (WHERE f.result = 'NOT_CONFIRMED'))::integer AS "notConfirmed",
+      (count(*) FILTER (WHERE f.result = 'NOT_MEASURABLE'))::integer AS "notMeasurable"
+    FROM ${followed} f JOIN decision.control_case c ON c.tenant_id = f.tenant_id AND c.id = f.case_id WHERE ${readable}`.execute(transaction);
+  const { rows: lessons } = await sql<Row<FollowUpResponse>['lessons'][number]>`
+    SELECT ${caseJson} AS case, r.result, r.lesson, r.reviewed_at AS "reviewedAt"
+    FROM decision.outcome r JOIN decision.control_case c ON c.tenant_id = r.tenant_id AND c.id = r.case_id
+    WHERE r.lesson IS NOT NULL AND ${readable} ORDER BY r.reviewed_at DESC, r.id DESC LIMIT 10`.execute(transaction);
+  // Des noms affichés : la consultation s'inscrit au carnet (loi 18-07), sauf celle de son propre nom.
+  await recordProcessing(transaction, {
+    operation: 'READ',
+    purpose: 'decision_follow_up',
+    subjectType: 'membership',
+    subjectIds: [...new Set(actions.slice(0, limit).map(({ owner }) => owner.membershipId))].filter((one) => one !== reader.self),
+  });
+  return {
+    actions: actions.slice(0, limit),
+    reviews: reviews.slice(0, limit),
+    results: results[0] ?? { confirmed: 0, notConfirmed: 0, notMeasurable: 0 },
+    lessons,
+    truncated: { actions: actions.length > limit, reviews: reviews.length > limit },
+  };
+}
+/** Les instants sortent en objets Date ; l'API les écrit en ISO. */
+type Row<T extends FollowUpResponse> = Omit<T, 'lessons'> & { lessons: (Omit<T['lessons'][number], 'reviewedAt'> & { reviewedAt: Date })[] };
+
+// ————— Règles DC-ACT-01 et DC-OUT-01 (annexe J) —————
+
+interface Late {
+  id: string;
+  number: number;
+  /** Le premier jour de retard. */
+  day: string;
+  entityId: string | null;
+  nodeId: string | null;
+  onContract: boolean;
+  responsibleId: MembershipId;
+}
+const lateColumns = sql`c.number, c.org_node_id AS "nodeId", c.contract_id IS NOT NULL AS "onContract", coalesce(
+  (SELECT s.entity_id FROM assets.asset s WHERE s.tenant_id = c.tenant_id AND s.id = c.asset_id),
+  (SELECT k.entity_id FROM commercial.contract k WHERE k.tenant_id = c.tenant_id AND k.id = c.contract_id)) AS "entityId"`;
+const findingOf = ({ id, day, entityId, nodeId, onContract, responsibleId }: Late) => ({
+  recordId: id,
+  periodKey: ongoing,
+  subject: (entityId === null ? { nodeId } : { entityId }) as RuleFinding['subject'],
+  ...(onContract && { permissions: ['contract.read'] as const }),
+  responsibleId,
+  window: { from: day, to: null },
+});
+
+/** DC-ACT-01 : une action décidée n'est pas faite, et son dernier jour est passé. */
+export async function findOverdueActions(transaction: TenantTransaction): Promise<RuleFinding[]> {
+  const timeZone = await tenantTimeZone(transaction);
+  const { rows } = await sql<Late & { caseId: DecisionCaseId; position: number; dueOn: string }>`
+    SELECT a.id, a.case_id AS "caseId", a.position, ${dayOf(sql`a.due_on`)} AS "dueOn", ${dayOf(sql`a.due_on + 1`)} AS day,
+      a.owner_id AS "responsibleId", ${lateColumns}
+    FROM decision.action a JOIN decision.control_case c ON c.tenant_id = a.tenant_id AND c.id = a.case_id
+    WHERE a.status = 'OPEN' AND a.due_on < (statement_timestamp() AT TIME ZONE ${timeZone}::text)::date ORDER BY a.id`.execute(transaction);
+  return rows.map((row) => ({
+    ...findingOf(row),
+    recordType: 'DECISION_ACTION',
+    label: `${String(row.number)}/${String(row.position)}`,
+    facts: { kind: 'ACTION_OVERDUE', caseId: row.caseId, number: row.number, position: row.position, dueOn: row.dueOn },
+  }));
+}
+
+/** DC-OUT-01 : le jour de la revue est passé et personne n'a dit le résultat. */
+export async function findOverdueReviews(transaction: TenantTransaction): Promise<RuleFinding[]> {
+  const timeZone = await tenantTimeZone(transaction);
+  const { rows } = await sql<Late & { reviewOn: string }>`
+    SELECT c.id, ${dayOf(sql`f.review_on`)} AS "reviewOn", ${dayOf(sql`f.review_on + 1`)} AS day, f.decided_by AS "responsibleId", ${lateColumns}
+    FROM ${followed} f JOIN decision.control_case c ON c.tenant_id = f.tenant_id AND c.id = f.case_id
+    WHERE f.review_on < (statement_timestamp() AT TIME ZONE ${timeZone}::text)::date ORDER BY c.id`.execute(transaction);
+  return rows.map((row) => ({
+    ...findingOf(row),
+    recordType: 'DECISION_CASE',
+    label: String(row.number),
+    facts: { kind: 'REVIEW_OVERDUE', number: row.number, reviewOn: row.reviewOn },
+  }));
+}

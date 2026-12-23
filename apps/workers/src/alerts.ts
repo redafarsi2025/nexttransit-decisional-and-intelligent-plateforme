@@ -19,7 +19,16 @@ import {
   type Database,
   type TenantTransaction,
 } from '@nexttransit/database';
-import { applyReport, findOverdueCases, followAlerts, followedPeriods, recordFailure, type Engine } from '@nexttransit/decision';
+import {
+  applyReport,
+  findOverdueActions,
+  findOverdueCases,
+  findOverdueReviews,
+  followAlerts,
+  followedPeriods,
+  recordFailure,
+  type Engine,
+} from '@nexttransit/decision';
 import { RuleViolation, type OrgNodeId, type TenantId } from '@nexttransit/domain';
 import { membersWith } from '@nexttransit/identity';
 import { findBlockedBatches } from '@nexttransit/ingestion';
@@ -61,6 +70,8 @@ const rules: Record<EngineRuleCode, (transaction: TenantTransaction) => Promise<
   'KP-TGT-01': indicatorsBelowTarget,
   'CN-END-01': (transaction) => now(findContractsPastEnd(transaction)),
   'DC-OPN-01': (transaction) => now(findOverdueCases(transaction)),
+  'DC-ACT-01': (transaction) => now(findOverdueActions(transaction)),
+  'DC-OUT-01': (transaction) => now(findOverdueReviews(transaction)),
   'DQ-IMP-01': (transaction) => now(findBlockedBatches(transaction)),
   'DQ-RDG-01': (transaction) => now(findQuarantinedReadings(transaction)),
 };

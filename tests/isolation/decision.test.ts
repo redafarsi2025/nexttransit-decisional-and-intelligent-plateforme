@@ -45,6 +45,7 @@ import {
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
+import { baseline, firstAction, strength } from './decision-inputs.ts';
 import { fixture } from './fixture.ts';
 import { race } from './race.ts';
 import { inTenant } from './two-tenants.ts';
@@ -222,7 +223,7 @@ const move = (
   caseId: DecisionCaseId,
   to: CaseMove,
   more: { reason?: string; reliability?: 'LOW' | 'MEDIUM' } = {},
-) => as(org, member, (transaction, { decisions }) => moveCase(transaction, decisions, caseId, { to, ...more }));
+) => as(org, member, (transaction, { decisions }) => moveCase(transaction, decisions, caseId, { to, ...(to === 'PREPARED' && strength), ...more }));
 const read = (org: Organization, member: Member, caseId: DecisionCaseId) =>
   as(org, member, (transaction, { decisions }) => readCase(transaction, decisions, caseId));
 const decide = (org: Organization, member: Member, caseId: DecisionCaseId, choice: NewDecision) =>
@@ -251,6 +252,8 @@ async function preparedCase(reliability: 'LOW' | 'MEDIUM' = 'MEDIUM') {
     reason: 'La preuve est nette, attendre coûte plus cher',
     expectedEffect: 'Freinage normal à la remise en service',
     reviewOn: dayIn(30),
+    baseline,
+    action: kind === 'DO_NOTHING' ? null : firstAction(manager.id),
     ...more,
   });
   const abstention = (more: { exceptionReason?: string } = {}) => ({
@@ -309,6 +312,8 @@ describe('de l’anomalie triée à la décision', () => {
       reason: 'Le frein est atteint',
       expectedEffect: 'Freinage normal',
       reviewOn: dayIn(30),
+      baseline,
+      action: firstAction(manager.id),
     });
 
     const done = await read(org, chief, caseId);
@@ -488,6 +493,8 @@ describe('qui décide, et sur quoi', () => {
       reason: 'La mesure tranche',
       expectedEffect: 'Frein sûr',
       reviewOn: dayIn(30),
+      baseline,
+      action: firstAction(manager.id),
     });
     const { decisions, status } = await read(org, manager, caseId);
     expect(status).toBe('DECIDED');
@@ -549,7 +556,7 @@ describe('qui décide, et sur quoi', () => {
       owner,
       (hold) =>
         as(org, org.admin, async (transaction, { decisions }) => {
-          await moveCase(transaction, decisions, caseId, { to: 'PREPARED', reliability: 'LOW' });
+          await moveCase(transaction, decisions, caseId, { to: 'PREPARED', reliability: 'LOW', ...strength });
           await hold();
         }),
       () => refusal(() => option(org, org.admin, caseId, 'ACT')),
@@ -719,10 +726,21 @@ describe('droits et isolation', () => {
         );
         return rows.map(({ subject_id }) => subject_id);
       });
-    const before = (await reads()).length;
-    await read(org, chief, caseId);
-    await read(org, manager, caseId);
-    expect((await reads()).slice(before)).toEqual([manager.id, chief.id]);
+    const readBy = async (reader: Member) => {
+      const before = (await reads()).length;
+      await read(org, reader, caseId);
+      return (await reads()).slice(before);
+    };
+    // Avec les auteurs, le dossier nomme les personnes à qui une action peut se confier : chacune une fois, jamais soi.
+    for (const [reader, seen] of [
+      [chief, manager],
+      [manager, chief],
+    ] as const) {
+      const named = await readBy(reader);
+      expect(named).toContain(seen.id);
+      expect(named).not.toContain(reader.id);
+      expect(new Set(named).size).toBe(named.length);
+    }
   });
 });
 
@@ -844,7 +862,8 @@ describe('les règles tiennent en SQL direct', () => {
   it('courses en SQL direct : une option pendant la soumission, un renvoi pendant la décision', async () => {
     const { org, assetId, chief, manager, caseId, version } = await preparedCase();
     const status = (to: string, by: Member, reliability: string | null): [string, unknown[]] => [
-      "UPDATE decision.control_case SET status = $2, status_by = $3, status_reason = 'x', reliability = $4 WHERE id = $1",
+      `UPDATE decision.control_case SET status = $2, status_by = $3, status_reason = 'x', reliability = $4::text,
+         strength = CASE WHEN $4::text IS NOT NULL THEN 'WEAK' END, strength_reason = CASE WHEN $4::text IS NOT NULL THEN 'x' END WHERE id = $1`,
       [caseId, to, by.id, reliability],
     ];
     const abstain: [string, unknown[]] = [
@@ -936,6 +955,8 @@ describe('les règles tiennent en SQL direct', () => {
       reason: 'Il faut comparer deux offres',
       expectedEffect: 'Deux offres écrites',
       reviewOn: dayIn(30),
+      baseline,
+      action: firstAction(manager.id),
     });
     expect(await read(org, manager, caseId)).toMatchObject({ status: 'DECIDED', origin: null });
   });

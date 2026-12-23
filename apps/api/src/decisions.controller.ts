@@ -2,25 +2,38 @@
 import { readAsset } from '@nexttransit/assets';
 import { readContract } from '@nexttransit/commercial';
 import {
+  actionChangeRequest,
+  actionRequest,
+  approvalLimitsRequest,
   contractCaseRequest,
   decisionCaseMoveRequest,
   decisionCaseRequest,
   decisionOptionRequest,
   decisionRequest,
   evidenceRequest,
+  reviewRequest,
 } from '@nexttransit/contracts';
 import {
   addEvidence,
   addOption,
+  changeAction,
   decideCase,
   evidenceTarget,
   listCases,
+  listFollowUp,
+  listProofs,
   moveCase,
   openCase,
   openContractCase,
+  planAction,
+  readApprovalLimits,
   readCase,
+  recordOutcome,
+  reviewTarget,
+  setApprovalLimits,
+  type Target,
 } from '@nexttransit/decision';
-import type { AssetId, ContractId, DecisionCaseId } from '@nexttransit/domain';
+import type { AssetId, ContractId, DecisionActionId, DecisionCaseId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
 import { freezeReading, readSummaries } from '@nexttransit/kpi';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
@@ -34,6 +47,10 @@ import { instantOf } from './maintenance.controller.js';
 import { Valid } from './valid.pipe.js';
 
 const uuid = new Valid(z.uuid());
+
+/** Un indicateur se calcule sur ce que vise le dossier, et sur rien d'autre. */
+const subjectOf = (target: Target) =>
+  target.assetId !== null ? { asset: target.assetId } : target.contractId !== null ? { contract: target.contractId } : { node: target.site };
 
 @Controller()
 export class DecisionsController {
@@ -110,13 +127,22 @@ export class DecisionsController {
       const results = await readSummaries(
         transaction,
         reader.indicators,
-        found.evidence.flatMap((item) => (item.kind === 'INDICATOR' ? [item.resultId] : [])),
+        [...found.evidence.map((item) => (item.kind === 'INDICATOR' ? item.resultId : null)), ...(found.followUp?.outcomes ?? []).map(({ resultId }) => resultId)].filter(
+          (one) => one !== null,
+        ),
       );
       return {
         ...found,
         evidence: found.evidence.map((item) =>
           item.kind === 'INDICATOR' ? { ...item, result: results.get(item.resultId) ?? null } : item,
         ),
+        followUp: found.followUp && {
+          ...found.followUp,
+          outcomes: found.followUp.outcomes.map(({ resultId, ...outcome }) => {
+            const result = resultId === null ? undefined : results.get(resultId);
+            return { ...outcome, measure: result ? { state: 'READ', result } : { state: resultId === null ? 'NONE' : 'HIDDEN' } };
+          }),
+        },
       };
     });
   }
@@ -138,11 +164,7 @@ export class DecisionsController {
         days: { from: body.from, to: body.to },
         currency: body.currency,
         meter: body.meter,
-        ...(target.assetId !== null
-          ? { asset: target.assetId }
-          : target.contractId !== null
-            ? { contract: target.contractId }
-            : { node: target.site }),
+        ...subjectOf(target),
       });
       const resultId = await freezeReading(transaction, indicators, checked, { entityId: target.entityId, nodeId: target.site });
       return addEvidence(transaction, decisions, caseId, { kind: 'INDICATOR', resultId });
@@ -181,6 +203,87 @@ export class DecisionsController {
   ) {
     return this.backend.inActiveTenant(session, (transaction, actor) =>
       decideCase(transaction, writers(transaction, actor, session).decisions, id as DecisionCaseId, body),
+    );
+  }
+
+  @Get('decision-follow-up')
+  followUp(@CurrentSession() session: Session) {
+    return this.backend.inActiveTenant(session, (transaction, actor) =>
+      listFollowUp(transaction, readers(transaction, actor).decisions, { limit: pageSize }),
+    );
+  }
+
+  @Post('decision-cases/:id/actions')
+  @HttpCode(204)
+  async plan(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(actionRequest)) body: z.infer<typeof actionRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      planAction(transaction, writers(transaction, actor, session).decisions, id as DecisionCaseId, body),
+    );
+  }
+
+  @Get('decision-actions/:id/proofs')
+  proofs(@CurrentSession() session: Session, @Param('id', uuid) id: string) {
+    return this.backend.inActiveTenant(session, (transaction, actor) =>
+      listProofs(transaction, writers(transaction, actor, session).decisions, id as DecisionActionId, { limit: pageSize }),
+    );
+  }
+
+  @Post('decision-actions/:id/changes')
+  @HttpCode(204)
+  async changeAction(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(actionChangeRequest)) body: z.infer<typeof actionChangeRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      changeAction(transaction, writers(transaction, actor, session).decisions, id as DecisionActionId, body),
+    );
+  }
+
+  @Post('decision-cases/:id/outcomes')
+  @HttpCode(204)
+  async review(
+    @CurrentSession() session: Session,
+    @Param('id', uuid) id: string,
+    @Body(new Valid(reviewRequest)) body: z.infer<typeof reviewRequest>,
+  ): Promise<void> {
+    const caseId = id as DecisionCaseId;
+    await this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const { decisions, indicators } = writers(transaction, actor, session);
+      const { target, indicator } = await reviewTarget(transaction, decisions, caseId);
+      const { period, ...outcome } = body;
+      if (period === null || indicator === null) return recordOutcome(transaction, decisions, caseId, { ...outcome, resultId: null });
+      // Le même indicateur que la référence, recalculé et figé dans la même transaction que le résultat.
+      const { checked } = await computeIndicator(transaction, readers(transaction, actor), indicator.code, {
+        days: period,
+        currency: indicator.currency,
+        meter: indicator.meter,
+        ...subjectOf(target),
+      });
+      const resultId = await freezeReading(transaction, indicators, checked, { entityId: target.entityId, nodeId: target.site });
+      return recordOutcome(transaction, decisions, caseId, { ...outcome, resultId });
+    });
+  }
+
+  @Get('approval-limits')
+  limits(@CurrentSession() session: Session) {
+    return this.backend.inActiveTenant(session, (transaction, actor) =>
+      readApprovalLimits(transaction, readers(transaction, actor).decisions),
+    );
+  }
+
+  @Post('approval-limits')
+  @HttpCode(204)
+  async setLimits(
+    @CurrentSession() session: Session,
+    @Body(new Valid(approvalLimitsRequest)) body: z.infer<typeof approvalLimitsRequest>,
+  ): Promise<void> {
+    await this.backend.inActiveTenant(session, (transaction, actor) =>
+      setApprovalLimits(transaction, writers(transaction, actor, session).decisions, body),
     );
   }
 }

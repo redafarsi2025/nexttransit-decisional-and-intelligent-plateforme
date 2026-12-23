@@ -22,7 +22,7 @@ const exact = z.string().regex(/^-?\d+(\.\d{1,6})?$/);
 const count = z.int().nonnegative();
 
 /** Les règles du catalogue, dans l'ordre d'affichage. Leurs définitions sont en base (decision.rule). */
-export const ruleCodes = ['KP-TGT-01', 'CN-END-01', 'DC-OPN-01', 'DQ-IMP-01', 'DQ-RDG-01', 'HU-OBS-01'] as const;
+export const ruleCodes = ['KP-TGT-01', 'CN-END-01', 'DC-OPN-01', 'DQ-IMP-01', 'DQ-RDG-01', 'HU-OBS-01', 'DC-ACT-01', 'DC-OUT-01'] as const;
 export type RuleCode = (typeof ruleCodes)[number];
 /** Celle des constats écrits par une personne. */
 export const observationRule = 'HU-OBS-01';
@@ -80,7 +80,7 @@ export const alertEventKinds = [
 export type AlertEventKind = (typeof alertEventKinds)[number];
 export const alertLinkReasons = ['SAME_SUBJECT', 'SAME_PLACE'] as const;
 export type AlertLinkReason = (typeof alertLinkReasons)[number];
-export const alertRecords = ['ORG_NODE', 'CONTRACT', 'DECISION_CASE', 'IMPORT_BATCH', 'ASSET'] as const;
+export const alertRecords = ['ORG_NODE', 'CONTRACT', 'DECISION_CASE', 'IMPORT_BATCH', 'ASSET', 'DECISION_ACTION'] as const;
 export type AlertRecord = (typeof alertRecords)[number];
 /** Droits que peut demander la lecture d'une alerte ou d'une exception, en plus de `alert.read` : ceux de ses données. */
 export const alertDataPermissions = ['asset.read', 'contract.read', 'expense.read', 'import.read', 'decision_case.read'] as const;
@@ -101,6 +101,9 @@ export const ruleFacts = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('CONTRACT_PAST_END'), endsOn: day }),
   z.strictObject({ kind: z.literal('CASE_OVERDUE'), number: z.int().positive(), dueAt: instant }),
+  /** `caseId` : le dossier où l'action se suit. */
+  z.strictObject({ kind: z.literal('ACTION_OVERDUE'), caseId: id<DecisionCaseId>(), number: z.int().positive(), position: z.int().positive(), dueOn: day }),
+  z.strictObject({ kind: z.literal('REVIEW_OVERDUE'), number: z.int().positive(), reviewOn: day }),
   z.strictObject({ kind: z.literal('IMPORT_BLOCKED'), invalid: z.int().positive() }),
   z.strictObject({ kind: z.literal('READINGS_QUARANTINED'), readings: z.int().positive(), lastAt: instant }),
 ]);
