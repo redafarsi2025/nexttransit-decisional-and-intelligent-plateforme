@@ -5,7 +5,9 @@ import type { DemoVehicle } from '../sectors.ts';
 import { frenchDate, idOf, importFile, type Chapter, type Stage, type Story } from '../story.ts';
 
 /** Dinars par litre dans la démonstration. Se change ici, comme un client change le sien à l'écran. */
-const fuelPrice = 31;
+export const fuelPrice = 31;
+/** Dinars par litre d'huile moteur, en bidon de 20 litres. */
+const oilPrice = 830;
 
 const categories = {
   FUEL: 'Gasoil',
@@ -22,7 +24,10 @@ const categories = {
   OVERHEAD: 'Frais généraux',
 } as const;
 
-interface Line {
+/** Ce qu'il faut pour écrire les dépenses, sans base ni serveur. */
+type Facts = Pick<Stage, 'sector' | 'calendar' | 'usage'>;
+
+export interface Line {
   day: number;
   nature: keyof typeof categories;
   amount: number;
@@ -56,7 +61,7 @@ const columns = [
 
 const french = (value: number) => String(value).replace('.', ',');
 
-function rowOf({ calendar, usage }: Stage, line: Line) {
+function rowOf({ calendar, usage }: Facts, line: Line) {
   const { vehicle, day } = line;
   const isFuel = line.nature === 'FUEL' && vehicle !== undefined;
   return [
@@ -77,8 +82,8 @@ function rowOf({ calendar, usage }: Stage, line: Line) {
   ];
 }
 
-/** Les pleins : chaque équipement en fait un quand son réservoir est presque vide, d'après la même courbe d'usage. */
-function refuels({ sector, usage }: Stage, vehicle: DemoVehicle, first: number, last: number): Line[] {
+/** Les pleins : chaque équipement en fait un quand son réservoir est à moitié vide, d'après la même courbe d'usage. */
+function refuels({ sector, usage }: Facts, vehicle: DemoVehicle, first: number, last: number): Line[] {
   const tank = sector.classes.find(({ code }) => code === vehicle.classCode)?.tank ?? 0;
   const kind = vehicle.km ? 'KM' : 'HOURS';
   const lines: Line[] = [];
@@ -91,7 +96,7 @@ function refuels({ sector, usage }: Stage, vehicle: DemoVehicle, first: number, 
     const drift = vehicle.code === sector.cast.thirsty && day <= 77 ? 1.25 : 1;
     burnt += ((now - before) * vehicle.consumption * drift) / (kind === 'KM' ? 100 : 1);
     before = now;
-    if (burnt < tank * 0.7) continue;
+    if (burnt < tank * 0.5) continue;
     const litres = Math.round(burnt);
     burnt = 0;
     lines.push({
@@ -109,7 +114,7 @@ function refuels({ sector, usage }: Stage, vehicle: DemoVehicle, first: number, 
 }
 
 /** Ce qui revient chaque mois, au même jour du mois. */
-function monthly({ sector, calendar }: Stage): Line[] {
+function monthly({ sector, calendar }: Facts): Line[] {
   const { monthly: amounts, suppliers, vehicles, headquarters } = sector;
   const lines: Line[] = [];
   for (let day = historyDays - 2; day >= 3; day -= 1) {
@@ -131,15 +136,17 @@ function monthly({ sector, calendar }: Stage): Line[] {
       lines.push(of('SUBCONTRACTING', amounts.subcontracting, { contract: vehicles[0]?.contract, supplier: suppliers.subcontractor }));
     }
     if (date === '12') {
-      lines.push(of('LUBRICANTS', amounts.overhead * 0.6, { litres: 180, supplier: suppliers.parts }));
-      lines.push(of('PARTS', amounts.overhead * 0.9, { supplier: suppliers.parts }));
+      const { tyres, lubricants } = amounts;
+      lines.push(of('PARTS', amounts.parts, { supplier: suppliers.parts }));
+      lines.push(of('LUBRICANTS', lubricants.amount, { litres: lubricants.litres, supplier: suppliers.parts }));
+      lines.push(of('TYRES_TRACKS', tyres.amount, { quantity: tyres.quantity, supplier: suppliers.tyres }));
     }
   }
   return lines;
 }
 
 /** Ce qui n'arrive qu'une fois, dont les réparations que raconte l'atelier. */
-function singular({ sector }: Stage): Line[] {
+function singular({ sector }: Facts): Line[] {
   const { cast, amounts, suppliers, vehicles } = sector;
   const of = (code: string) => vehicles.find((vehicle) => vehicle.code === code);
   const on = (code: string, line: Omit<Line, 'vehicle' | 'contract'>): Line => {
@@ -149,11 +156,11 @@ function singular({ sector }: Stage): Line[] {
   return [
     ...vehicles
       .filter(({ code }) => code !== cast.retired)
-      .map(({ code }, index) =>
+      .map(({ code, classCode }, index) =>
         on(code, {
           day: 150 - index,
           nature: 'INSURANCE',
-          amount: 48_000 + index * 3_500,
+          amount: sector.classes.find((one) => one.code === classCode)?.insurance ?? 0,
           supplier: suppliers.insurance,
           periodic: true,
           invoice: `ASS-DEMO-${String(index + 1)}`,
@@ -163,10 +170,10 @@ function singular({ sector }: Stage): Line[] {
     on(cast.repeat, { day: 124, nature: 'EXTERNAL_WORKSHOP', amount: amounts.labour, supplier: suppliers.workshop, invoice: 'FA-DEMO-0121' }),
     on(cast.repeat, { day: 67, nature: 'PARTS', amount: amounts.part, quantity: 1, supplier: suppliers.parts, invoice: 'FA-DEMO-0208' }),
     on(cast.repeat, { day: 66, nature: 'EXTERNAL_WORKSHOP', amount: amounts.labour, supplier: suppliers.workshop, invoice: 'FA-DEMO-0211' }),
-    on(cast.inspection, { day: 53, nature: 'TECHNICAL_INSPECTION', amount: 6_500, supplier: suppliers.workshop, invoice: 'FA-DEMO-0236' }),
+    on(cast.inspection, { day: 53, nature: 'TECHNICAL_INSPECTION', amount: amounts.inspection, supplier: suppliers.workshop, invoice: 'FA-DEMO-0236' }),
     on(cast.wear, { day: 24, nature: 'TYRES_TRACKS', amount: amounts.wear, supplier: suppliers.tyres, invoice: 'FA-DEMO-0279' }),
-    on(cast.slot, { day: 39, nature: 'LUBRICANTS', amount: 38_400, litres: 32, supplier: suppliers.parts, invoice: 'FA-DEMO-0254' }),
-    on(cast.falseAlarm, { day: 46, nature: 'FINE', amount: 5_000, invoice: 'PV-DEMO-01' }),
+    on(cast.slot, { day: 39, nature: 'LUBRICANTS', amount: amounts.serviceOil * oilPrice, litres: amounts.serviceOil, supplier: suppliers.parts, invoice: 'FA-DEMO-0254' }),
+    on(cast.fined, { day: 46, nature: 'FINE', amount: 8_000, invoice: 'PV-DEMO-01' }),
   ];
 }
 
@@ -185,13 +192,17 @@ async function* settings({ calendar, post }: Stage): Story {
   await post('finances', '/expense-settings', { duplicateWindowDays: 3 });
 }
 
-async function* files(stage: Stage): Story {
-  const { sector, calendar } = stage;
-  const all = [
-    ...sector.vehicles.flatMap((vehicle) => refuels(stage, vehicle, historyDays - 2, 3)),
-    ...monthly(stage),
-    ...singular(stage),
+/** Les six mois de dépenses publiées, de la plus ancienne à la plus récente. */
+export const linesOf = (facts: Facts): Line[] =>
+  [
+    ...facts.sector.vehicles.flatMap((vehicle) => refuels(facts, vehicle, historyDays - 2, 3)),
+    ...monthly(facts),
+    ...singular(facts),
   ].sort((one, other) => other.day - one.day);
+
+async function* files(stage: Stage): Story {
+  const { calendar } = stage;
+  const all = linesOf(stage);
   for (let first = historyDays - 2; first > 2; first -= 30) {
     const last = Math.max(first - 29, 3);
     yield [last - 2, '10:30'];
@@ -215,12 +226,14 @@ async function* toReview(stage: Stage): Story {
     if (!found) throw new Error(`Démonstration : équipement ${code} absent`);
     return found;
   };
+  const tank = sector.classes.find(({ code }) => code === vehicle(cast.wear).classCode)?.tank ?? 0;
+  const litres = Math.round(tank * 0.6);
   const washing: Line = { day: 2, nature: 'EXTERNAL_WORKSHOP', amount: 12_500, vehicle: vehicle(cast.slot), supplier: suppliers.workshop, invoice: null };
   const rows = [
     { day: 2, nature: 'PARTS', amount: 18_900, vehicle: vehicle(cast.toSign), supplier: suppliers.parts, invoice: 'FA-DEMO-0312' },
     washing,
     washing,
-    { day: 2, nature: 'FUEL', amount: 180 * fuelPrice * 1.6, litres: 180, vehicle: vehicle(cast.wear), supplier: suppliers.fuel, invoice: 'BON-DEMO-DOUTE' },
+    { day: 2, nature: 'FUEL', amount: Math.round(litres * fuelPrice * 1.6), litres, vehicle: vehicle(cast.wear), supplier: suppliers.fuel, invoice: 'BON-DEMO-DOUTE' },
     { day: 2, nature: 'PARTS', amount: 22_000, vehicle: vehicle(cast.retired), supplier: suppliers.parts, invoice: 'FA-DEMO-0315' },
   ] satisfies Line[];
   // Le plein douteux ne porte pas de compteur : seul le prix du litre pose question.
