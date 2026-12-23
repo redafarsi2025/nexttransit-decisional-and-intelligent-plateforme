@@ -21,5 +21,5 @@
   "database/migrations/socle/20261223060000_depenses.sql": "c3d198ae81de03076fe5ff2e0393315c646e0dc6daee1892ba7e9dca42ccc3db",
   "database/migrations/socle/20261223120000_cout_des_arrets.sql": "a6dbd00f94b17627c9ea2270dd391edbff189eb7eb0e95abaa7778e075bf7a0e",
   "database/migrations/socle/20261223180000_tiers_et_contrats.sql": "57bda59e302c3eeb5b8532d25c3fc3dadd4871439da268e0313e67c81564abbc",
-  "database/migrations/socle/20261224100000_registre_des_indicateurs.sql": "9446a813f972584941825a8f62c28abb7fc732f8f1c14335d98500e708d2de00"
+  "database/migrations/socle/20261224100000_registre_des_indicateurs.sql": "b6752a39c52104b94f07edf0935d62647f1387505e836c38ef6acbd0b7f921c9"
 }

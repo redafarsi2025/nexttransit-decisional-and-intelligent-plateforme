@@ -36,7 +36,10 @@ export function checkReading(definition: IndicatorDefinition, question: Indicato
   const money = definition.unit === 'MONEY' || definition.unit === 'MONEY_PER_USE';
   if (counted.some(({ quantity }) => quantity !== null && quantity.unit !== (money ? 'MONEY' : 'DURATION'))) wrong('deux unités');
   if (counted.some(({ quantity }) => quantity?.unit === 'MONEY' && quantity.currency !== question.currency)) wrong('deux devises');
-  if (!money && roundingOf(numerator, reading.lines) !== null) wrong('le numérateur n’est pas la somme de ses lignes');
+  // Seul un montant estimé s'arrondit ligne par ligne : un demi-centime au plus pour chacune, et pour le total.
+  const gap = roundingOf(numerator, reading.lines)?.replace('-', '') ?? '0';
+  const allowed = definition.nature === 'ESTIMATED' ? ((counted.length + 1) * 0.005).toFixed(3) : '0';
+  if (compareExact(gap, allowed) > 0) wrong('le numérateur n’est pas la somme de ses lignes');
   const bases = counted.flatMap(({ base }) => (base === null ? [] : [base]));
   if (denominator !== null && compareExact(sumExact(bases), denominator) !== 0) wrong('le dénominateur n’est pas la somme de ses lignes');
   return { definition, question, reading };

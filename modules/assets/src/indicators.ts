@@ -170,19 +170,21 @@ async function costPerUse(
   ).outcome;
   const { formula, outcome } = unitCost({ spent: spent.status === 'COMPUTED' ? spent.amount : null, first, last, conflict });
   const computed = outcome.status === 'COMPUTED' && spent.status === 'COMPUTED';
+  // Pourquoi une ligne valable ne compte pas : l'usage manque, ou la dépense.
+  const uncounted = outcome.status === 'COMPUTED' || outcome.missing === 'EXPENSES' ? 'NO_EXPENSE' : 'NO_USAGE';
 
   const lines = rows.map((row) => {
     if (row.cancelled) return lineOf(row, 'CANCELLED', false);
     if (row.currency !== currency) return lineOf(row, 'OTHER_CURRENCY', false);
     if (first && row.day <= first.day) return lineOf(row, 'BEFORE_FIRST_METER', false);
     if (last && row.day > last.day) return lineOf(row, 'AFTER_LAST_METER', false);
-    return computed ? lineOf(row, 'SPENT', true) : lineOf(row, 'NO_USAGE', false);
+    return computed ? lineOf(row, 'SPENT', true) : lineOf(row, uncounted, false);
   });
   // Les deux compteurs font le dénominateur : le dernier s'ajoute, le premier se retranche.
   const asset = await placeOf(transaction, subject.id);
   const meterLine = ({ day, value, origin }: MeterProof, reason: 'FIRST_METER' | 'LAST_METER'): IndicatorLine => ({
     counted: computed,
-    reason: computed ? reason : 'NO_USAGE',
+    reason: computed ? reason : uncounted,
     recordType: origin === 'READING' ? 'METER_READING' : 'EXPENSE_METER',
     recordId: null,
     parentId: subject.id,

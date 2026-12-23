@@ -4,6 +4,7 @@
 // chiffre figé dans un dossier.
 import type {
   IndicatorCode,
+  IndicatorGap,
   IndicatorMeter,
   IndicatorResponse,
   IndicatorsResponse,
@@ -95,7 +96,7 @@ export function IndicatorRegistry() {
   const { data, failure: loadFailure, reload } = useLoad<IndicatorsResponse>(active ? '/indicators' : null);
   const refused = failure ?? loadFailure;
   if (refused) return <Failed failure={refused} />;
-  if (!data) return <Loading />;
+  if (!active || !data) return <Loading />;
   const domains = [...new Set(data.indicators.map(({ domain }) => domain))];
   return (
     <div className="stack">
@@ -108,7 +109,7 @@ export function IndicatorRegistry() {
             {data.indicators
               .filter((one) => one.domain === domain)
               .map((one) => (
-                <RegistryItem key={one.code} one={one} registry={data} onChanged={reload} />
+                <RegistryItem key={one.code} one={one} registry={data} active={active} onChanged={reload} />
               ))}
           </ul>
         </section>
@@ -117,7 +118,27 @@ export function IndicatorRegistry() {
   );
 }
 
-function RegistryItem({ one, registry, onChanged }: { one: Definition; registry: IndicatorsResponse; onChanged: () => Promise<unknown> }) {
+/** Une valeur choisie par le client dit qui l'a écrite, et quand (§16.1). */
+function SetBy({ at, name, active }: NonNullable<Definition['setBy']> & { active: Active }) {
+  const t = useTranslations('Indicators');
+  return (
+    <p className="hint">
+      {t.rich('setting.setBy', {
+        date: () => <Instant value={at} timeZone={active.timeZone} />,
+        name: () => (name === null ? t('panel.someone') : <bdi>{name}</bdi>),
+      })}
+    </p>
+  );
+}
+
+interface RegistryItemProps {
+  one: Definition;
+  registry: IndicatorsResponse;
+  active: Active;
+  onChanged: () => Promise<unknown>;
+}
+
+function RegistryItem({ one, registry, active, onChanged }: RegistryItemProps) {
   const t = useTranslations('Indicators');
   return (
     <li>
@@ -147,11 +168,14 @@ function RegistryItem({ one, registry, onChanged }: { one: Definition; registry:
             <dd>{one.target === null ? <span className="muted">{t('panel.noTarget')}</span> : <Target {...one} />}</dd>
           </>
         )}
+        <dt>{t('panel.source')}</dt>
+        <dd>{t(`formula.${versionKey(one)}.source`)}</dd>
         <dt>{t('panel.responsible')}</dt>
         <dd>
           <Responsible {...one} />
         </dd>
       </dl>
+      {one.setBy !== null && <SetBy {...one.setBy} active={active} />}
       {registry.canManage && <SettingForm one={one} members={registry.members} onChanged={onChanged} />}
     </li>
   );
@@ -227,7 +251,7 @@ function SettingForm({ one, members, onChanged }: { one: Definition; members: In
               id={id('target')}
               dir="ltr"
               inputMode="decimal"
-              pattern="\d{1,12}(\.\d{1,6})?"
+              pattern="\d{1,3}(\.\d)?"
               aria-describedby={`${id('target')}-hint`}
               value={target}
               onChange={(event) => { setTarget(event.target.value.trim()); }}
@@ -268,7 +292,7 @@ export function SubjectIndicators({ subject, active }: { subject: Subject; activ
   const { data, failure } = useLoad<IndicatorsResponse>('/indicators');
   const kind = 'asset' in subject ? 'ASSET' : 'CONTRACT';
   if (failure) return <Failed failure={failure} />;
-  const shown = (data?.indicators ?? []).filter(({ subjects, readable }) => readable && subjects.includes(kind));
+  const shown = (data?.indicators ?? []).filter(({ subjects, readable, highlighted }) => readable && highlighted && subjects.includes(kind));
   if (shown.length === 0) return null;
   const criteria = { ...twelveMonths(active.timeZone), ...subject };
   return (
@@ -363,7 +387,7 @@ function Choices({
 }) {
   const t = useTranslations('Indicators.panel');
   const placed = data.subjects.includes('NODE') && criteria.asset === undefined && criteria.contract === undefined;
-  const places = useLoad<PlacesResponse>(placed ? `/places?for=${data.domain === 'EQUIPMENT' ? 'asset.read' : 'expense.read'}` : null);
+  const places = useLoad<PlacesResponse>(placed ? `/places?for=${data.code === 'FL-20' ? 'downtime_cost.read' : data.domain === 'EQUIPMENT' ? 'asset.read' : 'expense.read'}` : null);
   const currencies = data.currency === null ? [] : [...new Set([data.currency, ...data.currencies])].sort();
   if (!placed && currencies.length < 2 && data.meter === null) return null;
   return (
@@ -436,10 +460,15 @@ function Panel({ data, active, hrefOf }: { data: IndicatorResponse; active: Acti
               </dd>
             </>
           )}
-          <dt>{t('panel.responsible')}</dt>
-          <dd>
-            <Responsible {...data} />
-          </dd>
+          {/* Qui répond du chiffre aujourd'hui ne dit rien d'un chiffre figé. */}
+          {frozen === null && (
+            <>
+              <dt>{t('panel.responsible')}</dt>
+              <dd>
+                <Responsible {...data} />
+              </dd>
+            </>
+          )}
         </dl>
         <p className="hint">
           {frozen === null
@@ -449,7 +478,7 @@ function Panel({ data, active, hrefOf }: { data: IndicatorResponse; active: Acti
                 name: () => (frozen.computedBy === null ? t('panel.someone') : <bdi>{frozen.computedBy}</bdi>),
               })}
         </p>
-        <IndicatorGaps gaps={data.gaps} />
+        <IndicatorGaps gaps={data.gaps} frozen={frozen !== null} />
       </section>
       <Method data={data} />
       <Lines data={data} active={active} hrefOf={hrefOf} />
@@ -466,8 +495,11 @@ export function IndicatorPeriod({ period, active }: { period: IndicatorSummary['
   });
 }
 
+/** Deux lacunes tiennent aux droits de qui calcule : dans un chiffre figé, ce n'est pas la personne qui lit. */
+const isAuthorGap = (code: IndicatorGap['code']): code is 'COST_HIDDEN' | 'READABLE_PLACES_ONLY' => code === 'COST_HIDDEN' || code === 'READABLE_PLACES_ONLY';
+
 /** Ce que le chiffre n'a pas pu voir : à côté de lui, jamais caché. */
-export function IndicatorGaps({ gaps }: { gaps: IndicatorSummary['gaps'] }) {
+export function IndicatorGaps({ gaps, frozen }: { gaps: IndicatorSummary['gaps']; frozen: boolean }) {
   const t = useTranslations('Indicators');
   const inDays = useDays();
   if (gaps.length === 0) return null;
@@ -476,7 +508,7 @@ export function IndicatorGaps({ gaps }: { gaps: IndicatorSummary['gaps'] }) {
       <h3>{t('panel.gaps')}</h3>
       <ul>
         {gaps.map(({ code, count, duration }) => (
-          <li key={code}>{t(`gap.${code}`, { count: count ?? 0, duration: inDays(duration ?? 0) })}</li>
+          <li key={code}>{t(frozen && isAuthorGap(code) ? `gapFrozen.${code}` : `gap.${code}`, { count: count ?? 0, duration: inDays(duration ?? 0) })}</li>
         ))}
       </ul>
     </div>
@@ -510,6 +542,7 @@ function Method({ data }: { data: IndicatorResponse }) {
             ),
           ],
         ] satisfies [string, ReactNode][])),
+    [t('panel.source'), t(`formula.${key}.source`)],
     [t('panel.excludedRule'), t(`formula.${key}.excluded`)],
     [t('panel.missingRule'), t(`formula.${key}.missing`)],
     [t('panel.rounding'), t(`formula.${key}.rounding`)],

@@ -446,7 +446,7 @@ export interface Schema {
     period_from: Once<Date>;
     period_to: Once<Date>;
     currency: Once<string | null>;
-    meter: Once<string | null>;
+    per_unit: Once<string | null>;
     status: Once<'COMPUTED' | 'INSUFFICIENT_DATA'>;
     missing: Once<string | null>;
     value: Once<string | null>;

@@ -14,7 +14,8 @@ async function definitionsOf(transaction: TenantTransaction, code: IndicatorCode
       d.direction, d.nature, d.aggregation, d.subjects, d.accepts_target AS "acceptsTarget", d.highlighted, d.permissions,
       trim_scale(s.target)::text AS target,
       CASE WHEN s.responsible_id IS NOT NULL THEN
-        json_build_object('membershipId', s.responsible_id, 'name', m.display_name) END AS responsible
+        json_build_object('membershipId', s.responsible_id, 'name', m.display_name) END AS responsible,
+      CASE WHEN s.id IS NOT NULL THEN json_build_object('at', s.created_at, 'name', w.display_name) END AS "setBy"
     FROM kpi.kpi_definition d
     CROSS JOIN LATERAL (
       SELECT * FROM kpi.kpi_version v WHERE v.kpi_code = d.code ORDER BY v.version DESC LIMIT 1
@@ -25,6 +26,8 @@ async function definitionsOf(transaction: TenantTransaction, code: IndicatorCode
     ) s ON true
     LEFT JOIN iam.tenant_member_view m
       ON m.tenant_id = s.tenant_id AND m.membership_id = s.responsible_id AND m.status = 'ACTIVE'
+    LEFT JOIN iam.tenant_member_view w
+      ON w.tenant_id = s.tenant_id AND w.membership_id = s.created_by AND w.status = 'ACTIVE'
     WHERE ${code}::text IS NULL OR d.code = ${code}
     ORDER BY d.position`.execute(transaction);
   return rows;

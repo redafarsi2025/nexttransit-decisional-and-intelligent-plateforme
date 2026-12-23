@@ -59,6 +59,7 @@ export { line as textLine, optionalLine as optionalTextLine };
 export const placePurposes = [
   'asset.read',
   'asset.manage',
+  'downtime_cost.read',
   'meter.record',
   'expense.read',
   'expense.manage',

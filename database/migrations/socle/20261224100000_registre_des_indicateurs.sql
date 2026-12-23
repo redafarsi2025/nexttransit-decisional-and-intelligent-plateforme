@@ -19,6 +19,7 @@ INSERT INTO iam.role_permission (role_code, permission_code) VALUES
 
 -- Écrites par les migrations seulement. Les textes (nom, définition, formule, exclusions) sont dans les messages de
 -- l'interface, en trois langues, par code et par version.
+-- L'unité, le sens favorable et les droits ne changent plus une fois un résultat figé : ce serait un autre code.
 CREATE TABLE kpi.kpi_definition (
   code text PRIMARY KEY CHECK (code ~ '^[A-Z]{2}-[0-9]{2}$'),
   domain text NOT NULL CHECK (domain ~ '^[A-Z]+(_[A-Z]+)*$'),
@@ -108,8 +109,9 @@ BEGIN
   IF NEW.target IS NOT NULL AND NOT definition.accepts_target THEN
     RAISE EXCEPTION 'Indicateur sans cible' USING ERRCODE = 'check_violation', CONSTRAINT = 'kpi_setting_target';
   END IF;
-  IF NEW.target > 100 AND definition.unit = 'PERCENT' THEN
-    RAISE EXCEPTION 'Cible au-delà de cent pour cent'
+  -- Un taux s'arrondit vers le bas au dixième : une cible plus fine ne se comparerait pas à ce qui s'affiche.
+  IF definition.unit = 'PERCENT' AND (NEW.target <= 0 OR NEW.target > 100 OR scale(trim_scale(NEW.target)) > 1) THEN
+    RAISE EXCEPTION 'Cible en pourcentage invalide'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'kpi_setting_percent';
   END IF;
   -- Verrou partagé : un départ simultané attend, ou se voit.
@@ -143,7 +145,8 @@ CREATE TABLE kpi.kpi_result (
   period_from timestamptz NOT NULL,
   period_to timestamptz NOT NULL,
   currency text CHECK (currency ~ '^[A-Z]{3}$'),
-  meter text CHECK (meter IN ('KM', 'HOURS')),
+  -- Pour un coût par unité d'usage, cette unité : « KM », « HOURS », ou celle d'un autre domaine.
+  per_unit text CHECK (per_unit ~ '^[A-Z]+(_[A-Z]+)*$'),
   status text NOT NULL CHECK (status IN ('COMPUTED', 'INSUFFICIENT_DATA')),
   -- Ce qui manque pour calculer.
   missing text CHECK (missing ~ '^[A-Z]+(_[A-Z]+)*$'),
@@ -278,7 +281,7 @@ END
 $$;
 GRANT SELECT, INSERT (tenant_id, kpi_code, target, responsible_id, created_by) ON kpi.kpi_setting TO nt_app;
 GRANT SELECT, INSERT (tenant_id, kpi_code, kpi_version, entity_id, org_node_id, first_day, last_day, period_from, period_to,
-    currency, meter, status, missing, value, numerator, denominator, target, gaps, line_count, computed_by)
+    currency, per_unit, status, missing, value, numerator, denominator, target, gaps, line_count, computed_by)
   ON kpi.kpi_result TO nt_app;
 GRANT SELECT, INSERT (tenant_id, result_id, position, counted, reason, record_type, record_id, parent_id, label, org_node_id, place, day,
     started_at, ended_at, quantity, unit, currency, base, origin)
@@ -289,11 +292,14 @@ CREATE FUNCTION kpi.result_facts(r kpi.kpi_result) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = '' AS $$
   SELECT jsonb_build_object(
     'code', r.kpi_code, 'version', r.kpi_version,
+    'entityId', r.entity_id, 'orgNodeId', r.org_node_id,
     'firstDay', to_char(r.first_day, 'YYYY-MM-DD'), 'lastDay', to_char(r.last_day, 'YYYY-MM-DD'),
+    -- L'instant où le chiffre s'arrête : un mois en cours s'arrête à l'heure du calcul.
+    'until', to_char(r.period_to AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
     'status', r.status, 'missing', r.missing,
     'value', r.value::text, 'numerator', r.numerator::text, 'denominator', r.denominator::text,
     'unit', (SELECT d.unit FROM kpi.kpi_definition d WHERE d.code = r.kpi_code),
-    'currency', r.currency, 'meter', r.meter, 'target', r.target::text, 'gaps', r.gaps, 'lineCount', r.line_count,
+    'currency', r.currency, 'perUnit', r.per_unit, 'target', r.target::text, 'gaps', r.gaps, 'lineCount', r.line_count,
     'linesHash', (
       SELECT encode(sha256(convert_to(coalesce(string_agg(jsonb_build_array(
         l.position, l.counted, l.reason, l.record_type, l.record_id, l.parent_id, l.label, l.org_node_id, l.place, l.day,

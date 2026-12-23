@@ -46,6 +46,7 @@ export const indicatorGaps = [
   'NO_DAILY_COST',
   'COST_HIDDEN',
   'OTHER_CURRENCY',
+  'OTHER_COST_CURRENCY',
   'MONTHS_WITHOUT_EXPENSE',
   'SET_ASIDE_METERS',
   'READABLE_PLACES_ONLY',
@@ -66,6 +67,7 @@ export const excludedReasons = [
   'BEFORE_FIRST_METER',
   'AFTER_LAST_METER',
   'NO_USAGE',
+  'NO_EXPENSE',
 ] as const;
 export type IndicatorReason = (typeof countedReasons)[number] | (typeof excludedReasons)[number];
 
@@ -164,6 +166,8 @@ export const indicatorsResponse = z.strictObject({
       ...definition,
       highlighted: z.boolean(),
       ...setting,
+      /** Qui a écrit ce réglage, et quand (§16.1) ; `null` : aucun réglage. `name` à `null` : plus membre. */
+      setBy: z.strictObject({ at: instant, name: z.string().nullable() }).nullable(),
       /** La personne a, quelque part, le droit de lire ses données. */
       readable: z.boolean(),
     }),
@@ -246,6 +250,7 @@ const line = z.strictObject({
 /** Le panneau de preuves (§16.2), le même pour un calcul du moment et pour un résultat figé. */
 export const indicatorResponse = z.strictObject({
   ...facts,
+  /** Celui d'aujourd'hui ; un résultat figé n'en garde pas : toujours `null`, et l'écran n'en dit rien. */
   responsible: setting.responsible,
   /** Devises où il peut se calculer ; vide pour un résultat figé. */
   currencies: z.array(currency),

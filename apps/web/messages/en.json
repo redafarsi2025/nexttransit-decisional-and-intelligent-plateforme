@@ -1674,6 +1674,7 @@
     "formula": {
       "FL-01-v2": {
         "text": "Available time divided by tracked time.",
+        "source": "Equipment register (activation, departure), declared downtime, and latest known facts: readings, defects, returns to service.",
         "numerator": "Available time: tracked time, less every stop",
         "denominator": "Tracked time, around the clock, from each activation until the equipment leaves",
         "excluded": "Equipment never activated, activated after the period, retired before it, or without any information in the period.",
@@ -1682,6 +1683,7 @@
       },
       "FL-02-v2": {
         "text": "Sum of unplanned downtime.",
+        "source": "Declared downtime and the equipment register.",
         "numerator": "Unplanned downtime",
         "excluded": "Planned stops, up to their planned end, and equipment without information in the period.",
         "missing": "Zero means equipment was tracked and no unplanned stop occurred. With nothing tracked, there is no figure.",
@@ -1689,6 +1691,7 @@
       },
       "FL-20-v1": {
         "text": "Unplanned downtime × the cost of a 24-hour day of downtime.",
+        "source": "Declared downtime, and the cost of a day of downtime given by your company.",
         "numerator": "Cost of the unplanned time of each stop",
         "excluded": "Planned stops, and stops with no cost given.",
         "missing": "A stop with no cost given stays apart, with its duration. It never counts as zero.",
@@ -1696,6 +1699,7 @@
       },
       "DP-01-v1": {
         "text": "Sum of the expenses recorded, in one currency.",
+        "source": "Expenses entered or imported.",
         "numerator": "Amount of the expenses",
         "excluded": "Cancelled expenses, and those in another currency.",
         "missing": "With no expense recorded, there is no figure: an expense not entered is not a zero expense.",
@@ -1703,6 +1707,7 @@
       },
       "FL-08-v1": {
         "text": "Sum of the expenses recorded for the equipment, in one currency.",
+        "source": "Expenses entered or imported, linked to the equipment.",
         "numerator": "Amount of the equipment's expenses",
         "excluded": "Cancelled expenses, and those in another currency. Shared expenses are never spread.",
         "missing": "With no expense recorded, there is no figure.",
@@ -1710,6 +1715,7 @@
       },
       "FL-09-v1": {
         "text": "Expenses between two meter values, divided by the use between them.",
+        "source": "Expenses of the equipment, meter readings, and meter values written on expenses.",
         "numerator": "Expenses after the first meter value, up to the last",
         "denominator": "Use: last meter value less the first",
         "excluded": "Expenses before the first meter value or after the last, cancelled, or in another currency.",
@@ -1733,9 +1739,14 @@
       "NO_DAILY_COST": "{duration} of downtime with no cost given, waiting to be set.",
       "COST_HIDDEN": "{duration} of downtime whose cost is not visible to you.",
       "OTHER_CURRENCY": "{count, plural, one {# expense in another currency, never added.} other {# expenses in another currency, never added.}}",
+      "OTHER_COST_CURRENCY": "{count, plural, one {# stop whose cost is given in another currency, never added.} other {# stops whose cost is given in another currency, never added.}}",
       "MONTHS_WITHOUT_EXPENSE": "{count, plural, one {# month of the period without any expense in this currency.} other {# months of the period without any expense in this currency.}}",
       "SET_ASIDE_METERS": "{count, plural, one {# expense whose meter value is left out (drop or jump).} other {# expenses whose meter value is left out (drop or jump).}}",
       "READABLE_PLACES_ONLY": "Only the places you can read: other places may have expenses."
+    },
+    "gapFrozen": {
+      "COST_HIDDEN": "{duration} of downtime whose cost was not visible to the person who made this calculation.",
+      "READABLE_PLACES_ONLY": "This figure may be partial: only the places that the person who made this calculation could read. Other places may have expenses."
     },
     "record": {
       "ASSET": "Equipment",
@@ -1755,12 +1766,13 @@
       "NOT_ACTIVATED": "Never activated",
       "OUTSIDE_PERIOD": "Activated after the period, or retired before it",
       "NO_DAILY_COST": "No cost of a day of downtime given",
-      "COST_HIDDEN": "Cost you cannot read",
+      "COST_HIDDEN": "Cost not visible for this calculation",
       "OTHER_CURRENCY": "Another currency",
       "CANCELLED": "Cancelled expense",
       "BEFORE_FIRST_METER": "Before the first meter value, or on the same day",
       "AFTER_LAST_METER": "After the last meter value",
-      "NO_USAGE": "Use cannot be calculated"
+      "NO_USAGE": "Use cannot be calculated",
+      "NO_EXPENSE": "No expense between the two meter values"
     },
     "origin": {
       "ENTRY": "entered by hand",
@@ -1778,7 +1790,7 @@
     "refusal": {
       "too_many_lines": "Too many lines to open this figure: choose a shorter period or a single place.",
       "target_refused": "This indicator has no target: its value depends on the length of the period.",
-      "percent_invalid": "A percentage target is above 0 and at most 100.",
+      "percent_invalid": "A percentage target goes from 0.1 to 100, with one decimal at most.",
       "responsible_left": "This person is no longer an active member: choose someone else.",
       "subject_refused": "This indicator cannot be calculated on this subject."
     },
@@ -1795,6 +1807,7 @@
       "hours": "Hours",
       "method": "How this figure is calculated",
       "formula": "Formula",
+      "source": "Source",
       "numerator": "Numerator",
       "sum": "What is added up",
       "denominator": "Denominator",
@@ -1819,7 +1832,6 @@
       "live": "Calculated just now, with today's data. A correction may change this figure.",
       "frozen": "Frozen on <date></date> by <name></name>. The data may have changed since; this figure and its lines have not.",
       "someone": "someone who is no longer a member",
-      "recalculate": "Recalculate with today's data",
       "lines": "The lines behind this figure",
       "countedLines": "Counted ({count})",
       "excludedLines": "Left out ({count})",
@@ -1841,12 +1853,13 @@
     "setting": {
       "title": "Target and owner",
       "target": "Target, as a percentage",
-      "targetHint": "Optional, with a decimal point. No target is suggested.",
+      "targetHint": "Optional, one decimal at most, with a point. No target is suggested.",
       "noTarget": "Its value depends on the length of the period: it takes no target.",
       "responsible": "Owner of the indicator",
       "nobody": "Nobody",
       "save": "Save",
-      "saved": "Setting saved."
+      "saved": "Setting saved.",
+      "setBy": "Set on <date></date> by <name></name>."
     },
     "subject": {
       "asset": "Indicators for this equipment",

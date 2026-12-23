@@ -29,7 +29,6 @@ export function refuse(code: KpiRefusal): never {
 /** Les règles sont tenues par la base ; ses refus deviennent les codes du module. */
 const refusals: Record<string, KpiRefusal> = {
   kpi_setting_target: 'kpi.target_refused',
-  kpi_setting_target_check: 'kpi.target_refused',
   kpi_setting_percent: 'kpi.percent_invalid',
   kpi_setting_responsible: 'kpi.responsible_left',
   kpi_setting_responsible_fkey: 'kpi.responsible_left',

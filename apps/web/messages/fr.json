@@ -1674,6 +1674,7 @@
     "formula": {
       "FL-01-v2": {
         "text": "Temps disponible divisé par temps suivi.",
+        "source": "Registre des équipements (activation, sortie), arrêts déclarés, et derniers faits connus : relevés, anomalies, remises en service.",
         "numerator": "Temps disponible : le temps suivi, moins tous les arrêts",
         "denominator": "Temps suivi, 24 heures sur 24, depuis l'activation de chaque équipement et jusqu'à sa sortie",
         "excluded": "Les équipements jamais activés, activés après la période, sortis avant, ou sans aucune information dans la période.",
@@ -1682,6 +1683,7 @@
       },
       "FL-02-v2": {
         "text": "Somme du temps d'arrêt non planifié.",
+        "source": "Arrêts déclarés et registre des équipements.",
         "numerator": "Temps d'arrêt non planifié",
         "excluded": "Les arrêts planifiés, jusqu'à leur fin prévue, et les équipements sans information dans la période.",
         "missing": "Zéro veut dire : des équipements suivis, et aucun arrêt non planifié. Sans équipement suivi, aucun chiffre.",
@@ -1689,6 +1691,7 @@
       },
       "FL-20-v1": {
         "text": "Temps d'arrêt non planifié × coût d'une journée d'arrêt de 24 heures.",
+        "source": "Arrêts déclarés, et coût d'une journée d'arrêt donné par votre entreprise.",
         "numerator": "Coût du temps non planifié de chaque arrêt",
         "excluded": "Les arrêts planifiés, et les arrêts sans coût donné.",
         "missing": "Un arrêt sans coût donné reste à côté, avec sa durée. Il ne compte jamais pour zéro.",
@@ -1696,6 +1699,7 @@
       },
       "DP-01-v1": {
         "text": "Somme des dépenses enregistrées, dans une seule devise.",
+        "source": "Dépenses saisies ou importées.",
         "numerator": "Montant des dépenses",
         "excluded": "Les dépenses annulées, et celles d'une autre devise.",
         "missing": "Sans dépense enregistrée, aucun chiffre : une dépense non saisie n'est pas une dépense nulle.",
@@ -1703,6 +1707,7 @@
       },
       "FL-08-v1": {
         "text": "Somme des dépenses enregistrées pour l'équipement, dans une seule devise.",
+        "source": "Dépenses saisies ou importées, rattachées à l'équipement.",
         "numerator": "Montant des dépenses de l'équipement",
         "excluded": "Les dépenses annulées, et celles d'une autre devise. Les dépenses communes ne sont jamais réparties.",
         "missing": "Sans dépense enregistrée, aucun chiffre.",
@@ -1710,6 +1715,7 @@
       },
       "FL-09-v1": {
         "text": "Dépenses entre deux compteurs, divisées par l'usage entre ces deux compteurs.",
+        "source": "Dépenses de l'équipement, relevés de compteur et compteurs écrits sur les dépenses.",
         "numerator": "Dépenses après le premier compteur, jusqu'au dernier",
         "denominator": "Usage : dernier compteur moins premier compteur",
         "excluded": "Les dépenses avant le premier compteur ou après le dernier, annulées, ou d'une autre devise.",
@@ -1733,9 +1739,14 @@
       "NO_DAILY_COST": "{duration} d'arrêt sans coût donné, en attente de réglage.",
       "COST_HIDDEN": "{duration} d'arrêt dont le coût ne vous est pas visible.",
       "OTHER_CURRENCY": "{count, plural, one {# dépense dans une autre devise, jamais additionnée.} other {# dépenses dans une autre devise, jamais additionnées.}}",
+      "OTHER_COST_CURRENCY": "{count, plural, one {# arrêt dont le coût est donné dans une autre devise, jamais additionné.} other {# arrêts dont le coût est donné dans une autre devise, jamais additionnés.}}",
       "MONTHS_WITHOUT_EXPENSE": "{count, plural, one {# mois de la période sans aucune dépense dans cette devise.} other {# mois de la période sans aucune dépense dans cette devise.}}",
       "SET_ASIDE_METERS": "{count, plural, one {# dépense dont le compteur est écarté du calcul (baisse ou saut).} other {# dépenses dont le compteur est écarté du calcul (baisse ou saut).}}",
       "READABLE_PLACES_ONLY": "Seulement les lieux que vous pouvez lire : d'autres lieux peuvent avoir des dépenses."
+    },
+    "gapFrozen": {
+      "COST_HIDDEN": "{duration} d'arrêt dont le coût n'était pas visible de la personne qui a fait ce calcul.",
+      "READABLE_PLACES_ONLY": "Chiffre partiel possible : seulement les lieux que pouvait lire la personne qui a fait ce calcul. D'autres lieux peuvent avoir des dépenses."
     },
     "record": {
       "ASSET": "Équipement",
@@ -1755,12 +1766,13 @@
       "NOT_ACTIVATED": "Jamais activé",
       "OUTSIDE_PERIOD": "Activé après la période, ou sorti avant",
       "NO_DAILY_COST": "Aucun coût d'une journée d'arrêt donné",
-      "COST_HIDDEN": "Coût que vous ne pouvez pas lire",
+      "COST_HIDDEN": "Coût non visible pour ce calcul",
       "OTHER_CURRENCY": "Autre devise",
       "CANCELLED": "Dépense annulée",
       "BEFORE_FIRST_METER": "Avant le premier compteur, ou le même jour",
       "AFTER_LAST_METER": "Après le dernier compteur",
-      "NO_USAGE": "Usage impossible à calculer"
+      "NO_USAGE": "Usage impossible à calculer",
+      "NO_EXPENSE": "Aucune dépense entre les deux compteurs"
     },
     "origin": {
       "ENTRY": "saisie",
@@ -1778,7 +1790,7 @@
     "refusal": {
       "too_many_lines": "Trop de lignes pour ouvrir ce chiffre : choisissez une période plus courte ou un seul lieu.",
       "target_refused": "Cet indicateur n'a pas de cible : sa valeur dépend de la longueur de la période.",
-      "percent_invalid": "Une cible en pourcentage va de 0 à 100, zéro exclu.",
+      "percent_invalid": "Une cible en pourcentage va de 0,1 à 100, avec une décimale au plus.",
       "responsible_left": "Cette personne n'est plus un membre actif : choisissez quelqu'un d'autre.",
       "subject_refused": "Cet indicateur ne se calcule pas sur ce sujet."
     },
@@ -1795,6 +1807,7 @@
       "hours": "Heures",
       "method": "Comment ce chiffre est calculé",
       "formula": "Formule",
+      "source": "Source",
       "numerator": "Numérateur",
       "sum": "Ce qui est additionné",
       "denominator": "Dénominateur",
@@ -1819,7 +1832,6 @@
       "live": "Calculé à l'instant, avec les données d'aujourd'hui. Une correction peut changer ce chiffre.",
       "frozen": "Figé le <date></date> par <name></name>. Les données ont pu changer depuis, pas ce chiffre ni ses lignes.",
       "someone": "une personne qui n'est plus membre",
-      "recalculate": "Recalculer avec les données d'aujourd'hui",
       "lines": "Les lignes de ce chiffre",
       "countedLines": "Comptées ({count})",
       "excludedLines": "Écartées ({count})",
@@ -1841,12 +1853,13 @@
     "setting": {
       "title": "Cible et responsable",
       "target": "Cible, en pourcentage",
-      "targetHint": "Facultatif, point décimal. Aucune cible n'est proposée d'office.",
+      "targetHint": "Facultatif, une décimale au plus, avec un point. Aucune cible n'est proposée d'office.",
       "noTarget": "Sa valeur dépend de la longueur de la période : il ne reçoit pas de cible.",
       "responsible": "Responsable de l'indicateur",
       "nobody": "Personne",
       "save": "Enregistrer",
-      "saved": "Réglage enregistré."
+      "saved": "Réglage enregistré.",
+      "setBy": "Réglé le <date></date> par <name></name>."
     },
     "subject": {
       "asset": "Indicateurs de cet équipement",

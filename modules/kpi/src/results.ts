@@ -24,6 +24,7 @@ export async function freezeReading(
   await demandReadable(caller, definition, nodeId);
   const { outcome, lines, gaps } = reading;
   const computed = outcome.status === 'COMPUTED' ? outcome : null;
+  const used = usedChoices(definition, question);
   const { id } = await translated(() =>
     transaction
       .insertInto('kpi.kpi_result')
@@ -37,7 +38,8 @@ export async function freezeReading(
         last_day: question.period.lastDay,
         period_from: question.period.from,
         period_to: question.period.to,
-        ...usedChoices(definition, question),
+        currency: used.currency,
+        per_unit: used.meter,
         status: outcome.status,
         missing: outcome.status === 'COMPUTED' ? null : outcome.missing,
         value: computed?.value ?? null,
@@ -98,7 +100,7 @@ async function resultRows(transaction: TenantTransaction, ids: readonly KpiResul
       json_build_object('kind', coalesce(e.entity_type, 'NODE'), 'id', r.org_node_id, 'label', coalesce(e.label, n.name)) AS subject,
       l.nodes || coalesce(e.org_node_id, r.org_node_id) AS nodes,
       to_char(r.first_day, 'YYYY-MM-DD') AS first_day, to_char(r.last_day, 'YYYY-MM-DD') AS last_day, r.period_from, r.period_to,
-      r.currency, r.meter,
+      r.currency, r.per_unit AS meter,
       CASE r.status WHEN 'COMPUTED' THEN json_build_object('status', r.status, 'value', r.value::text,
         'numerator', trim_scale(r.numerator)::text, 'denominator', trim_scale(r.denominator)::text)
       ELSE json_build_object('status', r.status, 'missing', r.missing) END AS outcome,

@@ -332,14 +332,14 @@ describe('le registre', () => {
       const { formula, assumption } = messages[locale]['Indicators'] as Record<string, Record<string, unknown>>;
       expect(Object.keys(formula ?? {}).sort(), locale).toEqual(rows.map(({ key }) => key).sort());
       for (const text of Object.values(formula ?? {})) {
-        expect(Object.keys(text as object)).toEqual(expect.arrayContaining(['text', 'numerator', 'excluded', 'missing', 'rounding']));
+        expect(Object.keys(text as object)).toEqual(expect.arrayContaining(['text', 'source', 'numerator', 'excluded', 'missing', 'rounding']));
       }
       const { rows: open } = await admin.query<{ assumption: string }>('SELECT DISTINCT assumption FROM kpi.kpi_version WHERE assumption IS NOT NULL');
       expect(Object.keys(assumption ?? {})).toEqual(open.map((one) => one.assumption));
     }
   });
 
-  it('met en avant trois à cinq indicateurs au plus par domaine (§16.2)', async () => {
+  it('met en avant cinq indicateurs au plus par domaine (§16.2)', async () => {
     const { rows } = await admin.query<{ domain: string; count: number }>(
       'SELECT domain, count(*)::integer AS count FROM kpi.kpi_definition WHERE highlighted GROUP BY domain',
     );
@@ -351,7 +351,7 @@ describe('le registre', () => {
       `SELECT table_name || '.' || column_name AS name FROM information_schema.columns WHERE table_schema = 'kpi'`,
     );
     expect(rows.length).toBeGreaterThan(50);
-    expect(rows.filter(({ name }) => /asset|vehicle|fleet|defect|downtime|work_order|truck/.test(name))).toEqual([]);
+    expect(rows.filter(({ name }) => /asset|vehicle|fleet|defect|downtime|work_order|truck|meter/.test(name))).toEqual([]);
     const { rows: targets } = await admin.query<{ target: string }>(
       `SELECT DISTINCT n.nspname AS target FROM pg_constraint c JOIN pg_class t ON t.oid = c.confrelid
        JOIN pg_namespace n ON n.oid = t.relnamespace WHERE c.contype = 'f' AND c.connamespace = 'kpi'::regnamespace`,
@@ -394,11 +394,11 @@ describe('cible et responsable', () => {
 
   it('le dernier réglage vaut, les anciens restent, et la valeur se compare dans le bon sens', async () => {
     const org = await company();
-    expect(await now(org)).toMatchObject({ target: null, responsible: null });
+    expect(await now(org)).toMatchObject({ target: null, responsible: null, setBy: null });
     const chief = await memberWith(org, 'FLEET_MANAGER');
     await set(org, '95', chief.id);
     await set(org, '97.5', chief.id);
-    expect(await now(org)).toMatchObject({ target: '97.5', responsible: { membershipId: chief.id, name: 'Personne fictive' } });
+    expect(await now(org)).toMatchObject({ target: '97.5', responsible: { membershipId: chief.id, name: 'Personne fictive' }, setBy: { name: 'Personne fictive', at: expect.any(String) as string } });
     const { rows } = await direct(org, null, 'SELECT count(*)::integer AS count FROM kpi.kpi_setting');
     expect(rows[0]).toEqual({ count: 2 });
     const asset = await truck(org, org.site);
@@ -414,8 +414,9 @@ describe('cible et responsable', () => {
   it('refuse une cible sans sens, un responsable parti, d’un autre client, et qui n’a pas le droit', async () => {
     const [org, other] = [await company(), await company()];
     expect(await refusal(() => set(org, '1000', null, { code: 'DP-01' }))).toBe('kpi.target_refused');
-    expect(await refusal(() => set(org, '0', null))).toBe('kpi.target_refused');
-    expect(await refusal(() => set(org, '100.1', null))).toBe('kpi.percent_invalid');
+    // Le taux s'affiche au dixième, arrondi vers le bas : une cible plus fine se dirait manquée alors qu'elle est atteinte.
+    for (const target of ['0', '100.1', '99.95']) expect(await refusal(() => set(org, target, null)), target).toBe('kpi.percent_invalid');
+    await set(org, '99.90', null);
     const gone = await make.member(org.tenant, { status: 'REVOKED' });
     expect(await refusal(() => set(org, null, gone.id))).toBe('kpi.responsible_left');
     expect(await refusal(() => set(org, null, other.admin.id))).toBe('kpi.responsible_left');
@@ -424,6 +425,25 @@ describe('cible et responsable', () => {
       expect(await refusal(() => set(org, '95', null, { member }))).toBe('refusé');
     }
     await set(org, null, org.admin.id, { code: 'DP-01' }); // un responsable suffit
+  });
+
+  it('deux réglages écrits au même moment se suivent : le second attend, et vaut', async () => {
+    const org = await company();
+    const insert = "INSERT INTO kpi.kpi_setting (tenant_id, kpi_code, target, created_by) VALUES ($1, 'FL-01', $2, $3)";
+    const second = await database.connect('nt_app');
+    let done = false;
+    let waiting: Promise<unknown> = Promise.resolve();
+    await inTenant(app, org.tenant, async () => {
+      await app.query(insert, [org.tenant, '90', org.admin.id]);
+      waiting = inTenant(second, org.tenant, () => second.query(insert, [org.tenant, '95', org.admin.id])).then(() => {
+        done = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(done).toBe(false);
+    });
+    await waiting;
+    await second.end();
+    expect(await now(org)).toMatchObject({ target: '95' });
   });
 
   it('un responsable devenu inactif reste nommé, sans son nom', async () => {
@@ -558,6 +578,40 @@ describe('disponibilité et arrêts (FL-01, FL-02, FL-20)', () => {
     expect(await refusal(() => panel(org, 'FL-20', {}, { member: technician }))).toBe('refusé');
   });
 
+  it('dit les arrêts dont le coût est dans une autre devise, dans chaque devise', async () => {
+    const { org, broken, away } = await park();
+    await as(org, org.admin, async (t, _, write) => {
+      for (const [asset, currency] of [[broken, 'EUR'], [away, 'DZD']] as const) {
+        await setDowntimeRate(t, write.maintenance, { classId: null, assetCode: asset.code, cost: { amount: '1000', currency }, validFrom: '2026-01-01' });
+      }
+    });
+    const gap = { code: 'OTHER_COST_CURRENCY', count: 1 };
+    const inDinars = await panel(org, 'FL-20');
+    expect(inDinars).toMatchObject({ outcome: { value: '1000.00' }, currencies: expect.arrayContaining(['DZD', 'EUR']) as string[] });
+    expect(inDinars.gaps).toContainEqual(gap);
+    expect(await panel(org, 'FL-20', { currency: 'EUR' })).toMatchObject({ outcome: { value: '2000.00' } });
+    // Aucun coût dans cette devise : ce qui est connu ailleurs se dit encore.
+    const dollars = await panel(org, 'FL-20', { currency: 'USD' });
+    expect(dollars).toMatchObject({ outcome: { missing: 'DAILY_COST' } });
+    expect(dollars.gaps).toContainEqual({ ...gap, count: 2 });
+  });
+
+  it('un arrêt écrit pendant le calcul n’en contredit pas les lignes', async () => {
+    const { org, broken } = await park();
+    const writer = { on: true };
+    const writes = (async () => {
+      for (let number = 0; writer.on; number += 1) {
+        await stop(org, broken, new Date(at(13).getTime() + number * 1000), new Date(at(13).getTime() + number * 1000 + 500));
+      }
+    })();
+    try {
+      for (let count = 0; count < 15; count += 1) for (const code of ['FL-01', 'FL-02'] as const) expect((await panel(org, code)).rounding).toBeNull();
+    } finally {
+      writer.on = false;
+      await writes;
+    }
+  });
+
   it('dit le temps dont le coût ne se lit pas, sans l’appeler « sans coût »', async () => {
     const { org } = await park();
     // Il lit les équipements partout, et leur coût sur un seul site.
@@ -633,6 +687,25 @@ describe('dépenses et coûts (DP-01, FL-08, FL-09)', () => {
     });
   });
 
+  it('deux compteurs qui se contredisent n’annoncent aucun coût ; un compteur écarté et une dépense absente se disent', async () => {
+    const org = await company();
+    const [torn, idle] = [await truck(org, org.site), await truck(org, org.site)];
+    await meter(org, torn, '5000', at(5, 8));
+    await meter(org, torn, '4000', at(25, 8)); // le compteur recule
+    const odd = await expense(org, day(10), '90000', { assetCode: torn.code });
+    await history("UPDATE assets.expense SET km_value = 1, km_issue = 'DECREASE' WHERE id = $1", [odd]);
+    const contradicted = await panel(org, 'FL-09', { asset: torn.id }, { part: 'excluded' });
+    expect(contradicted).toMatchObject({ outcome: { missing: 'CONSISTENT_READINGS' }, counts: { counted: 0, excluded: 3 } });
+    expect(contradicted.gaps).toContainEqual({ code: 'SET_ASIDE_METERS', count: 1 });
+    expect(reasons(contradicted)).toEqual(['NO_USAGE', 'NO_USAGE', 'NO_USAGE']);
+    // Les deux compteurs sont bons : c'est la dépense qui manque, pas l'usage.
+    await meter(org, idle, '1000', at(5, 8));
+    await meter(org, idle, '2000', at(25, 8));
+    const unspent = await panel(org, 'FL-09', { asset: idle.id }, { part: 'excluded' });
+    expect(unspent).toMatchObject({ outcome: { missing: 'EXPENSES' } });
+    expect(reasons(unspent)).toEqual(['NO_EXPENSE', 'NO_EXPENSE']);
+  });
+
   it('un libellé de ligne ne nomme jamais un fournisseur', async () => {
     const org = await company();
     await expense(org, day(2), '10', { supplier: 'Personne Fournisseuse' });
@@ -653,7 +726,7 @@ describe('résultat figé, cité par un dossier ouvert sur un contrat', () => {
     return { org, contractId, second, caseId };
   }
 
-  it('garde sa valeur et ses lignes quand les données changent ensuite, et sa cible du jour', async () => {
+  it('garde sa valeur et ses lignes quand les données changent ensuite', async () => {
     const { org, contractId, second, caseId } = await onContract();
     const live = await panel(org, 'DP-01', { contract: contractId });
     expect(live).toMatchObject({ subject: { kind: 'CONTRACT', label: 'CT-1' }, outcome: { value: '150.5' }, counts: { counted: 2, excluded: 0 } });
@@ -674,6 +747,74 @@ describe('résultat figé, cité par un dossier ouvert sur un contrat', () => {
     expect(kept.lines).toEqual(live.lines);
   });
 
+  it('garde sa cible du jour et ce qu’il ne voyait pas, sans nommer de responsable', async () => {
+    const org = await company();
+    const [asset, silent] = [await truck(org, org.site), await truck(org, org.site)];
+    expect(silent.id).not.toBe(asset.id);
+    await stop(org, asset, at(10), at(11));
+    const set = (target: string) =>
+      as(org, org.admin, (t, _, write) => setIndicator(t, write.indicators, 'FL-01', { target, responsibleId: org.admin.id }));
+    await set('90');
+    const live = await panel(org, 'FL-01', { node: org.site });
+    expect(live.gaps).toEqual([{ code: 'UNKNOWN_STATE', count: 1, duration: 31 * 24 * hour }]);
+    const id = await as(org, org.admin, async (t, read, write) => {
+      const { checked } = await computeIndicator(t, read, 'FL-01', { ...choice, node: org.site });
+      return freezeReading(t, write.indicators, checked, { entityId: null, nodeId: org.site });
+    });
+    await set('99');
+    expect(await panel(org, 'FL-01', { node: org.site })).toMatchObject({ target: '99', outcome: { targetReached: false } });
+    expect(await frozen(org, id)).toMatchObject({ target: '90', outcome: { targetReached: true }, gaps: live.gaps, responsible: null });
+  });
+
+  it('suit le lieu du sujet : déplacé, le contrat se ferme à l’ancien site et s’ouvre au nouveau', async () => {
+    const org = await company();
+    const contractId = await contractOf(org);
+    const id = await cite(org, await openOn(org, contractId), 'DP-01'); // aucune ligne : seul le lieu du contrat compte
+    const [before, after] = [await memberWith(org, 'FLEET_MANAGER', org.site), await memberWith(org, 'FLEET_MANAGER', org.otherSite)];
+    const asked = async () => [await refusal(() => frozen(org, id, before)), await refusal(() => frozen(org, id, after))];
+    expect(await asked()).toEqual(['accepté', 'refusé']);
+    await history('UPDATE org.operational_entity SET org_node_id = $2 WHERE id = (SELECT entity_id FROM commercial.contract WHERE id = $1)', [contractId, org.otherSite]);
+    expect(await asked()).toEqual(['refusé', 'accepté']);
+  });
+
+  it('ne se fige que par qui lit ses données à ce lieu', async () => {
+    const { org, contractId } = await onContract();
+    const { rows } = await admin.query<{ entity_id: string }>('SELECT entity_id FROM commercial.contract WHERE id = $1', [contractId]);
+    const checked = await as(org, org.admin, async (t, read) => (await computeIndicator(t, read, 'DP-01', { ...choice, contract: contractId })).checked);
+    const workshop = await memberWith(org, 'WORKSHOP_MANAGER');
+    const freeze = (member: Member) =>
+      refusal(() => as(org, member, (t, _, write) => freezeReading(t, write.indicators, checked, { entityId: rows[0]?.entity_id as never, nodeId: org.site })));
+    expect(await freeze(workshop)).toBe('refusé');
+    expect(await freeze(org.admin)).toBe('accepté');
+  });
+
+  it('l’empreinte change dès qu’un seul champ d’une ligne change', async () => {
+    const { org, caseId } = await onContract();
+    const id = await cite(org, caseId, 'DP-01');
+    const hash = async () =>
+      (await admin.query<{ hash: string }>("SELECT kpi.result_facts(r) ->> 'linesHash' AS hash FROM kpi.kpi_result r WHERE r.id = $1", [id])).rows[0]?.hash;
+    const { rows: columns } = await admin.query<{ name: string; type: string }>(
+      `SELECT column_name AS name, data_type AS type FROM information_schema.columns
+       WHERE table_schema = 'kpi' AND table_name = 'kpi_input_link' AND column_name NOT IN ('id', 'tenant_id', 'result_id')`,
+    );
+    const other: Record<string, string> = {
+      boolean: 'false', text: "'AUTRE'", uuid: 'uuidv7()', integer: '9', numeric: '12345', date: "'2026-01-01'", 'timestamp with time zone': "'2026-01-01'",
+    };
+    // Une valeur qu'une contrainte de la table accepte.
+    const accepted: Record<string, string> = { unit: "'DURATION', currency = NULL", currency: "'EUR'", origin: "'IMPORT'" };
+    expect(columns).toHaveLength(17);
+    const kept = await hash();
+    for (const { name, type } of columns) {
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      await admin.query(`UPDATE kpi.kpi_input_link SET ${name} = ${accepted[name] ?? other[type] ?? 'NULL'} WHERE result_id = $1 AND position = 1`, [id]);
+      const changed = await hash();
+      await admin.query('ROLLBACK');
+      expect(changed, name).not.toBe(kept);
+    }
+    expect(await hash()).toBe(kept);
+  });
+
   it('entre dans le dossier avec l’empreinte de ses lignes, et dans les données de la décision', async () => {
     const { org, caseId } = await onContract();
     const id = await cite(org, caseId, 'DP-01');
@@ -688,7 +829,7 @@ describe('résultat figé, cité par un dossier ouvert sur un contrat', () => {
     );
     expect(rows[0]).toMatchObject({
       same: true,
-      snapshot: { code: 'DP-01', version: 1, value: '150.5', unit: 'MONEY', currency: 'DZD', lineCount: 2, linesHash: expect.stringMatching(/^[0-9a-f]{64}$/) as string },
+      snapshot: { code: 'DP-01', version: 1, until: '2026-10-31T23:00:00.000Z', orgNodeId: null, entityId: expect.any(String) as string, value: '150.5', unit: 'MONEY', currency: 'DZD', lineCount: 2, linesHash: expect.stringMatching(/^[0-9a-f]{64}$/) as string },
       inputs: { format: 'case_inputs/3', versions: { rules: [], models: [], calculations: [{ id: 'DP-01', version: 1 }] } },
     });
   });
@@ -785,6 +926,12 @@ describe('ce que la base refuse seule', () => {
     });
     expect(await refusal(() => direct(org, org.admin, line, [org.tenant, id, 2, org.site]))).toBe('kpi_input_link_extra');
     expect(await refusal(() => direct(org, org.admin, line, [org.tenant, id, 1, org.site]))).toBe('kpi_input_link_position_key');
+    // Une quantité dit son unité, et un montant sa devise.
+    for (const [quantity, unit, currency] of [['10', null, null], [null, 'DURATION', null], ['10', 'MONEY', null], ['10', 'DURATION', 'DZD']]) {
+      const odd = `INSERT INTO kpi.kpi_input_link (tenant_id, result_id, position, counted, reason, record_type, label, org_node_id, place, quantity, unit, currency)
+        VALUES ($1, $2, 1, true, 'SPENT', 'EXPENSE', 'Gasoil', $3, 'Site', $4, $5, $6)`;
+      expect(await refusal(() => direct(org, org.admin, odd, [org.tenant, id, org.site, quantity, unit, currency]))).toBe('kpi_input_link_quantity');
+    }
     const owner = await database.connect('nt_owner');
     for (const table of ['kpi_setting', 'kpi_result', 'kpi_input_link']) {
       if (table === 'kpi_setting') {
@@ -844,6 +991,13 @@ describe('ce que le registre refuse d’un module', () => {
       expect(await withReading({ outcome: { status: 'COMPUTED', value: '1', numerator: '10', denominator: '3' } })).toContain('dénominateur');
       expect(await withReading({ lines: [{ ...line, quantity: { value: '10', unit: 'MONEY', currency: 'EUR' } }] })).toContain('deux devises');
       expect(await withReading({ lines: [{ ...line, quantity: { value: '10', unit: 'DURATION' } }] })).toContain('deux unités');
+      // Une dépense manquante ne passe pas pour un arrondi ; un montant estimé n'en a qu'un demi-centime par ligne.
+      const short = (value: string) => ({ ...reading, lines: [{ ...line, quantity: { value, unit: 'MONEY' as const, currency: 'DZD' } }] });
+      const check = (nature: 'CALCULATED' | 'ESTIMATED', value: string) =>
+        refusal(() => Promise.resolve().then(() => checkReading({ ...definition, nature }, question, short(value))));
+      expect(await check('CALCULATED', '9.99')).toContain('numérateur');
+      expect(await check('ESTIMATED', '9.99')).toBe('accepté');
+      expect(await check('ESTIMATED', '9.98')).toContain('numérateur');
       const availability = { ...definition, code: 'DP-01' as const, unit: 'DURATION' as const };
       const wrongSum = { ...reading, lines: [{ ...line, quantity: { value: '9', unit: 'DURATION' as const } }] };
       expect(await refusal(() => Promise.resolve().then(() => checkReading(availability, question, wrongSum)))).toContain('numérateur');

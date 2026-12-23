@@ -8,6 +8,7 @@ import type { AssetId, OrgNodeId } from '@nexttransit/domain';
 import { availabilityOf, type AvailabilityReport, type AvailabilityRow, type TrackedAsset } from './availability.js';
 import type { Reader } from './caller.js';
 import { downtimeCostsOf, type CostedDowntime, type DowntimeCostReport } from './downtime-costs.js';
+import { stopsOf } from './stops.js';
 
 /** Ce que le module Actifs dit de chaque équipement ; l'application le transmet. */
 interface Equipment extends TrackedAsset {
@@ -35,10 +36,12 @@ async function factsOf(
       (subject.kind === 'NODE' && subject.nodes.includes(siteId)) ||
       (subject.kind === 'ASSET' && subject.id === id),
   );
+  // Une seule lecture des arrêts : le total et ses lignes parlent du même instant.
+  const stops = await stopsOf(transaction, reader, { from, to, tracked });
   return {
     tracked,
-    availability: await availabilityOf(transaction, reader, { from, to, tracked }),
-    downtime: await downtimeCostsOf(transaction, reader, { from, to, tracked }),
+    availability: await availabilityOf(transaction, reader, { from, to, tracked, stops }),
+    downtime: await downtimeCostsOf(transaction, reader, { from, to, tracked, stops }),
   };
 }
 
@@ -184,6 +187,8 @@ async function downtimeCost(
   // Des équipements suivis, sans un instant d'arrêt non planifié : le coût est vraiment nul.
   const free = measuredIds(facts).size > 0 && total.unplanned === 0;
   const value = amount ?? (free ? '0' : undefined);
+  // Leur coût est connu, dans une autre devise : le total ne le dit pas, il faut l'écrire à côté.
+  const elsewhere = stops.filter((stop) => stop.total.costs.some((one) => one.currency !== currency)).length;
   return {
     formula,
     outcome:
@@ -212,6 +217,7 @@ async function downtimeCost(
       ...excludedAssets(facts),
     ],
     gaps: [
+      ...(elsewhere > 0 ? [{ code: 'OTHER_COST_CURRENCY' as const, count: elsewhere }] : []),
       ...(total.uncosted - hidden > 0 ? [{ code: 'NO_DAILY_COST' as const, duration: total.uncosted - hidden }] : []),
       ...(hidden > 0 ? [{ code: 'COST_HIDDEN' as const, duration: hidden }] : []),
       ...unknownGap(facts),

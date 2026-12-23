@@ -482,7 +482,7 @@ function IndicatorFacts({ one: { resultId, result }, active }: { one: Extract<Ev
       <p className="hint">
         <IndicatorPeriod period={result.period} active={active} />
       </p>
-      <IndicatorGaps gaps={result.gaps} />
+      <IndicatorGaps gaps={result.gaps} frozen />
       <Link href={`/indicators/results/${resultId}`}>{i('open')}</Link>
     </>
   );
