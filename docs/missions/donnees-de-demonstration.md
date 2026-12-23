@@ -38,10 +38,10 @@ Un compte n'a qu'un client : pour changer de secteur, se déconnecter et prendre
 
 | Compte | À montrer |
 |---|---|
-| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Indicateurs : ouvrir un chiffre sur ses lignes, ou le chiffre figé cité par les dossiers n° 3 et n° 4. Disponibilité |
+| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Indicateurs : ouvrir un chiffre sur ses lignes, ou le chiffre figé cité par les dossiers n° 3 et n° 4. Disponibilité. Alertes : un constat vérifié par la direction, « Règles et délais » |
 | `parc` | Parc, relevés (un relevé impossible en quarantaine), équipement sorti, brouillon. Import : `depenses-a-controler-demo.csv` attend, avec une dépense écrite deux fois, un prix au litre anormal, une dépense sur un équipement sorti et une ligne bloquante |
 | `atelier` | Une anomalie signalée en arabe à trier, un ordre de travail à signer (n° 8). Les mêmes jours d'arrêt, sans l'argent |
-| `finances` | Jours d'arrêt : à quelle étape ils partent et leur coût en dinars ; coût d'une journée réglé par classe, et un coût propre à l'équipement qui tombe toujours en panne. Au BTPH, les compacteurs restent « en attente de réglage ». Dépenses de toute l'entreprise, réglages. Contrats : fiches, dépenses rattachées, un code sans fiche (`DEMO-CT-SANS-FICHE`) à créer |
+| `finances` | **Alertes, le geste à montrer en premier** : un contrat ouvert après sa date de fin et le client qui conteste, rapprochés ; « Préparer la décision » ouvre un dossier prérempli. À faire en direct : le dossier ouvert reste jusqu'au prochain `pnpm demo:reset`. Registre des exceptions : le contrat, l'import bloqué. Jours d'arrêt : à quelle étape ils partent et leur coût en dinars ; coût d'une journée réglé par classe, et un coût propre à l'équipement qui tombe toujours en panne. Au BTPH, les compacteurs restent « en attente de réglage ». Dépenses de toute l'entreprise, réglages. Contrats : fiches, dépenses rattachées, un code sans fiche (`DEMO-CT-SANS-FICHE`) à créer |
 | `conducteur` | Les mêmes écrans en arabe, de droite à gauche |
 
 Au début d'un mois, « Mois en cours » est presque vide : choisir « Mois dernier ». Pour les jours d'arrêt et la disponibilité, saisir plutôt des dates qui couvrent les six mois : une panne n'arrive pas tous les mois.
@@ -59,7 +59,7 @@ Au début d'un mois, « Mois en cours » est presque vide : choisir « Mois dern
 
 **Ajouter un écran à la démonstration** (chaque mission qui apporte un écran) : un fichier dans `tools/demo/chapters/`, ajouté à `chapters/index.ts`. Un chapitre rend des histoires ; chaque `yield [jours, heure]` date les gestes qui le suivent. Les valeurs propres à un secteur vont dans `sectors.ts`. Compléter l'essai `tests/isolation/demo.test.ts` (« chaque écran montre des faits »). Si une mission ajoute un schéma dont les heures se voient à l'écran, l'ajouter à `datedSchemas` (`session.ts`).
 
-Clients, fournisseurs, contrats et chantiers (3.24) : `chapters/contracts.ts`. Coût des jours d'arrêt (3.1) : `chapters/downtime.ts`.
+Clients, fournisseurs, contrats et chantiers (3.24) : `chapters/contracts.ts`. Coût des jours d'arrêt (3.1) : `chapters/downtime.ts`. Alertes (3.25) : `chapters/alerts.ts` ; le deuxième contrat de chaque secteur est fini depuis douze jours. Le moteur passe pendant le chargement, sans attendre le worker. Selon le jour, un site sous la cible de disponibilité le mois dernier s'y ajoute.
 
 **Contrôle séparé, 23/12/2026 :** aucun point bloquant, trois importants et quatre mineurs, tous corrigés. L'histoire se charge et reste dans l'ordre pour les sept jours de la semaine (essai).
 
