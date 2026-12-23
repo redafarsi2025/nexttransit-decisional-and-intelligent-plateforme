@@ -55,6 +55,9 @@ export interface RateChange {
   validFrom: string;
   /** `null` : retiré à partir de ce jour. */
   cost: { amount: string; currency: string } | null;
+  /** Qui l'a saisi, et quand (§16.1). `null` : un ancien membre. */
+  enteredBy: string | null;
+  enteredAt: Date;
 }
 export interface DowntimeRates {
   classes: { classId: AssetClassId; history: RateChange[] }[];
@@ -72,13 +75,16 @@ export async function listDowntimeRates(transaction: TenantTransaction, reader: 
   const history = (target: 'class_id' | 'asset_id') => sql`
     SELECT r.target, json_agg(json_build_object('validFrom', to_char(r.valid_from, 'YYYY-MM-DD'),
       'cost', CASE WHEN r.daily_cost IS NOT NULL
-        THEN json_build_object('amount', trim_scale(r.daily_cost)::text, 'currency', r.currency) END
+        THEN json_build_object('amount', trim_scale(r.daily_cost)::text, 'currency', r.currency) END,
+      'enteredBy', author.display_name, 'enteredAt', r.created_at
     ) ORDER BY r.valid_from DESC) AS history
     FROM (
-      SELECT DISTINCT ON (r.${sql.ref(target)}, r.valid_from) r.${sql.ref(target)} AS target, r.valid_from, r.daily_cost, r.currency
+      SELECT DISTINCT ON (r.${sql.ref(target)}, r.valid_from) r.${sql.ref(target)} AS target, r.valid_from, r.daily_cost, r.currency,
+        r.tenant_id, r.created_by, r.created_at
       FROM maintenance.downtime_rate r WHERE r.${sql.ref(target)} IS NOT NULL
       ORDER BY r.${sql.ref(target)}, r.valid_from, r.created_at DESC, r.id DESC
     ) r
+    LEFT JOIN iam.tenant_member_view author ON author.tenant_id = r.tenant_id AND author.membership_id = r.created_by
     GROUP BY r.target`;
   const { rows: classes } = await sql<DowntimeRates['classes'][number]>`
     SELECT h.target AS "classId", h.history FROM (${history('class_id')}) h`.execute(transaction);
@@ -89,7 +95,10 @@ export async function listDowntimeRates(transaction: TenantTransaction, reader: 
     JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
     WHERE e.org_node_id IN ${nodes}
     ORDER BY a.internal_code`.execute(transaction);
-  return { classes, assets };
+  // Le JSON de la base rend les heures en texte.
+  const dated = <T extends { history: RateChange[] }>(targets: T[]): T[] =>
+    targets.map((one) => ({ ...one, history: one.history.map((change) => ({ ...change, enteredAt: new Date(change.enteredAt) })) }));
+  return { classes: dated(classes), assets: dated(assets) };
 }
 
 /** Les coûts de ces actifs et de ces classes, en instants du client. Droits : à l'appelant de n'y mettre que ce qui se lit. */

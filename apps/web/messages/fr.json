@@ -501,7 +501,7 @@
     "plannedOnly": "Sans coût : arrêt planifié",
     "uncosted": "{duration} sans coût, en attente de réglage",
     "hidden": "{duration} dont le coût ne vous est pas visible",
-    "moneyHidden": "Vous voyez les jours d'arrêt. Leur coût est réservé à la direction, aux finances et au responsable du parc.",
+    "moneyHidden": "Vous voyez les jours d'arrêt. Leur coût demande un droit que votre rôle ne donne pas.",
     "missing": {
       "title": "En attente de réglage",
       "lead": "Ces arrêts se comptent en jours, mais dans aucun montant : aucun coût d'une journée d'arrêt n'est donné pour eux.",
@@ -514,7 +514,7 @@
     "step": "Étape",
     "stops": "Arrêts",
     "stepName": {
-      "REPORT": "Rien de signalé",
+      "REPORT": "Cause pas encore signalée",
       "TRIAGE": "Attendre le tri",
       "ORDER": "Attendre un ordre de travail",
       "APPROVE": "Attendre l'approbation",
@@ -525,15 +525,15 @@
       "RELEASE": "Remettre en service"
     },
     "stepHint": {
-      "REPORT": "À l'arrêt, sans anomalie ni ordre ouvert",
+      "REPORT": "Aucun ordre ouvert, aucune anomalie critique ni signalée pendant l'arrêt",
       "TRIAGE": "Anomalie signalée, pas encore triée",
-      "ORDER": "Anomalie triée, aucun ordre proposé",
+      "ORDER": "Anomalie triée, aucun ordre ne la traite",
       "APPROVE": "Ordre proposé, pas encore approuvé",
       "START": "Ordre approuvé, travail pas commencé",
       "PARTS": "Ordre en attente de pièces",
       "REPAIR": "Travail en cours",
       "VERIFY": "Travail fini, à vérifier et à signer",
-      "RELEASE": "Plus rien d'ouvert, actif encore immobilisé"
+      "RELEASE": "Plus aucun travail ouvert, actif encore immobilisé"
     },
     "list": "Tous les arrêts",
     "listOf": "Arrêts passés par l'étape « {step} »",
@@ -569,8 +569,8 @@
       "removed": "Retiré depuis le <date></date>",
       "set": "Donner un coût",
       "remove": "Retirer",
-      "removeHint": "À partir de ce jour, les arrêts de cette classe ne sont plus chiffrés, sauf coût propre à un actif.",
-      "removeAssetHint": "À partir de ce jour, le coût de la classe reprend.",
+      "removeHint": "À partir de ce jour, et jusqu'à un éventuel coût à venir, les arrêts de cette classe ne sont plus chiffrés, sauf coût propre à un actif.",
+      "removeAssetHint": "À partir de ce jour, et jusqu'à un éventuel coût à venir, le coût de la classe reprend.",
       "addAsset": "Ajouter un actif",
       "assetCode": "Identifiant interne de l'actif",
       "amount": "Coût de 24 heures d'arrêt",
@@ -580,7 +580,8 @@
       "fromHint": "Une date passée recalcule les arrêts depuis ce jour. Un coût d'un autre jour reste dans l'historique ; le même jour, le dernier enregistré vaut.",
       "save": "Enregistrer",
       "confirmRemove": "Retirer ce coût",
-      "saved": "Réglage enregistré."
+      "saved": "Réglage enregistré.",
+      "entered": "Saisi par <name></name>, le <date></date>"
     }
   },
   "Decision": {

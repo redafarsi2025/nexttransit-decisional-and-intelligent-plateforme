@@ -262,7 +262,7 @@ describe('étapes', () => {
     ]);
   });
 
-  it('un arrêt sans anomalie ni ordre est « rien de signalé » ; une vieille anomalie sans gravité ne l’explique pas, une critique si', async () => {
+  it('un arrêt sans anomalie ni ordre est « cause pas encore signalée » ; une anomalie plus ancienne ne l’explique que si elle est critique', async () => {
     const org = await client();
     const [bare, minor, critical, during, other] = [await truck(org), await truck(org), await truck(org), await truck(org), await truck(org)];
     for (const asset of [bare, minor, critical, during]) await stop(org, asset, at(10), at(12));
@@ -278,6 +278,60 @@ describe('étapes', () => {
       [critical.id]: { ORDER: 2 },
       [during.id]: { REPORT: 1, TRIAGE: 1 },
     });
+  });
+
+  it('la gravité compte au moment de l’arrêt : relevée après coup, elle ne change pas un arrêt passé', async () => {
+    const org = await client();
+    const [later, during, lowered] = [await truck(org), await truck(org), await truck(org)];
+    for (const asset of [later, during, lowered]) await stop(org, asset, at(10), at(12));
+    const change = async (asset: Truck, from: string, to: string, when: Date) => {
+      const id = await defect(org, asset, { reported: at(2), severity: from });
+      await history('UPDATE maintenance.defect SET severity = $2 WHERE id = $1', [id, to]);
+      await history(
+        `INSERT INTO maintenance.defect_transition (tenant_id, defect_id, from_status, to_status, from_severity, to_severity, actor_id, at, reason)
+         VALUES ($1, $2, 'REPORTED', 'REPORTED', $3, $4, $5, $6, 'Motif')`,
+        [org.tenant, id, from, to, org.member.id, when],
+      );
+    };
+    await change(later, 'LOW', 'CRITICAL', at(30));
+    await change(during, 'LOW', 'CRITICAL', at(11));
+    await change(lowered, 'CRITICAL', 'LOW', at(9));
+    const { stops } = await costs(org);
+    expect(Object.fromEntries(stops.map((one) => [one.asset.id, days(one.steps)]))).toEqual({
+      [later.id]: { REPORT: 2 },
+      [during.id]: { TRIAGE: 2 },
+      [lowered.id]: { REPORT: 2 },
+    });
+  });
+
+  it('l’anomalie qui a causé l’arrêt suit l’ordre auquel elle était rattachée, même annulé, pas un autre plus avancé', async () => {
+    const org = await client();
+    const asset = await truck(org);
+    await order(org, asset, [['PROPOSED', at(1)], ['APPROVED', at(1, 1)], ['IN_PROGRESS', at(1, 2)]]);
+    const first = await order(org, asset, [['PROPOSED', at(3)], ['APPROVED', at(5)], ['CANCELLED', at(6)]]);
+    const second = await order(org, asset, [['PROPOSED', at(7)], ['APPROVED', at(8)], ['WAITING_PARTS', at(10)], ['CANCELLED', at(12)]]);
+    const third = await order(org, asset, [['PROPOSED', at(13)]]);
+    const cause = await defect(org, asset, {
+      reported: at(2),
+      order: third,
+      steps: [['TRIAGED', at(2, 12)], ['LINKED', at(3)], ['TRIAGED', at(6)], ['LINKED', at(7)], ['TRIAGED', at(12)], ['LINKED', at(13)]],
+    });
+    await stop(org, asset, at(2), at(15), { defect: cause });
+    const { stops } = await costs(org);
+    // Approbation : 2 jours du premier ordre, 1 du deuxième, 2 du troisième. Atelier : 1 puis 2.
+    expect(days(stops[0]?.steps ?? [])).toEqual({ TRIAGE: 0.5, ORDER: 0.5 + 1 + 1, APPROVE: 5, START: 3, PARTS: 2 });
+    expect(stops[0]?.workOrders).toHaveLength(4);
+    expect(stops[0]?.workOrders.map(({ id }) => id)).toEqual(expect.arrayContaining([first, second, third]));
+  });
+
+  it('un ordre fini entre deux arrêts du même actif n’entre que dans le premier', async () => {
+    const org = await client();
+    const asset = await truck(org);
+    const done = await order(org, asset, [['PROPOSED', at(2)], ['CANCELLED', at(5)]]);
+    await stop(org, asset, at(2), at(6));
+    await stop(org, asset, at(10), at(12));
+    const { stops } = await costs(org);
+    expect(stops.map(({ workOrders }) => workOrders.map(({ id }) => id))).toEqual([[done], []]);
   });
 
   it('un ordre fini avant l’arrêt, ou ouvert après, n’y entre pas', async () => {
@@ -342,7 +396,11 @@ describe('étapes', () => {
     await history("UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = $2, exited_on = '2026-10-12' WHERE id = $1", [gone.id, at(28)]);
     const report = await costs(org);
     expect([report.total.unplanned / day, report.total.planned / day]).toEqual([3 + 2 + 3 + 3 + 3, 2]);
-    expect(report.fleet).toMatchObject({ unplanned: report.total.unplanned, planned: report.total.planned });
+    expect(report.fleet).toMatchObject({
+      unplanned: report.total.unplanned,
+      planned: report.total.planned,
+      unplannedStops: report.stops.filter(({ total }) => total.unplanned > 0).length,
+    });
     expect(report.stops.reduce((sum, { total }) => sum + total.unplanned, 0)).toBe(report.total.unplanned);
     // Le plus long temps non planifié d'abord.
     const unplanned = report.stops.map(({ total }) => total.unplanned);
@@ -377,7 +435,7 @@ describe("coût d'une journée d'arrêt", () => {
     await rate(org, { classId: asset.classId }, '9999', '2026-10-05', { currency: 'EUR' });
     await rate(org, { classId: asset.classId }, '20', '2026-10-05', { currency: 'EUR' });
     expect((await costs(org)).total.costs).toEqual([{ currency: 'DZD', amount: '500.00' }, { currency: 'EUR', amount: '20.00' }]);
-    expect((await rates(org)).classes).toEqual([
+    expect((await rates(org)).classes).toMatchObject([
       {
         classId: asset.classId,
         history: [
@@ -386,6 +444,18 @@ describe("coût d'une journée d'arrêt", () => {
         ],
       },
     ]);
+  });
+
+  it('les classes sans coût se lisent de la plus longue à la plus courte ; chaque coût dit qui l’a saisi, et quand', async () => {
+    const org = await client();
+    const [short, long] = [await truck(org), await truck(org)];
+    await stop(org, short, at(1), at(2));
+    await stop(org, long, at(1), at(9));
+    expect((await costs(org)).withoutCost.map(({ classId }) => classId)).toEqual([long.classId, short.classId]);
+    await rate(org, { assetCode: short.code }, '10');
+    const [found] = (await rates(org)).assets;
+    expect(found?.history).toMatchObject([{ enteredBy: 'Personne fictive', cost: { amount: '10' } }]);
+    expect(Math.abs((found?.history[0]?.enteredAt.getTime() ?? 0) - Date.now())).toBeLessThan(5_000);
   });
 
   it('une cible double ou absente, un actif inconnu, un montant ou un jour impossible sont refusés', async () => {
@@ -438,10 +508,37 @@ describe('droits et isolation', () => {
 
     // Qui lit sans régler ne règle pas, et qui n'a aucun rôle ne voit rien.
     const reader = await colleague(org, 'EXECUTIVE', null);
+    expect(await refusal(() => rate(org, { assetCode: mine.code }, '1', '2026-01-01', { member: reader }))).toBe('maintenance.asset_unknown');
     expect(await refusal(() => rate(org, { classId: mine.classId }, '1', '2026-01-01', { member: reader }))).toBe('refusé');
     const nobody = await make.member(org.tenant);
     expect((await costs(org, nobody)).stops).toEqual([]);
     expect(await refusal(() => rates(org, nobody))).toBe('refusé');
+  });
+
+  it('deux sites de la même classe : le coût lu sur l’un ne chiffre pas l’autre', async () => {
+    const org = await client();
+    const [mine, elsewhere] = [await truck(org), await truck(org)];
+    await history('UPDATE assets.asset SET class_id = $2 WHERE id = $1', [elsewhere.id, mine.classId]);
+    await rate(org, { classId: mine.classId }, '1000');
+    await stop(org, mine, at(1), at(3));
+    await stop(org, elsewhere, at(1), at(5));
+    const mixed = await colleague(org, 'WORKSHOP_MANAGER', null);
+    await make.role(org.tenant, mixed.id, 'FLEET_MANAGER', mine.site);
+    const report = await costs(org, mixed);
+    expect([report.total.costs, report.hidden]).toEqual([[{ currency: 'DZD', amount: '2000.00' }], 4 * day]);
+    expect(report.stops.map(({ asset, total }) => [asset.id, total.costs.length])).toEqual([[elsewhere.id, 0], [mine.id, 1]]);
+  });
+
+  it('les rôles qui lisent et qui règlent le coût sont ceux de la fiche, et aucun autre', async () => {
+    const holders = async (permission: string) => {
+      const { rows } = await admin.query<{ role: string }>(
+        "SELECT role_code AS role FROM iam.role_permission WHERE permission_code = $1 AND role_code NOT LIKE 'ESSAI%'",
+        [permission],
+      );
+      return rows.map(({ role }) => role).sort();
+    };
+    expect(await holders('downtime_cost.manage')).toEqual(['CONTROLLER', 'FINANCE_EXECUTIVE', 'TENANT_ADMIN']);
+    expect(await holders('downtime_cost.read')).toEqual(['AUDITOR', 'CONTROLLER', 'EXECUTIVE', 'FINANCE_EXECUTIVE', 'FLEET_MANAGER', 'TENANT_ADMIN']);
   });
 
   it("rien d'un client n'entre chez l'autre : arrêts, ordres, coûts, classe ou code visés", async () => {
@@ -483,6 +580,9 @@ describe('règles tenues par la base, en SQL direct', () => {
       );
     expect(await put({})).toBe('accepté');
     expect(await put({ daily_cost: null, currency: null })).toBe('accepté');
+    const [stranger, abroad] = [await truck(org), await truck(await client())];
+    expect(await put({ class_id: null, asset_id: stranger.id })).toBe('accepté');
+    expect(await put({ class_id: null, asset_id: abroad.id })).toBe('23503 downtime_rate_asset_fkey');
     expect(await put({ asset_id: asset.id })).toBe('23514 downtime_rate_target_check');
     expect(await put({ class_id: null })).toBe('23514 downtime_rate_target_check');
     expect(await put({ daily_cost: null })).toBe('23514 downtime_rate_money_check');
@@ -507,7 +607,23 @@ describe('règles tenues par la base, en SQL direct', () => {
       "SELECT count(*) FROM ops.audit_log WHERE tenant_id = $1 AND object_type LIKE '%downtime_rate'",
       [org.tenant],
     );
-    expect(Number(rows[0]?.count)).toBe(3);
+    expect(Number(rows[0]?.count)).toBe(4);
+  });
+
+  it('l’heure de saisie est celle de chaque ligne, même écrites par une seule commande', async () => {
+    const org = await client();
+    const asset = await truck(org);
+    const { rows } = await inTenant(app, org.tenant, () =>
+      app.query<{ different: boolean }>(
+        `WITH written AS (
+           INSERT INTO maintenance.downtime_rate (tenant_id, class_id, valid_from, daily_cost, currency, created_by)
+           SELECT $1::uuid, $2::uuid, '2026-10-01', amount, 'DZD', $3::uuid FROM generate_series(1, 50) amount RETURNING created_at)
+         SELECT count(DISTINCT created_at) > 1 AS different FROM written`,
+        [org.tenant, asset.classId, org.member.id],
+      ),
+    );
+    expect(rows).toEqual([{ different: true }]);
+    expect((await rates(org)).classes).toMatchObject([{ history: [{ cost: { amount: '50' } }] }]);
   });
 
   it('deux coûts du même jour s’attendent : le second écrit est toujours le dernier', async () => {

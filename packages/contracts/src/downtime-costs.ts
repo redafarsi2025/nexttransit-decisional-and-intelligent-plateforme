@@ -46,7 +46,8 @@ const time = {
 export const downtimeCostsResponse = z.strictObject({
   formula: z.strictObject({ id: z.literal('FL-20'), version: z.number().int().positive() }),
   period: z.strictObject({ firstDay: day, lastDay: day, from: instant, to: instant }),
-  total: z.strictObject({ ...time, stops: count }),
+  /** `stops` : tous les arrêts ; `unplannedStops` : ceux qui ont du temps non planifié, le nombre de FL-02. */
+  total: z.strictObject({ ...time, stops: count, unplannedStops: count }),
   /** L'étape demandée, à laquelle `items` se limite. */
   step: step.nullable(),
   /** Seulement les étapes qui ont du temps. */
@@ -80,7 +81,8 @@ export const downtimeCostsResponse = z.strictObject({
 // ————— Coût d'une journée d'arrêt —————
 
 const cost = z.strictObject({ amount: z.string(), currency: z.string() }).nullable();
-const history = z.array(z.strictObject({ validFrom: day, cost }));
+/** Qui l'a saisi et quand (§16.1) ; auteur `null` : un ancien membre. */
+const history = z.array(z.strictObject({ validFrom: day, cost, enteredBy: z.string().nullable(), enteredAt: instant }));
 
 export const downtimeRateRequest = z
   .strictObject({
@@ -98,6 +100,8 @@ export const downtimeRatesResponse = z.strictObject({
   currency: z.string(),
   /** Le jour qu'il est chez le client : un coût daté d'après ne vaut pas encore. */
   today: day,
+  /** Le coût d'une classe vaut pour tout le client : il demande le droit sur tout le client. */
+  canManageClasses: z.boolean(),
   /** Toutes les classes du client ; un historique vide : en attente de réglage. Du plus récent au plus ancien. */
   classes: z.array(z.strictObject({ classId: id<AssetClassId>(), name: z.string(), history })),
   /** Seulement les actifs qui ont, ou ont eu, un coût à eux. */

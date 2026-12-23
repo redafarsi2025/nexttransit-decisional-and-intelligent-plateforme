@@ -501,7 +501,7 @@
     "plannedOnly": "No cost: planned downtime",
     "uncosted": "{duration} without a cost, waiting to be set",
     "hidden": "{duration} whose cost is not visible to you",
-    "moneyHidden": "You see the downtime days. Their cost is reserved for management, finance and the fleet manager.",
+    "moneyHidden": "You see the downtime days. Their cost requires a permission your role does not have.",
     "missing": {
       "title": "Waiting to be set",
       "lead": "These stops are counted in days but in no amount: no cost of a day of downtime has been given for them.",
@@ -514,7 +514,7 @@
     "step": "Step",
     "stops": "Stops",
     "stepName": {
-      "REPORT": "Nothing reported",
+      "REPORT": "Cause not reported yet",
       "TRIAGE": "Waiting for triage",
       "ORDER": "Waiting for a work order",
       "APPROVE": "Waiting for approval",
@@ -525,15 +525,15 @@
       "RELEASE": "Returning to service"
     },
     "stepHint": {
-      "REPORT": "Stopped, with no open defect or order",
+      "REPORT": "No open order, and no defect that is critical or was reported during the stop",
       "TRIAGE": "Defect reported, not yet triaged",
-      "ORDER": "Defect triaged, no order proposed",
+      "ORDER": "Defect triaged, no order handles it",
       "APPROVE": "Order proposed, not yet approved",
       "START": "Order approved, work not started",
       "PARTS": "Order waiting for parts",
       "REPAIR": "Work in progress",
       "VERIFY": "Work finished, to be verified and signed",
-      "RELEASE": "Nothing open any more, asset still out of service"
+      "RELEASE": "No work open any more, asset still out of service"
     },
     "list": "All stops",
     "listOf": "Stops that went through “{step}”",
@@ -569,8 +569,8 @@
       "removed": "Removed since <date></date>",
       "set": "Give a cost",
       "remove": "Remove",
-      "removeHint": "From this day, stops of this class are no longer costed, unless an asset has a cost of its own.",
-      "removeAssetHint": "From this day, the cost of the class applies again.",
+      "removeHint": "From this day, and until any upcoming cost, stops of this class are no longer costed, unless an asset has a cost of its own.",
+      "removeAssetHint": "From this day, and until any upcoming cost, the cost of the class applies again.",
       "addAsset": "Add an asset",
       "assetCode": "Internal identifier of the asset",
       "amount": "Cost of 24 hours of downtime",
@@ -580,7 +580,8 @@
       "fromHint": "A past date recalculates stops from that day. A cost from another day stays in the history; for the same day, the last one saved applies.",
       "save": "Save",
       "confirmRemove": "Remove this cost",
-      "saved": "Setting saved."
+      "saved": "Setting saved.",
+      "entered": "Entered by <name></name>, <date></date>"
     }
   },
   "Decision": {

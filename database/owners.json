@@ -56,7 +56,8 @@
       "assets": "Une dépense importée montre le fichier dont elle vient : lecture seule du nom du fichier"
     },
     "iam.tenant_member_view": {
-      "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client"
+      "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client",
+      "maintenance": "Un coût de journée d'arrêt montre qui l'a saisi : lecture seule du nom affiché des membres du client"
     },
     "iam.tenant": {
       "maintenance": "Un coût de journée d'arrêt vaut à partir de minuit chez le client : lecture seule de timezone",

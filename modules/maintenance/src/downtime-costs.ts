@@ -63,13 +63,15 @@ interface OrderMark {
 interface DefectRow {
   id: DefectId;
   assetId: AssetId;
-  severity: DefectSeverity;
+  reportedSeverity: DefectSeverity;
   observedAt: Date;
   reportedAt: Date;
 }
 interface DefectMark {
   defectId: DefectId;
   status: DefectStatus;
+  /** Gravité à partir de cet instant. */
+  severity: DefectSeverity;
   at: Date;
   /** L'ordre auquel elle est rattachée à cet instant, seulement pour `LINKED`. */
   orderId: WorkOrderId | null;
@@ -148,15 +150,24 @@ function defectMarks({ reportedAt, marks }: Defect, orders: ReadonlyMap<WorkOrde
   return steps;
 }
 
+/** La gravité du moment : relevée ou baissée après l'arrêt, elle n'en change pas les étapes. */
+function criticalDuring({ startedAt, endedAt }: StopRow, { reportedAt, reportedSeverity, marks }: Defect): boolean {
+  const levels = [{ at: reportedAt, severity: reportedSeverity }, ...marks];
+  return levels.some(({ at, severity }, index) => {
+    const until = levels[index + 1]?.at;
+    return severity === 'CRITICAL' && (endedAt === null || at < endedAt) && (until === undefined || until > startedAt);
+  });
+}
+
 /**
  * Ce qui était ouvert pendant l'arrêt : l'anomalie qui l'a causé, les ordres de l'actif, et ses autres anomalies si elles
- * sont nées pendant l'arrêt ou sont critiques. Une vieille anomalie sans gravité n'explique pas un arrêt.
+ * sont nées pendant l'arrêt ou y ont été critiques. Une anomalie plus ancienne et non critique n'explique pas un arrêt.
  */
 function tracksOf(stop: StopRow, orders: readonly Order[], defects: readonly Defect[], byId: ReadonlyMap<WorkOrderId, Order>): StopTrack[] {
   return [
     ...orders.map(({ marks }) => ({ main: false, marks: marks.map(({ at, status }) => mark(at, orderStep[status])) })),
     ...defects
-      .filter(({ id, severity, reportedAt }) => id === stop.defectId || severity === 'CRITICAL' || reportedAt >= stop.startedAt)
+      .filter((defect) => defect.id === stop.defectId || defect.reportedAt >= stop.startedAt || criticalDuring(stop, defect))
       .map((defect) => {
         const main = defect.id === stop.defectId;
         return { main, marks: defectMarks(defect, byId, main) };
@@ -218,7 +229,7 @@ export async function downtimeCostsOf<T extends TrackedAsset & { className: stri
     ORDER BY w.number, t.at, t.id`.execute(transaction);
   const { rows: defectRows } = await sql<DefectRow>`
     WITH ${since}
-    SELECT d.id, d.asset_id AS "assetId", d.severity, d.observed_at AS "observedAt", d.reported_at AS "reportedAt"
+    SELECT d.id, d.asset_id AS "assetId", d.reported_severity AS "reportedSeverity", d.observed_at AS "observedAt", d.reported_at AS "reportedAt"
     FROM since s
     JOIN maintenance.defect d ON d.tenant_id = s.tenant_id AND d.asset_id = s.asset_id
     WHERE d.reported_at < ${to} AND NOT EXISTS (
@@ -229,7 +240,7 @@ export async function downtimeCostsOf<T extends TrackedAsset & { className: stri
   // Une anomalie rendue au tri par l'annulation de son ordre ne le nomme plus. Les deux historiques sont écrits par la
   // même commande, à la même heure exacte : c'est ce qui retrouve l'ordre annulé. Sinon, c'est l'ordre qu'elle nomme.
   const { rows: defectMarkRows } = await sql<DefectMark>`
-    SELECT t.defect_id AS "defectId", t.to_status AS status, t.at,
+    SELECT t.defect_id AS "defectId", t.to_status AS status, t.to_severity AS severity, t.at,
       CASE WHEN t.to_status = 'LINKED' THEN coalesce((
         SELECT c.work_order_id FROM maintenance.defect_transition n
         JOIN maintenance.work_order_transition c ON c.tenant_id = n.tenant_id AND c.at = n.at AND c.to_status = 'CANCELLED'

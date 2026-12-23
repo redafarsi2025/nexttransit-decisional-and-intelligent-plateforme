@@ -108,7 +108,7 @@ function Report({ data, active, onStep, onPage }: ReportProps) {
             <h2 id="downtime-total">{t('total')}</h2>
             <dl className="tiles">
               <Tile label={<>{shared('unplanned')} <Hypothesis /></>} value={inDays(total.unplanned)}>
-                {shared('stops', { count: total.stops })}
+                {shared('stops', { count: total.unplannedStops })}
               </Tile>
               {money && (
                 <Tile label={<>{t('cost')} <Estimate /></>} value={<Cost time={total} />}>

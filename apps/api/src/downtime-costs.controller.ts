@@ -9,7 +9,7 @@ import {
 } from '@nexttransit/contracts';
 import { tenantCurrency, tenantPeriod, tenantToday } from '@nexttransit/database';
 import type { Session } from '@nexttransit/identity';
-import { downtimeCostsOf, listDowntimeRates, setDowntimeRate, type StopStep, type StopTime } from '@nexttransit/maintenance';
+import { downtimeCostsOf, listDowntimeRates, setDowntimeRate, type RateChange, type StopStep, type StopTime } from '@nexttransit/maintenance';
 import { Body, Controller, Get, HttpCode, Inject, Post, Query } from '@nestjs/common';
 import type { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
@@ -53,10 +53,11 @@ export class DowntimeCostsController {
       const chosen = step
         ? report.stops.filter((stop) => within(stop, step) > 0).sort((a, b) => within(b, step) - within(a, step))
         : report.stops;
+      const unplannedStops = report.stops.filter(({ total }) => total.unplanned > 0);
       return {
         formula: report.formula,
         period: { ...period, from: period.from.toISOString(), to: period.to.toISOString() },
-        total: { ...timeOf(report.total, report.hidden), stops: report.stops.length },
+        total: { ...timeOf(report.total, report.hidden), stops: report.stops.length, unplannedStops: unplannedStops.length },
         step: step ?? null,
         steps: report.steps.map((one) => ({
           step: one.step,
@@ -95,16 +96,18 @@ export class DowntimeCostsController {
       const rates = await listDowntimeRates(transaction, reader.maintenance);
       const classes = await listClasses(transaction, reader.assets);
       const histories = new Map(rates.classes.map(({ classId, history }) => [classId, history]));
+      const dated = (history: RateChange[]) => history.map((one) => ({ ...one, enteredAt: one.enteredAt.toISOString() }));
       const names = new Map(classes.map(({ id, name }) => [id, name]));
       return {
         currency: await tenantCurrency(transaction),
         today: await tenantToday(transaction),
-        classes: classes.map(({ id, name }) => ({ classId: id, name, history: histories.get(id) ?? [] })),
+        canManageClasses: await reader.maintenance.can('downtime_cost.manage', null),
+        classes: classes.map(({ id, name }) => ({ classId: id, name, history: dated(histories.get(id) ?? []) })),
         assets: rates.assets.map(({ assetId, internalCode, classId, history }) => ({
           assetId,
           internalCode,
           className: names.get(classId) ?? '',
-          history,
+          history: dated(history),
         })),
       };
     });
