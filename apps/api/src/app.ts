@@ -8,6 +8,7 @@ import { AssetsController } from './assets.controller.js';
 import { AvailabilityController } from './availability.controller.js';
 import { Backend } from './backend.js';
 import type { ApiConfig } from './config.js';
+import { ContractsController } from './contracts.controller.js';
 import { DecisionsController } from './decisions.controller.js';
 import { ErrorsFilter } from './errors.filter.js';
 import { ExpensesController } from './expenses.controller.js';
@@ -37,6 +38,7 @@ class AppModule {
         AssetsController,
         ImportsController,
         ExpensesController,
+        ContractsController,
         MaintenanceController,
         DecisionsController,
         AvailabilityController,

@@ -9,7 +9,8 @@
     "ops": "socle",
     "assets": "assets",
     "maintenance": "maintenance",
-    "decision": "decision"
+    "decision": "decision",
+    "commercial": "commercial"
   },
   "tables": {
     "org.operational_entity": "socle"
@@ -25,12 +26,24 @@
       "decision": "Un dossier de décision vise un actif : modules/decision lit son code, son cycle de vie et son entité, sans les écrire",
       "maintenance": "Une anomalie, une immobilisation et un ordre de travail visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
     },
+    "assets.match_key": {
+      "commercial": "Fonction pure de comparaison des noms (casse, accents, espaces) : la même que pour les fournisseurs des dépenses, sinon une fiche et ses dépenses ne se retrouveraient pas"
+    },
+    "commercial.contract": {
+      "decision": "Un dossier de décision s'ouvre depuis un contrat ou un chantier : modules/decision lit son code, son état, sa confirmation et son entité, sans les écrire",
+      "assets": "Une dépense cite le code d'un contrat : modules/assets vérifie que sa fiche existe et montre son titre, sans l'écrire"
+    },
+    "commercial.third_party": {
+      "assets": "Les dépenses d'un fournisseur se retrouvent par son nom, dans la même forme de comparaison : lecture seule"
+    },
     "org.operational_entity": {
+      "commercial": "Un contrat est une entité opérationnelle rattachée à un lieu : la fiche lit son nœud pour la portée, sans l'écrire. L'entité est créée et déplacée par packages/database",
       "decision": "Le site de l'actif décide qui peut lire, instruire et décider un dossier : lecture seule de son nœud",
       "assets": "Un actif est une entité opérationnelle rattachée à un site : le registre lit son nœud pour la portée, sans l'écrire. L'entité est créée par packages/database (createOperationalEntity), commune à tous les modules",
       "maintenance": "Le site d'un actif décide qui peut voir et déclarer ses anomalies, immobilisations et ordres de travail : lecture seule de son nœud"
     },
     "org.org_node": {
+      "commercial": "Un contrat se rattache à un site, une unité ou une entité juridique, trouvé par son code à l'import : modules/commercial lit l'arbre, sans l'écrire",
       "decision": "Un événement de décision porte l'entité juridique au-dessus du site de l'actif : modules/decision remonte l'arbre, sans l'écrire",
       "assets": "Un relevé importé vise un actif du site ou de l'entité juridique du lot, et un actif se crée sur un site : modules/assets remonte l'arbre et lit le type du nœud, sans l'écrire",
       "maintenance": "Un événement de maintenance porte l'entité juridique au-dessus du site de l'actif : modules/maintenance remonte l'arbre, sans l'écrire",
@@ -38,6 +51,7 @@
       "ingestion": "Un site de dépôt doit appartenir à l'entité juridique choisie : modules/ingestion/src/batches.ts remonte l'arbre, sans l'écrire"
     },
     "org.legal_entity": {
+      "commercial": "Le nœud de l'entité juridique d'un lot est le lieu des contrats qui ne nomment pas de site : lecture seule",
       "decision": "L'entité juridique au-dessus du site de l'actif, portée par les événements de décision : lecture seule",
       "assets": "Le nœud de l'entité juridique d'un lot borne les actifs qu'il peut viser : lecture seule",
       "maintenance": "L'entité juridique au-dessus du site de l'actif, portée par les événements de maintenance : lecture seule",

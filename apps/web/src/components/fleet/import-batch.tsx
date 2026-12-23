@@ -237,7 +237,7 @@ function Check({ batch, onChecked }: { batch: BatchResponse; onChecked: () => Pr
   return (
     <section className="panel" aria-labelledby="check-title">
       <h2 id="check-title">{t('checkTitle')}</h2>
-      <p className="hint">{t(batch.kind === 'EXPENSE' ? 'checkLeadExpense' : 'checkLead')}</p>
+      <p className="hint">{t(batch.kind === 'EXPENSE' ? 'checkLeadExpense' : batch.kind === 'THIRD_PARTY' || batch.kind === 'CONTRACT' ? 'checkLeadRecords' : 'checkLead')}</p>
       <RefusalText answer={refusal} />
       <div className="actions">
         <button type="button" onClick={check} disabled={busy} aria-busy={busy}>
@@ -520,16 +520,22 @@ function Reject({ batchId, onDone }: { batchId: string; onDone: () => Promise<un
   );
 }
 
+/** Où se lisent les lignes publiées, et la permission qu'il faut pour y aller. */
+const nextScreen = {
+  ASSET_REGISTER: ['asset.read', '/assets', 'openRegister'],
+  METER_READING: ['asset.read', '/assets', 'openRegister'],
+  EXPENSE: ['expense.read', '/expenses', 'openExpenses'],
+  THIRD_PARTY: ['contract.read', '/third-parties', 'openParties'],
+  CONTRACT: ['contract.read', '/contracts', 'openContracts'],
+} as const satisfies Record<BatchResponse['kind'], readonly [string, string, string]>;
+
 function PublishedNote({ active, batch }: { active: Active; batch: BatchResponse }) {
   const t = useTranslations('Fleet.batch');
+  const [permission, href, label] = nextScreen[batch.kind];
   return (
     <p className="success">
       {t('publishedNote', { published: batch.counts.PUBLISHED, duplicates: batch.counts.DUPLICATE })}{' '}
-      {batch.kind === 'EXPENSE' ? (
-        <Link href="/expenses">{t('openExpenses')}</Link>
-      ) : (
-        active.permissions.includes('asset.read') && <Link href="/assets">{t('openRegister')}</Link>
-      )}
+      {active.permissions.includes(permission) && <Link href={href}>{t(label)}</Link>}
     </p>
   );
 }

@@ -209,7 +209,7 @@ describe('toutes les routes', () => {
     const tenantId = (await me(victim.cookie)).active?.tenantId;
     // Un parc chez chacun : l'intrus a ses propres droits d'administrateur, sur son client seulement.
     const fleet = await fleetOf(product, victim.cookie);
-    await fleetOf(product, intruder.cookie);
+    const { site: intruderNode } = await fleetOf(product, intruder.cookie);
     // Activé et immobilisé : il compte dans la disponibilité de la victime, jamais dans celle de l'intrus.
     await call(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
     const { defectId, downtimeId } = await call<{ defectId: string; downtimeId: string }>(
@@ -267,8 +267,44 @@ describe('toutes les routes', () => {
       acceptedIssues: [],
     };
     const { expenseId } = await call<{ expenseId: string }>(product, victim.cookie, 'POST', '/expenses', expense);
+    // Un client de la victime et son contrat, avec un dossier de décision ouvert.
+    const party = { code: 'CL-VICTIME', name: 'Client de la victime', customer: true, supplier: false, legalNature: null };
+    const { thirdPartyId: partyId } = await call<{ thirdPartyId: string }>(product, victim.cookie, 'POST', '/third-parties', party);
+    const contract = {
+      code: 'CT-VICTIME',
+      kind: 'CONTRACT',
+      title: 'Contrat de la victime',
+      nodeId: fleet.site,
+      party: { side: 'CUSTOMER', code: 'CL-VICTIME' },
+      startsOn: null,
+      endsOn: null,
+      agreedAmount: null,
+      currency: null,
+      signedOn: null,
+      documentRef: null,
+    };
+    const { contractId } = await call<{ contractId: string }>(product, victim.cookie, 'POST', '/contracts', contract);
+    const { caseId: contractCaseId } = await call<{ caseId: string }>(
+      product,
+      victim.cookie,
+      'POST',
+      `/contracts/${contractId}/decision-cases`,
+      { question: 'Faut-il le reconduire ?', dueAt: '2099-12-31T08:00' },
+    );
+    await call(product, victim.cookie, 'POST', '/expenses', {
+      ...expense,
+      contractCode: 'CODE-SANS-FICHE',
+      amount: '12',
+      acceptedIssues: ['UNKNOWN_CONTRACT'],
+    });
     const december = '?from=2026-12-01&to=2026-12-31';
     const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', '/third-parties'),
+      await call(product, victim.cookie, 'GET', `/third-parties/${partyId}`),
+      await call(product, victim.cookie, 'GET', '/contracts'),
+      await call(product, victim.cookie, 'GET', `/contracts/${contractId}`),
+      await call(product, victim.cookie, 'GET', `/contracts/${contractId}/decision-cases`),
+      await call(product, victim.cookie, 'GET', '/unregistered-contract-codes'),
       await call(product, victim.cookie, 'GET', '/expense-categories'),
       await call(product, victim.cookie, 'GET', '/expense-settings'),
       await call(product, victim.cookie, 'GET', '/expenses'),
@@ -304,6 +340,12 @@ describe('toutes les routes', () => {
       optionId,
       categoryId,
       expenseId,
+      partyId,
+      contractId,
+      contractCaseId,
+      'CL-VICTIME',
+      'CT-VICTIME',
+      'CODE-SANS-FICHE',
       ...Object.values(entity),
       ...Object.values(ids),
     ];
@@ -401,6 +443,37 @@ describe('toutes les routes', () => {
         expect(blind).toEqual({ outcome: 'REFUSED', issues: [{ code: 'UNKNOWN_ASSET', severity: 'RED', field: 'asset_code' }] });
       },
       'POST /expenses/:id/cancel': () => attempt(`/expenses/${expenseId}/cancel`, { reason: 'Intrus' }),
+      'GET /third-parties': async () => {
+        await own('/third-parties');
+        await own(`/third-parties?after=${partyId}`);
+      },
+      'GET /third-parties/:id': () => peek(`/third-parties/${partyId}`),
+      'POST /third-parties/:id/details': () =>
+        attempt(`/third-parties/${partyId}/details`, { name: 'Intrus', customer: true, supplier: true, legalNature: null, version: 1 }),
+      'POST /third-parties/:id/status': () => attempt(`/third-parties/${partyId}/status`, { closed: true, version: 1 }),
+      'GET /contracts': async () => {
+        for (const filter of ['', `?party=${partyId}`, `?after=${contractId}`]) await own(`/contracts${filter}`);
+      },
+      'GET /contracts/:id': () => peek(`/contracts/${contractId}`),
+      // Le lieu de la victime est refusé ; chez lui, l'intrus ne trouve pas le tiers de la victime.
+      'POST /contracts': async () => {
+        await attempt('/contracts', contract);
+        const answer = await product.send('POST', '/contracts', {
+          cookie: intruder.cookie,
+          body: { ...contract, nodeId: intruderNode },
+        });
+        expect([answer.status, answer.json()]).toMatchObject([422, { rule: 'commercial.party_unknown' }]);
+      },
+      'POST /contracts/:id/details': () => {
+        const details = Object.fromEntries(Object.entries(contract).filter(([name]) => name !== 'code'));
+        return attempt(`/contracts/${contractId}/details`, { ...details, version: 1 });
+      },
+      'POST /contracts/:id/confirmation': () => attempt(`/contracts/${contractId}/confirmation`, { version: 1 }),
+      'POST /contracts/:id/status': () => attempt(`/contracts/${contractId}/status`, { closed: true, version: 1 }),
+      'GET /contracts/:id/decision-cases': () => peek(`/contracts/${contractId}/decision-cases`),
+      'POST /contracts/:id/decision-cases': () =>
+        attempt(`/contracts/${contractId}/decision-cases`, { question: 'Intrus', dueAt: '2099-12-31T08:00' }),
+      'GET /unregistered-contract-codes': () => own('/unregistered-contract-codes'),
       'GET /assets/:id/defects': () => peek(`/assets/${fleet.assetId}/defects`),
       'GET /assets/:id/downtimes': () => peek(`/assets/${fleet.assetId}/downtimes`),
       'POST /assets/:id/defects': () =>
@@ -482,6 +555,7 @@ describe('toutes les routes', () => {
       'POST /import/sources': nothingToReach,
       'POST /expense-categories': nothingToReach,
       'POST /expense-settings': nothingToReach,
+      'POST /third-parties': nothingToReach,
       'POST /invitations': nothingToReach,
       'POST /me/password': nothingToReach,
       'POST /me/second-factor/setup': nothingToReach,
@@ -512,7 +586,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(59);
+    expect(writes).toHaveLength(67);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

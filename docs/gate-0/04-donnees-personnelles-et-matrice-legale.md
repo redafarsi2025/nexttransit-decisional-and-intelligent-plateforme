@@ -20,6 +20,7 @@
 | D-13 | Position et appareil cachés dans une photo | Auteur de la photo | `evidence` | Aucune | Client | Forte : retirés à l'envoi |
 | D-14 | Adresse d'un invité | Invités | `iam.invitation`, `ops.guest_link` | Invitation | Client | Courante |
 | D-15 | Contacts chez un fournisseur ou un garage | Tiers | `maintenance` | Réparation | Client | Courante |
+| D-16 | Code et nom d'un client ou d'un fournisseur, s'il est une personne physique | Clients et fournisseurs particuliers | `commercial.third_party` ; copies dans `ingest` et dans le fournisseur écrit sur une dépense (`assets.expense`) | Rattacher contrats et dépenses | Client | Courante ; ni coordonnées, ni numéro fiscal ; lecture au carnet |
 | D-11 | Identifiants fiscaux d'une entreprise individuelle | Entrepreneurs | `org.legal_entity` | Identification | Client | Courante |
 
 **Absent du premier lot :** position GPS, biométrie, santé, permis de conduire, note individuelle de conduite ou de travail.

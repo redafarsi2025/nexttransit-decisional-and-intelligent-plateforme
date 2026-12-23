@@ -1,5 +1,5 @@
 // Contrat entre le centre d'import (modules/ingestion) et le registre qui reçoit les lignes publiées
-// (modules/assets). Le centre d'import contrôle le fichier ; le registre contrôle ce que la ligne dit du parc
+// (modules/assets, modules/commercial). Le centre d'import contrôle le fichier ; le registre contrôle ce que la ligne dit du parc
 // (classe, actif, compteur) et écrit, dans la même transaction que la publication. Aucun des deux n'importe l'autre.
 import type {
   IngestionBatchId,
@@ -38,6 +38,19 @@ export const registryIssueCodes = [
   'EXPENSE_AFTER_EXIT',
   'EXPENSE_EXIT_UNKNOWN',
   'LITRE_PRICE_UNUSUAL',
+  // Aucune fiche lisible de ce code : ambre ; rouge pour des salaires, dont le contrat ne doit nommer personne.
+  'UNKNOWN_CONTRACT',
+  // Clients, fournisseurs, contrats et chantiers
+  'PARTY_EXISTS',
+  'PARTY_ROLE_REQUIRED',
+  'PARTY_SAME_NAME',
+  'CONTRACT_EXISTS',
+  'TWO_PARTIES',
+  'UNKNOWN_PARTY',
+  'PARTY_ROLE',
+  'PARTY_CLOSED',
+  'UNKNOWN_CONTRACT_SITE',
+  'PERIOD_REVERSED',
   // À la lecture seulement : un avertissement vise un lieu hors des droits de la personne.
   'RESTRICTED',
 ] as const;
@@ -54,7 +67,7 @@ export interface RegistryIssue {
 
 /** Le lot dont viennent les lignes, tel que le centre d'import l'a vérifié. */
 export interface RegistryBatch {
-  kind: 'ASSET_REGISTER' | 'METER_READING' | 'EXPENSE';
+  kind: 'ASSET_REGISTER' | 'METER_READING' | 'EXPENSE' | 'THIRD_PARTY' | 'CONTRACT';
   batchId: IngestionBatchId;
   sourceId: SourceSystemId;
   sourceLevel: 'N0' | 'N1' | 'N2' | 'N3';

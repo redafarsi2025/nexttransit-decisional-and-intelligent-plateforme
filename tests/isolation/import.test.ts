@@ -398,7 +398,7 @@ describe('droits et isolation', () => {
       expect(`${label} : ${await refusal(() => as(other.tenant, other.admin, work))}`).toBe(`${label} : refusé`);
     }
     const seen = await withTenant(api, other.tenant, (transaction) =>
-      listBatches(transaction, authorize(transaction, { kind: 'MEMBER', membershipId: other.admin }).visibleNodes('import.read'), authorize(transaction, { kind: 'MEMBER', membershipId: other.admin }).visibleNodes('expense.read')),
+      listBatches(transaction, authorize(transaction, { kind: 'MEMBER', membershipId: other.admin }).visibleNodes),
     );
     expect(seen).toEqual([]);
   });
@@ -437,7 +437,7 @@ describe('droits et isolation', () => {
 
     const visible = (member: MembershipId) =>
       withTenant(api, org.tenant, async (transaction) =>
-        (await listBatches(transaction, authorize(transaction, { kind: 'MEMBER', membershipId: member }).visibleNodes('import.read'), authorize(transaction, { kind: 'MEMBER', membershipId: member }).visibleNodes('expense.read'))).length,
+        (await listBatches(transaction, authorize(transaction, { kind: 'MEMBER', membershipId: member }).visibleNodes)).length,
       );
     expect(await visible(org.admin)).toBe(2);
     expect(await visible(auditor)).toBe(2);

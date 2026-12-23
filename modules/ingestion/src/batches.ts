@@ -39,11 +39,21 @@ import {
 import { kinds } from './kinds.js';
 import { readCsv, type FileLimits } from './csv.js';
 
-export type ImportPermission = 'import.read' | 'import.manage' | 'expense.read' | 'expense.manage';
+export type ImportPermission = 
+  | 'import.read'
+  | 'import.manage'
+  | 'expense.read'
+  | 'expense.manage'
+  | 'contract.read'
+  | 'contract.manage';
 
-/** Un fichier de dépenses porte des montants : le droit d'importer ne suffit pas, à aucune étape. */
-const alsoDemanded: Partial<Record<ImportKind, Record<'import.read' | 'import.manage', ImportPermission>>> = {
+/** Un fichier de dépenses, de tiers ou de contrats porte des montants ou des noms : importer ne suffit pas, à aucune étape. */
+const alsoDemanded: Partial<
+  Record<ImportKind, { 'import.read': 'expense.read' | 'contract.read'; 'import.manage': 'expense.manage' | 'contract.manage' }>
+> = {
   EXPENSE: { 'import.read': 'expense.read', 'import.manage': 'expense.manage' },
+  THIRD_PARTY: { 'import.read': 'contract.read', 'import.manage': 'contract.manage' },
+  CONTRACT: { 'import.read': 'contract.read', 'import.manage': 'contract.manage' },
 };
 
 /** Refus d'une étape du centre d'import, par un code stable traduit à l'écran. */
@@ -800,8 +810,7 @@ const summaryColumns = [
  */
 export async function listBatches(
   transaction: TenantTransaction,
-  visible: Expression<OrgNodeId>,
-  visibleExpenses: Expression<OrgNodeId>,
+  visibleNodes: (permission: ImportPermission) => Expression<OrgNodeId>,
 ): Promise<BatchSummary[]> {
   const rows = await transaction
     .selectFrom('ingest.ingestion_batch as b')
@@ -809,8 +818,16 @@ export async function listBatches(
       join.onRef('le.tenant_id', '=', 'b.tenant_id').onRef('le.id', '=', 'b.legal_entity_id'),
     )
     .select(summaryColumns)
-    .where(sql<OrgNodeId>`coalesce(b.site_node_id, le.org_node_id)`, 'in', visible)
-    .where(sql<boolean>`(b.kind <> 'EXPENSE' OR coalesce(b.site_node_id, le.org_node_id) IN ${visibleExpenses})`)
+    .where(sql<OrgNodeId>`coalesce(b.site_node_id, le.org_node_id)`, 'in', visibleNodes('import.read'))
+    .where(
+      sql.join(
+        Object.entries(alsoDemanded).map(
+          ([kind, also]) =>
+            sql<boolean>`(b.kind <> ${kind} OR coalesce(b.site_node_id, le.org_node_id) IN ${visibleNodes(also['import.read'])})`,
+        ),
+        sql` AND `,
+      ) as Expression<boolean>,
+    )
     .orderBy('b.created_at', 'desc')
     .orderBy('b.id', 'desc')
     .execute();

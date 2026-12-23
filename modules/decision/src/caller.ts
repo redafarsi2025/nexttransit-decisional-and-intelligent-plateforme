@@ -3,11 +3,13 @@ import type { Expression } from '@nexttransit/database';
 import { RuleViolation, type MembershipId, type OrgNodeId, type UserId } from '@nexttransit/domain';
 
 export type DecisionPermission = 'decision_case.read' | 'decision_case.prepare' | 'decision_case.decide';
+/** Un dossier de contrat montre sa fiche : il demande aussi de la lire. */
+export type NodePermission = DecisionPermission | 'contract.read';
 
 export interface Reader {
   /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */
-  visibleNodes: (permission: DecisionPermission) => Expression<OrgNodeId>;
-  can: (permission: DecisionPermission, node: OrgNodeId | null) => Promise<boolean>;
+  visibleNodes: (permission: NodePermission) => Expression<OrgNodeId>;
+  can: (permission: NodePermission, node: OrgNodeId | null) => Promise<boolean>;
   /** L'appartenance de la personne qui lit ; `null` pour un accès support. */
   self: MembershipId | null;
 }
@@ -23,6 +25,7 @@ export const decisionRefusals = [
   'decision.text_invalid',
   'decision.reason_required',
   'decision.asset_retired',
+  'decision.contract_closed',
   'decision.origin_not_triaged',
   'decision.origin_rejected',
   'decision.case_already_open',
@@ -33,6 +36,8 @@ export const decisionRefusals = [
   'decision.case_incomplete',
   'decision.reliability_required',
   'decision.not_corroborated',
+  'decision.contract_unconfirmed',
+  'decision.contract_changed',
   'decision.evidence_state',
   'decision.evidence_exists',
   'decision.case_not_prepared',
@@ -51,6 +56,12 @@ export function refuse(code: DecisionRefusal): never {
 /** Les règles sont tenues par la base ; ses refus deviennent les codes du module. */
 const refusals: Record<string, DecisionRefusal> = {
   control_case_asset_retired: 'decision.asset_retired',
+  control_case_contract_closed: 'decision.contract_closed',
+  control_case_contract_open_key: 'decision.case_already_open',
+  control_case_contract_unconfirmed: 'decision.contract_unconfirmed',
+  control_case_contract_changed: 'decision.contract_changed',
+  decision_contract_changed: 'decision.contract_changed',
+  case_item_contract_key: 'decision.evidence_exists',
   control_case_origin: 'decision.origin_not_triaged',
   control_case_origin_rejected: 'decision.origin_rejected',
   decision_origin_rejected: 'decision.origin_rejected',

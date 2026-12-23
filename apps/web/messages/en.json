@@ -9,7 +9,9 @@
     "kind": {
       "ASSET_REGISTER": "Asset register",
       "METER_READING": "Meter readings",
-      "EXPENSE": "Company expenses"
+      "EXPENSE": "Company expenses",
+      "THIRD_PARTY": "Customers and suppliers",
+      "CONTRACT": "Contracts and worksites"
     },
     "field": {
       "internal_code": "Internal ID",
@@ -37,7 +39,20 @@
       "quantity": "Quantity",
       "supplier": "Supplier",
       "invoice_number": "Invoice number",
-      "periodic": "Recurring expense (yes or no)"
+      "periodic": "Recurring expense (yes or no)",
+      "party_code": "Customer or supplier code",
+      "name": "Name or company name",
+      "is_customer": "Is a customer (yes or no)",
+      "is_supplier": "Is a supplier (yes or no)",
+      "is_individual": "Is an individual (yes or no)",
+      "title": "Title",
+      "is_worksite": "Is a worksite (yes or no)",
+      "customer_code": "Customer code",
+      "supplier_code": "Supplier code",
+      "starts_on": "Start date",
+      "ends_on": "End date",
+      "signed_on": "Signature date",
+      "document_ref": "Signed document reference"
     },
     "batchStatus": {
       "RECEIVED": "Uploaded",
@@ -97,7 +112,18 @@
       "EXPENSE_AFTER_EXIT": "This equipment left the fleet on {date}, before this expense.",
       "EXPENSE_EXIT_UNKNOWN": "This equipment left the fleet on an unknown date. Check that the expense came before.",
       "LITRE_PRICE_UNUSUAL": "Unusual price per litre: {price} instead of the expected {reference} (allowed difference: {tolerance}%). Check the litres and the amount.",
-      "RESTRICTED": "A warning concerns a place you cannot view. Someone with access to it can check."
+      "RESTRICTED": "A warning concerns a place you cannot view. Someone with access to it can check.",
+      "UNKNOWN_CONTRACT": "No contract or worksite record you can read has this code. Check it, or create the record. For wages, the record must exist first.",
+      "PARTY_EXISTS": "A customer or supplier already has this code. Correct it on their record, not with a new import.",
+      "PARTY_ROLE_REQUIRED": "Give at least one role: customer or supplier.",
+      "PARTY_SAME_NAME": "Another record or row has this name. Check: the same third party written twice?",
+      "CONTRACT_EXISTS": "A contract or worksite already has this code. Correct it on its record, not with a new import.",
+      "TWO_PARTIES": "A contract has a customer or a supplier, not both. Empty one of the two fields.",
+      "UNKNOWN_PARTY": "No record has this code: {field}. Import customers and suppliers first.",
+      "PARTY_ROLE": "This third party does not have this role on their record: {field}.",
+      "PARTY_CLOSED": "This third party’s record is closed: {field}.",
+      "UNKNOWN_CONTRACT_SITE": "Unknown site here, or one you may not create a record for.",
+      "PERIOD_REVERSED": "The end date comes before the start date."
     },
     "refusal": {
       "file_too_large": "The file is larger than allowed.",
@@ -483,7 +509,7 @@
     "method": "Formula {formula}, version {version}: available time divided by tracked time, counted in hours and shown in days, rate rounded down. Downtime declared later changes the result of a past period."
   },
   "Decision": {
-    "noAsset": "No asset",
+    "noAsset": "Other subject",
     "status": {
       "OPEN": "Open",
       "PREPARED": "Prepared, to decide",
@@ -498,7 +524,8 @@
     "evidenceKind": {
       "DEFECT": "Defect",
       "DOWNTIME": "Downtime",
-      "STATEMENT": "Written statement"
+      "STATEMENT": "Written statement",
+      "CONTRACT": "Contract or worksite record"
     },
     "optionKind": {
       "INSPECT": "Inspect",
@@ -520,7 +547,7 @@
       "asset_retired": "This asset has left the fleet.",
       "origin_not_triaged": "A case starts from a triaged defect that is not closed.",
       "origin_rejected": "The original defect was rejected: abstain or drop the case.",
-      "case_already_open": "A case is already in progress for this defect.",
+      "case_already_open": "A case is already in progress for this defect, contract or worksite.",
       "due_past": "The deadline must be in the future.",
       "case_closed": "This case is decided or dropped: it no longer changes.",
       "case_transition": "This status change is not allowed from the current status.",
@@ -535,13 +562,15 @@
       "review_past": "The review date must come after today.",
       "low_reliability": "With low-reliability evidence, you can only inspect or abstain.",
       "own_case": "You prepared this case: give an exception reason to decide.",
-      "needless_exception": "You did not prepare this case: no exception is needed."
+      "needless_exception": "You did not prepare this case: no exception is needed.",
+      "contract_closed": "This record is closed: reopen it to open a case.",
+      "contract_unconfirmed": "No one confirmed the record against the signed document: reliability stays low.",
+      "contract_changed": "The record changed since it was last captured in the case: add it again as evidence before concluding."
     },
     "case": {
       "originRejected": "The original defect has since been rejected: you can only abstain or drop the case.",
       "title": "Case #{number}",
       "back": "Back to cases",
-      "asset": "Asset",
       "dueAt": "Decide before",
       "reliability": "Reliability of the evidence",
       "notJudged": "Not judged yet",
@@ -602,29 +631,37 @@
       "reviewHint": "Reference points: 30 and 90 days (HYPOTHESIS SD-06). Nothing is filled in for you.",
       "preparedByMe": "You prepared this case: your decision requires an exception reason, kept and visible.",
       "exceptionReason": "Exception reason",
-      "finalHint": "A decision cannot be edited. Deciding creates no work order: propose one from the asset page.",
+      "finalHint": "A decision cannot be edited. Deciding carries nothing out: what follows, such as a work order, is started separately.",
       "decideSubmit": "Record the decision",
       "decidedAt": "Decided on",
       "decidedByMe": "You",
       "decidedByOther": "Another person",
       "inputsHash": "Fingerprint",
-      "inputsHint": "SHA-256 fingerprint of the case when deciding: evidence, options and state of the original defect. No automatic rule, calculation or model was used.",
+      "inputsHint": "SHA-256 fingerprint of the case when deciding: evidence, options and state of the original defect or record. No automatic rule, calculation or model was used.",
       "otherMoves": "Other steps",
       "moveReason": "Reason for the change",
       "moveReasonHint": "Required. It stays in the history.",
       "sendBack": "Send back for preparation",
       "resume": "Resume the case",
       "drop": "Drop the case",
-      "moved": "Status saved."
+      "moved": "Status saved.",
+      "subject": "Subject",
+      "contractNow": "Record, now",
+      "contractChanged": "Changed since it was last captured in this case",
+      "contractAgain": "The contract or worksite record, as it is now",
+      "contractParty": "Third party",
+      "contractSigned": "Signed document",
+      "reliabilityHintContract": "Low: only “inspect” or abstain. Medium: another person confirmed the record against the signed document.",
+      "reliabilityLowContract": "The record is not confirmed against the signed document, or changed since it was last captured: only “low” is possible. The only choices will be to inspect or abstain.",
+      "contractStale": "The record changed since submission: send the case back for preparation, or abstain."
     },
     "cases": {
       "title": "Decision cases",
       "lead": "A question, its evidence, its options, and a person’s decision. Most urgent first.",
       "empty": "No case within your scope.",
-      "emptyHint": "A case is opened from an asset page, on a triaged defect.",
+      "emptyHint": "A case is opened from a triaged defect, a contract or a worksite.",
       "none": "No case for this asset.",
       "case": "Case",
-      "asset": "Asset",
       "status": "Status",
       "dueAt": "Decide before",
       "late": "Past the deadline",
@@ -639,7 +676,11 @@
       "dueBefore": "Decide before",
       "dueHint": "Customer’s local time ({timeZone}).",
       "openSubmit": "Open the case",
-      "opened": "Case #{number} opened."
+      "opened": "Case #{number} opened.",
+      "subject": "Subject",
+      "noneContract": "No case for this record.",
+      "contractHint": "The record, as it is now, becomes the first evidence.",
+      "contractUnconfirmed": "This record is not confirmed: the case will stay at low reliability, so only inspect or abstain."
     }
   },
   "Fleet": {
@@ -660,7 +701,8 @@
       "imports": "Import",
       "settings": "Fleet settings",
       "account": "My account",
-      "expenses": "Expenses"
+      "expenses": "Expenses",
+      "contracts": "Contracts"
     },
     "refusal": {
       "code_in_use": "This code is already used by another place."
@@ -798,7 +840,7 @@
     },
     "imports": {
       "title": "File import",
-      "lead": "Upload a CSV file of your register, your readings or your expenses. Each row is checked before publication; the same file imported twice creates no duplicates.",
+      "lead": "Upload a CSV file: equipment, readings, expenses, customers and suppliers, contracts and worksites. Each row is checked before publication; the same file imported twice creates no duplicates.",
       "batchesTitle": "Uploaded batches",
       "noBatches": "No batches yet.",
       "file": "File",
@@ -830,7 +872,9 @@
         "N3": "N3: connected"
       },
       "createSource": "Create the source",
-      "siteOptionalExpense": "Optional for expenses: without a site, a row that names neither equipment nor site is attached to the legal entity."
+      "siteOptionalExpense": "Optional for expenses: without a site, a row that names neither equipment nor site is attached to the legal entity.",
+      "siteOptionalContract": "Optional: without a site, a row that names none is attached to the legal entity.",
+      "siteOptionalParty": "Optional: a customer or supplier record is shared by the whole company."
     },
     "batch": {
       "back": "Back to import",
@@ -892,7 +936,10 @@
       "publishedNote": "Batch published: {published, plural, =0 {no new row} one {# row published} other {# rows published}}, {duplicates, plural, =0 {no duplicate} one {# duplicate not published} other {# duplicates not published}}.",
       "openRegister": "See the register",
       "checkLeadExpense": "Each row is read and compared with your categories, your equipment and the expenses already recorded. Nothing is published yet. Run the check again after an exclusion or a new mapping.",
-      "openExpenses": "See the expenses"
+      "openExpenses": "See the expenses",
+      "openParties": "See customers and suppliers",
+      "openContracts": "See contracts and worksites",
+      "checkLeadRecords": "Each row is read and compared with the existing records. Nothing is published yet. Run the check again after an exclusion or a new mapping."
     }
   },
   "NotFound": {
@@ -1189,7 +1236,8 @@
         "LITRE_PRICE_UNUSUAL": "unusual price per litre",
         "METER_DECREASE": "meter going down",
         "METER_JUMP": "meter jump",
-        "OTHER": "warning accepted"
+        "OTHER": "warning accepted",
+        "UNKNOWN_CONTRACT": "contract or worksite without a readable record"
       },
       "cancelled": "Cancelled",
       "cancelledOn": "Cancelled on",
@@ -1200,7 +1248,8 @@
       "confirmCancel": "Cancel the expense",
       "keep": "Keep",
       "action": "Action",
-      "more": "More expenses"
+      "more": "More expenses",
+      "onlySupplier": "One supplier"
     },
     "form": {
       "title": "Record an expense",
@@ -1219,7 +1268,7 @@
       "place": "Site or entity",
       "placeHint": "Required without equipment.",
       "contract": "Contract or worksite (optional)",
-      "contractHint": "Its code, if you know it.",
+      "contractHint": "The code of its record, if you know it.",
       "more": "Details (optional)",
       "moreHint": "Litres serve to check the price, meters to work out the cost per km or per hour, supplier and invoice to spot a duplicate.",
       "supplierHint": "The name of the company or station, not of a person.",
@@ -1282,6 +1331,181 @@
       "saveWindow": "Save the period",
       "saved": "Setting saved. It applies to later checks.",
       "change": "Change these settings"
+    }
+  },
+  "Contracts": {
+    "kind": {
+      "CONTRACT": "Contract",
+      "WORKSITE": "Worksite"
+    },
+    "side": {
+      "CUSTOMER": "Customer",
+      "SUPPLIER": "Supplier"
+    },
+    "legalNature": {
+      "COMPANY": "Company or organization",
+      "INDIVIDUAL": "Individual",
+      "UNSAID": "Not specified"
+    },
+    "nav": {
+      "contracts": "Contracts and worksites",
+      "parties": "Customers and suppliers",
+      "newContract": "New record",
+      "newParty": "New customer or supplier",
+      "import": "Import a file"
+    },
+    "confirmed": "✓ Confirmed",
+    "unconfirmed": "Not confirmed",
+    "closed": "Closed",
+    "imported": "Imported from a file",
+    "entered": "Entered by hand",
+    "unsaid": "Not provided",
+    "more": "Next records",
+    "closeHint": "The record stays readable and can be reopened.",
+    "close": "Close the record",
+    "reopen": "Reopen the record",
+    "edit": "Edit the record",
+    "save": "Save",
+    "saved": "Record saved.",
+    "otherActions": "Closing",
+    "list": {
+      "title": "Contracts and worksites",
+      "lead": "What the company has committed to do or to pay. Expenses are linked by the code.",
+      "empty": "No record within your scope.",
+      "emptyHint": "Create a record by hand or import your file.",
+      "code": "Code",
+      "name": "Title",
+      "party": "Customer or supplier",
+      "place": "Site or entity",
+      "period": "Period",
+      "amount": "Agreed amount",
+      "state": "Status",
+      "from": "from {date}",
+      "to": "to {date}",
+      "startUnknown": "start not provided",
+      "endUnknown": "end not provided",
+      "unregistered": "Codes used by expenses, without a record",
+      "unregisteredHint": "No record you can read has these codes. Once the record is created, these expenses are linked to it automatically.",
+      "expenses": "Expenses",
+      "dates": "Dates",
+      "totals": "Total",
+      "action": "Action",
+      "createRecord": "Create the record",
+      "unregisteredTruncated": "Only the first {count} codes are shown."
+    },
+    "form": {
+      "title": "New contract or worksite",
+      "lead": "Write what the signed document says. A field left empty stays “not provided”.",
+      "needPlace": "No entity or site where you can create a record.",
+      "what": "The record",
+      "kind": "Type",
+      "code": "Code",
+      "codeHint": "The one used in your expenses and files. It no longer changes afterwards.",
+      "name": "Title",
+      "nameHint": "The subject, without naming a person.",
+      "place": "Site or entity in charge",
+      "with": "With whom",
+      "side": "Customer or supplier",
+      "nobody": "Not provided",
+      "partyCode": "Their code",
+      "partyHint": "The code of their record. It must exist first.",
+      "createParty": "Create a customer or supplier",
+      "terms": "What was agreed",
+      "startsOn": "Start",
+      "endsOn": "End",
+      "amount": "Agreed amount",
+      "amountHint": "Decimal point (example: 1250000.50). Before or after tax: keep the same rule everywhere.",
+      "currency": "Currency",
+      "currencyHint": "Three letters. Empty: your organization’s currency.",
+      "document": "Signed document",
+      "documentLead": "Needed for the record to be confirmed. The file itself cannot be attached yet.",
+      "signedOn": "Signed on",
+      "documentRef": "Document reference",
+      "documentRefHint": "Number of the contract, agreement or purchase order.",
+      "submit": "Create the record",
+      "unconfirms": "This record is confirmed: editing it removes the confirmation. Changing only the site keeps it."
+    },
+    "contract": {
+      "back": "Back to contracts and worksites",
+      "record": "What the record says",
+      "origin": "Origin of the record",
+      "createdAt": "Created on",
+      "closedAt": "Closed on",
+      "confirmation": "Confirmation",
+      "confirmationHint": "A person who wrote nothing in this record compares it with the signed document. Until then, a decision case stays at low reliability.",
+      "confirmedAt": "Compared with the signed document on",
+      "byMe": "by you",
+      "byOther": "by another person",
+      "notConfirmed": "No one has compared this record with the signed document yet.",
+      "needsDocument": "To confirm it, the signature date and the document reference are needed.",
+      "needsParty": "To confirm a contract, its customer or supplier is also needed.",
+      "ownRecord": "You wrote this record: another person must confirm it.",
+      "waiting": "The record is waiting for a person allowed to confirm it.",
+      "check": "I have the signed document in front of me, and this record says the same.",
+      "confirm": "Confirm the record",
+      "confirmDone": "Record confirmed.",
+      "expenses": "Linked expenses",
+      "expensesHint": "Expenses recorded with this code, within your scope. This is not a margin: income is not tracked yet.",
+      "noExpense": "No expense recorded with this code. That does not mean zero.",
+      "openExpenses": "See these expenses"
+    },
+    "parties": {
+      "title": "Customers and suppliers",
+      "lead": "One record per third party, shared by the whole company. No phone, address or tax number.",
+      "filter": "Show",
+      "all": "All",
+      "customers": "Customers",
+      "suppliers": "Suppliers",
+      "empty": "No customer or supplier for this choice.",
+      "code": "Code",
+      "name": "Name",
+      "roles": "Role",
+      "nature": "Type",
+      "state": "Status",
+      "open": "Active",
+      "sameName": "{count, plural, one {Another record has this name.} other {# other records have this name.}}"
+    },
+    "party": {
+      "newTitle": "New customer or supplier",
+      "newLead": "The name and role are enough. For an individual, each reading of the name is entered in the processing register (Law 18-07).",
+      "code": "Code",
+      "codeHint": "The one in your files, or one you choose. It no longer changes afterwards.",
+      "name": "Name or company name",
+      "roles": "Role",
+      "rolesHint": "At least one. The same company can be both.",
+      "nature": "Type",
+      "natureHint": "If not specified, the record is protected like a person’s.",
+      "submit": "Create the record",
+      "back": "Back to customers and suppliers",
+      "record": "What the record says",
+      "contracts": "Contracts and worksites",
+      "noContract": "No contract or worksite within your scope.",
+      "spent": "Expenses with this supplier",
+      "spentHint": "Expenses whose supplier has this name, within your scope.",
+      "spentShared": "Other records have the same name: these expenses cannot be attributed to one of them.",
+      "noSpent": "No expense recorded under this name. That does not mean zero."
+    },
+    "refusal": {
+      "code_invalid": "Code is empty, too long or unreadable.",
+      "name_invalid": "Name or text is empty, too long or unreadable.",
+      "date_invalid": "This date does not exist or is outside the allowed limits.",
+      "amount_invalid": "The amount must be a positive number, with a decimal point.",
+      "currency_invalid": "The currency is three letters, such as DZD.",
+      "role_required": "Choose at least one role: customer or supplier.",
+      "party_exists": "A customer or supplier already has this code.",
+      "party_unknown": "No customer or supplier has this code. Create their record first.",
+      "party_role": "This third party does not have this role on their record: customer or supplier.",
+      "party_closed": "This customer or supplier record is closed: reopen it first.",
+      "party_role_used": "A contract uses this role: it cannot be removed.",
+      "contract_exists": "A contract or worksite already has this code.",
+      "place_refused": "Choose a site, a unit or an entity, not a team.",
+      "period_reversed": "The end must come after the start.",
+      "signed_future": "The signature date is in the future.",
+      "record_closed": "This record is closed: reopen it to change it.",
+      "record_changed": "The record changed since you read it. Reload the page and read it again.",
+      "already_confirmed": "This record is already confirmed.",
+      "confirm_own": "You wrote this record: another person must confirm it.",
+      "confirm_incomplete": "The signature date, the document reference or, for a contract, the customer or supplier is missing."
     }
   }
 }

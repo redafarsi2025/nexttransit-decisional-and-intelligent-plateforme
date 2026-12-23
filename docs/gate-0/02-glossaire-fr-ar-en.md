@@ -108,6 +108,10 @@ Il complète le chapitre 41 du document maître pour les mots **visibles à l'é
 | `KPI` | Indicateur | مؤشر | Indicator |
 | `AVAILABILITY_RATE` | Taux de disponibilité | نسبة الإتاحة | Availability rate |
 | `COST_PER_KM` | Coût au kilomètre | التكلفة لكل كيلومتر | Cost per kilometre |
+| `CONTRACT` | Contrat | عقد | Contract |
+| `WORKSITE` | Chantier | ورشة | Worksite |
+| `CUSTOMER` / `SUPPLIER` | Client / Fournisseur | زبون / مورّد | Customer / Supplier |
+| `CONTRACT_CONFIRMED` | Fiche confirmée (comparée au document signé) | بطاقة مؤكدة | Confirmed record |
 
 ## 6. État de la donnée
 

@@ -17,6 +17,9 @@ importers:
       '@nexttransit/assets':
         specifier: workspace:*
         version: link:modules/assets
+      '@nexttransit/commercial':
+        specifier: workspace:*
+        version: link:modules/commercial
       '@nexttransit/contracts':
         specifier: workspace:*
         version: link:packages/contracts
@@ -95,6 +98,9 @@ importers:
       '@nexttransit/assets':
         specifier: workspace:*
         version: link:../../modules/assets
+      '@nexttransit/commercial':
+        specifier: workspace:*
+        version: link:../../modules/commercial
       '@nexttransit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -195,6 +201,18 @@ importers:
       '@nexttransit/calculation-engine':
         specifier: workspace:*
         version: link:../../packages/calculation-engine
+      '@nexttransit/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@nexttransit/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@nexttransit/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+
+  modules/commercial:
+    dependencies:
       '@nexttransit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

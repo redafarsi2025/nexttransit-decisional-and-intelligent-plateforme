@@ -215,6 +215,24 @@ async function truck(org: Company, code: string, more: { site?: OrgNodeId; commi
   });
 }
 
+/** La fiche d'un contrat ou d'un chantier (mission 3.24) : sans elle, le code se signale. */
+const contractNamed = (org: Company, code: string) =>
+  inTenant(owner, org.tenant, async () =>
+    insert(owner, 'commercial.contract', {
+      tenant_id: org.tenant,
+      entity_id: await insert(owner, 'org.operational_entity', {
+        tenant_id: org.tenant,
+        entity_type: 'CONTRACT',
+        org_node_id: org.site,
+        label: code,
+      }),
+      kind: 'WORKSITE',
+      code,
+      title: 'Chantier fictif',
+      created_by: org.admin.id,
+    }),
+  );
+
 const blank = {
   currency: null,
   assetCode: null,
@@ -321,6 +339,7 @@ describe('un seul fichier pour toutes les dépenses de l’entreprise', () => {
   it('importe gasoil, pièces et salaires, rattachés à ce que le client sait, avec leur origine', async () => {
     const org = await company();
     const assetId = await truck(org, 'CAM-01');
+    const contractId = await contractNamed(org, 'CH-12');
     const { batchId, counts } = await prepared(
       org,
       [
@@ -352,7 +371,7 @@ describe('un seul fichier pour toutes les dépenses de l’entreprise', () => {
       origin: { batchId, fileName: 'depenses.csv', rowNumber: 2 },
       cancelledAt: null,
     });
-    expect(bySpent['1200.5']).toMatchObject({ categoryName: 'Pièces détachées', currency: 'EUR', contractCode: 'CH-12', quantity: '4' });
+    expect(bySpent['1200.5']).toMatchObject({ categoryName: 'Pièces détachées', currency: 'EUR', contractCode: 'CH-12', contractId, quantity: '4' });
     expect(bySpent['900000']).toMatchObject({ nature: 'PAYROLL', nodeId: org.otherSite, assetId: null, periodic: true });
     // Ni actif ni site : la dépense reste à l'entité juridique du fichier.
     expect(bySpent['10']).toMatchObject({ nodeId: org.entity.nodeId, assetId: null });
@@ -748,6 +767,7 @@ describe('coûts, part renseignée et preuves', () => {
     const org = await company();
     const [a, b] = [await truck(org, 'CAM-01'), await truck(org, 'CAM-02', { site: org.otherSite })];
     const { fuel, parts, wages } = org.categories;
+    const contractId = await contractNamed(org, 'CH 1');
     await recorded(org, { spentOn: '2026-01-10', amount: '100.10', categoryId: fuel, assetCode: 'CAM-01', contractCode: 'ch 1' });
     await recorded(org, { spentOn: '2026-03-10', amount: '200.20', categoryId: fuel, assetCode: 'CAM-02' });
     await recorded(org, { spentOn: '2026-03-31', amount: '99.70', categoryId: parts, assetCode: 'CAM-01' });
@@ -775,8 +795,8 @@ describe('coûts, part renseignée et preuves', () => {
       { month: '2026-03', amount: '299.9', count: 2 },
     ]);
     expect(dinars.contracts).toEqual([
-      { contractCode: 'CH 1', amount: '700.1', count: 2, monthsFilled: 1 },
-      { contractCode: null, amount: '299.9', count: 2, monthsFilled: 1 },
+      { contractCode: 'CH 1', contractId, title: 'Chantier fictif', amount: '700.1', count: 2, monthsFilled: 1 },
+      { contractCode: null, contractId: null, title: null, amount: '299.9', count: 2, monthsFilled: 1 },
     ]);
     expect(dinars.nodes.map(({ nodeId, monthsFilled }) => [nodeId, monthsFilled])).toEqual([[org.site, 2], [org.otherSite, 1]]);
     expect(dinars.withoutAsset).toEqual({ amount: '600', count: 1 });
@@ -1285,7 +1305,7 @@ describe('droits et isolation', () => {
     expect(await refusal(() => publish(org, batchId, 0, importer))).toBe('refusé');
     expect(await refusal(() => prepared(org, [], { member: importer }))).toBe('refusé');
     const seen = (member: Member) =>
-      as(org, member, (t, { assets }) => listBatches(t, authorize(t, { kind: 'MEMBER', membershipId: member.id }).visibleNodes('import.read'), assets.visibleNodes('expense.read')));
+      as(org, member, (t) => listBatches(t, authorize(t, { kind: 'MEMBER', membershipId: member.id }).visibleNodes));
     expect([(await seen(importer)).length, (await seen(org.admin)).length]).toEqual([0, 1]);
   });
 

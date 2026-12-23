@@ -1,12 +1,14 @@
-// Ce que vise un dossier : un actif, dont il suit le site, ou un nœud de l'organisation ; et l'entité juridique qui le
+// Ce que vise un dossier : un actif ou un contrat, dont il suit le lieu, ou un nœud de l'organisation ; et l'entité juridique qui le
 // porte. Lecture seule.
 import { sql, type TenantTransaction } from '@nexttransit/database';
-import { AccessDenied, type AssetId, type LegalEntityId, type OrgNodeId } from '@nexttransit/domain';
+import { AccessDenied, type AssetId, type ContractId, type LegalEntityId, type OrgNodeId } from '@nexttransit/domain';
 
 export interface Target {
   /** `null` : le dossier ne porte pas sur un actif. */
   assetId: AssetId | null;
-  /** Le nœud qui dit qui a le droit : le site de l'actif, ou le nœud du dossier. */
+  /** `null` : le dossier ne porte pas sur un contrat ni un chantier. */
+  contractId: ContractId | null;
+  /** Le nœud qui dit qui a le droit : le site de l'actif, le lieu du contrat, ou le nœud du dossier. */
   site: OrgNodeId;
   legalEntityId: LegalEntityId | null;
 }
@@ -25,7 +27,21 @@ export async function targetOf(transaction: TenantTransaction, assetId: AssetId)
   return { ...(await targetAt(transaction, found.org_node_id)), assetId };
 }
 
-/** Un nœud de l'organisation, pour un dossier qui ne porte pas sur un actif. */
+/** Le contrat ou le chantier et son lieu ; refus d'accès s'il n'existe pas chez ce client. */
+export async function contractTarget(transaction: TenantTransaction, contractId: ContractId): Promise<Target> {
+  const found = await transaction
+    .selectFrom('commercial.contract as k')
+    .innerJoin('org.operational_entity as e', (join) =>
+      join.onRef('e.tenant_id', '=', 'k.tenant_id').onRef('e.id', '=', 'k.entity_id'),
+    )
+    .select('e.org_node_id')
+    .where('k.id', '=', contractId)
+    .executeTakeFirst();
+  if (!found) throw new AccessDenied();
+  return { ...(await targetAt(transaction, found.org_node_id)), contractId };
+}
+
+/** Un nœud de l'organisation, pour un dossier qui ne porte ni sur un actif ni sur un contrat. */
 export async function targetAt(transaction: TenantTransaction, node: OrgNodeId): Promise<Target> {
   const { rows } = await sql<{ legal_entity_id: LegalEntityId | null }>`
     WITH RECURSIVE line AS (
@@ -36,5 +52,5 @@ export async function targetAt(transaction: TenantTransaction, node: OrgNodeId):
     )
     SELECT (SELECT le.id FROM line JOIN org.legal_entity le ON le.tenant_id = line.tenant_id AND le.org_node_id = line.id
       ORDER BY line.depth LIMIT 1) AS legal_entity_id`.execute(transaction);
-  return { assetId: null, site: node, legalEntityId: rows[0]?.legal_entity_id ?? null };
+  return { assetId: null, contractId: null, site: node, legalEntityId: rows[0]?.legal_entity_id ?? null };
 }

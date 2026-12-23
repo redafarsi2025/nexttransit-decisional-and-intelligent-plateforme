@@ -9,7 +9,9 @@
     "kind": {
       "ASSET_REGISTER": "Registre des actifs",
       "METER_READING": "Relevés de compteur",
-      "EXPENSE": "Dépenses de l'entreprise"
+      "EXPENSE": "Dépenses de l'entreprise",
+      "THIRD_PARTY": "Clients et fournisseurs",
+      "CONTRACT": "Contrats et chantiers"
     },
     "field": {
       "internal_code": "Identifiant interne",
@@ -37,7 +39,20 @@
       "quantity": "Quantité",
       "supplier": "Fournisseur",
       "invoice_number": "Numéro de facture",
-      "periodic": "Dépense périodique (oui ou non)"
+      "periodic": "Dépense périodique (oui ou non)",
+      "party_code": "Code du client ou du fournisseur",
+      "name": "Nom ou raison sociale",
+      "is_customer": "Est un client (oui ou non)",
+      "is_supplier": "Est un fournisseur (oui ou non)",
+      "is_individual": "Est une personne physique (oui ou non)",
+      "title": "Intitulé",
+      "is_worksite": "Est un chantier (oui ou non)",
+      "customer_code": "Code du client",
+      "supplier_code": "Code du fournisseur",
+      "starts_on": "Date de début",
+      "ends_on": "Date de fin",
+      "signed_on": "Date de signature",
+      "document_ref": "Référence du document signé"
     },
     "batchStatus": {
       "RECEIVED": "Déposé",
@@ -97,7 +112,18 @@
       "EXPENSE_AFTER_EXIT": "Cet équipement est sorti du parc le {date}, avant cette dépense.",
       "EXPENSE_EXIT_UNKNOWN": "Cet équipement est sorti du parc à une date inconnue. Vérifiez que la dépense est antérieure.",
       "LITRE_PRICE_UNUSUAL": "Prix au litre inhabituel : {price} au lieu de {reference} attendu (écart permis : {tolerance} %). Vérifiez les litres et le montant.",
-      "RESTRICTED": "Un avertissement concerne un lieu que vous ne pouvez pas consulter. Une personne qui y a accès peut le vérifier."
+      "RESTRICTED": "Un avertissement concerne un lieu que vous ne pouvez pas consulter. Une personne qui y a accès peut le vérifier.",
+      "UNKNOWN_CONTRACT": "Aucune fiche de contrat ou de chantier que vous puissiez lire ne porte ce code. Vérifiez-le, ou créez la fiche. Pour des salaires, la fiche doit exister d’abord.",
+      "PARTY_EXISTS": "Un client ou un fournisseur porte déjà ce code. Une correction se fait sur sa fiche, pas par un nouvel import.",
+      "PARTY_ROLE_REQUIRED": "Indiquez au moins un rôle : client ou fournisseur.",
+      "PARTY_SAME_NAME": "Une autre fiche ou une autre ligne porte ce nom. À vérifier : le même tiers écrit deux fois ?",
+      "CONTRACT_EXISTS": "Un contrat ou un chantier porte déjà ce code. Une correction se fait sur sa fiche, pas par un nouvel import.",
+      "TWO_PARTIES": "Un contrat a un client ou un fournisseur, pas les deux. Videz l’un des deux champs.",
+      "UNKNOWN_PARTY": "Aucune fiche ne porte ce code : {field}. Importez d’abord les clients et les fournisseurs.",
+      "PARTY_ROLE": "Ce tiers n’a pas ce rôle sur sa fiche : {field}.",
+      "PARTY_CLOSED": "La fiche de ce tiers est fermée : {field}.",
+      "UNKNOWN_CONTRACT_SITE": "Site inconnu ici, ou pour lequel vous n’avez pas le droit de créer une fiche.",
+      "PERIOD_REVERSED": "La date de fin vient avant la date de début."
     },
     "refusal": {
       "file_too_large": "Le fichier dépasse la taille permise.",
@@ -483,7 +509,7 @@
     "method": "Formule {formula}, version {version} : temps disponible divisé par temps suivi, compté en heures et affiché en jours, taux arrondi vers le bas. Une immobilisation déclarée après coup change le résultat d'une période passée."
   },
   "Decision": {
-    "noAsset": "Sans actif",
+    "noAsset": "Autre sujet",
     "status": {
       "OPEN": "Ouvert",
       "PREPARED": "Instruit, à décider",
@@ -498,7 +524,8 @@
     "evidenceKind": {
       "DEFECT": "Anomalie",
       "DOWNTIME": "Immobilisation",
-      "STATEMENT": "Déclaration écrite"
+      "STATEMENT": "Déclaration écrite",
+      "CONTRACT": "Fiche du contrat ou du chantier"
     },
     "optionKind": {
       "INSPECT": "Inspecter",
@@ -520,7 +547,7 @@
       "asset_retired": "Cet actif est sorti du parc.",
       "origin_not_triaged": "Un dossier part d’une anomalie triée et non close.",
       "origin_rejected": "L’anomalie d’origine a été rejetée : abstenez-vous ou classez le dossier.",
-      "case_already_open": "Un dossier est déjà en cours pour cette anomalie.",
+      "case_already_open": "Un dossier est déjà en cours pour cette anomalie, ce contrat ou ce chantier.",
       "due_past": "L’échéance doit être à venir.",
       "case_closed": "Ce dossier est décidé ou classé : il ne change plus.",
       "case_transition": "Ce changement d’état n’est pas permis depuis l’état actuel.",
@@ -535,13 +562,15 @@
       "review_past": "La date de revue doit venir après aujourd’hui.",
       "low_reliability": "Avec des preuves de fiabilité basse, on ne peut qu’inspecter ou s’abstenir.",
       "own_case": "Vous avez instruit ce dossier : indiquez un motif d’exception pour décider.",
-      "needless_exception": "Vous n’avez pas instruit ce dossier : aucune exception n’est nécessaire."
+      "needless_exception": "Vous n’avez pas instruit ce dossier : aucune exception n’est nécessaire.",
+      "contract_closed": "Cette fiche est fermée : rouvrez-la pour ouvrir un dossier.",
+      "contract_unconfirmed": "Personne n’a confirmé la fiche d’après le document signé : la fiabilité reste basse.",
+      "contract_changed": "La fiche a changé depuis son dernier relevé dans le dossier : ajoutez-la de nouveau comme preuve avant de conclure."
     },
     "case": {
       "originRejected": "L’anomalie d’origine a été rejetée depuis : il ne reste qu’à s’abstenir ou à classer le dossier.",
       "title": "Dossier n° {number}",
       "back": "Retour aux dossiers",
-      "asset": "Actif",
       "dueAt": "À décider avant le",
       "reliability": "Fiabilité des preuves",
       "notJudged": "Pas encore jugée",
@@ -602,29 +631,37 @@
       "reviewHint": "Repères : 30 et 90 jours (HYPOTHÈSE SD-06). Rien n’est rempli d’office.",
       "preparedByMe": "Vous avez instruit ce dossier : votre décision demande un motif d’exception, gardé et visible.",
       "exceptionReason": "Motif de l’exception",
-      "finalHint": "Une décision ne se modifie pas. Décider ne crée aucun ordre de travail : il se propose depuis la fiche de l’actif.",
+      "finalHint": "Une décision ne se modifie pas. Décider n’exécute rien : la suite, comme un ordre de travail, se lance à part.",
       "decideSubmit": "Enregistrer la décision",
       "decidedAt": "Décidé le",
       "decidedByMe": "Vous",
       "decidedByOther": "Une autre personne",
       "inputsHash": "Empreinte",
-      "inputsHint": "Empreinte SHA-256 du dossier au moment de décider : preuves, options et état de l’anomalie d’origine. Aucune règle, aucun calcul ni modèle automatique n’a servi.",
+      "inputsHint": "Empreinte SHA-256 du dossier au moment de décider : preuves, options et état de l’anomalie d’origine ou de la fiche. Aucune règle, aucun calcul ni modèle automatique n’a servi.",
       "otherMoves": "Autres suites",
       "moveReason": "Motif du changement",
       "moveReasonHint": "Obligatoire. Il reste dans l’historique.",
       "sendBack": "Renvoyer à l’instruction",
       "resume": "Reprendre le dossier",
       "drop": "Classer sans suite",
-      "moved": "État enregistré."
+      "moved": "État enregistré.",
+      "subject": "Sujet",
+      "contractNow": "Fiche, maintenant",
+      "contractChanged": "Changée depuis son dernier relevé dans ce dossier",
+      "contractAgain": "La fiche du contrat ou du chantier, telle qu’elle est maintenant",
+      "contractParty": "Tiers",
+      "contractSigned": "Document signé",
+      "reliabilityHintContract": "Basse : seulement « inspecter » ou s’abstenir. Moyenne : une autre personne a confirmé la fiche d’après le document signé.",
+      "reliabilityLowContract": "La fiche n’est pas confirmée d’après le document signé, ou elle a changé depuis son dernier relevé : seule « basse » est possible. On ne pourra qu’inspecter ou s’abstenir.",
+      "contractStale": "La fiche a changé depuis la soumission : renvoyez le dossier à l’instruction, ou abstenez-vous."
     },
     "cases": {
       "title": "Dossiers de décision",
       "lead": "Une question, ses preuves, ses options, et la décision d’une personne. Les plus urgents d’abord.",
       "empty": "Aucun dossier dans votre périmètre.",
-      "emptyHint": "Un dossier s’ouvre depuis la fiche d’un actif, sur une anomalie triée.",
+      "emptyHint": "Un dossier s’ouvre depuis une anomalie triée, un contrat ou un chantier.",
       "none": "Aucun dossier pour cet actif.",
       "case": "Dossier",
-      "asset": "Actif",
       "status": "État",
       "dueAt": "À décider avant le",
       "late": "Échéance dépassée",
@@ -639,7 +676,11 @@
       "dueBefore": "À décider avant",
       "dueHint": "Heure locale du client ({timeZone}).",
       "openSubmit": "Ouvrir le dossier",
-      "opened": "Dossier n° {number} ouvert."
+      "opened": "Dossier n° {number} ouvert.",
+      "subject": "Sujet",
+      "noneContract": "Aucun dossier pour cette fiche.",
+      "contractHint": "La fiche, telle qu’elle est maintenant, devient la première preuve.",
+      "contractUnconfirmed": "Cette fiche n’est pas confirmée : le dossier restera de fiabilité basse, donc seulement inspecter ou s’abstenir."
     }
   },
   "Fleet": {
@@ -660,7 +701,8 @@
       "imports": "Import",
       "settings": "Réglages du parc",
       "account": "Mon compte",
-      "expenses": "Dépenses"
+      "expenses": "Dépenses",
+      "contracts": "Contrats"
     },
     "refusal": {
       "code_in_use": "Ce code est déjà utilisé par un autre lieu."
@@ -798,7 +840,7 @@
     },
     "imports": {
       "title": "Import de fichiers",
-      "lead": "Déposez un fichier CSV de votre registre, de vos relevés ou de vos dépenses. Chaque ligne est contrôlée avant publication ; un même fichier importé deux fois ne crée aucun doublon.",
+      "lead": "Déposez un fichier CSV : équipements, relevés, dépenses, clients et fournisseurs, contrats et chantiers. Chaque ligne est contrôlée avant publication ; un même fichier importé deux fois ne crée aucun doublon.",
       "batchesTitle": "Lots déposés",
       "noBatches": "Aucun lot pour l'instant.",
       "file": "Fichier",
@@ -830,7 +872,9 @@
         "N3": "N3 : connecté"
       },
       "createSource": "Créer la source",
-      "siteOptionalExpense": "Facultatif pour des dépenses : sans site, une ligne qui ne nomme ni équipement ni site est rattachée à l'entité juridique."
+      "siteOptionalExpense": "Facultatif pour des dépenses : sans site, une ligne qui ne nomme ni équipement ni site est rattachée à l'entité juridique.",
+      "siteOptionalContract": "Facultatif : sans site, une ligne qui n’en nomme aucun est rattachée à l’entité juridique.",
+      "siteOptionalParty": "Facultatif : une fiche de client ou de fournisseur est commune à toute l’entreprise."
     },
     "batch": {
       "back": "Retour à l'import",
@@ -892,7 +936,10 @@
       "publishedNote": "Lot publié : {published, plural, =0 {aucune ligne nouvelle} one {# ligne publiée} other {# lignes publiées}}, {duplicates, plural, =0 {aucun doublon} one {# doublon non publié} other {# doublons non publiés}}.",
       "openRegister": "Voir le registre",
       "checkLeadExpense": "Chaque ligne est lue et comparée à vos postes, à vos équipements et aux dépenses déjà enregistrées. Rien n'est encore publié. Relancez le contrôle après une exclusion ou une nouvelle correspondance.",
-      "openExpenses": "Voir les dépenses"
+      "openExpenses": "Voir les dépenses",
+      "openParties": "Voir les clients et fournisseurs",
+      "openContracts": "Voir les contrats et chantiers",
+      "checkLeadRecords": "Chaque ligne est lue et comparée aux fiches qui existent. Rien n’est encore publié. Relancez le contrôle après une exclusion ou une nouvelle correspondance."
     }
   },
   "NotFound": {
@@ -1189,7 +1236,8 @@
         "LITRE_PRICE_UNUSUAL": "prix au litre inhabituel",
         "METER_DECREASE": "compteur en baisse",
         "METER_JUMP": "saut du compteur",
-        "OTHER": "avertissement accepté"
+        "OTHER": "avertissement accepté",
+        "UNKNOWN_CONTRACT": "contrat ou chantier sans fiche lisible"
       },
       "cancelled": "Annulée",
       "cancelledOn": "Annulée le",
@@ -1200,7 +1248,8 @@
       "confirmCancel": "Annuler la dépense",
       "keep": "Garder",
       "action": "Action",
-      "more": "Dépenses suivantes"
+      "more": "Dépenses suivantes",
+      "onlySupplier": "Un seul fournisseur"
     },
     "form": {
       "title": "Saisir une dépense",
@@ -1219,7 +1268,7 @@
       "place": "Site ou entité",
       "placeHint": "Obligatoire sans équipement.",
       "contract": "Contrat ou chantier (facultatif)",
-      "contractHint": "Son code, si vous le connaissez.",
+      "contractHint": "Le code de sa fiche, si vous le connaissez.",
       "more": "Précisions (facultatives)",
       "moreHint": "Les litres servent au contrôle du prix, les compteurs au coût par km ou par heure, le fournisseur et la facture à repérer un doublon.",
       "supplierHint": "Le nom de l'entreprise ou de la station, pas celui d'une personne.",
@@ -1282,6 +1331,181 @@
       "saveWindow": "Enregistrer le délai",
       "saved": "Réglage enregistré. Il vaut pour les contrôles suivants.",
       "change": "Modifier ces réglages"
+    }
+  },
+  "Contracts": {
+    "kind": {
+      "CONTRACT": "Contrat",
+      "WORKSITE": "Chantier"
+    },
+    "side": {
+      "CUSTOMER": "Client",
+      "SUPPLIER": "Fournisseur"
+    },
+    "legalNature": {
+      "COMPANY": "Entreprise ou organisme",
+      "INDIVIDUAL": "Personne physique",
+      "UNSAID": "Non précisée"
+    },
+    "nav": {
+      "contracts": "Contrats et chantiers",
+      "parties": "Clients et fournisseurs",
+      "newContract": "Nouvelle fiche",
+      "newParty": "Nouveau client ou fournisseur",
+      "import": "Importer un fichier"
+    },
+    "confirmed": "✓ Confirmée",
+    "unconfirmed": "Non confirmée",
+    "closed": "Fermée",
+    "imported": "Importée d’un fichier",
+    "entered": "Saisie à la main",
+    "unsaid": "Non renseigné",
+    "more": "Fiches suivantes",
+    "closeHint": "La fiche reste lisible et peut se rouvrir.",
+    "close": "Fermer la fiche",
+    "reopen": "Rouvrir la fiche",
+    "edit": "Modifier la fiche",
+    "save": "Enregistrer",
+    "saved": "Fiche enregistrée.",
+    "otherActions": "Fermeture",
+    "list": {
+      "title": "Contrats et chantiers",
+      "lead": "Ce que l’entreprise s’est engagée à faire ou à payer. Les dépenses s’y rattachent par le code.",
+      "empty": "Aucune fiche dans votre périmètre.",
+      "emptyHint": "Créez une fiche à la main ou importez votre fichier.",
+      "code": "Code",
+      "name": "Intitulé",
+      "party": "Client ou fournisseur",
+      "place": "Site ou entité",
+      "period": "Période",
+      "amount": "Montant convenu",
+      "state": "État",
+      "from": "du {date}",
+      "to": "au {date}",
+      "startUnknown": "début non renseigné",
+      "endUnknown": "fin non renseignée",
+      "unregistered": "Codes cités par des dépenses, sans fiche",
+      "unregisteredHint": "Aucune fiche que vous puissiez lire ne porte ces codes. Une fois la fiche créée, ces dépenses s’y rattachent d’elles-mêmes.",
+      "expenses": "Dépenses",
+      "dates": "Dates",
+      "totals": "Total",
+      "action": "Action",
+      "createRecord": "Créer la fiche",
+      "unregisteredTruncated": "Seuls les {count} premiers codes sont affichés."
+    },
+    "form": {
+      "title": "Nouveau contrat ou chantier",
+      "lead": "Écrivez ce que dit le document signé. Un champ laissé vide reste « non renseigné ».",
+      "needPlace": "Aucune entité ni site où vous pouvez créer une fiche.",
+      "what": "La fiche",
+      "kind": "Nature",
+      "code": "Code",
+      "codeHint": "Celui de vos dépenses et de vos fichiers. Il ne change plus ensuite.",
+      "name": "Intitulé",
+      "nameHint": "L’objet, sans nommer une personne.",
+      "place": "Site ou entité qui en répond",
+      "with": "Avec qui",
+      "side": "Client ou fournisseur",
+      "nobody": "Non renseigné",
+      "partyCode": "Son code",
+      "partyHint": "Le code de sa fiche. Elle doit exister d’abord.",
+      "createParty": "Créer un client ou un fournisseur",
+      "terms": "Ce qui est convenu",
+      "startsOn": "Début",
+      "endsOn": "Fin",
+      "amount": "Montant convenu",
+      "amountHint": "Point décimal (exemple : 1250000.50). Hors taxes ou toutes taxes : gardez la même règle partout.",
+      "currency": "Devise",
+      "currencyHint": "Trois lettres. Vide : la devise de votre organisation.",
+      "document": "Document signé",
+      "documentLead": "Nécessaire pour que la fiche soit confirmée. Le fichier lui-même ne se joint pas encore.",
+      "signedOn": "Signé le",
+      "documentRef": "Référence du document",
+      "documentRefHint": "Numéro du marché, de la convention ou du bon de commande.",
+      "submit": "Créer la fiche",
+      "unconfirms": "Cette fiche est confirmée : la modifier efface la confirmation. Changer seulement le site la garde."
+    },
+    "contract": {
+      "back": "Retour aux contrats et chantiers",
+      "record": "Ce que dit la fiche",
+      "origin": "Origine de la fiche",
+      "createdAt": "Créée le",
+      "closedAt": "Fermée le",
+      "confirmation": "Confirmation",
+      "confirmationHint": "Une personne qui n’a rien écrit de cette fiche la compare au document signé. Tant que ce n’est pas fait, un dossier de décision reste de fiabilité basse.",
+      "confirmedAt": "Comparée au document signé le",
+      "byMe": "par vous",
+      "byOther": "par une autre personne",
+      "notConfirmed": "Personne n’a encore comparé cette fiche au document signé.",
+      "needsDocument": "Pour la confirmer, il faut la date de signature et la référence du document.",
+      "needsParty": "Pour confirmer un contrat, il faut aussi son client ou son fournisseur.",
+      "ownRecord": "Vous avez écrit cette fiche : une autre personne doit la confirmer.",
+      "waiting": "La fiche attend une personne qui a le droit de la confirmer.",
+      "check": "J’ai le document signé sous les yeux, et cette fiche dit la même chose.",
+      "confirm": "Confirmer la fiche",
+      "confirmDone": "Fiche confirmée.",
+      "expenses": "Dépenses rattachées",
+      "expensesHint": "Les dépenses renseignées avec ce code, dans votre périmètre. Ce n’est pas une marge : les recettes ne sont pas encore suivies.",
+      "noExpense": "Aucune dépense renseignée avec ce code. Cela ne veut pas dire zéro.",
+      "openExpenses": "Voir ces dépenses"
+    },
+    "parties": {
+      "title": "Clients et fournisseurs",
+      "lead": "Une seule fiche par tiers, commune à toute l’entreprise. Ni téléphone, ni adresse, ni numéro fiscal.",
+      "filter": "Afficher",
+      "all": "Tous",
+      "customers": "Clients",
+      "suppliers": "Fournisseurs",
+      "empty": "Aucun client ni fournisseur pour ce choix.",
+      "code": "Code",
+      "name": "Nom",
+      "roles": "Rôle",
+      "nature": "Nature",
+      "state": "État",
+      "open": "En cours",
+      "sameName": "{count, plural, one {Une autre fiche porte ce nom.} other {# autres fiches portent ce nom.}}"
+    },
+    "party": {
+      "newTitle": "Nouveau client ou fournisseur",
+      "newLead": "Le nom et le rôle suffisent. Pour une personne physique, chaque lecture du nom est inscrite au registre des traitements (loi 18-07).",
+      "code": "Code",
+      "codeHint": "Celui de vos fichiers, ou celui que vous choisissez. Il ne change plus ensuite.",
+      "name": "Nom ou raison sociale",
+      "roles": "Rôle",
+      "rolesHint": "Au moins un. Une même entreprise peut être les deux.",
+      "nature": "Nature",
+      "natureHint": "Non précisée, la fiche est protégée comme celle d’une personne.",
+      "submit": "Créer la fiche",
+      "back": "Retour aux clients et fournisseurs",
+      "record": "Ce que dit la fiche",
+      "contracts": "Contrats et chantiers",
+      "noContract": "Aucun contrat ni chantier dans votre périmètre.",
+      "spent": "Dépenses à ce fournisseur",
+      "spentHint": "Les dépenses dont le fournisseur porte ce nom, dans votre périmètre.",
+      "spentShared": "D’autres fiches portent le même nom : ces dépenses ne peuvent pas être attribuées à l’une d’elles.",
+      "noSpent": "Aucune dépense renseignée à ce nom. Cela ne veut pas dire zéro."
+    },
+    "refusal": {
+      "code_invalid": "Code vide, trop long ou illisible.",
+      "name_invalid": "Nom ou texte vide, trop long ou illisible.",
+      "date_invalid": "Cette date n’existe pas ou sort des limites permises.",
+      "amount_invalid": "Le montant doit être un nombre positif, avec un point décimal.",
+      "currency_invalid": "La devise s’écrit en trois lettres, comme DZD.",
+      "role_required": "Choisissez au moins un rôle : client ou fournisseur.",
+      "party_exists": "Un client ou un fournisseur porte déjà ce code.",
+      "party_unknown": "Aucun client ni fournisseur ne porte ce code. Créez d’abord sa fiche.",
+      "party_role": "Ce tiers n’a pas ce rôle sur sa fiche : client ou fournisseur.",
+      "party_closed": "La fiche de ce client ou fournisseur est fermée : rouvrez-la d’abord.",
+      "party_role_used": "Un contrat utilise ce rôle : il ne peut pas être retiré.",
+      "contract_exists": "Un contrat ou un chantier porte déjà ce code.",
+      "place_refused": "Choisissez un site, une unité ou une entité, pas une équipe.",
+      "period_reversed": "La fin doit venir après le début.",
+      "signed_future": "La date de signature est dans le futur.",
+      "record_closed": "Cette fiche est fermée : rouvrez-la pour la changer.",
+      "record_changed": "La fiche a changé depuis votre lecture. Rechargez la page et relisez-la.",
+      "already_confirmed": "Cette fiche est déjà confirmée.",
+      "confirm_own": "Vous avez écrit cette fiche : une autre personne doit la confirmer.",
+      "confirm_incomplete": "Il manque la date de signature, la référence du document ou, pour un contrat, le client ou le fournisseur."
     }
   }
 }
