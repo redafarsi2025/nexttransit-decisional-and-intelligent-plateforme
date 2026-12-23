@@ -52,7 +52,7 @@ const partyChecks: Checks = [
 
 async function reviewParties(transaction: TenantTransaction, caller: Caller, batch: RegistryBatch, rows: readonly RegistryRow[]) {
   await rootOf(transaction, caller, batch);
-  const { rows: verdicts } = await sql<{ index: number; exists: boolean; same_name: boolean; same_row: number | null }>`
+  const { rows: verdicts } = await sql<{ index: number; exists: boolean; no_letter: boolean | null; same_name: boolean; same_row: number | null }>`
     WITH line AS MATERIALIZED (
       SELECT v.*, assets.match_key(v.name) AS name_key
       FROM jsonb_to_recordset(${JSON.stringify(
@@ -60,6 +60,7 @@ async function reviewParties(transaction: TenantTransaction, caller: Caller, bat
       )}::jsonb) AS v(index integer, row_number integer, code text, name text)
     )
     SELECT l.index, EXISTS (SELECT FROM commercial.third_party p WHERE p.code = l.code) AS exists,
+      l.name_key = '' AS no_letter,
       EXISTS (SELECT FROM commercial.third_party p WHERE p.name_key = l.name_key) AS same_name,
       (SELECT min(b.row_number) FROM line b WHERE b.name_key = l.name_key AND b.index < l.index) AS same_row
     FROM line l ORDER BY l.index`.execute(transaction);
@@ -67,12 +68,16 @@ async function reviewParties(transaction: TenantTransaction, caller: Caller, bat
     rows.map(({ recordId, values }, index): [SourceRecordId, RegistryIssue[]] => {
       const issues = formFaults(values, partyChecks);
       const verdict = verdicts[index];
+      // Un nom fait seulement de signes ne se compare à rien : la base le refuse, la ligne le dit avant.
+      if (verdict?.no_letter && issues.every(({ field }) => field !== 'name')) {
+        issues.push({ code: 'VALUE_REFUSED', severity: 'RED', field: 'name' });
+      }
       if (verdict?.exists) issues.push({ code: 'PARTY_EXISTS', severity: 'RED', field: 'party_code' });
       if (values['is_customer'] !== 'true' && values['is_supplier'] !== 'true') {
         issues.push({ code: 'PARTY_ROLE_REQUIRED', severity: 'RED', field: 'is_customer' });
       }
       // Deux fiches au même nom peuvent être deux entreprises : une personne tranche, rien n'est fusionné.
-      if (verdict && !verdict.exists && (verdict.same_name || verdict.same_row !== null)) {
+      if (verdict && !verdict.exists && !verdict.no_letter && (verdict.same_name || verdict.same_row !== null)) {
         issues.push({ code: 'PARTY_SAME_NAME', severity: 'AMBER', field: 'name' });
       }
       return [recordId, issues];

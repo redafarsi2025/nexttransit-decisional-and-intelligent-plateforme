@@ -346,6 +346,24 @@ describe('fiches de clients et de fournisseurs', () => {
       ),
     );
     expect(collected.map(({ subject_id }) => subject_id).sort()).toEqual([person, unsaid].sort());
+    // Lire la fiche du contrat montre aussi le nom ; corriger un tiers, c'est le collecter de nouveau.
+    const entries = async (operation: 'READ' | 'COLLECT') => {
+      const { rows } = await inTenant(owner, org.tenant, () =>
+        owner.query<{ count: number }>(
+          `SELECT count(*)::integer AS count FROM privacy.processing_activity_log
+           WHERE operation = $1 AND subject_id = $2 AND subject_type = 'third_party'`,
+          [operation, person],
+        ),
+      );
+      return rows[0]?.count ?? 0;
+    };
+    const [reads, collects] = [await entries('READ'), await entries('COLLECT')];
+    await contractNow(org, id, reader);
+    expect(await entries('READ')).toBe(reads + 1);
+    await as(org, org.admin, (t, { contracts }) =>
+      updateThirdParty(t, contracts, person, { ...customer, name: 'Personne Fictive Bis', legalNature: 'INDIVIDUAL', version: 1 }),
+    );
+    expect(await entries('COLLECT')).toBe(collects + 1);
     await openOn(org, id);
     const { rows } = await inTenant(owner, org.tenant, () =>
       owner.query<{ audit: string; snapshot: string }>(
@@ -434,6 +452,20 @@ describe('fiches de contrats et de chantiers', () => {
     expect(await refusal(() => contract(org, { code: 'NOUVEAU', nodeId: team.id }))).toBe('commercial.place_refused');
     const id = await contract(org, { code: 'NOUVEAU' });
     expect(await refusal(() => edit(org, id, { nodeId: team.id }))).toBe('commercial.place_refused');
+  });
+
+  it('« signature future » se juge dans le fuseau du client', async () => {
+    // Le jour des îles de la Ligne est toujours en avance d'au moins un jour sur celui des Samoa américaines (25 heures d'écart).
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Kiritimati' }).format(new Date());
+    const signedThere = async (timezone: string) => {
+      const org = await company();
+      await inTenant(owner, org.tenant, () =>
+        owner.query('UPDATE iam.tenant SET timezone = $2 WHERE tenant_id = $1', [org.tenant, timezone]),
+      );
+      return refusal(() => contract(org, { startsOn: null, endsOn: null, signedOn: day }));
+    };
+    expect(await signedThere('Pacific/Kiritimati')).toBe('accepté');
+    expect(await signedThere('Pacific/Pago_Pago')).toBe('commercial.signed_future');
   });
 
   it('une personne qui n’a rien écrit confirme ; un changement de contenu efface la confirmation', async () => {
@@ -543,6 +575,8 @@ describe('dépenses et contrats', () => {
     // Des salaires sous un code libre pourraient nommer quelqu'un : la fiche d'abord.
     expect(await spend(org, wages, { contractCode: 'CT-1' })).toEqual({ outcome: 'REFUSED', issues: [issue('RED')] });
     const missing = () => as(org, org.admin, (t, { assets }) => listUnregisteredContracts(t, assets, { limit: 10 }));
+    // Une dépense sans contrat n'est pas « un code sans fiche », même quand aucune fiche n'existe.
+    expect((await spend(org, fuel, { amount: '55' })).outcome).toBe('RECORDED');
     expect(await missing()).toEqual([
       { code: 'CT-1', count: 1, firstOn: '2026-03-10', lastOn: '2026-03-10', totals: [{ currency: 'DZD', amount: '100' }] },
     ]);
@@ -557,6 +591,7 @@ describe('dépenses et contrats', () => {
     );
     expect(costs.currencies[0]?.contracts).toEqual([
       { contractCode: 'CT-1', contractId: id, title: 'Transport de matériaux', amount: '140', count: 2, monthsFilled: 1 },
+      { contractCode: null, contractId: null, title: null, amount: '55', count: 1, monthsFilled: 1 },
     ]);
     // Une facture tardive se rattache encore à une fiche fermée, sans avertissement.
     await setClosed(org, id, true);
@@ -595,13 +630,19 @@ describe('dépenses et contrats', () => {
 });
 
 describe('import de tiers et de contrats', () => {
-  const deposit = async (org: Company, kind: 'THIRD_PARTY' | 'CONTRACT', lines: string[], member = org.admin) => {
+  /** Deux personnes pour un même fichier : l'une le dépose, l'autre en associe les colonnes. */
+  interface Hands {
+    depositor: Member;
+    mapper: Member;
+  }
+  const deposit = async (org: Company, kind: 'THIRD_PARTY' | 'CONTRACT', lines: string[], by: Member | Hands = org.admin) => {
     const sourceId = await as(org, org.admin, (t, callers) =>
       createSource(t, callers.import, { name: `Fichier ${crypto.randomUUID()}`, sourceLevel: 'N0', ownerId: org.admin.id, expectedEvery: null }),
     );
-    return depositIn(org, sourceId, kind, lines, member);
+    return depositIn(org, sourceId, kind, lines, by);
   };
-  const depositIn = async (org: Company, sourceId: SourceSystemId, kind: 'THIRD_PARTY' | 'CONTRACT', lines: string[], member = org.admin) => {
+  const depositIn = async (org: Company, sourceId: SourceSystemId, kind: 'THIRD_PARTY' | 'CONTRACT', lines: string[], by: Member | Hands = org.admin) => {
+    const { depositor: member, mapper } = 'depositor' in by ? by : { depositor: by, mapper: by };
     const { batchId } = await as(org, member, (t, callers) =>
       depositFile(
         t,
@@ -611,7 +652,7 @@ describe('import de tiers et de contrats', () => {
       ),
     );
     const names = (lines[0] ?? '').split(';');
-    await as(org, member, (t, callers) =>
+    await as(org, mapper, (t, callers) =>
       mapColumns(t, callers.import, batchId, {
         fields: Object.fromEntries(names.map((name) => [name, name])),
         dateOrder: 'DMY',
@@ -621,12 +662,12 @@ describe('import de tiers et de contrats', () => {
     const registry = (callers: Callers) => commercialImportRegistry(callers.contracts);
     await as(org, member, (t, callers) => checkBatch(t, callers.import, batchId, registry(callers)));
     return {
-      issues: async () =>
-        (await as(org, member, (t, callers) => listRecords(t, callers.import, batchId, { limit: 100 }))).map(({ issues }) =>
+      issues: async (reader = member) =>
+        (await as(org, reader, (t, callers) => listRecords(t, callers.import, batchId, { limit: 100 }))).map(({ issues }) =>
           issues.map(({ code, severity }) => `${severity} ${code}`),
         ),
-      publish: (acceptedWarnings = 0) =>
-        as(org, member, (t, callers) => publishBatch(t, callers.import, batchId, { acceptedWarnings }, registry(callers))),
+      publish: (acceptedWarnings = 0, publisher = member) =>
+        as(org, publisher, (t, callers) => publishBatch(t, callers.import, batchId, { acceptedWarnings }, registry(callers))),
     };
   };
 
@@ -668,6 +709,46 @@ describe('import de tiers et de contrats', () => {
     ]);
   });
 
+  it('qui a déposé le fichier ou associé ses colonnes ne confirme pas la fiche, même publiée par une autre personne', async () => {
+    const org = await company();
+    const [depositor, mapper, publisher] = [org.admin, await memberWith(org, 'TENANT_ADMIN'), await memberWith(org, 'TENANT_ADMIN')];
+    const batch = await deposit(org, 'CONTRACT', ['contract_code;title;is_worksite;signed_on;document_ref', 'CH-1;Chantier;oui;01/02/2026;M 1'], {
+      depositor,
+      mapper,
+    });
+    expect((await batch.publish(0, publisher)).outcome).toBe('PUBLISHED');
+    const [found] = await as(org, publisher, (t, { contracts }) => listContracts(t, contracts, { limit: 1 }));
+    if (!found) throw new Error('Fiche absente');
+    for (const member of [depositor, mapper, publisher]) {
+      expect((await contractNow(org, found.id, member)).writtenByMe).toBe(true);
+      expect(await refusal(() => confirm(org, found.id, member))).toBe('commercial.confirm_own');
+    }
+    await confirm(org, found.id, await memberWith(org, 'EXECUTIVE'));
+    expect((await contractNow(org, found.id)).confirmed).toBe(true);
+  });
+
+  it('un fichier de tiers s’inscrit au carnet à son dépôt et à chaque lecture de ses lignes, même jamais publié', async () => {
+    const org = await company();
+    const entries = async () => {
+      const { rows } = await inTenant(owner, org.tenant, () =>
+        owner.query<{ entry: string }>(
+          `SELECT operation || ' ' || actor_id AS entry FROM privacy.processing_activity_log
+           WHERE subject_type = 'ingestion_batch' ORDER BY at, id`,
+        ),
+      );
+      return rows.map(({ entry }) => entry);
+    };
+    const parties = await deposit(org, 'THIRD_PARTY', ['party_code;name;is_customer', 'P1;Personne Fictive;oui']);
+    expect(await entries()).toEqual([`COLLECT ${org.admin.id}`]);
+    const reader = await memberWith(org, 'TENANT_ADMIN');
+    await parties.issues(reader);
+    expect(await entries()).toEqual([`COLLECT ${org.admin.id}`, `READ ${reader.id}`]);
+    // Un fichier de contrats ne cite les tiers que par leur code.
+    const contracts = await deposit(org, 'CONTRACT', ['contract_code;title', 'A1;T']);
+    await contracts.issues(reader);
+    expect(await entries()).toHaveLength(2);
+  });
+
   it('chaque ligne fausse dit pourquoi', async () => {
     const org = await company();
     await party(org, { code: 'C1' });
@@ -679,6 +760,8 @@ describe('import de tiers et de contrats', () => {
       'C3;SOCIETE fictive;oui;',
       'C4;Nouveau;oui;',
       'C5;nouveau;oui;',
+      // Un nom fait seulement de signes : la ligne le dit, la publication n'échoue pas sans explication.
+      'C6;\u0301\u0302;oui;',
     ]);
     expect(await parties.issues()).toEqual([
       ['RED PARTY_EXISTS'],
@@ -686,6 +769,7 @@ describe('import de tiers et de contrats', () => {
       ['AMBER PARTY_SAME_NAME'],
       [],
       ['AMBER PARTY_SAME_NAME'],
+      ['RED VALUE_REFUSED'],
     ]);
     expect((await parties.publish(2)).outcome).toBe('BLOCKED');
     const closed = await party(org, { code: 'FERME', name: 'Fermé' });
@@ -913,6 +997,8 @@ describe('droits et isolation', () => {
     for (const role of ['TECHNICIAN', 'OPERATOR', 'WORKSHOP_MANAGER']) {
       const member = await memberWith(org, role);
       expect(await refusal(() => partyNow(org, partyId, member)), role).toBe('refusé');
+      const list = as(org, member, (t, { contracts }) => listThirdParties(t, contracts, { limit: 10 }));
+      expect(await refusal(() => list), role).toBe('refusé');
       expect(await refusal(() => contractNow(org, id, member)), role).toBe('refusé');
     }
     const auditor = await memberWith(org, 'AUDITOR');
@@ -1055,6 +1141,9 @@ describe('les règles tiennent en SQL direct', () => {
     expect(await refusal(update(writer, `title = 'Autre', updated_by = '${org.admin.id}'`))).toBe('contract_actor');
     expect(await refusal(update(reviewer, `confirmed_by = '${writer.id}'`))).toBe('contract_actor');
     expect(await refusal(update(reviewer, `closed_by = '${writer.id}'`))).toBe('contract_actor');
+    // Sans personne connue, nul n'a comparé la fiche.
+    const nobody = `UPDATE commercial.contract SET confirmed_by = '${reviewer.id}' WHERE id = '${id}'`;
+    expect(await refusal(() => direct(app, org, null, nobody))).toBe('contract_actor');
     // Modifier et confirmer d'un même geste : la confirmation tombe.
     await update(writer, `title = 'Autre', updated_by = '${writer.id}', confirmed_by = '${writer.id}'`)();
     const now = async () =>

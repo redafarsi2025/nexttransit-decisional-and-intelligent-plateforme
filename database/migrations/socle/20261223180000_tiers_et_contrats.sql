@@ -254,7 +254,18 @@ BEGIN
       RAISE EXCEPTION 'Lieu refusé' USING ERRCODE = 'check_violation', CONSTRAINT = 'contract_place';
     END IF;
     NEW.updated_by := NEW.created_by;
-    NEW.written_by := ARRAY[NEW.created_by];
+    -- Une fiche importée a aussi pour auteurs la personne qui a déposé le fichier et celle qui en a associé les colonnes :
+    -- faire publier par une autre ne rend pas la première étrangère à ce que dit la fiche.
+    NEW.written_by := ARRAY(
+      SELECT DISTINCT w.id FROM (
+        SELECT NEW.created_by AS id
+        UNION ALL
+        SELECT unnest(ARRAY[b.created_by, m.created_by]) FROM ingest.source_record r
+        JOIN ingest.ingestion_batch b ON b.tenant_id = r.tenant_id AND b.id = r.batch_id
+        LEFT JOIN ingest.column_mapping m ON m.tenant_id = b.tenant_id AND m.source_id = b.source_id
+          AND m.kind = b.kind AND m.version = b.mapping_version
+        WHERE r.tenant_id = NEW.tenant_id AND r.id = NEW.source_record_id
+      ) w WHERE w.id IS NOT NULL ORDER BY w.id);
   ELSE
     IF (NEW.id, NEW.tenant_id, NEW.entity_id, NEW.code, NEW.source_record_id, NEW.created_by, NEW.created_at)
       IS DISTINCT FROM
@@ -288,7 +299,8 @@ BEGIN
     IF NEW.confirmed_by IS DISTINCT FROM OLD.confirmed_by THEN
       NEW.confirmed_at := NULL;
       IF NEW.confirmed_by IS NOT NULL THEN
-        IF NEW.confirmed_by <> actor THEN
+        -- Sans personne connue, personne n'a comparé la fiche : NULL refuse aussi.
+        IF NEW.confirmed_by IS DISTINCT FROM actor THEN
           RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'contract_actor';
         END IF;
         IF OLD.closed_at IS NOT NULL THEN

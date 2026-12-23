@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import type { ImportRegistry, RegistryBatch, RegistryRow } from '@nexttransit/contracts';
 import {
   activeTenant,
+  recordProcessing,
   sql,
   type BatchStatus,
   type Expression,
@@ -263,6 +264,19 @@ export interface Deposit {
   proposedMapping: Mapping | null;
 }
 
+/**
+ * Un fichier de tiers peut porter des noms de personnes avant toute fiche, et les garder s'il n'est jamais publié. Une
+ * page de lignes compte pour une lecture, avec le lot pour périmètre (§29.4).
+ */
+async function recordNames(
+  transaction: TenantTransaction,
+  operation: 'READ' | 'COLLECT',
+  { id, kind }: { id: IngestionBatchId; kind: ImportKind },
+): Promise<void> {
+  if (!kinds[kind].namesPeople) return;
+  await recordProcessing(transaction, { operation, purpose: 'contract_follow_up', subjectType: 'ingestion_batch', subjectIds: [id] });
+}
+
 /** Dépose un fichier : l'original et chaque ligne sont gardés tels quels. Un même fichier redéposé crée un nouveau lot. */
 export async function depositFile(
   transaction: TenantTransaction,
@@ -335,6 +349,7 @@ export async function depositFile(
       )
       .execute();
   }
+  await recordNames(transaction, 'COLLECT', { id, kind: file.kind });
   const proposed = await latestMapping(transaction, file.sourceId, file.kind);
   return { batchId: id, rowCount: csv.rows.length, headers: csv.headers, proposedMapping: proposed?.mapping ?? null };
 }
@@ -894,7 +909,7 @@ export async function listRecords(
   batchId: IngestionBatchId,
   { statuses, afterRow = 0, limit }: { statuses?: RecordStatus[]; afterRow?: number; limit: number },
 ): Promise<RecordSummary[]> {
-  await batchFor(transaction, caller, 'import.read', batchId);
+  const { kind } = await batchFor(transaction, caller, 'import.read', batchId);
   let query = transaction
     .selectFrom('ingest.source_record')
     .select([
@@ -912,6 +927,7 @@ export async function listRecords(
     .where('row_number', '>', afterRow);
   if (statuses) query = query.where('status', 'in', statuses);
   const rows = await query.orderBy('row_number').limit(limit).execute();
+  if (rows.length > 0) await recordNames(transaction, 'READ', { id: batchId, kind });
   // Un avertissement vu par une autre personne peut viser un lieu que celle-ci ne lit pas : elle sait qu'il existe,
   // sans ce qu'il dit.
   const readable = new Map<string, boolean>();

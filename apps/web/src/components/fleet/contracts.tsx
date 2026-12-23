@@ -732,6 +732,7 @@ export function SpentPanel({
   title: string;
   hint: string;
   none: string;
+  /** Ces dépenses ne sont pas forcément celles de cette fiche : aucun total, seulement la liste. */
   warning?: string | undefined;
   criteria: { contract: string } | { supplier: string };
 }) {
@@ -747,16 +748,18 @@ export function SpentPanel({
       {data?.totals.length === 0 && <p className="muted">{none}</p>}
       {data !== null && data.totals.length > 0 && (
         <>
-          <ul className="counts">
-            {data.totals.map(({ currency, amount, count }) => (
-              <li key={currency} className="count">
-                <span className="count-value">
-                  <Money amount={amount} currency={currency} />
-                </span>{' '}
-                {list('counted', { count })}
-              </li>
-            ))}
-          </ul>
+          {warning === undefined && (
+            <ul className="counts">
+              {data.totals.map(({ currency, amount, count }) => (
+                <li key={currency} className="count">
+                  <span className="count-value">
+                    <Money amount={amount} currency={currency} />
+                  </span>{' '}
+                  {list('counted', { count })}
+                </li>
+              ))}
+            </ul>
+          )}
           <p>
             <Link href={listHref(criteria)}>{t('openExpenses')}</Link>
           </p>

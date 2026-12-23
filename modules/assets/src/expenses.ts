@@ -415,7 +415,7 @@ export async function listUnregisteredContracts(
         to_char(min(e.spent_on), 'YYYY-MM-DD') AS first_on, to_char(max(e.spent_on), 'YYYY-MM-DD') AS last_on
       FROM assets.expense e
       WHERE e.cancelled_at IS NULL AND ${countedBy(reader, {})}
-        AND e.contract_code NOT IN (SELECT r.code FROM (${readableContracts(reader)}) r)
+        AND e.contract_code IS NOT NULL AND e.contract_code NOT IN (SELECT r.code FROM (${readableContracts(reader)}) r)
       GROUP BY e.contract_code, e.currency
     ) s
     GROUP BY s.code ORDER BY count DESC, s.code LIMIT ${limit}`.execute(transaction);

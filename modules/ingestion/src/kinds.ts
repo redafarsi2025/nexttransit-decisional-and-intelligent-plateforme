@@ -16,6 +16,8 @@ export interface FieldDefinition {
 
 export interface KindDefinition {
   fields: Record<string, FieldDefinition>;
+  /** Le fichier liste des noms qui peuvent être ceux de personnes : son dépôt et sa lecture s'inscrivent au carnet (loi 18-07). */
+  namesPeople?: true;
   /**
    * Champs qui disent « la même chose » : une même identité ne se publie qu'une fois par source
    * (clé d'idempotence). Deux lignes de même identité et de valeurs différentes se contredisent.
@@ -103,6 +105,7 @@ export const kinds: Record<ImportKind, KindDefinition> = {
   },
   // Clients et fournisseurs. Aucune coordonnée ni numéro fiscal : un tiers peut être une personne (loi 18-07).
   THIRD_PARTY: {
+    namesPeople: true,
     fields: {
       party_code: { type: 'code', required: true },
       name: { type: 'text', required: true },
