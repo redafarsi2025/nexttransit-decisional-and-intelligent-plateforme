@@ -509,7 +509,7 @@
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "pages": "Page {page} of {pages}. Unknown assets are at the end of the list.",
-    "method": "Formula {formula}, version {version}: available time divided by tracked time, counted in hours and shown in days, rate rounded down. Downtime declared later changes the result of a past period."
+    "method": "Downtime declared later changes the result of a past period."
   },
   "Downtime": {
     "title": "Where your downtime days go",
@@ -575,7 +575,7 @@
     "plannedPart": "of which planned: {duration}",
     "reportDelay": "Observed {duration} before being reported, not counted",
     "pages": "Page {page} of {pages}",
-    "method": "Formula {formula}, version {version}: unplanned time × cost of a 24-hour day. The step comes from the time each change was recorded in NextTransit, not from the actual time of the action. When several jobs are open, the defect that caused the stop decides the step, then the most advanced job. Each amount is rounded to the cent: the sum of the steps may differ from the total by a few cents.",
+    "method": "The step comes from the time each change was recorded in NextTransit, not from the actual time of the action. When several jobs are open, the defect that caused the stop decides the step, then the most advanced job. The sum of the steps may differ from the total by a few cents.",
     "rate": {
       "title": "Cost of a day of downtime",
       "lead": "What you lose when equipment is stopped for 24 hours without it being planned. No cost is suggested by default: your company gives it.",
@@ -627,7 +627,8 @@
       "DEFECT": "Defect",
       "DOWNTIME": "Downtime",
       "STATEMENT": "Written statement",
-      "CONTRACT": "Contract or worksite record"
+      "CONTRACT": "Contract or worksite record",
+      "INDICATOR": "Calculated indicator"
     },
     "optionKind": {
       "INSPECT": "Inspect",
@@ -755,7 +756,14 @@
       "contractSigned": "Signed document",
       "reliabilityHintContract": "Low: only “inspect” or abstain. Medium: another person confirmed the record against the signed document.",
       "reliabilityLowContract": "The record is not confirmed against the signed document, or changed since it was last captured: only “low” is possible. The only choices will be to inspect or abstain.",
-      "contractStale": "The record changed since submission: send the case back for preparation, or abstain."
+      "contractStale": "The record changed since submission: send the case back for preparation, or abstain.",
+      "indicatorHidden": "You cannot read the data behind this figure. Its value stays hidden.",
+      "indicatorFrozen": "Calculated by NextTransit and frozen with its lines",
+      "indicatorHint": "The figure is calculated on the subject of the case, then frozen with its lines.",
+      "indicatorFrom": "From",
+      "indicatorTo": "To (inclusive)",
+      "indicatorCurrency": "Currency (three-letter code)",
+      "indicatorCurrencyHint": "Empty: your organisation's currency."
     },
     "cases": {
       "title": "Decision cases",
@@ -798,6 +806,7 @@
     "nav": {
       "label": "Main navigation",
       "assets": "Fleet",
+      "indicators": "Indicators",
       "availability": "Availability",
       "downtime": "Downtime days",
       "decisions": "Decisions",
@@ -1609,6 +1618,239 @@
       "already_confirmed": "This record is already confirmed.",
       "confirm_own": "You wrote this record: another person must confirm it.",
       "confirm_incomplete": "The signature date, the document reference or, for a contract, the customer or supplier is missing."
+    }
+  },
+  "Indicators": {
+    "title": "Indicators",
+    "lead": "One definition per indicator, for the whole company. Every figure opens on the lines it counts and the lines it leaves out.",
+    "back": "All indicators",
+    "thisMonth": "Values for the current month, over everything you can read.",
+    "twelveMonths": "Last twelve months, including the current one.",
+    "open": "Open the figure and its evidence",
+    "definition": "Formula {code}, version {version}",
+    "definitionLink": "{definition}: definition and lines counted",
+    "notReadable": "Your role does not give access to the data behind this figure.",
+    "oneByOne": "Read one piece of equipment at a time.",
+    "oneByOneLink": "Choose a piece of equipment",
+    "domain": {
+      "EQUIPMENT": "Equipment",
+      "SPENDING": "Spending and costs"
+    },
+    "steward": {
+      "ASSETS": "Fleet and equipment",
+      "MAINTENANCE": "Maintenance",
+      "CONTROLLING": "Management control"
+    },
+    "nature": {
+      "ESTIMATED": "ESTIMATE",
+      "CALCULATED": "Calculated"
+    },
+    "natureHint": "ESTIMATE: this amount depends on a cost your company gave.",
+    "direction": {
+      "UP": "Higher is better",
+      "DOWN": "Lower is better",
+      "NEUTRAL": "Neither good nor bad in itself"
+    },
+    "aggregation": {
+      "SUM": "Two periods or two places add up",
+      "RATIO": "Never added or averaged: it is recalculated from its two terms"
+    },
+    "name": {
+      "FL-01": "Availability",
+      "FL-02": "Unplanned downtime",
+      "FL-20": "Cost of unplanned downtime",
+      "DP-01": "Expenses entered",
+      "FL-08": "Cost of a piece of equipment",
+      "FL-09": "Cost per kilometre or per hour"
+    },
+    "meaning": {
+      "FL-01": "The share of time the equipment could be used.",
+      "FL-02": "Downtime nobody had planned.",
+      "FL-20": "What unplanned stops cost you, at the daily cost your company gave.",
+      "DP-01": "The total of the expenses recorded, for equipment or not.",
+      "FL-08": "The total of the expenses recorded for one piece of equipment.",
+      "FL-09": "What a piece of equipment costs for each kilometre or hour of use."
+    },
+    "formula": {
+      "FL-01-v2": {
+        "text": "Available time divided by tracked time.",
+        "numerator": "Available time: tracked time, less every stop",
+        "denominator": "Tracked time, around the clock, from each activation until the equipment leaves",
+        "excluded": "Equipment never activated, activated after the period, retired before it, or without any information in the period.",
+        "missing": "With no reading, defect or downtime in the period, equipment is “unknown”, never “available”.",
+        "rounding": "Rate rounded down to one decimal."
+      },
+      "FL-02-v2": {
+        "text": "Sum of unplanned downtime.",
+        "numerator": "Unplanned downtime",
+        "excluded": "Planned stops, up to their planned end, and equipment without information in the period.",
+        "missing": "Zero means equipment was tracked and no unplanned stop occurred. With nothing tracked, there is no figure.",
+        "rounding": "Exact duration, shown in days."
+      },
+      "FL-20-v1": {
+        "text": "Unplanned downtime × the cost of a 24-hour day of downtime.",
+        "numerator": "Cost of the unplanned time of each stop",
+        "excluded": "Planned stops, and stops with no cost given.",
+        "missing": "A stop with no cost given stays apart, with its duration. It never counts as zero.",
+        "rounding": "The total and each stop are rounded to two decimals."
+      },
+      "DP-01-v1": {
+        "text": "Sum of the expenses recorded, in one currency.",
+        "numerator": "Amount of the expenses",
+        "excluded": "Cancelled expenses, and those in another currency.",
+        "missing": "With no expense recorded, there is no figure: an expense not entered is not a zero expense.",
+        "rounding": "Exact sum, no rounding."
+      },
+      "FL-08-v1": {
+        "text": "Sum of the expenses recorded for the equipment, in one currency.",
+        "numerator": "Amount of the equipment's expenses",
+        "excluded": "Cancelled expenses, and those in another currency. Shared expenses are never spread.",
+        "missing": "With no expense recorded, there is no figure.",
+        "rounding": "Exact sum, no rounding."
+      },
+      "FL-09-v1": {
+        "text": "Expenses between two meter values, divided by the use between them.",
+        "numerator": "Expenses after the first meter value, up to the last",
+        "denominator": "Use: last meter value less the first",
+        "excluded": "Expenses before the first meter value or after the last, cancelled, or in another currency.",
+        "missing": "Two meter values on two dates are needed, moving forward without contradiction. Otherwise, there is no figure.",
+        "rounding": "Rounded to four decimals."
+      }
+    },
+    "assumption": {
+      "O-03": "HYPOTHESIS (O-03): planned downtime that runs past its planned end counts as unplanned from that time."
+    },
+    "missing": {
+      "TRACKED_ASSETS": "no tracked equipment has any information in this period",
+      "DAILY_COST": "no cost of a day of downtime in this currency",
+      "EXPENSES": "no expense to count in this period and currency",
+      "TWO_READINGS": "two meter values on two dates are needed",
+      "CONSISTENT_READINGS": "two neighbouring meter values contradict each other",
+      "USAGE": "the meter did not move"
+    },
+    "gap": {
+      "UNKNOWN_STATE": "{count, plural, one {# piece of equipment without any information in the period: neither available nor stopped.} other {# pieces of equipment without any information in the period: neither available nor stopped.}}",
+      "NO_DAILY_COST": "{duration} of downtime with no cost given, waiting to be set.",
+      "COST_HIDDEN": "{duration} of downtime whose cost is not visible to you.",
+      "OTHER_CURRENCY": "{count, plural, one {# expense in another currency, never added.} other {# expenses in another currency, never added.}}",
+      "MONTHS_WITHOUT_EXPENSE": "{count, plural, one {# month of the period without any expense in this currency.} other {# months of the period without any expense in this currency.}}",
+      "SET_ASIDE_METERS": "{count, plural, one {# expense whose meter value is left out (drop or jump).} other {# expenses whose meter value is left out (drop or jump).}}",
+      "READABLE_PLACES_ONLY": "Only the places you can read: other places may have expenses."
+    },
+    "record": {
+      "ASSET": "Equipment",
+      "DOWNTIME": "Downtime",
+      "EXPENSE": "Expense",
+      "METER_READING": "Meter reading",
+      "EXPENSE_METER": "Meter value written on an expense"
+    },
+    "reason": {
+      "TRACKED_TIME": "Tracked time",
+      "UNPLANNED": "Unplanned downtime",
+      "PLANNED": "Planned downtime",
+      "SPENT": "Expense in the period",
+      "FIRST_METER": "First meter value, subtracted",
+      "LAST_METER": "Last meter value",
+      "UNKNOWN_STATE": "No information in the period",
+      "NOT_ACTIVATED": "Never activated",
+      "OUTSIDE_PERIOD": "Activated after the period, or retired before it",
+      "NO_DAILY_COST": "No cost of a day of downtime given",
+      "COST_HIDDEN": "Cost you cannot read",
+      "OTHER_CURRENCY": "Another currency",
+      "CANCELLED": "Cancelled expense",
+      "BEFORE_FIRST_METER": "Before the first meter value, or on the same day",
+      "AFTER_LAST_METER": "After the last meter value",
+      "NO_USAGE": "Use cannot be calculated"
+    },
+    "origin": {
+      "ENTRY": "entered by hand",
+      "IMPORT": "imported file"
+    },
+    "perUse": {
+      "KM": "per km",
+      "HOURS": "per hour"
+    },
+    "use": {
+      "KM": "{value} km",
+      "HOURS": "{value} h"
+    },
+    "less": "less than {value}",
+    "refusal": {
+      "too_many_lines": "Too many lines to open this figure: choose a shorter period or a single place.",
+      "target_refused": "This indicator has no target: its value depends on the length of the period.",
+      "percent_invalid": "A percentage target is above 0 and at most 100.",
+      "responsible_left": "This person is no longer an active member: choose someone else.",
+      "subject_refused": "This indicator cannot be calculated on this subject."
+    },
+    "panel": {
+      "subject": "Subject",
+      "period": "Period",
+      "value": "Value",
+      "none": "No figure: {missing}.",
+      "all": "Everything you can read",
+      "place": "Place, with everything in it",
+      "currency": "Currency",
+      "meter": "Meter",
+      "km": "Kilometres",
+      "hours": "Hours",
+      "method": "How this figure is calculated",
+      "formula": "Formula",
+      "numerator": "Numerator",
+      "sum": "What is added up",
+      "denominator": "Denominator",
+      "term": "{name}: <value></value>",
+      "excludedRule": "What is left out",
+      "missingRule": "Missing data",
+      "rounding": "Rounding",
+      "roundingGap": "The lines add up to a figure that differs by <value></value>, because each line is rounded.",
+      "combine": "Combining two periods",
+      "reading": "Reading",
+      "version": "Formula version",
+      "versionValue": "{code}, version {version}, in force since <date></date>",
+      "steward": "Domain in charge",
+      "responsible": "Owner",
+      "nobody": "Nobody is named",
+      "leftMember": "Someone who is no longer a member",
+      "target": "Target",
+      "noTarget": "No target set",
+      "reached": "✓ Target reached",
+      "notReached": "✗ Target not reached",
+      "gaps": "What this figure does not see",
+      "live": "Calculated just now, with today's data. A correction may change this figure.",
+      "frozen": "Frozen on <date></date> by <name></name>. The data may have changed since; this figure and its lines have not.",
+      "someone": "someone who is no longer a member",
+      "recalculate": "Recalculate with today's data",
+      "lines": "The lines behind this figure",
+      "countedLines": "Counted ({count})",
+      "excludedLines": "Left out ({count})",
+      "noCounted": "No line is counted.",
+      "noExcluded": "No line is left out.",
+      "line": "Record",
+      "date": "Date",
+      "why": "Reason",
+      "part": "Share",
+      "base": "Share of the denominator",
+      "since": "since <date></date>",
+      "until": "until <date></date>",
+      "ongoing": "still ongoing",
+      "noPart": "None",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "pages": "Page {page} of {pages}"
+    },
+    "setting": {
+      "title": "Target and owner",
+      "target": "Target, as a percentage",
+      "targetHint": "Optional, with a decimal point. No target is suggested.",
+      "noTarget": "Its value depends on the length of the period: it takes no target.",
+      "responsible": "Owner of the indicator",
+      "nobody": "Nobody",
+      "save": "Save",
+      "saved": "Setting saved."
+    },
+    "subject": {
+      "asset": "Indicators for this equipment",
+      "contract": "Indicators for this record"
     }
   }
 }

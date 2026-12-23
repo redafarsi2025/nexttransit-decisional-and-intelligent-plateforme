@@ -29,6 +29,7 @@ export type WorkOrderId = Id<'WorkOrderId'>;
 export type DecisionCaseId = Id<'DecisionCaseId'>;
 export type DecisionOptionId = Id<'DecisionOptionId'>;
 export type DecisionId = Id<'DecisionId'>;
+export type KpiResultId = Id<'KpiResultId'>;
 
 /**
  * Forme canonique d'un code saisi ou importé (identifiant interne, immatriculation, châssis) : espaces de bord

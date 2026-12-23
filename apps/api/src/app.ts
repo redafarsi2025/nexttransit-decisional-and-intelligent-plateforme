@@ -15,6 +15,7 @@ import { ErrorsFilter } from './errors.filter.js';
 import { ExpensesController } from './expenses.controller.js';
 import { HealthController } from './health.controller.js';
 import { depositRoute, ImportsController } from './imports.controller.js';
+import { IndicatorsController } from './indicators.controller.js';
 import { LanguagesController } from './languages.controller.js';
 import { MaintenanceController } from './maintenance.controller.js';
 import { Limits } from './limits.js';
@@ -44,6 +45,7 @@ class AppModule {
         DecisionsController,
         AvailabilityController,
         DowntimeCostsController,
+        IndicatorsController,
       ],
       providers: [
         { provide: Backend, useValue: backend },

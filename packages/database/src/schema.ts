@@ -14,6 +14,7 @@ import type {
   ExpenseCategoryId,
   ExpenseId,
   IngestionBatchId,
+  KpiResultId,
   LegalEntityId,
   MembershipId,
   MeterReadingId,
@@ -97,7 +98,7 @@ export const causalConfidences = ['UNKNOWN', 'POSSIBLE', 'SUPPORTED', 'CONFIRMED
 export type CausalConfidence = (typeof causalConfidences)[number];
 export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
 export type DecisionCaseStatus = (typeof decisionCaseStatuses)[number];
-export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT'] as const;
+export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT', 'INDICATOR'] as const;
 export type EvidenceKind = (typeof evidenceKinds)[number];
 export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
 export type EvidenceReliability = (typeof evidenceReliabilities)[number];
@@ -402,6 +403,83 @@ export interface Schema {
     created_at: Fixed<Date>;
     version: ByDatabase<number>;
   };
+  /** Définitions communes à tous les clients, écrites par les migrations seulement. */
+  'kpi.kpi_definition': {
+    code: Fixed<string>;
+    domain: Fixed<string>;
+    steward: Fixed<string>;
+    unit: Fixed<string>;
+    direction: Fixed<string>;
+    nature: Fixed<string>;
+    aggregation: Fixed<string>;
+    subjects: Fixed<string[]>;
+    permissions: Fixed<string[]>;
+    accepts_target: Fixed<boolean>;
+    highlighted: Fixed<boolean>;
+    position: Fixed<number>;
+  };
+  'kpi.kpi_version': {
+    kpi_code: Fixed<string>;
+    version: Fixed<number>;
+    since: Fixed<Date>;
+    assumption: Fixed<string | null>;
+  };
+  'kpi.kpi_setting': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    kpi_code: Once<string>;
+    /** Décimale exacte, en texte. */
+    target: Once<string | null>;
+    responsible_id: Once<MembershipId | null>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+  };
+  'kpi.kpi_result': {
+    id: Fixed<KpiResultId>;
+    tenant_id: Once<TenantId>;
+    kpi_code: Once<string>;
+    kpi_version: Once<number>;
+    entity_id: Once<OperationalEntityId | null>;
+    org_node_id: Once<OrgNodeId | null>;
+    first_day: ColumnType<Date, string, never>;
+    last_day: ColumnType<Date, string, never>;
+    period_from: Once<Date>;
+    period_to: Once<Date>;
+    currency: Once<string | null>;
+    meter: Once<string | null>;
+    status: Once<'COMPUTED' | 'INSUFFICIENT_DATA'>;
+    missing: Once<string | null>;
+    value: Once<string | null>;
+    numerator: Once<string | null>;
+    denominator: Once<string | null>;
+    target: Once<string | null>;
+    gaps: ColumnType<unknown[], string, never>;
+    line_count: Once<number>;
+    computed_at: Fixed<Date>;
+    computed_by: Once<MembershipId>;
+  };
+  'kpi.kpi_input_link': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    result_id: Once<KpiResultId>;
+    position: Once<number>;
+    counted: Once<boolean>;
+    reason: Once<string>;
+    record_type: Once<string>;
+    record_id: Once<string | null>;
+    parent_id: Once<string | null>;
+    label: Once<string>;
+    org_node_id: Once<OrgNodeId>;
+    place: Once<string>;
+    day: ColumnType<Date | null, string | null, never>;
+    started_at: Once<Date | null>;
+    ended_at: Once<Date | null>;
+    quantity: Once<string | null>;
+    unit: Once<string | null>;
+    currency: Once<string | null>;
+    base: Once<string | null>;
+    origin: Once<string | null>;
+  };
   'maintenance.defect': {
     id: Fixed<DefectId>;
     tenant_id: Once<TenantId>;
@@ -583,6 +661,7 @@ export interface Schema {
     defect_id: Once<DefectId | null>;
     downtime_id: Once<DowntimeEventId | null>;
     contract_id: Once<ContractId | null>;
+    kpi_result_id: Once<KpiResultId | null>;
     statement: Once<string | null>;
     /** L'enregistrement tel qu'il était à l'ajout, relevé par la base. */
     snapshot: Fixed<Record<string, unknown>>;

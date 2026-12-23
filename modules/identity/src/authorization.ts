@@ -32,6 +32,7 @@ export const permissions = [
   'work_order.release',
   'downtime_cost.read',
   'downtime_cost.manage',
+  'indicator.manage',
   'decision_case.read',
   'decision_case.prepare',
   'decision_case.decide',

@@ -26,6 +26,7 @@ import {
   useLoad,
   type Active,
 } from './common';
+import { SubjectIndicators } from './indicators';
 import { useSend } from './fleet-settings';
 
 export function AssetDetail({ id }: { id: string }) {
@@ -167,6 +168,8 @@ export function AssetDetail({ id }: { id: string }) {
           )}
         </section>
       </div>
+
+      {data.lifecycle !== 'DRAFT' && <SubjectIndicators subject={{ asset: id }} active={active} />}
 
       <AssetMaintenance assetId={id} active={active} retired={data.lifecycle === 'RETIRED'} />
 

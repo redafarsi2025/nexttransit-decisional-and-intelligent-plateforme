@@ -35,6 +35,7 @@
     "@nexttransit/domain": "workspace:*",
     "@nexttransit/identity": "workspace:*",
     "@nexttransit/ingestion": "workspace:*",
+    "@nexttransit/kpi": "workspace:*",
     "@nexttransit/maintenance": "workspace:*",
     "@nexttransit/organization": "workspace:*",
     "@types/node": "26.6.12",

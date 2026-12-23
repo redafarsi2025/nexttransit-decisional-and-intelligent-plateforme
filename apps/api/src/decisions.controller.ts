@@ -13,6 +13,7 @@ import {
   addEvidence,
   addOption,
   decideCase,
+  evidenceTarget,
   listCases,
   moveCase,
   openCase,
@@ -21,12 +22,14 @@ import {
 } from '@nexttransit/decision';
 import type { AssetId, ContractId, DecisionCaseId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
+import { freezeReading, readSummaries } from '@nexttransit/kpi';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
 import { page, pageSize } from './assets.controller.js';
 import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
+import { computeIndicator } from './indicator-sources.js';
 import { instantOf } from './maintenance.controller.js';
 import { Valid } from './valid.pipe.js';
 
@@ -100,9 +103,22 @@ export class DecisionsController {
 
   @Get('decision-cases/:id')
   case(@CurrentSession() session: Session, @Param('id', uuid) id: string) {
-    return this.backend.inActiveTenant(session, (transaction, actor) =>
-      readCase(transaction, readers(transaction, actor).decisions, id as DecisionCaseId),
-    );
+    return this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const reader = readers(transaction, actor);
+      const found = await readCase(transaction, reader.decisions, id as DecisionCaseId);
+      // Un chiffre se lit avec les droits de ses données, pas avec ceux du dossier : le registre en décide.
+      const results = await readSummaries(
+        transaction,
+        reader.indicators,
+        found.evidence.flatMap((item) => (item.kind === 'INDICATOR' ? [item.resultId] : [])),
+      );
+      return {
+        ...found,
+        evidence: found.evidence.map((item) =>
+          item.kind === 'INDICATOR' ? { ...item, result: results.get(item.resultId) ?? null } : item,
+        ),
+      };
+    });
   }
 
   @Post('decision-cases/:id/evidence')
@@ -112,9 +128,25 @@ export class DecisionsController {
     @Param('id', uuid) id: string,
     @Body(new Valid(evidenceRequest)) body: z.infer<typeof evidenceRequest>,
   ): Promise<void> {
-    await this.backend.inActiveTenant(session, (transaction, actor) =>
-      addEvidence(transaction, writers(transaction, actor, session).decisions, id as DecisionCaseId, body),
-    );
+    const caseId = id as DecisionCaseId;
+    await this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const { decisions, indicators } = writers(transaction, actor, session);
+      if (body.kind !== 'INDICATOR') return addEvidence(transaction, decisions, caseId, body);
+      // Calculé et figé dans la même transaction que la preuve, sur ce que vise le dossier.
+      const target = await evidenceTarget(transaction, decisions, caseId);
+      const { checked } = await computeIndicator(transaction, readers(transaction, actor), body.code, {
+        days: { from: body.from, to: body.to },
+        currency: body.currency,
+        meter: body.meter,
+        ...(target.assetId !== null
+          ? { asset: target.assetId }
+          : target.contractId !== null
+            ? { contract: target.contractId }
+            : { node: target.site }),
+      });
+      const resultId = await freezeReading(transaction, indicators, checked, { entityId: target.entityId, nodeId: target.site });
+      return addEvidence(transaction, decisions, caseId, { kind: 'INDICATOR', resultId });
+    });
   }
 
   @Post('decision-cases/:id/options')

@@ -21,6 +21,7 @@
     "maintenance": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "decision": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "commercial": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
+    "kpi": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
@@ -392,6 +393,41 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "kpi.kpi_definition": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] }
+    },
+    "kpi.kpi_version": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] }
+    },
+    "kpi.kpi_setting": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, kpi_code, target, responsible_id, created_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "kpi.kpi_result": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, kpi_code, kpi_version, entity_id, org_node_id, first_day, last_day, period_from, period_to, currency, meter, status, missing, value, numerator, denominator, target, gaps, line_count, computed_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "kpi.kpi_input_link": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, result_id, position, counted, reason, record_type, record_id, parent_id, label, org_node_id, place, day, started_at, ended_at, quantity, unit, currency, base, origin)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "maintenance.defect": {
       "scope": "TENANT_SCOPED",
       "rights": {
@@ -506,7 +542,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, case_id, asset_id, kind, defect_id, downtime_id, statement, added_by, contract_id)"
+          "INSERT (tenant_id, case_id, asset_id, kind, defect_id, downtime_id, statement, added_by, contract_id, kpi_result_id)"
         ],
         "nt_worker": ["SELECT"]
       }

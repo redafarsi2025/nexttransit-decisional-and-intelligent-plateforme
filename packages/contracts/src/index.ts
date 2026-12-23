@@ -11,3 +11,4 @@ export * from './availability.js';
 export * from './expenses.js';
 export * from './commercial.js';
 export * from './downtime-costs.js';
+export * from './indicators.js';

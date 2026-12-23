@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Link } from '../../i18n/navigation';
 import { CalendarDate, Failed, Instant, Labeled, Loading, nowIn, PageHead, useActive, useLoad, type Active } from './common';
+import { DefinitionLink } from './indicator-links';
 
 const dayLength = 86_400_000;
 const parts = ['available', 'planned', 'unplanned'] as const;
@@ -177,7 +178,9 @@ function Report({ data, active, onPage }: { data: AvailabilityResponse; active: 
         <Excluded counts={counts} />
       </section>
       {data.items.length > 0 && <AssetTable data={data} active={active} onPage={onPage} />}
-      <p className="hint">{t('method', { formula: data.formula.id, version: data.formula.version })}</p>
+      <p className="hint">
+        {t('method')} <DefinitionLink code="FL-01" version={data.formula.version} criteria={{ from: period.firstDay, to: period.lastDay }} />
+      </p>
     </>
   );
 }
