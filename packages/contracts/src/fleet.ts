@@ -20,7 +20,7 @@ const instant = z.iso.datetime({ offset: true });
 export const meterKinds = ['KM', 'HOURS', 'CYCLES'] as const;
 export const identifierKinds = ['REGISTRATION', 'CHASSIS', 'SERIAL_NUMBER'] as const;
 export const assetLifecycles = ['DRAFT', 'ACTIVE', 'IN_TRANSFER', 'RETIRED'] as const;
-export const importKinds = ['ASSET_REGISTER', 'METER_READING'] as const;
+export const importKinds = ['ASSET_REGISTER', 'METER_READING', 'EXPENSE'] as const;
 export const batchStatuses = ['RECEIVED', 'MAPPED', 'CHECKED', 'PUBLISHED', 'REJECTED'] as const;
 export const recordStatuses = ['RECEIVED', 'VALID', 'WARNING', 'INVALID', 'EXCLUDED', 'PUBLISHED', 'DUPLICATE'] as const;
 export const dateOrders = ['DMY', 'MDY', 'YMD'] as const;
@@ -56,7 +56,15 @@ export { line as textLine, optionalLine as optionalTextLine };
 // ————— Organisation —————
 
 /** Permissions pour lesquelles un écran demande les lieux permis. */
-export const placePurposes = ['asset.read', 'asset.manage', 'meter.record', 'import.read', 'import.manage'] as const;
+export const placePurposes = [
+  'asset.read',
+  'asset.manage',
+  'meter.record',
+  'expense.read',
+  'expense.manage',
+  'import.read',
+  'import.manage',
+] as const;
 export const placesQuery = z.strictObject({ for: z.enum(placePurposes) });
 export const legalEntityRequest = z.strictObject({ code: line(40), name: line(120) });
 export const siteRequest = z.strictObject({ parentId: id<OrgNodeId>(), code: line(40), name: line(120) });
@@ -144,6 +152,8 @@ export const assetSummary = z.strictObject({
   model: z.string().nullable(),
   modelYear: z.number().nullable(),
   commissionedOn: z.string().nullable(),
+  /** Jour de sortie du parc ; `null` : actif présent, ou jour inconnu. */
+  exitedOn: z.string().nullable(),
   identifiers: z.array(z.strictObject({ kind: identifierKind, value: z.string() })),
   /** `lastValue: null` : aucun relevé valide, jamais zéro. */
   meters: z.array(
@@ -259,7 +269,15 @@ export const recordsResponse = z.strictObject({
     raw: z.array(z.string()),
     status: z.enum(recordStatuses),
     normalized: z.record(z.string(), z.string()).nullable(),
-    issues: z.array(z.strictObject({ code: z.string(), severity: z.enum(['RED', 'AMBER']), field: z.string().optional() })),
+    issues: z.array(
+      z.strictObject({
+        code: z.string(),
+        severity: z.enum(['RED', 'AMBER']),
+        field: z.string().optional(),
+        /** Faits à montrer avec le texte du problème (packages/contracts, RegistryIssue). */
+        details: z.record(z.string(), z.string()).optional(),
+      }),
+    ),
     excludedAt: instant.nullable(),
     excludedBy: id<MembershipId>().nullable(),
     exclusionReason: z.string().nullable(),

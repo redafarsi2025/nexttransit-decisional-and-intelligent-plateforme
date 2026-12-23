@@ -1,8 +1,13 @@
 // Ce que l'application fournit au module : qui agit, la décision du module identity, et le canal de la commande.
-import { RuleViolation, type MembershipId, type OrgNodeId, type UserId } from '@nexttransit/domain';
+import {
+  RuleViolation,
+  type MembershipId,
+  type OrgNodeId,
+  type UserId,
+} from '@nexttransit/domain';
 import type { Expression } from '@nexttransit/database';
 
-export type AssetPermission = 'asset.read' | 'asset.manage' | 'meter.record';
+export type AssetPermission = 'asset.read' | 'asset.manage' | 'meter.record' | 'expense.read' | 'expense.manage';
 
 export interface Reader {
   /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */
@@ -34,9 +39,36 @@ export const assetRefusals = [
   'assets.reading_exists',
   'assets.asset_retired',
   'assets.lifecycle_transition',
+  'assets.exit_future',
+  'assets.exit_before_commissioning',
+  'assets.exit_unfinished',
+  'assets.expense_category_exists',
+  'assets.expense_category_closed',
+  'assets.expense_price_nature',
+  'assets.expense_percent_invalid',
+  'assets.expense_currency_invalid',
+  'assets.expense_window_invalid',
+  'assets.expense_place_required',
+  'assets.expense_cancelled',
+  'assets.expense_reason_required',
 ] as const;
 export type AssetRefusal = (typeof assetRefusals)[number];
 
 export function refuse(code: AssetRefusal): never {
   throw new RuleViolation(code);
+}
+
+/**
+ * La base tient les règles ; ses refus deviennent les codes du module. Une autre erreur passe telle quelle.
+ * La transaction est perdue après un refus de la base : le refus traduit l'annule entière.
+ */
+export async function translated<T>(work: () => Promise<T>, refusals: Record<string, AssetRefusal>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    const { constraint } = error as { constraint?: unknown };
+    const code = typeof constraint === 'string' ? refusals[constraint] : undefined;
+    if (code) refuse(code);
+    throw error;
+  }
 }

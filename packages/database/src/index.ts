@@ -17,7 +17,7 @@ export type {
 } from './tenant.js';
 export { readEvent, recordEvent, recordProcessing } from './journal.js';
 export type { EventConsumer, ProcessingEntry, ProcessingOperation } from './journal.js';
-export { tenantLocalTime, tenantTimeZone } from './clock.js';
+export { tenantCurrency, tenantLocalTime, tenantTimeZone, tenantToday } from './clock.js';
 export { createOperationalEntity } from './entities.js';
 export type { NewOperationalEntity } from './entities.js';
 export {
@@ -32,6 +32,7 @@ export {
   downtimeCauses,
   evidenceKinds,
   evidenceReliabilities,
+  expenseNatures,
   identifierKinds,
   importKinds,
   meterKinds,
@@ -55,6 +56,7 @@ export type {
   DowntimeCause,
   EvidenceKind,
   EvidenceReliability,
+  ExpenseNature,
   IdentifierKind,
   ImportKind,
   Locale,

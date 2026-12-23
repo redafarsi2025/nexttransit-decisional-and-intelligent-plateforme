@@ -12,6 +12,7 @@ import {
   type SourceRecordId,
 } from '@nexttransit/domain';
 import type { Caller } from './caller.js';
+import { applyExpenseRows, reviewExpenseRows } from './expenses.js';
 import { placeOf } from './places.js';
 import { insertReadings } from './readings.js';
 import { registerAsset } from './register.js';
@@ -348,14 +349,13 @@ async function applyReadings(
 
 /** Le registre, pour la personne qui publie : ses droits sur les actifs s'ajoutent à ceux de l'import. */
 export function assetImportRegistry(caller: Caller): ImportRegistry<TenantTransaction> {
+  const steps = {
+    ASSET_REGISTER: { review: reviewRegister, apply: applyRegister },
+    METER_READING: { review: reviewReadings, apply: applyReadings },
+    EXPENSE: { review: reviewExpenseRows, apply: applyExpenseRows },
+  };
   return {
-    review: (transaction, batch, rows) =>
-      batch.kind === 'ASSET_REGISTER'
-        ? reviewRegister(transaction, caller, batch, rows)
-        : reviewReadings(transaction, caller, batch, rows),
-    apply: (transaction, batch, rows) =>
-      batch.kind === 'ASSET_REGISTER'
-        ? applyRegister(transaction, caller, batch, rows)
-        : applyReadings(transaction, caller, batch, rows),
+    review: (transaction, batch, rows) => steps[batch.kind].review(transaction, caller, batch, rows),
+    apply: (transaction, batch, rows) => steps[batch.kind].apply(transaction, caller, batch, rows),
   };
 }

@@ -56,3 +56,22 @@ export function calendarDate(text: string | null | undefined): string | null {
   if (!date || date.toISOString().slice(0, 10) !== text) refuse('assets.date_invalid');
   return text;
 }
+
+/** Décimale exacte strictement positive : montant, litres, quantité, prix. */
+export function positive(text: string): string {
+  if (!/[1-9]/.test(reading(text))) refuse('assets.value_invalid');
+  return text;
+}
+
+/** Devise ISO 4217, trois lettres. Le code est vérifié dans sa forme, pas dans une liste. */
+export function currencyCode(text: string): string {
+  const code = normalizeCode(text);
+  if (!/^[A-Z]{3}$/.test(code)) refuse('assets.expense_currency_invalid');
+  return code;
+}
+
+/** Pourcentage de 0 à 100, en décimale exacte. */
+export function percent(text: string): string {
+  if (!/^(100(\.0{1,6})?|\d{1,2}(\.\d{1,6})?)$/.test(text)) refuse('assets.expense_percent_invalid');
+  return text;
+}

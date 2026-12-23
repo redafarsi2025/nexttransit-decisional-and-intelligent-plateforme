@@ -1,0 +1,221 @@
+// Ce que coûtent l'entreprise et ses équipements, d'après les dépenses renseignées. Calculé à la lecture, dans les
+// lieux que la personne voit. Aucune somme entre deux devises ; à côté de chaque coût, la part renseignée.
+// Les critères sont ceux de la liste (countedBy) : chaque montant s'ouvre sur les dépenses qu'il compte.
+import { unitCost, type UnitCost } from '@nexttransit/calculation-engine';
+import { sql, type ExpenseNature, type MeterKind, type TenantTransaction } from '@nexttransit/database';
+import type { AssetId, ExpenseCategoryId, OrgNodeId } from '@nexttransit/domain';
+import type { Reader } from './caller.js';
+import { refuse } from './caller.js';
+import { countedBy } from './expenses.js';
+import { calendarDate } from './values.js';
+
+interface Amount {
+  amount: string;
+  count: number;
+}
+
+export interface AssetCost extends Amount {
+  assetId: AssetId;
+  assetCode: string;
+  /** Mois de la période où cet actif a au moins une dépense, dans cette devise. */
+  months: number;
+  /** Un coût par compteur de l'actif, avec les dates exactes des dépenses qu'il compte. */
+  perUse: { kind: Exclude<MeterKind, 'CYCLES'>; from: string | null; to: string | null; result: UnitCost['outcome'] }[];
+}
+
+export interface CurrencyCosts extends Amount {
+  currency: string;
+  /** Part de chaque poste, en pour cent du total de cette devise, à une décimale. */
+  categories: (Amount & { categoryId: ExpenseCategoryId; name: string; nature: ExpenseNature; share: string })[];
+  nodes: (Amount & { nodeId: OrgNodeId; name: string })[];
+  /** `contractCode` à `null` : dépenses sans contrat ni chantier. */
+  contracts: (Amount & { contractCode: string | null })[];
+  /** Chaque mois de la période ; `amount` à `null` : aucune dépense renseignée, ce qui n'est pas zéro. */
+  months: { month: string; amount: string | null; count: number }[];
+  assets: AssetCost[];
+  /** Vrai : seuls les actifs les plus coûteux sont rendus. */
+  assetsTruncated: boolean;
+  /** Dépenses rattachées à aucun actif : montrées à part, jamais réparties. */
+  withoutAsset: Amount | null;
+}
+
+export interface CostSummary {
+  from: string;
+  to: string;
+  currencies: CurrencyCosts[];
+  coverage: {
+    months: number;
+    /** Mois où au moins une dépense est renseignée, toutes devises. */
+    monthsWithExpense: number;
+    /** Actifs en service dans la période, et ceux qui ont au moins une dépense. */
+    assets: number;
+    assetsWithExpense: number;
+    /** Compteurs écrits sur une dépense mais écartés de l'usage (baisse ou saut). */
+    setAsideMeters: number;
+  };
+}
+
+type Dimension = 'category' | 'node' | 'contract' | 'month' | 'asset' | 'total';
+interface GroupRow {
+  currency: string;
+  dimension: Dimension;
+  id: string | null;
+  label: string | null;
+  nature: ExpenseNature | null;
+  amount: string;
+  count: number;
+  share: string;
+  months: number;
+}
+
+interface UsageRow {
+  asset_id: AssetId;
+  currency: string;
+  kind: Exclude<MeterKind, 'CYCLES'>;
+  first_day: string | null;
+  first_value: string | null;
+  last_day: string | null;
+  last_value: string | null;
+  from_day: string | null;
+  spent: string | null;
+}
+
+export async function readCosts(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { from, to, assetLimit }: { from: string; to: string; assetLimit: number },
+): Promise<CostSummary> {
+  if (calendarDate(from) === null || calendarDate(to) === null || from > to) refuse('assets.date_invalid');
+  const counted = sql`e.cancelled_at IS NULL AND ${countedBy(reader, { from, to })}`;
+  const { rows: groups } = await sql<GroupRow>`
+    WITH spent AS MATERIALIZED (
+      SELECT e.currency, e.amount, e.category_id, e.org_node_id, e.contract_code, e.asset_id,
+        to_char(e.spent_on, 'YYYY-MM') AS month
+      FROM assets.expense e WHERE ${counted}
+    ),
+    line AS (
+      SELECT s.currency, s.amount, s.month, d.dimension, d.id
+      FROM spent s CROSS JOIN LATERAL (VALUES
+        ('total', NULL), ('category', s.category_id::text), ('node', s.org_node_id::text),
+        ('contract', s.contract_code), ('month', s.month), ('asset', s.asset_id::text)
+      ) AS d(dimension, id)
+    ),
+    grouped AS (
+      SELECT currency, dimension, id, sum(amount) AS amount, count(*)::integer AS count,
+        count(DISTINCT month)::integer AS months
+      FROM line GROUP BY currency, dimension, id
+    )
+    SELECT g.currency, g.dimension, g.id, coalesce(c.name, n.name, a.internal_code) AS label, c.nature,
+      trim_scale(g.amount)::text AS amount, g.count, g.months,
+      round(g.amount * 100 / t.amount, 1)::text AS share
+    FROM grouped g
+    JOIN grouped t ON t.currency = g.currency AND t.dimension = 'total'
+    LEFT JOIN assets.expense_category c ON g.dimension = 'category' AND c.id = g.id::uuid
+    LEFT JOIN org.org_node n ON g.dimension = 'node' AND n.id = g.id::uuid
+    LEFT JOIN assets.asset a ON g.dimension = 'asset' AND a.id = g.id::uuid
+    ORDER BY g.currency, g.dimension, g.amount DESC, label, g.id`.execute(transaction);
+  const { rows: calendar } = await sql<{ month: string }>`
+    SELECT to_char(m, 'YYYY-MM') AS month
+    FROM generate_series(date_trunc('month', ${from}::timestamp), ${to}::timestamp, interval '1 month') m
+    ORDER BY m`.execute(transaction);
+  const { rows: covered } = await sql<{ assets: number; with_expense: number; set_aside: number }>`
+    WITH spent AS (
+      SELECT DISTINCT e.asset_id FROM assets.expense e WHERE e.asset_id IS NOT NULL AND ${counted}
+    )
+    SELECT count(*)::integer AS assets, (count(*) FILTER (WHERE s.asset_id IS NOT NULL))::integer AS with_expense,
+      (SELECT (count(e.km_issue) + count(e.hours_issue))::integer FROM assets.expense e WHERE ${counted}) AS set_aside
+    FROM assets.asset a
+    JOIN org.operational_entity o ON o.tenant_id = a.tenant_id AND o.id = a.entity_id
+    LEFT JOIN spent s ON s.asset_id = a.id
+    WHERE o.org_node_id IN ${reader.visibleNodes('expense.read')}
+      AND (s.asset_id IS NOT NULL OR a.lifecycle IN ('ACTIVE', 'IN_TRANSFER') OR a.exited_on >= ${from}::date)`.execute(
+    transaction,
+  );
+
+  const currencies = [...new Set(groups.map(({ currency }) => currency))];
+  const of = (currency: string, dimension: Dimension) =>
+    groups.filter((row) => row.currency === currency && row.dimension === dimension);
+  const shown = currencies.flatMap((currency) =>
+    of(currency, 'asset').filter(({ id }) => id !== null).slice(0, assetLimit).map(({ id }) => ({ currency, asset_id: id })),
+  );
+  // Entre le premier et le dernier relevé de la période : la plus grande valeur de chaque jour.
+  const { rows: usage } =
+    shown.length === 0
+      ? { rows: [] }
+      : await sql<UsageRow>`
+          SELECT s.asset_id, s.currency, k.kind, to_char(p.first_day, 'YYYY-MM-DD') AS first_day, p.first_value::text,
+            to_char(p.last_day, 'YYYY-MM-DD') AS last_day, p.last_value::text,
+            to_char(p.first_day + 1, 'YYYY-MM-DD') AS from_day,
+            (SELECT trim_scale(sum(e.amount))::text FROM assets.expense e
+             WHERE ${counted} AND e.asset_id = s.asset_id AND e.currency = s.currency
+               AND e.spent_on > p.first_day AND e.spent_on <= p.last_day) AS spent
+          FROM jsonb_to_recordset(${JSON.stringify(shown)}::jsonb) AS s(currency text, asset_id uuid)
+          JOIN assets.asset a ON a.id = s.asset_id
+          JOIN assets.asset_meter k ON k.tenant_id = a.tenant_id AND k.asset_id = a.id AND k.kind IN ('KM', 'HOURS')
+          CROSS JOIN LATERAL (
+            SELECT min(d.day) AS first_day, (array_agg(d.value ORDER BY d.day))[1] AS first_value,
+              max(d.day) AS last_day, (array_agg(d.value ORDER BY d.day DESC))[1] AS last_value
+            FROM (
+              SELECT m.day, max(m.value) AS value FROM assets.meter_points(a.tenant_id, a.id, k.kind) m
+              WHERE m.day BETWEEN ${from}::date AND ${to}::date GROUP BY m.day
+            ) d
+          ) p
+          ORDER BY k.kind`.execute(transaction);
+
+  const costOf = (row: GroupRow, currency: string): AssetCost => ({
+    assetId: row.id as AssetId,
+    assetCode: row.label ?? '',
+    amount: row.amount,
+    count: row.count,
+    months: row.months,
+    perUse: usage
+      .filter((one) => one.asset_id === row.id && one.currency === currency)
+      .map((one) => {
+        const { outcome } = unitCost({
+          spent: one.spent,
+          first: one.first_day === null || one.first_value === null ? null : { day: one.first_day, value: one.first_value },
+          last: one.last_day === null || one.last_value === null ? null : { day: one.last_day, value: one.last_value },
+        });
+        const computed = outcome.status === 'COMPUTED';
+        return { kind: one.kind, from: computed ? one.from_day : null, to: computed ? one.last_day : null, result: outcome };
+      }),
+  });
+  const coverage = covered[0];
+  const months = calendar.map(({ month }) => month);
+  return {
+    from,
+    to,
+    currencies: currencies.map((currency) => {
+      const total = of(currency, 'total')[0];
+      const assets = of(currency, 'asset').filter(({ id }) => id !== null);
+      const without = of(currency, 'asset').find(({ id }) => id === null);
+      const byMonth = new Map(of(currency, 'month').map((row) => [row.id, row]));
+      return {
+        currency,
+        amount: total?.amount ?? '',
+        count: total?.count ?? 0,
+        categories: of(currency, 'category').map(({ id, label, nature, amount, count, share }) => ({
+          categoryId: id as ExpenseCategoryId,
+          name: label ?? '',
+          nature: nature ?? 'OTHER',
+          amount,
+          count,
+          share,
+        })),
+        nodes: of(currency, 'node').map(({ id, label, amount, count }) => ({ nodeId: id as OrgNodeId, name: label ?? '', amount, count })),
+        contracts: of(currency, 'contract').map(({ id, amount, count }) => ({ contractCode: id, amount, count })),
+        months: months.map((month) => ({ month, amount: byMonth.get(month)?.amount ?? null, count: byMonth.get(month)?.count ?? 0 })),
+        assets: assets.slice(0, assetLimit).map((row) => costOf(row, currency)),
+        assetsTruncated: assets.length > assetLimit,
+        withoutAsset: without ? { amount: without.amount, count: without.count } : null,
+      };
+    }),
+    coverage: {
+      months: months.length,
+      monthsWithExpense: new Set(groups.filter(({ dimension }) => dimension === 'month').map(({ id }) => id)).size,
+      assets: coverage?.assets ?? 0,
+      assetsWithExpense: coverage?.with_expense ?? 0,
+      setAsideMeters: coverage?.set_aside ?? 0,
+    },
+  };
+}

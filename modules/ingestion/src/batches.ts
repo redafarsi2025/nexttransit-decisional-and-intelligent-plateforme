@@ -36,7 +36,12 @@ import {
 import { kinds } from './kinds.js';
 import { readCsv, type FileLimits } from './csv.js';
 
-export type ImportPermission = 'import.read' | 'import.manage';
+export type ImportPermission = 'import.read' | 'import.manage' | 'expense.read' | 'expense.manage';
+
+/** Un fichier de dépenses porte des montants : le droit d'importer ne suffit pas, à aucune étape. */
+const alsoDemanded: Partial<Record<ImportKind, Record<'import.read' | 'import.manage', ImportPermission>>> = {
+  EXPENSE: { 'import.read': 'expense.read', 'import.manage': 'expense.manage' },
+};
 
 /** Refus d'une étape du centre d'import, par un code stable traduit à l'écran. */
 export const stepRefusals = [
@@ -72,6 +77,17 @@ export type Registry = ImportRegistry<TenantTransaction>;
 
 async function demand(caller: Reader, permission: ImportPermission, node: OrgNodeId | null): Promise<void> {
   if (!(await caller.can(permission, node))) throw new AccessDenied();
+}
+
+async function demandForKind(
+  caller: Reader,
+  permission: 'import.read' | 'import.manage',
+  kind: ImportKind,
+  node: OrgNodeId,
+): Promise<void> {
+  await demand(caller, permission, node);
+  const also = alsoDemanded[kind]?.[permission];
+  if (also) await demand(caller, also, node);
 }
 
 // ————— Sources —————
@@ -163,7 +179,7 @@ const closedRecords: RecordStatus[] = ['EXCLUDED', 'PUBLISHED', 'DUPLICATE'];
 async function batchFor(
   transaction: TenantTransaction,
   caller: Reader,
-  permission: ImportPermission,
+  permission: 'import.read' | 'import.manage',
   batchId: IngestionBatchId,
   lock = false,
 ): Promise<BatchRow> {
@@ -181,7 +197,7 @@ async function batchFor(
     .where('b.id', '=', batchId)
     .executeTakeFirst();
   if (!found) throw new AccessDenied();
-  await demand(caller, permission, found.node);
+  await demandForKind(caller, permission, found.kind, found.node);
   return found;
 }
 
@@ -247,7 +263,7 @@ export async function depositFile(
     .where('id', '=', file.legalEntityId)
     .executeTakeFirst();
   if (!entity) throw new AccessDenied();
-  await demand(caller, 'import.manage', file.siteNodeId ?? entity.org_node_id);
+  await demandForKind(caller, 'import.manage', file.kind, file.siteNodeId ?? entity.org_node_id);
   // Un actif se rattache à un site (schéma du noyau, partie 4) : le registre ne se dépose pas sans lui.
   if (file.kind === 'ASSET_REGISTER' && file.siteNodeId === null) refuse('import.site_required');
   if (file.siteNodeId !== null) {
@@ -413,7 +429,7 @@ async function withRegistry(
     const hex = row.key.toString('hex');
     if (published.byKey.has(hex) || seen.has(hex)) continue;
     seen.add(hex);
-    fresh.push({ recordId, values: row.normalized });
+    fresh.push({ recordId, rowNumber: row.rowNumber, values: row.normalized });
   }
   if (fresh.length === 0) return rows;
   const found = await registry.review(transaction, await registryBatch(transaction, batch), fresh);
@@ -651,7 +667,9 @@ export async function publishBatch(
         .where('id', 'in', published.slice(start, start + 1000))
         .execute();
       rows.push(
-        ...found.flatMap(({ id, normalized }) => (normalized ? [{ recordId: id, values: normalized }] : [])),
+        ...found.flatMap(({ id, normalized, row_number }) =>
+          normalized ? [{ recordId: id, rowNumber: row_number, values: normalized }] : [],
+        ),
       );
     }
     const order = new Map(records.map(({ id }, index) => [id, index]));
@@ -733,10 +751,14 @@ const summaryColumns = [
   'b.accepted_warnings as acceptedWarnings',
 ] as const;
 
-/** `visible` est le filtre du module identity : `authorize(…).visibleNodes('import.read')`. */
+/**
+ * Les filtres viennent du module identity : `authorize(…).visibleNodes('import.read')`, et le même pour
+ * `expense.read`, demandé en plus pour un fichier de dépenses.
+ */
 export async function listBatches(
   transaction: TenantTransaction,
   visible: Expression<OrgNodeId>,
+  visibleExpenses: Expression<OrgNodeId>,
 ): Promise<BatchSummary[]> {
   const rows = await transaction
     .selectFrom('ingest.ingestion_batch as b')
@@ -745,6 +767,7 @@ export async function listBatches(
     )
     .select(summaryColumns)
     .where(sql<OrgNodeId>`coalesce(b.site_node_id, le.org_node_id)`, 'in', visible)
+    .where(sql<boolean>`(b.kind <> 'EXPENSE' OR coalesce(b.site_node_id, le.org_node_id) IN ${visibleExpenses})`)
     .orderBy('b.created_at', 'desc')
     .orderBy('b.id', 'desc')
     .execute();

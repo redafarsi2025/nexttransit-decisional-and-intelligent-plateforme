@@ -241,7 +241,36 @@ describe('toutes les routes', () => {
     });
     const opened = await call<{ options: { id: string }[] }>(product, victim.cookie, 'GET', `/decision-cases/${caseId}`);
     const optionId = opened.options[0]?.id ?? '';
+    // Une dépense de la victime, sur un poste à elle.
+    const { categoryIds } = await call<{ categoryIds: string[] }>(product, victim.cookie, 'POST', '/expense-categories', {
+      categories: [{ nature: 'FUEL', name: 'Gasoil' }],
+    });
+    const categoryId = categoryIds[0] ?? '';
+    const expense = {
+      spentOn: '2026-12-02',
+      categoryId,
+      amount: '1500.5',
+      currency: null,
+      assetCode: fleet.internalCode,
+      nodeId: null,
+      contractCode: null,
+      litres: null,
+      fullTank: null,
+      quantity: null,
+      kmValue: null,
+      hoursValue: null,
+      supplier: null,
+      invoiceNumber: null,
+      periodic: null,
+      acceptedIssues: [],
+    };
+    const { expenseId } = await call<{ expenseId: string }>(product, victim.cookie, 'POST', '/expenses', expense);
+    const december = '?from=2026-12-01&to=2026-12-31';
     const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', '/expense-categories'),
+      await call(product, victim.cookie, 'GET', '/expense-settings'),
+      await call(product, victim.cookie, 'GET', '/expenses'),
+      await call(product, victim.cookie, 'GET', `/expense-summary${december}`),
       await call(product, victim.cookie, 'GET', '/assets'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/readings`),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/defects`),
@@ -271,6 +300,8 @@ describe('toutes les routes', () => {
       workOrderId,
       caseId,
       optionId,
+      categoryId,
+      expenseId,
       ...Object.values(entity),
       ...Object.values(ids),
     ];
@@ -336,6 +367,37 @@ describe('toutes les routes', () => {
         }),
       'POST /assets/:id/activate': () => attempt(`/assets/${fleet.assetId}/activate`),
       'POST /assets/:id/readings': () => attempt(`/assets/${fleet.assetId}/readings`, reading),
+      'POST /assets/:id/retire': () => attempt(`/assets/${fleet.assetId}/retire`, { exitedOn: null }),
+      'GET /expense-categories': () => own('/expense-categories'),
+      'GET /expense-settings': () => own('/expense-settings'),
+      'GET /expenses': async () => {
+        for (const filter of ['', `?asset=${fleet.assetId}`, `?category=${categoryId}`, `?node=${fleet.site}`, `?after=${expenseId}`]) {
+          const { status, text } = await product.send('GET', `/expenses${filter}`, { cookie: intruder.cookie });
+          expect([status, JSON.parse(text)], filter).toEqual([200, { items: [], truncated: false, totals: [], cancelledCount: 0 }]);
+        }
+      },
+      'GET /expense-summary': () => own(`/expense-summary${december}`),
+      'POST /expense-categories/:id/close': () => attempt(`/expense-categories/${categoryId}/close`),
+      'POST /expense-categories/:id/reference-price': () =>
+        attempt(`/expense-categories/${categoryId}/reference-price`, {
+          currency: 'DZD',
+          unitPrice: '1',
+          tolerancePercent: '1',
+          validFrom: '2026-01-01',
+        }),
+      'POST /expenses': async () => {
+        await attempt('/expenses', expense);
+        await attempt('/expenses', { ...expense, assetCode: null, nodeId: fleet.site });
+        // Avec un poste à lui, l'intrus ne trouve ni l'actif ni le lieu de la victime.
+        const own = await call<{ categoryIds: string[] }>(product, intruder.cookie, 'POST', '/expense-categories', {
+          categories: [{ nature: 'FUEL', name: 'Gasoil' }],
+        });
+        const mine = { ...expense, categoryId: own.categoryIds[0] };
+        await attempt('/expenses', { ...mine, assetCode: null, nodeId: fleet.site });
+        const blind = await call<unknown>(product, intruder.cookie, 'POST', '/expenses', mine);
+        expect(blind).toEqual({ outcome: 'REFUSED', issues: [{ code: 'UNKNOWN_ASSET', severity: 'RED', field: 'asset_code' }] });
+      },
+      'POST /expenses/:id/cancel': () => attempt(`/expenses/${expenseId}/cancel`, { reason: 'Intrus' }),
       'GET /assets/:id/defects': () => peek(`/assets/${fleet.assetId}/defects`),
       'GET /assets/:id/downtimes': () => peek(`/assets/${fleet.assetId}/downtimes`),
       'POST /assets/:id/defects': () =>
@@ -415,6 +477,8 @@ describe('toutes les routes', () => {
       'POST /organization/legal-entities': nothingToReach,
       'POST /asset-classes': nothingToReach,
       'POST /import/sources': nothingToReach,
+      'POST /expense-categories': nothingToReach,
+      'POST /expense-settings': nothingToReach,
       'POST /invitations': nothingToReach,
       'POST /me/password': nothingToReach,
       'POST /me/second-factor/setup': nothingToReach,
@@ -445,7 +509,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(52);
+    expect(writes).toHaveLength(59);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

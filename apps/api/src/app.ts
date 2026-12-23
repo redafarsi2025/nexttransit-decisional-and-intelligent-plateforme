@@ -9,6 +9,7 @@ import { Backend } from './backend.js';
 import type { ApiConfig } from './config.js';
 import { DecisionsController } from './decisions.controller.js';
 import { ErrorsFilter } from './errors.filter.js';
+import { ExpensesController } from './expenses.controller.js';
 import { HealthController } from './health.controller.js';
 import { depositRoute, ImportsController } from './imports.controller.js';
 import { LanguagesController } from './languages.controller.js';
@@ -34,6 +35,7 @@ class AppModule {
         OrganizationController,
         AssetsController,
         ImportsController,
+        ExpensesController,
         MaintenanceController,
         DecisionsController,
       ],

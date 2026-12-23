@@ -8,6 +8,7 @@ import type { CsvRow } from './csv.js';
 import { kinds, type FieldDefinition } from './kinds.js';
 import {
   isNegative,
+  readBoolean,
   readCode,
   readDate,
   readDecimal,
@@ -37,6 +38,7 @@ export const issueCodes = [
   'NEGATIVE',
   'NOT_A_DATE',
   'NOT_A_YEAR',
+  'NOT_A_BOOLEAN',
   'FUTURE_DATE',
   'NO_READING',
   'DUPLICATE_IN_FILE',
@@ -55,6 +57,8 @@ export interface Issue {
   severity: Severity;
   /** Champ attendu concerné, s'il y en a un. */
   field?: string;
+  /** Faits montrés avec le texte du problème. */
+  details?: Record<string, string>;
 }
 
 export type CheckedStatus = 'VALID' | 'WARNING' | 'INVALID';
@@ -109,6 +113,10 @@ function readField(
       return { value: text.trim().replace(/\s+/g, ' ') };
     case 'year':
       return /^\d{4}$/.test(text.trim()) ? { value: text.trim() } : { issue: 'NOT_A_YEAR' };
+    case 'boolean': {
+      const value = readBoolean(text);
+      return value === null ? { issue: 'NOT_A_BOOLEAN' } : { value };
+    }
     case 'decimal': {
       const value = readDecimal(text, mapping.decimalSeparator);
       if (value === null) return { issue: 'NOT_A_NUMBER' };
