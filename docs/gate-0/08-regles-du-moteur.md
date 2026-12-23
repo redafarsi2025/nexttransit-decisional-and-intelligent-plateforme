@@ -46,12 +46,12 @@ Les treize autres reçoivent une mission. Les missions 3.4 et 3.6 en calculent d
 
 | N° | Règle | Faits rapprochés | Forme | Elle se tait si | Mission |
 |---|---|---|---|---|---|
-| 1 | À l'arrêt, mais utilisé | Immobilisation ouverte ; compteur qui avance ou plein enregistré | Alerte haute | L'écart reste sous la marge du client pour les essais et déplacements d'atelier | 3.23 |
-| 2 | Utilisé avec un document expiré | Date du document ; relevé ou plein postérieur | Alerte haute, jointe à celle de CAE-05 | Le client n'a pas déclaré ce document exigé | 3.23 |
-| 3 | Roule sans plein enregistré | Compteur qui avance ; aucun plein sur la distance ou les heures fixées | Alerte moyenne | Les pleins ne sont pas suivis pour cet actif | 3.23 |
-| 4 | Réparation sans ordre de travail | Dépense de pièces ou d'atelier ; aucun ordre proche de la date | Alerte moyenne | La dépense est sous le montant fixé par le client | 3.23 |
-| 5 | Dossier sans décideur possible | Dossier à décider ; aucun compte actif habilité, autre que celui qui l'a préparé | Alerte moyenne | Une autre personne habilitée existe | 3.23 |
-| 6 | Un seul arrêt au lieu de deux | Actif à l'atelier ; autre entretien bientôt dû | Suggestion dans l'ordre de travail | L'autre entretien dépasse le délai de regroupement choisi | 3.23 |
+| 1 | À l'arrêt, mais utilisé | Immobilisation ouverte ; compteur qui avance ou plein enregistré | Alerte haute | L'écart reste sous la marge du client pour les essais et déplacements d'atelier | 3.23, première partie |
+| 2 | Utilisé avec un document expiré | Date du document ; relevé ou plein postérieur | Alerte haute, jointe à celle de CAE-05 | Le client n'a pas déclaré ce document exigé | 3.23, seconde partie |
+| 3 | Roule sans plein enregistré | Compteur qui avance ; aucun plein sur la distance ou les heures fixées | Alerte moyenne | Les pleins ne sont pas suivis pour cet actif | 3.23, première partie |
+| 4 | Réparation sans ordre de travail | Dépense de pièces ou d'atelier ; aucun ordre proche de la date | Alerte moyenne | La dépense est sous le montant fixé par le client | 3.23, première partie |
+| 5 | Dossier sans décideur possible | Dossier à décider ; aucun compte actif habilité, autre que celui qui l'a préparé | Alerte moyenne | Une autre personne habilitée existe | 3.23, première partie |
+| 6 | Un seul arrêt au lieu de deux | Actif à l'atelier ; autre entretien bientôt dû | Suggestion dans l'ordre de travail | L'autre entretien dépasse le délai de regroupement choisi | 3.23, seconde partie |
 | 7 | Dépense peut-être saisie deux fois | Même fournisseur, même montant, dates proches | Contrôle ambre à l'import (§9.9) | Les numéros de facture diffèrent, ou la dépense est déclarée périodique | 3.2 |
 | 8 | Dépense sur un actif sorti du parc | Actif sorti ; dépense datée d'après la sortie | Contrôle ambre à l'import | Date de sortie inconnue : ligne seulement à vérifier | 3.2 |
 | 9 | Prix au litre anormal | Montant et litres ; prix réglé par le client | Contrôle ambre à l'import | Les litres ou le prix de référence manquent | 3.2 |
