@@ -52,7 +52,7 @@ import {
   type ThirdPartyId,
   type UserId,
 } from '@nexttransit/domain';
-import { authorize } from '@nexttransit/identity';
+import { authorize, membersWith } from '@nexttransit/identity';
 import {
   checkBatch,
   createSource,
@@ -148,6 +148,7 @@ function as<T>({ tenant }: Company, member: Member, work: (transaction: TenantTr
         self: member.id,
         can: (permission, node) => authorization.can(permission, node),
         visibleNodes: (permission) => authorization.visibleNodes(permission),
+        membersWith: (permissions, node) => membersWith(transaction, permissions, node),
       };
       return work(transaction, { contracts: caller, decisions: caller, assets: caller, import: caller });
     },

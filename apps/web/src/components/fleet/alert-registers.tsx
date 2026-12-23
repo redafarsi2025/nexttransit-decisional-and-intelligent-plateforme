@@ -69,7 +69,7 @@ export function ExceptionRegister() {
                     {succeededAt === null ? <span className="muted">{t('never')}</span> : <Instant value={succeededAt} timeZone={active.timeZone} />}
                     {failed && <span className="reason">{t('failed')}</span>}
                   </td>
-                  <td className="number-cell">{insufficient}</td>
+                  <td className="number-cell">{insufficient ?? <span className="muted">{a('masked')}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -337,7 +337,6 @@ type Rule = AlertRulesResponse['rules'][number];
 function RuleItem({ one, data, active, onChanged }: { one: Rule; data: AlertRulesResponse; active: Active; onChanged: () => Promise<void> }) {
   const t = useTranslations('Alerts.rules');
   const a = useTranslations('Alerts');
-  const { confirmed, notConfirmed, unknown, open } = one.verdicts;
   return (
     <li className={`tone-${domainTone[one.domain]}`}>
       <div className="defect-head">
@@ -355,7 +354,7 @@ function RuleItem({ one, data, active, onChanged }: { one: Rule; data: AlertRule
         {one.source === 'ENGINE' && (
           <>
             <dt>{t('openExceptions')}</dt>
-            <dd className="number">{one.openExceptions}</dd>
+            <dd className="number">{one.openExceptions ?? <span className="muted">{a('masked')}</span>}</dd>
           </>
         )}
         {one.source === 'ENGINE' && one.raises && (
@@ -372,7 +371,7 @@ function RuleItem({ one, data, active, onChanged }: { one: Rule; data: AlertRule
           <>
             <dt>{t('verdicts')}</dt>
             <dd>
-              {t('verdictCounts', { confirmed, notConfirmed, unknown, open })}
+              {one.verdicts === null ? <span className="muted">{a('masked')}</span> : t('verdictCounts', one.verdicts)}
               <span className="sub">{t('verdictHint')}</span>
             </dd>
           </>
@@ -403,7 +402,7 @@ function RuleForm({ one, data, onChanged }: { one: Rule; data: AlertRulesRespons
   const [escalation, setEscalation] = useState<string>(still(one.escalation));
   const { busy, refusal, done, send } = useSubmit();
   const id = (name: string) => `${name}-${one.code}`;
-  const turningOn = mode === 'ACTIVE' && one.mode !== 'ACTIVE' && one.openExceptions > 0;
+  const turningOn = mode === 'ACTIVE' && one.mode !== 'ACTIVE' ? (one.openExceptions ?? 0) : 0;
   return (
     <details>
       <summary>{t('set')}</summary>
@@ -435,7 +434,7 @@ function RuleForm({ one, data, onChanged }: { one: Rule; data: AlertRulesRespons
             </option>
           </select>
         </Labeled>
-        {turningOn && <p className="warning">{t('willRaise', { count: one.openExceptions })}</p>}
+        {turningOn > 0 && <p className="warning">{t('willRaise', { count: turningOn })}</p>}
         <div className="grid-2">
           <Labeled id={id('severity')} label={a('filter.severity')}>
             <select id={id('severity')} value={severity} onChange={(event) => { setSeverity(event.target.value as AlertSeverity); }}>

@@ -140,7 +140,7 @@ export function AlertDue({ alert, active }: { alert: AlertSummary; active: Activ
   if (alert.status === 'SNOOZED') {
     return t.rich('snoozedUntil', { date: () => <Instant value={alert.snoozedUntil} timeZone={active.timeZone} /> });
   }
-  if (alert.dueAt === null) return <span className="muted">{t('noDue')}</span>;
+  if (alert.dueAt === null) return <span className="muted">{t(alert.severity === 'INFO' ? 'noDue' : 'noPolicy')}</span>;
   return (
     <>
       <Instant value={alert.dueAt} timeZone={active.timeZone} />
@@ -160,6 +160,7 @@ export function AlertItem({ alert, active, note }: { alert: AlertSummary; active
         <AlertStatusBadge status={alert.status} />
         <span className="badge">{t(`domain.${alert.domain}`)}</span>
         {alert.clearedAt !== null && !closed && <span className="badge">{t('cleared')}</span>}
+        {alert.uncheckedAt !== null && !closed && <span className="badge">{t('unchecked')}</span>}
         {alert.verdict !== null && !closed && <span className="badge">{t(`verdict.${alert.verdict}`)}</span>}
         {alert.mine && !closed && <span className="badge alert-mine">{t('mine')}</span>}
       </div>

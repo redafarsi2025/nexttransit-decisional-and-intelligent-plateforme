@@ -1,14 +1,15 @@
 // Catalogue des règles et leurs réglages par client (§14.8, ARB-57). Une règle commence en observation : elle remplit
 // le registre des exceptions. Elle n'alerte qu'une fois sa gravité et son responsable confirmés par une personne.
-import type { AlertPolicy, AlertRulesResponse, AlertSeverity, EngineRuleCode } from '@nexttransit/contracts';
+import type { AlertDataPermission, AlertPolicy, AlertRulesResponse, AlertSeverity, EngineRuleCode } from '@nexttransit/contracts';
 import { activeTenant, recordProcessing, sql, type TenantTransaction } from '@nexttransit/database';
-import { AccessDenied, type MembershipId } from '@nexttransit/domain';
-import { translated, type Caller, type Reader } from './caller.js';
+import { AccessDenied, type MembershipId, type OrgNodeId } from '@nexttransit/domain';
+import { readableRow } from './alerts.js';
+import { canEverywhere, refuse, translated, type Caller, type Reader } from './caller.js';
 
 type Listed = AlertRulesResponse['rules'][number];
 type Dated<T> = Omit<T, 'setBy'> & { setBy: { at: string; name: string | null } | null };
 
-/** Les règles et leurs réglages, avec le nombre d'exceptions et d'issues de tout le client. */
+/** Les règles et leurs réglages, avec les exceptions et les issues que la personne peut lire ; `null` : elles sont masquées. */
 export async function listRules(transaction: TenantTransaction, reader: Reader): Promise<AlertRulesResponse> {
   if (!(await reader.can('alert.read', null))) throw new AccessDenied();
   const canManage = await reader.can('alert_rule.manage', null);
@@ -19,21 +20,24 @@ export async function listRules(transaction: TenantTransaction, reader: Reader):
     LEFT JOIN iam.tenant_member_view w
       ON w.tenant_id = p.tenant_id AND w.membership_id = p.created_by AND w.status = 'ACTIVE'
     ORDER BY p.created_at DESC, p.id DESC LIMIT 1`.execute(transaction);
-  const { rows: rules } = await sql<Dated<Listed>>`
-    SELECT r.code, v.version, r.domain, r.source, r.suggested_severity AS "suggestedSeverity", r.raises,
+  const placed = sql`LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id`;
+  const readable = readableRow(reader, 'alert.read', sql`coalesce(a.org_node_id, e.org_node_id)`, sql`a.permissions`);
+  const { rows: found } = await sql<Dated<Listed> & { permissions: AlertDataPermission[] }>`
+    SELECT r.code, v.version, r.domain, r.source, r.suggested_severity AS "suggestedSeverity", r.raises, r.permissions,
       coalesce(s.mode, 'OBSERVATION') AS mode, s.severity, coalesce(s.wait_days, 0) AS "waitDays",
       CASE WHEN s.responsible_id IS NOT NULL THEN
         json_build_object('membershipId', s.responsible_id, 'name', m.display_name) END AS responsible,
       CASE WHEN s.escalation_id IS NOT NULL THEN
         json_build_object('membershipId', s.escalation_id, 'name', e.display_name) END AS escalation,
       CASE WHEN s.id IS NOT NULL THEN json_build_object('at', s.created_at, 'name', w.display_name) END AS "setBy",
-      (SELECT count(*)::integer FROM decision.rule_exception x WHERE x.rule_code = r.code AND x.ended_at IS NULL) AS "openExceptions",
+      (SELECT count(*)::integer FROM decision.rule_exception a ${placed}
+        WHERE a.rule_code = r.code AND a.ended_at IS NULL AND ${readable}) AS "openExceptions",
       (SELECT json_build_object(
           'confirmed', count(*) FILTER (WHERE a.status = 'CLOSED' AND a.verdict = 'CONFIRMED'),
           'notConfirmed', count(*) FILTER (WHERE a.status = 'CLOSED' AND a.verdict = 'NOT_CONFIRMED'),
           'unknown', count(*) FILTER (WHERE a.status = 'CLOSED' AND a.verdict = 'UNKNOWN'),
           'open', count(*) FILTER (WHERE a.status <> 'CLOSED'))
-        FROM decision.alert a WHERE a.rule_code = r.code) AS verdicts
+        FROM decision.alert a ${placed} WHERE a.rule_code = r.code AND ${readable}) AS verdicts
     FROM decision.rule r
     CROSS JOIN LATERAL (
       SELECT * FROM decision.rule_version v WHERE v.rule_code = r.code ORDER BY v.version DESC LIMIT 1
@@ -46,6 +50,11 @@ export async function listRules(transaction: TenantTransaction, reader: Reader):
     LEFT JOIN iam.tenant_member_view e ON e.tenant_id = s.tenant_id AND e.membership_id = s.escalation_id AND e.status = 'ACTIVE'
     LEFT JOIN iam.tenant_member_view w ON w.tenant_id = s.tenant_id AND w.membership_id = s.created_by AND w.status = 'ACTIVE'
     ORDER BY r.position`.execute(transaction);
+  // Zéro voudrait dire « aucune » : sans droit sur les données de la règle, le compte se dit masqué.
+  const rules: Listed[] = [];
+  for (const { permissions, ...rule } of found) {
+    rules.push((await canEverywhere(reader, permissions)) ? rule : { ...rule, openExceptions: null, verdicts: null });
+  }
   const { rows: members } = canManage
     ? await sql<{ membershipId: MembershipId; name: string }>`
         SELECT m.membership_id AS "membershipId", m.display_name AS name FROM iam.tenant_member_view m
@@ -87,6 +96,21 @@ export interface RuleChoice {
   escalationId: MembershipId | null;
 }
 
+/** Une règle vaut partout : celle à qui ses alertes remontent doit pouvoir les lire dans chaque entité du client. */
+async function checkEscalation(transaction: TenantTransaction, caller: Caller, code: EngineRuleCode, id: MembershipId): Promise<void> {
+  const { permissions } = await transaction
+    .selectFrom('decision.rule')
+    .select('permissions')
+    .where('code', '=', code)
+    .executeTakeFirstOrThrow();
+  const { rows: roots } = await sql<{ id: OrgNodeId }>`
+    SELECT n.id FROM org.org_node n WHERE n.parent_id IS NULL AND (n.valid_to IS NULL OR n.valid_to > statement_timestamp())`.execute(transaction);
+  for (const root of roots) {
+    const able = await caller.membersWith(['alert.read', ...(permissions as AlertDataPermission[])], root.id);
+    if (!able.includes(id)) refuse('decision.rule_escalation');
+  }
+}
+
 /** Règle une règle du moteur. Le changement vaut pour les alertes à venir, pas pour celles déjà levées. */
 export async function setRule(
   transaction: TenantTransaction,
@@ -95,6 +119,7 @@ export async function setRule(
   { mode, severity, waitDays, responsibleId, escalationId }: RuleChoice,
 ): Promise<void> {
   if (!(await caller.can('alert_rule.manage', null))) throw new AccessDenied();
+  if (escalationId !== null) await checkEscalation(transaction, caller, code, escalationId);
   await translated(() =>
     transaction
       .insertInto('decision.rule_setting')

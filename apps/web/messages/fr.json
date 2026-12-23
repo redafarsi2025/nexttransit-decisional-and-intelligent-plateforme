@@ -681,7 +681,9 @@
       "alert_subject": "Cette alerte porte sur un autre sujet et n’est pas rapprochée de l’alerte d’origine.",
       "rule_policy": "Confirmez d’abord les délais de votre organisation.",
       "rule_raises": "Cette règle remplit le registre des exceptions, sans alerte pour l’instant.",
-      "rule_responsible": "Une règle active a besoin d’un responsable qui peut la traiter."
+      "rule_responsible": "Une règle active a besoin d’un responsable qui peut la traiter.",
+      "alert_refuted": "Le fait de l’alerte d’origine n’est plus confirmé : renvoyez le dossier, abstenez-vous ou classez-le.",
+      "rule_escalation": "Cette personne ne peut pas lire ces alertes dans toute l’entreprise : choisissez quelqu’un d’autre."
     },
     "case": {
       "originRejected": "L’anomalie d’origine a été rejetée depuis : il ne reste qu’à s’abstenir ou à classer le dossier.",
@@ -1993,7 +1995,10 @@
       "RESUMED": "Reprise",
       "ESCALATED": "Remontée, délai dépassé",
       "VERIFIED": "Vérifiée",
-      "CLOSED": "Close"
+      "CLOSED": "Close",
+      "SCHEDULED": "Échéance fixée, délais confirmés",
+      "UNCHECKED": "Le fait n’est plus vérifié",
+      "RECHECKED": "Le fait est vérifié de nouveau, toujours là"
     },
     "link": {
       "SAME_SUBJECT": "Même équipement, contrat ou lieu, sur la même période",
@@ -2086,7 +2091,8 @@
       "relatedHint": "Rapprochées par une règle écrite : même sujet ou même lieu, et même période. Aucune cause n’est affirmée, et rien n’est fusionné.",
       "noRelated": "Aucune alerte rapprochée.",
       "history": "Historique",
-      "engine": "NextTransit, règle automatique"
+      "engine": "NextTransit, règle automatique",
+      "uncheckedText": "La règle ne vérifie plus ce fait depuis le <date></date> : sa cible, son réglage ou son objet a changé. Rien ne dit qu’il a cessé."
     },
     "act": {
       "title": "Suite à donner",
@@ -2149,7 +2155,8 @@
         "NO_DATA": "versé au dossier, qui dit que la donnée manque",
         "NOT_READABLE": "non versé : votre rôle ne lit pas ces données",
         "TOO_LONG": "non versé : trop de lignes, ajoutez-le sur une période plus courte"
-      }
+      },
+      "relatedLimit": "{max} alertes au plus par dossier : décochez-en une pour en choisir une autre."
     },
     "prefill": {
       "KP-TGT-01": {
@@ -2250,7 +2257,7 @@
       "noRest": "Aucun",
       "policyConfirm": "Confirmer ces délais",
       "policySave": "Enregistrer",
-      "policySaved": "Délais enregistrés. Ils valent pour les prochaines alertes.",
+      "policySaved": "Délais enregistrés. Ils valent pour les prochaines alertes et pour celles qui n’avaient pas encore d’échéance.",
       "list": "Règles",
       "listHint": "En observation, une règle remplit le registre des exceptions sans alerter personne.",
       "person": "Écrit par une personne",
@@ -2271,9 +2278,12 @@
       "waitDays": "Attente avant l’alerte, en jours",
       "waitDaysHint": "0 : dès que l’exception est trouvée.",
       "responsibleHint": "Utilisé quand l’enregistrement n’a pas son propre responsable.",
-      "escalationHint": "Voit l’alerte dans sa liste quand le délai est dépassé.",
+      "escalationHint": "Voit l’alerte dans sa liste quand le délai est dépassé. Doit pouvoir lire ces alertes dans toute l’entreprise.",
       "save": "Enregistrer",
       "saved": "Règle enregistrée."
-    }
+    },
+    "noPolicy": "Délais non confirmés : pas encore d’échéance",
+    "unchecked": "Le fait n’est plus vérifié",
+    "masked": "Masqué : vous ne lisez pas toutes ces données"
   }
 }

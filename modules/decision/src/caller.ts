@@ -18,6 +18,12 @@ export interface Reader {
   self: MembershipId | null;
   membersWith: MembersWith;
 }
+/** La personne a-t-elle toutes ces permissions sur tout le client ? */
+export async function canEverywhere(reader: Reader, permissions: readonly NodePermission[]): Promise<boolean> {
+  for (const permission of permissions) if (!(await reader.can(permission, null))) return false;
+  return true;
+}
+
 export interface Caller extends Reader {
   membershipId: MembershipId;
   /** La personne, pour l'acteur des événements (§8.1). */
@@ -59,9 +65,11 @@ export const decisionRefusals = [
   'decision.alert_snooze_critical',
   'decision.alert_outcome',
   'decision.alert_subject',
+  'decision.alert_refuted',
   'decision.rule_policy',
   'decision.rule_raises',
   'decision.rule_responsible',
+  'decision.rule_escalation',
 ] as const;
 export type DecisionRefusal = (typeof decisionRefusals)[number];
 
@@ -111,6 +119,8 @@ const refusals: Record<string, DecisionRefusal> = {
   control_case_alert_subject: 'decision.alert_subject',
   control_case_alert_open_key: 'decision.case_already_open',
   case_item_alert_subject: 'decision.alert_subject',
+  control_case_alert_refuted: 'decision.alert_refuted',
+  decision_alert_refuted: 'decision.alert_refuted',
   case_item_alert_key: 'decision.evidence_exists',
   rule_setting_policy: 'decision.rule_policy',
   rule_setting_raises: 'decision.rule_raises',

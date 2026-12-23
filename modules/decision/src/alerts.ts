@@ -10,6 +10,7 @@ import {
   type AlertResponse,
   type AlertSeverity,
   type AlertsResponse,
+  type AlertStatus,
   type AlertSummary,
   type AlertVerdict,
 } from '@nexttransit/contracts';
@@ -58,7 +59,8 @@ const summaryColumns = (reader: Reader) => sql`
   CASE WHEN a.exception_id IS NOT NULL THEN a.facts END AS facts, a.statement, ${windowJson} AS "window",
   ${memberJson(sql`a.owner_id`)} AS owner, a.owner_id IS NOT DISTINCT FROM ${reader.self} AND a.owner_id IS NOT NULL AS mine,
   a.due_at AS "dueAt", ${isOverdue} AS overdue, a.escalated_at IS NOT NULL AS escalated, a.snoozed_until AS "snoozedUntil",
-  a.cleared_at AS "clearedAt", a.recurrences, a.raised_at AS "raisedAt", a.verdict, a.outcome,
+  a.cleared_at AS "clearedAt", (SELECT x.ended_at FROM decision.rule_exception x WHERE x.tenant_id = a.tenant_id
+    AND x.id = a.exception_id AND x.end_reason = 'NO_LONGER_CHECKED') AS "uncheckedAt", a.recurrences, a.raised_at AS "raisedAt", a.verdict, a.outcome,
   (SELECT json_build_object('id', c.id, 'number', c.number) FROM decision.control_case c
     WHERE c.tenant_id = a.tenant_id AND c.origin_alert_id = a.id AND c.status IN ('OPEN', 'PREPARED', 'ABSTAINED')
       AND ${placeOf} IN ${reader.visibleNodes('decision_case.read')}) AS "openCase"`;
@@ -111,6 +113,7 @@ export async function listAlerts(
     CROSS JOIN (SELECT p.critical_budget FROM decision.alert_policy p ORDER BY p.created_at DESC, p.id DESC LIMIT 1) p
     WHERE ${readable} AND a.status <> 'CLOSED' AND a.severity = 'CRITICAL'
     GROUP BY n.id, n.name, p.critical_budget HAVING count(*) > p.critical_budget ORDER BY 2 DESC, 1`.execute(transaction);
+  await namesRead(transaction, reader, rows.flatMap(({ owner }) => (owner === null ? [] : [owner.membershipId])));
   const { rows: treats } = await sql<{ somewhere: boolean }>`SELECT EXISTS ${reader.visibleNodes('alert.treat')} AS somewhere`.execute(transaction);
   return {
     items: rows.slice(0, size),
@@ -120,6 +123,16 @@ export async function listAlerts(
     triage,
     canObserve: reader.self !== null && treats[0]?.somewhere === true,
   };
+}
+
+/** Des noms affichés : la consultation s'inscrit au carnet (loi 18-07), sauf celle de son propre nom. */
+export async function namesRead(transaction: TenantTransaction, reader: Reader, ids: readonly MembershipId[]): Promise<void> {
+  await recordProcessing(transaction, {
+    operation: 'READ',
+    purpose: 'alert_follow_up',
+    subjectType: 'membership',
+    subjectIds: [...new Set(ids)].filter((one) => one !== reader.self),
+  });
 }
 
 /** Les alertes de cette liste que la personne peut lire. */
@@ -171,12 +184,7 @@ export async function readAlert(transaction: TenantTransaction, reader: Reader, 
     SELECT m.membership_id AS "membershipId", m.display_name AS name FROM iam.tenant_member_view m
     WHERE m.membership_id = ANY (${able}::uuid[]) AND m.status = 'ACTIVE' ORDER BY m.display_name, m.membership_id`.execute(transaction);
   const seen = [alert.owner, alert.raisedBy, alert.escalation, ...history.flatMap(({ by, owner }) => [by, owner]), ...owners];
-  await recordProcessing(transaction, {
-    operation: 'READ',
-    purpose: 'alert_follow_up',
-    subjectType: 'membership',
-    subjectIds: [...new Set(seen.flatMap((one) => (one === null ? [] : [one.membershipId])))].filter((one) => one !== reader.self),
-  });
+  await namesRead(transaction, reader, seen.flatMap((one) => (one === null ? [] : [one.membershipId])));
   return {
     ...alert,
     history,
@@ -263,8 +271,8 @@ export type AlertGesture =
 
 /** L'alerte, verrouillée ; refus d'accès sans `alert.treat` et les droits de ses données sur son lieu. */
 async function forTreatment(transaction: TenantTransaction, caller: Caller, id: AlertId) {
-  const { rows } = await sql<{ place: OrgNodeId; permissions: AlertDataPermission[]; ruleCode: string }>`
-    SELECT ${placeOf} AS place, a.permissions, a.rule_code AS "ruleCode"
+  const { rows } = await sql<{ place: OrgNodeId; permissions: AlertDataPermission[]; ruleCode: string; status: AlertStatus }>`
+    SELECT ${placeOf} AS place, a.permissions, a.rule_code AS "ruleCode", a.status
     FROM decision.alert a LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
     WHERE a.id = ${id} AND ${readableRow(caller, 'alert.treat', placeOf, sql`a.permissions`)}
     FOR NO KEY UPDATE OF a`.execute(transaction);
@@ -274,7 +282,9 @@ async function forTreatment(transaction: TenantTransaction, caller: Caller, id: 
 
 /** Un geste sur une alerte ouverte : la prendre, la confier, la reporter, la reprendre, dire si le fait est vrai, la fermer. */
 export async function treatAlert(transaction: TenantTransaction, caller: Caller, id: AlertId, gesture: AlertGesture): Promise<void> {
-  const { place, permissions, ruleCode } = await forTreatment(transaction, caller, id);
+  const { place, permissions, ruleCode, status } = await forTreatment(transaction, caller, id);
+  // Reprendre ne vaut que pour un report : sinon, ce serait une prise en charge sans responsable.
+  if (gesture.action === 'RESUME' && status !== 'SNOOZED') refuse(status === 'CLOSED' ? 'decision.alert_closed' : 'decision.alert_transition');
   if (gesture.action === 'ASSIGN') {
     const able = await caller.membersWith(['alert.read', 'alert.treat', ...permissions], place);
     if (!able.includes(gesture.ownerId)) refuse('decision.alert_owner');

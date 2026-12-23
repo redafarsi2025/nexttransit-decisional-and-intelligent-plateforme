@@ -1,10 +1,10 @@
 // Le registre des exceptions (§14.12) : ce que les règles trouvent non conforme, par domaine, lieu et responsable, avec
 // l'alerte liée s'il y en a une. Une exception ne demande rien à personne : c'est l'alerte qui le fait.
-import { ongoing, type AlertDomain, type ExceptionsResponse, type RuleFinding } from '@nexttransit/contracts';
+import { ongoing, type AlertDataPermission, type AlertDomain, type ExceptionsResponse, type RuleFinding } from '@nexttransit/contracts';
 import { sql, tenantTimeZone, type TenantTransaction } from '@nexttransit/database';
 import type { MembershipId, OrgNodeId } from '@nexttransit/domain';
-import { memberJson, readableRow, subjectJoins, subjectJson, windowJson } from './alerts.js';
-import type { Reader } from './caller.js';
+import { memberJson, namesRead, readableRow, subjectJoins, subjectJson, windowJson } from './alerts.js';
+import { canEverywhere, type Reader } from './caller.js';
 
 export interface ExceptionFilter {
   state: 'open' | 'ended';
@@ -47,12 +47,23 @@ export async function listExceptions(
     FROM decision.rule_exception a ${subjectJoins} CROSS JOIN LATERAL (SELECT ${answers} AS id) q
     JOIN iam.tenant_member_view m ON m.membership_id = q.id AND m.status = 'ACTIVE'
     WHERE ${readable} ORDER BY 2, 1`.execute(transaction);
-  const { rows: checks } = await sql<ExceptionsResponse['checks'][number]>`
+  const { rows: checks } = await sql<ExceptionsResponse['checks'][number] & { permissions: AlertDataPermission[] }>`
     SELECT r.code AS "ruleCode", u.succeeded_at AS "succeededAt", coalesce(u.status = 'ERROR', false) AS failed,
-      coalesce(u.insufficient, 0) AS insufficient
+      coalesce(u.insufficient, 0) AS insufficient, r.permissions
     FROM decision.rule r LEFT JOIN decision.rule_run u ON u.rule_code = r.code
     WHERE r.source = 'ENGINE' ORDER BY r.position`.execute(transaction);
-  return { items: rows.slice(0, size), page, truncated: rows.length > size, checks, places, responsibles };
+  await namesRead(
+    transaction,
+    reader,
+    [...rows.map(({ responsible: one }) => one), ...responsibles].flatMap((one) => (one === null ? [] : [one.membershipId])),
+  );
+  // Compté sur toute l'entreprise : une personne qui n'en lit qu'une partie n'apprend rien du reste.
+  const shown = [];
+  for (const { permissions, insufficient, ...check } of checks) {
+    const everywhere = await canEverywhere(reader, ['alert.read', ...permissions]);
+    shown.push({ ...check, insufficient: everywhere ? insufficient : null });
+  }
+  return { items: rows.slice(0, size), page, truncated: rows.length > size, checks: shown, places, responsibles };
 }
 
 /**

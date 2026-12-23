@@ -63,8 +63,11 @@ export const outcomeVerdicts: Record<AlertOutcome, readonly AlertVerdict[]> = {
 };
 export const alertEventKinds = [
   'RAISED',
+  'SCHEDULED',
   'CLEARED',
   'RETURNED',
+  'UNCHECKED',
+  'RECHECKED',
   'ACKNOWLEDGED',
   'ASSIGNED',
   'UNASSIGNED',
@@ -172,6 +175,8 @@ const summary = {
   snoozedUntil: instant.nullable(),
   /** Le fait a cessé : il reste à dire ce qu'il en était. */
   clearedAt: instant.nullable(),
+  /** La règle ne vérifie plus ce fait : rien ne dit qu'il a cessé. */
+  uncheckedAt: instant.nullable(),
   recurrences: count,
   raisedAt: instant,
   verdict: z.enum(alertVerdicts).nullable(),
@@ -300,7 +305,8 @@ export const exceptionsResponse = z.strictObject({
       /** `null` : jamais vérifiée. */
       succeededAt: instant.nullable(),
       failed: z.boolean(),
-      insufficient: count,
+      /** `null` : la personne ne lit pas toute l'entreprise. */
+      insufficient: count.nullable(),
     }),
   ),
   /** Pour filtrer : les lieux et les responsables des exceptions que la personne peut lire. */
@@ -352,10 +358,10 @@ export const alertRulesResponse = z.strictObject({
       responsible: member.nullable(),
       escalation: member.nullable(),
       setBy: z.strictObject({ at: instant, name: z.string().nullable() }).nullable(),
-      /** Exceptions en cours : autant d'alertes si la règle est activée sans attente. */
-      openExceptions: count,
+      /** `null` : masqué, faute de droit sur les données de la règle. Exceptions en cours : autant d'alertes si la règle est activée sans attente. */
+      openExceptions: count.nullable(),
       /** Issues notées à la fermeture. Des comptes, pas un taux : la mission 3.38 le calculera. */
-      verdicts: z.strictObject({ confirmed: count, notConfirmed: count, unknown: count, open: count }),
+      verdicts: z.strictObject({ confirmed: count, notConfirmed: count, unknown: count, open: count }).nullable(),
     }),
   ),
   canManage: z.boolean(),

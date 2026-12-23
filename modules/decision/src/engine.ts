@@ -82,7 +82,8 @@ export async function applyReport(
     if (unjudged.has(`${recordId}/${periodKey}`)) continue;
     await transaction
       .updateTable('decision.rule_exception')
-      .set({ end_reason: periods.includes(periodKey) ? 'PASS' : 'NO_LONGER_CHECKED' })
+      // Jugée par la version d'aujourd'hui, même si une plus ancienne l'avait ouverte.
+      .set({ rule_version: version, end_reason: periods.includes(periodKey) ? 'PASS' : 'NO_LONGER_CHECKED' })
       .where('id', '=', id)
       .execute();
   }
@@ -205,7 +206,7 @@ async function raiseAlerts(transaction: TenantTransaction, engine: Engine, code:
   return rows.length;
 }
 
-/** Ce que le temps change : un report fini, un délai passé, un responsable parti ou sans droit. */
+/** Ce que le temps change : un report fini, des délais confirmés depuis, un délai passé, une personne partie ou sans droit. */
 export async function followAlerts(transaction: TenantTransaction, engine: Engine): Promise<void> {
   if (!(await alone(transaction, 'follow'))) return;
   await transaction
@@ -214,24 +215,53 @@ export async function followAlerts(transaction: TenantTransaction, engine: Engin
     .where('status', '=', 'SNOOZED')
     .where('snoozed_until', '<=', sql<Date>`statement_timestamp()`)
     .execute();
+  // Levée avant que le client ne confirme ses délais : elle n'avait pas d'échéance, la base la calcule.
+  await transaction
+    .updateTable('decision.alert')
+    .set({ due_at: sql`statement_timestamp()`, changed_by: null })
+    .where('status', 'in', ['RAISED', 'ACKNOWLEDGED'])
+    .where('due_at', 'is', null)
+    .where('severity', '<>', 'INFO')
+    .where(({ exists, selectFrom }) => exists(selectFrom('decision.alert_policy').select('id')))
+    .execute();
+  // Une personne agit peut-être en même temps : chaque écriture vérifie que l'alerte est encore telle qu'elle a été lue.
+  const able = new Map<string, readonly MembershipId[]>();
+  const membersWith = async (permissions: Parameters<MembersWith>[0], place: OrgNodeId) => {
+    const key = [place, ...permissions].join(' ');
+    const members = able.get(key) ?? (await engine.membersWith(permissions, place));
+    able.set(key, members);
+    return members;
+  };
   // Un responsable qui n'a plus le droit de la traiter la perd : elle repasse en tête, « sans responsable ».
   const { rows } = await sql<{ id: AlertId; owner: MembershipId; place: OrgNodeId; permissions: AlertDataPermission[] }>`
     SELECT a.id, a.owner_id AS owner, coalesce(a.org_node_id, e.org_node_id) AS place, a.permissions
     FROM decision.alert a LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
     WHERE a.status <> 'CLOSED' AND a.owner_id IS NOT NULL ORDER BY a.id`.execute(transaction);
-  const able = new Map<string, readonly MembershipId[]>();
   for (const { id, owner, place, permissions } of rows) {
-    const key = [place, ...permissions].join(' ');
-    const members = able.get(key) ?? (await engine.membersWith(['alert.read', 'alert.treat', ...permissions], place));
-    able.set(key, members);
-    if (members.includes(owner)) continue;
-    await transaction.updateTable('decision.alert').set({ owner_id: null, changed_by: null }).where('id', '=', id).execute();
+    if ((await membersWith(['alert.read', 'alert.treat', ...permissions], place)).includes(owner)) continue;
+    await transaction
+      .updateTable('decision.alert')
+      .set({ owner_id: null, changed_by: null })
+      .where('id', '=', id)
+      .where('owner_id', '=', owner)
+      .where('status', '<>', 'CLOSED')
+      .execute();
   }
-  await transaction
-    .updateTable('decision.alert')
-    .set({ escalated_at: sql`statement_timestamp()`, changed_by: null })
-    .where('status', 'in', ['RAISED', 'ACKNOWLEDGED'])
-    .where('escalated_at', 'is', null)
-    .where('due_at', '<=', sql<Date>`statement_timestamp()`)
-    .execute();
+  // Remontée à une personne qui ne peut plus la lire, elle resterait sans réponse : l'écran dit alors « personne ».
+  const { rows: late } = await sql<{ id: AlertId; escalation: MembershipId | null; place: OrgNodeId; permissions: AlertDataPermission[] }>`
+    SELECT a.id, a.escalation_id AS escalation, coalesce(a.org_node_id, e.org_node_id) AS place, a.permissions
+    FROM decision.alert a LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
+    WHERE a.status IN ('RAISED', 'ACKNOWLEDGED') AND a.escalated_at IS NULL AND a.due_at <= statement_timestamp()
+    ORDER BY a.id`.execute(transaction);
+  for (const { id, escalation, place, permissions } of late) {
+    const told = escalation !== null && (await membersWith(['alert.read', ...permissions], place)).includes(escalation);
+    await transaction
+      .updateTable('decision.alert')
+      .set({ escalated_at: sql`statement_timestamp()`, changed_by: null, ...(escalation !== null && !told && { escalation_id: null }) })
+      .where('id', '=', id)
+      .where('status', 'in', ['RAISED', 'ACKNOWLEDGED'])
+      .where('escalated_at', 'is', null)
+      .where('due_at', '<=', sql<Date>`statement_timestamp()`)
+      .execute();
+  }
 }

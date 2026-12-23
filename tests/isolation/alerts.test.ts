@@ -265,6 +265,39 @@ const age = (id: AlertId, hours: number) =>
 const engine = (t: TenantTransaction) => ({ membersWith: (p: Parameters<typeof membersWith>[1], n: OrgNodeId) => membersWith(t, p, n) });
 const follow = (org: Company) => withTenant(jobs, org.tenant, (t) => followAlerts(t, engine(t)));
 
+/** Un constat que la règle CN-END-01 rendrait sur un simple lieu : ses données demandent `contract.read`. */
+const onPlace = (org: Company, more: Partial<RuleFinding> = {}): RuleFinding => ({
+  recordType: 'CONTRACT',
+  recordId: '00000000-0000-7000-8000-000000000001',
+  periodKey: 'ONGOING',
+  subject: { nodeId: org.site },
+  label: 'OBLIGATION-1',
+  responsibleId: null,
+  facts: { kind: 'CONTRACT_PAST_END', endsOn: today },
+  window: { from: today, to: null },
+  ...more,
+});
+const report = (org: Company, findings: RuleFinding[]) =>
+  withTenant(jobs, org.tenant, (t) =>
+    applyReport(t, engine(t), 'CN-END-01', () => Promise.resolve({ findings, periods: ['ONGOING'], insufficient: [] })),
+  );
+const choices = [
+  { kind: 'ACT' as const, summary: 'Agir', consequences: 'Coût à chiffrer', estimatedCost: null, estimatedDelayHours: null },
+  { kind: 'INSPECT' as const, summary: 'Contrôler', consequences: 'Une visite', estimatedCost: null, estimatedDelayHours: null },
+  { kind: 'DO_NOTHING' as const, summary: 'Attendre', consequences: 'Le constat dure', estimatedCost: null, estimatedDelayHours: null },
+];
+const move = (org: Company, id: DecisionCaseId, step: Parameters<typeof moveCase>[3], member = org.admin) =>
+  refusal(() => as(org, member, (t, _, write) => moveCase(t, write.decisions, id, step)));
+/** Un membre dont le rôle, propre à cet essai, n'a que ces permissions. */
+async function memberWhoCan(org: Company, role: string, permissions: string[]): Promise<Member> {
+  await admin.query('INSERT INTO iam.role VALUES ($1) ON CONFLICT DO NOTHING', [role]);
+  for (const one of permissions) await admin.query('INSERT INTO iam.role_permission VALUES ($1, $2) ON CONFLICT DO NOTHING', [role, one]);
+  return memberWith(org, role);
+}
+const close5s = (one: string | null | undefined, other: number) => {
+  expect(Math.abs(new Date(one ?? 0).getTime() - other)).toBeLessThan(5_000);
+};
+
 // ————— Le contrat : un enregistrement qui n'est pas un équipement —————
 
 describe('un contrat dont la fin est passée', () => {
@@ -439,11 +472,20 @@ describe('un indicateur sous sa cible', () => {
       owner: { membershipId: chief.id },
       window: { from: `${lastMonth}-01` },
     });
-    expect(Number(alert.facts?.kind === 'INDICATOR_BELOW_TARGET' && alert.facts.value)).toBeLessThan(95);
-    // La cible retirée, la règle ne juge plus : le constat s'arrête sans être dit corrigé.
+    // Six jours d'arrêt sur le mois d'un seul équipement.
+    const days = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
+    const value = Number(alert.facts?.kind === 'INDICATOR_BELOW_TARGET' && alert.facts.value);
+    expect(value).toBeCloseTo((100 * (days - 6)) / days, 3);
+    // La cible retirée, la règle ne juge plus : ni corrigé au registre, ni « le fait a cessé » sur l'alerte.
     await target(org, null);
     await pass(org);
     expect((await register(org, 'ended')).items).toMatchObject([{ endReason: 'NO_LONGER_CHECKED' }]);
+    expect(await only(org)).toMatchObject({ id: alert.id, clearedAt: null, uncheckedAt: expect.any(String) as string });
+    // La cible remise, le même fait se vérifie de nouveau : il n'est pas « revenu ».
+    await target(org, '95', chief.id);
+    await pass(org);
+    expect(await only(org)).toMatchObject({ id: alert.id, clearedAt: null, uncheckedAt: null, recurrences: 0 });
+    expect((await detail(org, alert.id)).history.map(({ kind }) => kind)).toEqual(['RAISED', 'UNCHECKED', 'RECHECKED']);
   });
 
   it('ne conclut rien sans donnée, et garde une exception ouverte', async () => {
@@ -465,7 +507,7 @@ describe('un indicateur sous sa cible', () => {
 
 // ————— Les autres exceptions —————
 
-it('remplit le registre des dossiers sans suite, des relevés mis de côté et des imports bloqués, sans alerte', async () => {
+it('remplit le registre des dossiers sans suite et des relevés mis de côté, sans alerte', async () => {
   const org = await company();
   const { alertId } = await say(org);
   const { caseId } = await decide(org, alertId);
@@ -514,6 +556,12 @@ describe('le suivi d’une alerte', () => {
     const paused = new Date((await detail(org, id)).dueAt ?? 0).getTime();
     expect(Math.abs(paused - before - 24 * hour)).toBeLessThan(5_000);
     expect(await refusal(() => act(org, id, { action: 'SNOOZE', until: new Date(Date.now() + hour), note: 'Encore' }))).toBe('decision.alert_transition');
+    const { rows: read } = await admin.query<{ subject_id: string }>(
+      `SELECT DISTINCT subject_id FROM privacy.processing_activity_log WHERE tenant_id = $1 AND purpose = 'alert_follow_up' AND operation = 'READ'`,
+      [org.tenant],
+    );
+    await list(org);
+    expect(read.map(({ subject_id }) => subject_id)).toEqual([colleague.id]);
     await act(org, id, { action: 'RESUME' }, colleague);
     expect(Math.abs(new Date((await detail(org, id)).dueAt ?? 0).getTime() - before)).toBeLessThan(5_000);
     // Vérifiée par son auteur, elle ne vaut qu'une source ; redite par un autre, elle est corroborée.
@@ -559,6 +607,73 @@ describe('le suivi d’une alerte', () => {
     await follow(org);
     expect((await list(org, { scope: 'mine' }, boss)).items).toMatchObject([{ id, overdue: true, escalated: true }]);
     expect((await detail(org, id)).history.filter(({ kind }) => kind === 'ESCALATED')).toHaveLength(1);
+  });
+
+  it('ne remonte qu’à une personne qui peut lire l’alerte, au réglage comme à l’échéance', async () => {
+    const org = await company();
+    const [technician, local, boss] = [
+      await memberWith(org, 'TECHNICIAN'),
+      await memberWith(org, 'EXECUTIVE', org.site),
+      await memberWith(org, 'EXECUTIVE'),
+    ];
+    await contractOf(org, 'CT-1', daysAgo(3));
+    await policy(org);
+    for (const one of [technician, local]) {
+      expect(await refusal(() => rule(org, 'CN-END-01', { escalationId: one.id }))).toBe('decision.rule_escalation');
+    }
+    await rule(org, 'CN-END-01', { severity: 'CRITICAL', escalationId: boss.id });
+    await pass(org);
+    const { id } = await only(org);
+    await history(`UPDATE iam.role_assignment SET valid_to = now() - interval '1 minute' WHERE membership_id = $1`, [boss.id]);
+    await age(id, 5);
+    await follow(org);
+    const late = await detail(org, id);
+    expect(late).toMatchObject({ escalated: true, overdue: true, escalation: null });
+    expect(late.history.find(({ kind }) => kind === 'ESCALATED')?.owner).toBeNull();
+  });
+
+  it('donne une échéance, une fois les délais confirmés, à ce qui n’en avait pas', async () => {
+    const org = await company();
+    const { alertId: critical } = await say(org, { severity: 'CRITICAL' });
+    const { alertId: info } = await say(org, { severity: 'INFO' });
+    await follow(org);
+    expect((await detail(org, critical)).dueAt).toBeNull();
+    await policy(org, { criticalHours: 4 });
+    await follow(org);
+    close5s((await detail(org, critical)).dueAt, Date.now() + 4 * hour);
+    expect((await detail(org, info)).dueAt).toBeNull();
+    await follow(org);
+    expect((await detail(org, critical)).history.map(({ kind }) => kind)).toEqual(['RAISED', 'SCHEDULED']);
+    const reschedule = `UPDATE decision.alert SET due_at = now() + interval '9 days', changed_by = NULL WHERE id = $1`;
+    expect(await direct(org, worker, reschedule, [critical])).toBe('alert_schedule');
+    expect(await direct(org, worker, reschedule, [info])).toBe('alert_schedule');
+  });
+
+  it('rend, après un report, le temps travaillé qui restait, jours de repos exclus', async () => {
+    const org = await company();
+    // Demain se repose ; l'échéance d'un jour travaillé tombe donc après-demain.
+    const tomorrow = ((new Date(`${today}T12:00Z`).getUTCDay() + 6) % 7) + 2;
+    await policy(org, { highDays: 1, restDays: [tomorrow > 7 ? 1 : tomorrow] });
+    const { alertId: id } = await say(org, { severity: 'HIGH' });
+    const start = Date.now();
+    close5s((await detail(org, id)).dueAt, start + 48 * hour);
+    await act(org, id, { action: 'SNOOZE', until: new Date(start + 48 * hour), note: 'Attente' });
+    close5s((await detail(org, id)).dueAt, start + 72 * hour);
+    await act(org, id, { action: 'RESUME' });
+    close5s((await detail(org, id)).dueAt, start + 48 * hour);
+    // Déjà en retard, elle reprend à la fin du report, sans délai de plus.
+    await age(id, 60);
+    await act(org, id, { action: 'SNOOZE', until: new Date(start + 5 * hour), note: 'Attente' });
+    close5s((await detail(org, id)).dueAt, start + 5 * hour);
+    const long = { action: 'SNOOZE' as const, until: new Date(start + 91 * 24 * hour), note: 'Trop long' };
+    await act(org, id, { action: 'RESUME' });
+    expect(await refusal(() => act(org, id, long))).toBe('decision.alert_snooze_date');
+  });
+
+  it('ne reprend que ce qui a été reporté', async () => {
+    const org = await company();
+    const { alertId: id } = await say(org);
+    expect(await refusal(() => act(org, id, { action: 'RESUME' }))).toBe('decision.alert_transition');
   });
 
   it('ne laisse reporter une alerte critique qu’une fois, d’un délai au plus', async () => {
@@ -641,6 +756,43 @@ describe('« Décider »', () => {
     }
   });
 
+  it('ne conclut plus sur un fait que quelqu’un a dit faux, ou n’a pas gardé confirmé', async () => {
+    const org = await company();
+    const [checker, boss] = [await memberWith(org, 'FLEET_MANAGER'), await memberWith(org, 'EXECUTIVE')];
+    const opened = async (reliability: 'LOW' | 'MEDIUM' | null) => {
+      const { alertId } = await say(org);
+      await act(org, alertId, { action: 'VERIFY', verdict: 'CONFIRMED', note: null }, checker);
+      const { caseId } = await decide(org, alertId, { options: choices });
+      if (reliability !== null) expect(await move(org, caseId, { to: 'PREPARED', reliability })).toBe('accepté');
+      return { alertId, caseId };
+    };
+    const choose = async (caseId: DecisionCaseId, kind: 'ACT' | 'INSPECT') => {
+      const { version, options } = await dossier(org, caseId, boss);
+      const optionId = options.find((one) => one.kind === kind)?.id ?? '';
+      const choice = { kind: 'CHOICE' as const, optionId: optionId as never, expectedEffect: 'Effet', caseVersion: version, reason: 'Motif', reviewOn: daysAgo(-7) };
+      return refusal(() => as(org, boss, (t, _, write) => decideCase(t, write.decisions, caseId, choice)));
+    };
+    const falsify = (alertId: AlertId) => act(org, alertId, { action: 'CLOSE', outcome: 'FALSE_ALARM', verdict: 'NOT_CONFIRMED', note: 'Bon retrouvé' }, checker);
+
+    const early = await opened(null);
+    await falsify(early.alertId);
+    for (const reliability of ['LOW', 'MEDIUM'] as const) {
+      expect(await move(org, early.caseId, { to: 'PREPARED', reliability })).toBe('decision.alert_refuted');
+    }
+    const low = await opened('LOW');
+    await falsify(low.alertId);
+    expect(await choose(low.caseId, 'INSPECT')).toBe('decision.alert_refuted');
+    // « On ne sait pas » : la fiabilité moyenne ne tient plus, une inspection de fiabilité basse reste permise.
+    const [medium, doubtful] = [await opened('MEDIUM'), await opened('LOW')];
+    for (const { alertId } of [medium, doubtful]) await act(org, alertId, { action: 'VERIFY', verdict: 'UNKNOWN', note: null }, checker);
+    expect(await choose(medium.caseId, 'ACT')).toBe('decision.alert_refuted');
+    expect(await choose(doubtful.caseId, 'INSPECT')).toBe('accepté');
+    const again = await opened(null);
+    await act(org, again.alertId, { action: 'VERIFY', verdict: 'UNKNOWN', note: null }, checker);
+    expect(await move(org, again.caseId, { to: 'PREPARED', reliability: 'MEDIUM' })).toBe('decision.not_corroborated');
+    expect(await choose((await opened('MEDIUM')).caseId, 'ACT')).toBe('accepté');
+  });
+
   it('ne verse au dossier ni une alerte étrangère ni une alerte fermée', async () => {
     const org = await company();
     const { alertId } = await say(org);
@@ -717,6 +869,54 @@ describe('les droits', () => {
     expect(hidden.map((one) => [one.alertId === onPlace.alertId, one.alert !== null])).toEqual([[true, true], [false, false]]);
   });
 
+  it('cachent chaque chemin vers une alerte dont la personne ne lit pas les données', async () => {
+    const org = await company();
+    await policy(org);
+    await rule(org, 'CN-END-01');
+    const seen = await say(org);
+    await report(org, [onPlace(org), onPlace(org, { recordId: '00000000-0000-7000-8000-000000000002', subject: { nodeId: org.otherSite } })]);
+    const hidden = (await list(org, { domain: 'CONTRACT' })).items.find(({ subject }) => subject.id === org.site)?.id as AlertId;
+    const { caseId } = await decide(org, hidden);
+    // Tout sur ce lieu, sauf les données de la règle.
+    const partial = await memberWhoCan(org, 'ESSAI_LIEU', ['alert.read', 'alert.treat', 'decision_case.read', 'decision_case.prepare']);
+    // Les alertes et leurs données, sans les dossiers.
+    const outside = await memberWhoCan(org, 'ESSAI_ALERTES', ['alert.read', 'contract.read']);
+    expect((await detail(org, seen.alertId)).related.map(({ alert }) => alert.id)).toEqual([hidden]);
+    expect((await detail(org, seen.alertId, partial)).related).toEqual([]);
+    expect((await dossier(org, caseId)).originAlert?.id).toBe(hidden);
+    expect((await dossier(org, caseId, partial)).originAlert).toBeNull();
+    expect((await detail(org, hidden)).openCase?.id).toBe(caseId);
+    expect((await detail(org, hidden, outside)).openCase).toBeNull();
+    expect(await refusal(() => decide(org, hidden, {}, partial))).toBe('refusé');
+    const own = await decide(org, seen.alertId, {}, partial);
+    expect(await refusal(() => as(org, partial, (t, _, write) => addEvidence(t, write.decisions, own.caseId, { kind: 'ALERT', alertId: hidden })))).toBe('refusé');
+    // Ni les lieux, ni les responsables, ni les comptes du registre ne trahissent ce qui est caché.
+    const everything = await register(org);
+    expect(everything.places).toHaveLength(2);
+    expect(everything.responsibles).toHaveLength(1);
+    expect(await register(org, 'open', partial)).toMatchObject({ items: [], places: [], responsibles: [] });
+    const counted = async (member: Member) =>
+      (await as(org, member, async (t, read) => alertRulesResponse.parse(sent(await listRules(t, read.decisions))))).rules.find(({ code }) => code === 'CN-END-01');
+    expect(await counted(org.admin)).toMatchObject({ openExceptions: 2, verdicts: { open: 2 } });
+    expect(await counted(partial)).toMatchObject({ openExceptions: null, verdicts: null });
+    const away = await memberWith(org, 'FLEET_MANAGER', org.otherSite);
+    const unjudged = async (member: Member) => (await register(org, 'open', member)).checks.find(({ ruleCode }) => ruleCode === 'CN-END-01')?.insufficient;
+    expect([await unjudged(org.admin), await unjudged(partial), await unjudged(away)]).toEqual([0, null, null]);
+  });
+
+  it('ne comptent pas un dossier de contrat pour qui ne lit pas les contrats', async () => {
+    const org = await company();
+    const contract = await contractOf(org, 'CT-1', null);
+    const { alertId } = await say(org, { subject: { kind: 'CONTRACT', id: contract }, domain: 'CONTRACT' });
+    const { caseId } = await decide(org, alertId);
+    await history(`UPDATE decision.control_case SET due_at = now() - interval '2 days', opened_at = now() - interval '5 days' WHERE id = $1`, [caseId]);
+    await pass(org);
+    const workshop = await memberWith(org, 'WORKSHOP_MANAGER');
+    const counted = async (member: Member) =>
+      (await as(org, member, (t, read) => listRules(t, read.decisions))).rules.find(({ code }) => code === 'DC-OPN-01')?.openExceptions;
+    expect([await counted(org.admin), await counted(workshop)]).toEqual([1, 0]);
+  });
+
   it('ne laissent rien passer d’un client à l’autre', async () => {
     const [a, b] = [await company(), await company()];
     await contractOf(a, 'CT-1', daysAgo(3));
@@ -786,22 +986,44 @@ describe('le moteur', () => {
 
   it('accepte un constat d’un domaine que ce lot ne connaît pas encore, sur un simple lieu', async () => {
     const org = await company();
-    const finding: RuleFinding = {
-      recordType: 'CONTRACT',
-      recordId: '00000000-0000-7000-8000-000000000001',
-      periodKey: 'ONGOING',
-      subject: { nodeId: org.site },
-      label: 'OBLIGATION-1',
-      responsibleId: null,
-      facts: { kind: 'CONTRACT_PAST_END', endsOn: today },
-      window: { from: today, to: null },
-    };
     await policy(org);
     await rule(org, 'CN-END-01');
-    await withTenant(jobs, org.tenant, (t) =>
-      applyReport(t, engine(t), 'CN-END-01', () => Promise.resolve({ findings: [finding], periods: ['ONGOING'], insufficient: [] })),
-    );
+    await report(org, [onPlace(org)]);
     expect(await only(org)).toMatchObject({ subject: { kind: 'NODE' }, record: { label: 'OBLIGATION-1' } });
+  });
+});
+
+describe('le moteur et une personne en même temps', () => {
+  /** Le moteur a lu l'alerte, puis la personne agit avant qu'il n'écrive. */
+  const meanwhile = async (org: Company, work: () => Promise<unknown>) => {
+    let acted = false;
+    await withTenant(jobs, org.tenant, (t) =>
+      followAlerts(t, {
+        membersWith: async (permissions, node) => {
+          if (!acted) await work();
+          acted = true;
+          return membersWith(t, permissions, node);
+        },
+      }),
+    );
+    expect(acted).toBe(true);
+  };
+
+  it('n’efface pas une réaffectation et ne s’arrête pas sur une fermeture', async () => {
+    const org = await company();
+    await policy(org);
+    const leaver = await memberWith(org, 'FLEET_MANAGER');
+    const colleague = await memberWith(org, 'WORKSHOP_MANAGER');
+    const { alertId: moved } = await say(org, {}, leaver);
+    const { alertId: closed } = await say(org, {}, leaver);
+    await history(`UPDATE iam.role_assignment SET valid_to = now() - interval '1 minute' WHERE membership_id = $1`, [leaver.id]);
+    await meanwhile(org, async () => {
+      await act(org, moved, { action: 'ASSIGN', ownerId: colleague.id });
+      await act(org, closed, { action: 'CLOSE', outcome: 'ACTION_DONE', verdict: 'CONFIRMED', note: null });
+    });
+    expect((await detail(org, moved)).owner?.membershipId).toBe(colleague.id);
+    expect((await detail(org, moved)).history.map(({ kind }) => kind)).toEqual(['RAISED', 'ASSIGNED']);
+    expect((await detail(org, closed)).status).toBe('CLOSED');
   });
 });
 
@@ -835,7 +1057,12 @@ describe('la base, sans le module', () => {
     expect(await asWorker(`owner_id = $1`, [other.id])).toBe('alert_engine');
     expect(await asWorker(`escalated_at = now()`)).toBe('alert_escalation');
     expect(await asWorker(`cleared_at = now()`)).toBe('alert_cleared');
-    for (const column of ['verdict', 'verified_by', 'outcome', 'severity', 'due_at', 'snoozed_until', 'note']) {
+    // Le moteur ne signe au nom de personne, et ne désigne pas qui prévenir.
+    expect(await asWorker(`status = 'ACKNOWLEDGED', changed_by = $1`, [me.id])).toBe('alert_actor');
+    expect(await asWorker(`owner_id = $1, changed_by = $1`, [me.id])).toBe('alert_actor');
+    expect(await asWorker(`escalation_id = $1`, [other.id])).toBe('alert_escalation');
+    expect(await asWorker(`due_at = now()`)).toBe('alert_schedule');
+    for (const column of ['verdict', 'verified_by', 'outcome', 'severity', 'snoozed_until', 'note']) {
       expect(await asWorker(`${column} = ${column}`)).toBe(denied);
     }
     for (const client of [app, worker]) expect(await direct(org, client, `DELETE FROM decision.alert`)).toBe(denied);
@@ -897,6 +1124,112 @@ describe('la base, sans le module', () => {
     expect(await refusal(() => rule(org, 'CN-END-01', { severity: null }))).toBe('rule_setting_active');
   });
 
+  it('ne garde qu’une exception et qu’une alerte ouvertes par fait, et ne touche plus à ce qui est fini', async () => {
+    const org = await company();
+    await policy(org);
+    await rule(org, 'CN-END-01');
+    const second = '00000000-0000-7000-8000-000000000002';
+    await report(org, [onPlace(org), onPlace(org, { recordId: second })]);
+    const { items } = await register(org);
+    const [one, two] = items.map(({ id, alert }) => ({ id, alert: alert?.id as AlertId }));
+    if (!one || !two) throw new Error('exceptions absentes');
+    const again = `INSERT INTO decision.rule_exception (tenant_id, rule_code, rule_version, record_type, record_id, period_key, org_node_id, label, permissions, facts, window_from)
+      SELECT tenant_id, rule_code, rule_version, record_type, record_id, period_key, org_node_id, label, permissions, facts, window_from FROM decision.rule_exception WHERE id = $1`;
+    expect(await direct(org, worker, again, [one.id])).toBe('rule_exception_open_key');
+    expect(await refusal(() => history(`UPDATE decision.alert SET record_id = (SELECT record_id FROM decision.alert WHERE id = $2) WHERE id = $1`, [one.alert, two.alert]))).toBe('alert_open_key');
+    const born = again.replace('window_from)', 'window_from, end_reason)').replace('window_from FROM', "window_from, 'PASS' FROM");
+    expect(await direct(org, admin, born, [one.id])).toBe('rule_exception_new');
+    await report(org, []);
+    expect(await direct(org, worker, `UPDATE decision.rule_exception SET label = 'Autre' WHERE id = $1`, [one.id])).toBe('rule_exception_ended');
+    await act(org, one.alert, { action: 'CLOSE', outcome: 'ACTION_DONE', verdict: 'CONFIRMED', note: null });
+    const raise = `INSERT INTO decision.alert (tenant_id, rule_code, exception_id) VALUES ($1, 'CN-END-01', $2)`;
+    expect(await direct(org, worker, raise, [org.tenant, one.id])).toBe('alert_exception');
+    // Remontée une fois, elle ne l'est plus.
+    await age(two.alert, 24 * 30);
+    const escalate = 'UPDATE decision.alert SET escalated_at = now() WHERE id = $1';
+    expect(await direct(org, worker, escalate, [two.alert])).toBe('accepté');
+    expect(await direct(org, worker, escalate, [two.alert])).toBe('alert_escalation');
+  });
+
+  it('ne rapproche que des alertes en cours dont les périodes se croisent', async () => {
+    const org = await company();
+    await policy(org);
+    await rule(org, 'CN-END-01');
+    const id = (last: number) => `00000000-0000-7000-8000-00000000000${String(last)}`;
+    await report(org, [
+      onPlace(org, { recordId: id(1), window: { from: daysAgo(40), to: daysAgo(30) } }),
+      onPlace(org, { recordId: id(2), window: { from: daysAgo(40), to: today } }),
+      onPlace(org, { recordId: id(3) }),
+    ]);
+    const all = (await register(org)).items;
+    const alertOf = (last: number) => all.find(({ record }) => record.id === id(last))?.alert?.id as AlertId;
+    await act(org, alertOf(3), { action: 'CLOSE', outcome: 'ACTION_DONE', verdict: 'CONFIRMED', note: null });
+    const { alertId } = await say(org);
+    expect((await detail(org, alertId)).related.map(({ alert }) => alert.id)).toEqual([alertOf(2)]);
+  });
+
+  it('refuse une personne partie et tout enregistrement d’un autre client', async () => {
+    const [org, other] = [await company(), await company()];
+    const gone = await make.member(org.tenant, { status: 'REVOKED' });
+    const asset = await truck(other);
+    const { rows: [entity] } = await admin.query<{ id: string }>('SELECT entity_id AS id FROM assets.asset WHERE id = $1', [asset]);
+    const { alertId } = await say(org);
+    const { alertId: foreign } = await say(other);
+    const assign = 'UPDATE decision.alert SET owner_id = $2, changed_by = $3 WHERE id = $1';
+    expect(await direct(org, app, assign, [alertId, gone.id, org.admin.id], org.admin)).toBe('alert_owner');
+    expect(await direct(org, app, assign, [alertId, other.admin.id, org.admin.id], org.admin)).toMatch(/^(alert_owner|alert_event_tenant_id_owner_id)_fkey$/);
+    const write = `INSERT INTO decision.alert (tenant_id, rule_code, domain, entity_id, severity, statement, window_from, raised_by)
+      VALUES ($1, 'HU-OBS-01', 'STOCK', $2, 'MEDIUM', 'Vu', $3, $4)`;
+    expect(await direct(org, app, write, [org.tenant, entity?.id, today, org.admin.id], org.admin)).toBe('alert_entity_fkey');
+    const open = `INSERT INTO decision.control_case (tenant_id, org_node_id, origin_alert_id, question, due_at, opened_by)
+      VALUES ($1, $2, $3, 'Que faire ?', now() + interval '1 day', $4)`;
+    expect(await direct(org, app, open, [org.tenant, org.site, foreign, org.admin.id], org.admin)).toBe('control_case_alert_fkey');
+    const { caseId } = await decide(org, alertId);
+    const cite = `INSERT INTO decision.case_item (tenant_id, case_id, kind, alert_id, added_by) VALUES ($1, $2, 'ALERT', $3, $4)`;
+    expect(await direct(org, app, cite, [org.tenant, caseId, foreign, org.admin.id], org.admin)).toBe('case_item_alert_fkey');
+  });
+
+  it('masque le constat dans le journal d’audit, et ne laisse vider aucun historique', async () => {
+    const org = await company();
+    const { alertId } = await say(org, { statement: 'Constat à ne pas recopier' });
+    await act(org, alertId, { action: 'ACKNOWLEDGE' });
+    const { rows } = await admin.query<{ text: string }>(`SELECT l::text AS text FROM ops.audit_log l WHERE tenant_id = $1 AND object_type = 'decision.alert'`, [org.tenant]);
+    expect(rows).toHaveLength(2);
+    expect(JSON.stringify(rows)).not.toContain('recopier');
+    for (const table of ['alert_event', 'alert_link', 'alert_policy', 'rule_setting', 'case_hypothesis', 'rule_evaluation']) {
+      const { rows: triggers } = await admin.query(
+        `SELECT FROM pg_trigger WHERE tgrelid = $1::regclass AND tgname IN ('append_only', 'no_truncate') AND tgenabled = 'O'`,
+        [`decision.${table}`],
+      );
+      expect(triggers).toHaveLength(2);
+      expect(await refusal(() => admin.query(`TRUNCATE decision.${table} CASCADE`))).toBe('append_only');
+    }
+  });
+
+  it('compte le temps travaillé qui reste d’un instant à un autre', async () => {
+    const org = await company();
+    await policy(org, { restDays: [7, 1] });
+    // Il reste deux jours le mercredi 23 ; repris le samedi 26, avec dimanche et lundi de repos, ils mènent au mercredi 30.
+    const { rows } = await inTenant(app, org.tenant, () =>
+      app.query<Record<string, unknown>>(
+        `SELECT extract(epoch FROM decision.worked_time($1, '2026-12-23T09:00Z', '2026-12-25T09:00Z'))::integer AS left,
+           decision.after_worked_time($1, '2026-12-26T09:00Z', '2 days') AS due,
+           extract(epoch FROM decision.worked_time($1, '2026-12-26T09:00Z', '2026-12-30T09:00Z'))::integer AS same,
+           extract(epoch FROM decision.worked_time($1, '2026-12-26T09:00Z', '2026-12-23T09:00Z'))::integer AS late,
+           decision.after_worked_time($1, '2026-12-27T09:00Z', '1 day') AS "fromRest"`,
+        [org.tenant],
+      ),
+    );
+    expect(rows[0]).toEqual({
+      left: 172_800,
+      due: new Date('2026-12-30T09:00Z'),
+      same: 172_800,
+      late: 0,
+      // Le mardi 29 en entier, à l'heure d'Alger.
+      fromRest: new Date('2026-12-29T23:00Z'),
+    });
+  });
+
   it('compte les délais en jours travaillés du client', async () => {
     const org = await company();
     await policy(org, { criticalHours: 4, highDays: 2, mediumDays: 5, restDays: [5, 6] });
@@ -925,4 +1258,23 @@ it('un contrat fermé sort du registre', async () => {
   await as(org, org.admin, (t, _, write) => setContractClosed(t, write.contracts, contract, { closed: true, version: 1 }));
   await pass(org);
   expect((await register(org)).items).toEqual([]);
+});
+
+// En dernier : le catalogue est commun à tous les clients de ce fichier.
+it('une règle passée à une nouvelle version met à jour ses exceptions, et les finit encore', async () => {
+  const org = await company();
+  const contract = await contractOf(org, 'CT-1', daysAgo(3));
+  await contractOf(org, 'CT-2', daysAgo(3));
+  await pass(org);
+  await admin.query(`INSERT INTO decision.rule_version (rule_code, version, since) VALUES ('CN-END-01', 2, '2026-12-31')`);
+  await as(org, org.admin, (t, _, write) => setContractClosed(t, write.contracts, contract, { closed: true, version: 1 }));
+  const [first] = (await register(org)).items;
+  expect(await direct(org, worker, `UPDATE decision.rule_exception SET label = 'Autre' WHERE id = $1`, [first?.id])).toBe('rule_exception_current_version');
+  expect(await pass(org)).toEqual([]);
+  expect((await register(org)).items.map(({ record }) => record.label)).toEqual(['CT-2']);
+  const { rows } = await admin.query<{ rule_version: number; end_reason: string | null }>(
+    'SELECT rule_version, end_reason FROM decision.rule_exception WHERE tenant_id = $1 ORDER BY end_reason',
+    [org.tenant],
+  );
+  expect(rows).toEqual([{ rule_version: 2, end_reason: 'PASS' }, { rule_version: 2, end_reason: null }]);
 });

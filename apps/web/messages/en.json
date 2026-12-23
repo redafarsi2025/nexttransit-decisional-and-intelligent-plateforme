@@ -681,7 +681,9 @@
       "alert_subject": "This alert is about another subject and is not related to the original alert.",
       "rule_policy": "First confirm your organisation’s deadlines.",
       "rule_raises": "This rule fills the exception register, without alerts for now.",
-      "rule_responsible": "An active rule needs a responsible person who can handle it."
+      "rule_responsible": "An active rule needs a responsible person who can handle it.",
+      "alert_refuted": "The original alert’s fact is no longer confirmed: send the case back, abstain or drop it.",
+      "rule_escalation": "This person cannot read these alerts across the whole company: choose someone else."
     },
     "case": {
       "originRejected": "The original defect has since been rejected: you can only abstain or drop the case.",
@@ -1993,7 +1995,10 @@
       "RESUMED": "Resumed",
       "ESCALATED": "Escalated, overdue",
       "VERIFIED": "Verified",
-      "CLOSED": "Closed"
+      "CLOSED": "Closed",
+      "SCHEDULED": "Due date set, deadlines confirmed",
+      "UNCHECKED": "Fact no longer checked",
+      "RECHECKED": "Fact checked again, still true"
     },
     "link": {
       "SAME_SUBJECT": "Same equipment, contract or place, over the same period",
@@ -2086,7 +2091,8 @@
       "relatedHint": "Brought together by a written rule: same subject or place, and same period. No cause is claimed and nothing is merged.",
       "noRelated": "No related alert.",
       "history": "History",
-      "engine": "NextTransit, automatic rule"
+      "engine": "NextTransit, automatic rule",
+      "uncheckedText": "The rule stopped checking this fact on <date></date>: its target, setting or subject changed. Nothing says it is no longer true."
     },
     "act": {
       "title": "Follow-up",
@@ -2149,7 +2155,8 @@
         "NO_DATA": "added to the case, which says the data is missing",
         "NOT_READABLE": "not added: your role cannot read this data",
         "TOO_LONG": "not added: too many lines, add it over a shorter period"
-      }
+      },
+      "relatedLimit": "{max} alerts at most per case: untick one to choose another."
     },
     "prefill": {
       "KP-TGT-01": {
@@ -2250,7 +2257,7 @@
       "noRest": "None",
       "policyConfirm": "Confirm these deadlines",
       "policySave": "Save",
-      "policySaved": "Deadlines saved. They apply to upcoming alerts.",
+      "policySaved": "Deadlines saved. They apply to upcoming alerts and to those that had no due date yet.",
       "list": "Rules",
       "listHint": "Under observation, a rule fills the exception register without alerting anyone.",
       "person": "Written by a person",
@@ -2271,9 +2278,12 @@
       "waitDays": "Wait before the alert, in days",
       "waitDaysHint": "0: as soon as the exception is found.",
       "responsibleHint": "Used when the record has no responsible person of its own.",
-      "escalationHint": "Sees the alert in their list when the deadline has passed.",
+      "escalationHint": "Sees the alert in their list when the deadline has passed. Must be able to read these alerts across the whole company.",
       "save": "Save",
       "saved": "Rule saved."
-    }
+    },
+    "noPolicy": "Deadlines not confirmed: no due date yet",
+    "unchecked": "Fact no longer checked",
+    "masked": "Hidden: you cannot read all of this data"
   }
 }

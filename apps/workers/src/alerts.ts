@@ -80,12 +80,18 @@ export async function runAlertEngine(database: Database, jobData: unknown): Prom
     } catch (error) {
       await runTenantJob(database, jobData, (transaction) => recordFailure(transaction, code));
       failed.push(code);
-      // Ni le client ni une valeur : la règle et le nom de l'erreur.
-      console.error(`Règle ${code} non vérifiée : ${error instanceof Error ? `${error.name}, ${error.message}` : 'erreur inconnue'}`);
+      // Ni le client ni une valeur, que le texte d'une erreur de la base peut citer : la règle, l'erreur et son code.
+      console.error(`Règle ${code} non vérifiée : ${describe(error)}`);
     }
   }
   await runTenantJob(database, jobData, (transaction) => followAlerts(transaction, engineOf(transaction)));
   return failed;
+}
+
+function describe(error: unknown): string {
+  if (!(error instanceof Error)) return 'erreur inconnue';
+  const { code, constraint } = error as { code?: unknown; constraint?: unknown };
+  return [error.name, code, constraint].filter((one) => typeof one === 'string').join(', ');
 }
 
 /** Où se calcule un indicateur qui peut avoir une cible. Un indicateur absent d'ici n'est pas vérifié. */

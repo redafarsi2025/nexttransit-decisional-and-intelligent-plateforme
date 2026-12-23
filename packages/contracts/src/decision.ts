@@ -80,11 +80,13 @@ export const decisionOptionRequest = z.strictObject({
   estimatedDelayHours: z.int().min(0).max(100_000).nullable(),
 });
 /** « Décider » : un dossier prérempli, relu par la personne avant de l'ouvrir. Il n'autorise aucune action. */
+/** Alertes rapprochées versées à l'ouverture d'un dossier. */
+export const relatedPerCase = 20;
 export const alertCaseRequest = z.strictObject({
   question: textLine(500),
   dueAt: localDateTime,
   /** Alertes rapprochées à verser au dossier. */
-  related: z.array(id<AlertId>()).max(20),
+  related: z.array(id<AlertId>()).max(relatedPerCase),
   /** Causes possibles : des hypothèses, jamais des preuves. */
   causes: z.array(textLine(500)).max(10),
   options: z.array(decisionOptionRequest).max(10),

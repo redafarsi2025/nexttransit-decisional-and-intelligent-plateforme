@@ -726,8 +726,9 @@ export interface Schema {
     window_to: ColumnType<Date | null, string | null | undefined, never>;
     status: ColumnType<AlertStatus, never, 'ACKNOWLEDGED' | 'SNOOZED' | 'CLOSED'>;
     owner_id: MembershipId | null;
-    escalation_id: ByDatabase<MembershipId | null>;
-    due_at: ByDatabase<Date | null>;
+    /** Le moteur ne fait que l'effacer, à l'échéance. */
+    escalation_id: ColumnType<MembershipId | null, never, unknown>;
+    due_at: ColumnType<Date | null, never, unknown>;
     escalated_at: ColumnType<Date | null, never, unknown>;
     snoozed_until: ColumnType<Date | null, never, Date>;
     snooze_count: ByDatabase<number>;

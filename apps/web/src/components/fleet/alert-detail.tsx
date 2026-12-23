@@ -5,6 +5,7 @@ import {
   alertOutcomes,
   alertVerdicts,
   outcomeVerdicts,
+  relatedPerCase,
   type AlertAction,
   type AlertCaseResponse,
   type AlertOutcome,
@@ -183,6 +184,11 @@ function Finding({ data, active }: { data: AlertResponse; active: Active }) {
       {data.clearedAt !== null && data.status !== 'CLOSED' && (
         <p className="warning">
           {t.rich('detail.clearedText', { date: () => <Instant value={data.clearedAt} timeZone={active.timeZone} /> })}
+        </p>
+      )}
+      {data.uncheckedAt !== null && data.status !== 'CLOSED' && (
+        <p className="warning">
+          {t.rich('detail.uncheckedText', { date: () => <Instant value={data.uncheckedAt} timeZone={active.timeZone} /> })}
         </p>
       )}
     </section>
@@ -488,7 +494,12 @@ function DecideForm({ data, active, onOpened }: { data: AlertResponse; active: A
   const [causes, setCauses] = useState(prefill.causes.map((text) => ({ text, kept: true })));
   const [ownCause, setOwnCause] = useState('');
   const [options, setOptions] = useState<Offered[]>(prefill.options);
-  const [related, setRelated] = useState(data.related.filter(({ alert }) => alert.status !== 'CLOSED').map(({ alert }) => alert.id));
+  const [related, setRelated] = useState(
+    data.related
+      .filter(({ alert }) => alert.status !== 'CLOSED')
+      .slice(0, relatedPerCase)
+      .map(({ alert }) => alert.id),
+  );
   const { busy, refusal, send } = useSubmit();
   const change = (index: number, value: Partial<Offered>) => {
     setOptions(options.map((one, at) => (at === index ? { ...one, ...value } : one)));
@@ -550,11 +561,13 @@ function DecideForm({ data, active, onOpened }: { data: AlertResponse; active: A
           <fieldset className="field">
             <legend>{t('related')}</legend>
             {data.related.length === 0 && <p className="muted">{a('detail.noRelated')}</p>}
+            {data.related.length > relatedPerCase && <p className="hint">{t('relatedLimit', { max: relatedPerCase })}</p>}
             {data.related.map(({ alert, reason }) => (
               <label key={alert.id} className="check">
                 <input
                   type="checkbox"
                   checked={related.includes(alert.id)}
+                  disabled={related.length >= relatedPerCase && !related.includes(alert.id)}
                   onChange={(event) => {
                     setRelated(event.target.checked ? [...related, alert.id] : related.filter((one) => one !== alert.id));
                   }}

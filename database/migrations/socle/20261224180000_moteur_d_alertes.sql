@@ -48,7 +48,7 @@ GRANT SELECT ON decision.rule, decision.rule_version TO nt_app, nt_worker;
 INSERT INTO decision.rule (code, domain, source, permissions, suggested_severity, raises, position) VALUES
   -- Un indicateur du registre n'atteint pas la cible que le client a fixée, sur un site et un mois terminé.
   ('KP-TGT-01', 'EQUIPMENT', 'ENGINE', '{asset.read}', 'MEDIUM', true, 1),
-  -- Un contrat ou un chantier reste ouvert après sa date de fin. À confirmer par Akram avant toute activation.
+  -- Un contrat ou un chantier reste ouvert après sa date de fin. Accord donné le 23/12/2026.
   ('CN-END-01', 'CONTRACT', 'ENGINE', '{contract.read}', 'MEDIUM', true, 2),
   -- Les trois suivantes remplissent le registre des exceptions. L'alerte de DC-OPN-01 vient avec la mission 3.22.
   ('DC-OPN-01', 'DECISION', 'ENGINE', '{decision_case.read}', 'MEDIUM', false, 3),
@@ -256,7 +256,7 @@ CREATE TABLE decision.alert (
   escalated_at timestamptz,
   snoozed_until timestamptz,
   snooze_count integer NOT NULL DEFAULT 0,
-  -- Le fait a cessé : l'alerte reste ouverte, une personne la ferme et dit ce qu'il en était.
+  -- Le fait a cessé, vérifié par la règle : l'alerte reste ouverte, une personne la ferme et dit ce qu'il en était.
   cleared_at timestamptz,
   recurrences integer NOT NULL DEFAULT 0,
   -- Le fait était-il vrai ? La mission 3.38 en tire les fausses alertes ; ici, il se note.
@@ -315,7 +315,7 @@ CREATE TABLE decision.alert_event (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
   alert_id uuid NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('RAISED', 'CLEARED', 'RETURNED', 'ACKNOWLEDGED', 'ASSIGNED', 'UNASSIGNED', 'SNOOZED',
+  kind text NOT NULL CHECK (kind IN ('RAISED', 'SCHEDULED', 'CLEARED', 'RETURNED', 'UNCHECKED', 'RECHECKED', 'ACKNOWLEDGED', 'ASSIGNED', 'UNASSIGNED', 'SNOOZED',
     'RESUMED', 'ESCALATED', 'VERIFIED', 'CLOSED')),
   actor_id uuid,
   at timestamptz NOT NULL DEFAULT statement_timestamp(),
@@ -402,7 +402,7 @@ GRANT INSERT (tenant_id, rule_code, rule_version, record_type, record_id, period
   UPDATE (rule_version, label, responsible_id, facts, window_from, window_to, end_reason) ON decision.rule_exception TO nt_worker;
 -- Le moteur lève une alerte pour une exception ; une personne écrit son constat.
 GRANT INSERT (tenant_id, rule_code, exception_id, owner_id),
-  UPDATE (status, owner_id, exception_id, cleared_at, escalated_at, changed_by) ON decision.alert TO nt_worker;
+  UPDATE (status, owner_id, exception_id, cleared_at, due_at, escalated_at, escalation_id, changed_by) ON decision.alert TO nt_worker;
 GRANT INSERT (tenant_id, rule_code, domain, entity_id, org_node_id, severity, statement, window_from, window_to, owner_id, raised_by),
   UPDATE (status, owner_id, snoozed_until, verdict, verified_by, outcome, changed_by, note) ON decision.alert TO nt_app;
 -- Écrites seulement par les déclencheurs, qui s'exécutent avec les droits de celui qui écrit.
@@ -458,7 +458,8 @@ $$;
 CREATE TRIGGER rule_exception_guard BEFORE INSERT OR UPDATE ON decision.rule_exception FOR EACH ROW
   EXECUTE FUNCTION decision.guard_exception();
 
--- Garde chaque jugement qui change quelque chose, et tient l'alerte ouverte au courant : le fait a cessé, ou il revient.
+-- Garde chaque jugement qui change quelque chose, et tient l'alerte ouverte au courant : le fait a cessé, il revient, ou
+-- plus personne ne le vérifie, ce qui ne dit pas qu'il a cessé.
 CREATE FUNCTION decision.follow_exception() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   IF TG_OP = 'INSERT' OR (NEW.facts, NEW.rule_version, NEW.end_reason) IS DISTINCT FROM (OLD.facts, OLD.rule_version, OLD.end_reason) THEN
@@ -469,9 +470,13 @@ BEGIN
     UPDATE decision.alert SET exception_id = NEW.id, cleared_at = NULL, changed_by = NULL
     WHERE tenant_id = NEW.tenant_id AND rule_code = NEW.rule_code AND record_type = NEW.record_type
       AND record_id = NEW.record_id AND period_key = NEW.period_key AND status <> 'CLOSED';
-  ELSIF NEW.ended_at IS NOT NULL THEN
+  ELSIF NEW.end_reason = 'PASS' THEN
     UPDATE decision.alert SET cleared_at = NEW.ended_at, changed_by = NULL
     WHERE tenant_id = NEW.tenant_id AND exception_id = NEW.id AND status <> 'CLOSED';
+  ELSIF NEW.end_reason = 'NO_LONGER_CHECKED' THEN
+    INSERT INTO decision.alert_event (tenant_id, alert_id, kind)
+    SELECT a.tenant_id, a.id, 'UNCHECKED' FROM decision.alert a
+    WHERE a.tenant_id = NEW.tenant_id AND a.exception_id = NEW.id AND a.status <> 'CLOSED';
   END IF;
   RETURN NULL;
 END
@@ -481,34 +486,55 @@ CREATE TRIGGER rule_exception_follow AFTER INSERT OR UPDATE ON decision.rule_exc
 
 -- ————— L'alerte, tenue par la base —————
 
--- Quand il faut avoir agi. Rien sans délais confirmés, ni pour une information.
-CREATE FUNCTION decision.alert_deadline(p_tenant uuid, p_severity text, p_from timestamptz) RETURNS timestamptz
+-- Le temps travaillé entre deux instants, au calendrier du client : ses jours de repos ne comptent pas.
+CREATE FUNCTION decision.worked_time(p_tenant uuid, p_from timestamptz, p_to timestamptz) RETURNS interval
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT coalesce(sum(least(d.day + interval '1 day', w.until) - greatest(d.day, w.since)), interval '0')
+  FROM (
+    SELECT p_from AT TIME ZONE t.timezone AS since, p_to AT TIME ZONE t.timezone AS until,
+      (SELECT p.rest_days FROM decision.alert_policy p WHERE p.tenant_id = p_tenant ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS rest
+    FROM iam.tenant t WHERE t.tenant_id = p_tenant AND p_from < p_to
+  ) w
+  CROSS JOIN LATERAL generate_series(date_trunc('day', w.since), w.until, interval '1 day') AS d(day)
+  WHERE d.day < w.until AND NOT coalesce(extract(isodow FROM d.day)::smallint = ANY (w.rest), false)
+$$;
+
+-- L'instant où ce temps travaillé sera écoulé. Commencé un jour de repos, le compte part du premier jour travaillé.
+CREATE FUNCTION decision.after_worked_time(p_tenant uuid, p_from timestamptz, p_time interval) RETURNS timestamptz
 LANGUAGE plpgsql STABLE SET search_path = '' AS $$
 DECLARE
-  policy record;
   zone text;
+  rest smallint[];
   moment timestamp;
-  remaining integer;
+  day_end timestamp;
+  remaining interval := p_time;
 BEGIN
-  SELECT p.critical_hours, p.high_days, p.medium_days, p.rest_days INTO policy FROM decision.alert_policy p
-  WHERE p.tenant_id = p_tenant ORDER BY p.created_at DESC, p.id DESC LIMIT 1;
-  IF NOT FOUND OR p_severity = 'INFO' THEN
-    RETURN NULL;
-  END IF;
-  IF p_severity = 'CRITICAL' THEN
-    RETURN p_from + make_interval(hours => policy.critical_hours);
-  END IF;
   SELECT t.timezone INTO zone FROM iam.tenant t WHERE t.tenant_id = p_tenant;
+  SELECT p.rest_days INTO rest FROM decision.alert_policy p
+  WHERE p.tenant_id = p_tenant ORDER BY p.created_at DESC, p.id DESC LIMIT 1;
   moment := p_from AT TIME ZONE zone;
-  remaining := CASE p_severity WHEN 'HIGH' THEN policy.high_days ELSE policy.medium_days END;
-  WHILE remaining > 0 LOOP
-    moment := moment + interval '1 day';
-    IF NOT extract(isodow FROM moment)::smallint = ANY (policy.rest_days) THEN
-      remaining := remaining - 1;
+  WHILE remaining > interval '0' LOOP
+    day_end := date_trunc('day', moment) + interval '1 day';
+    IF NOT coalesce(extract(isodow FROM moment)::smallint = ANY (rest), false) THEN
+      IF moment + remaining <= day_end THEN
+        RETURN (moment + remaining) AT TIME ZONE zone;
+      END IF;
+      remaining := remaining - (day_end - moment);
     END IF;
+    moment := day_end;
   END LOOP;
   RETURN moment AT TIME ZONE zone;
 END
+$$;
+
+-- Quand il faut avoir agi. Rien sans délais confirmés, ni pour une information.
+CREATE FUNCTION decision.alert_deadline(p_tenant uuid, p_severity text, p_from timestamptz) RETURNS timestamptz
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT CASE p_severity
+    WHEN 'CRITICAL' THEN p_from + make_interval(hours => p.critical_hours)
+    WHEN 'HIGH' THEN decision.after_worked_time(p_tenant, p_from, make_interval(days => p.high_days))
+    WHEN 'MEDIUM' THEN decision.after_worked_time(p_tenant, p_from, make_interval(days => p.medium_days)) END
+  FROM decision.alert_policy p WHERE p.tenant_id = p_tenant ORDER BY p.created_at DESC, p.id DESC LIMIT 1
 $$;
 
 -- L'alerte porte-t-elle sur ce que vise un dossier ? Un sujet qui n'est ni un actif ni un contrat se décide sur son lieu.
@@ -534,9 +560,12 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
       WHERE x.tenant_id = a.tenant_id AND x.id = a.exception_id), a.facts),
     'windowFrom', to_char(a.window_from, 'YYYY-MM-DD'), 'windowTo', to_char(a.window_to, 'YYYY-MM-DD'),
     'raisedAt', decision.utc_text(a.raised_at), 'clearedAt', decision.utc_text(a.cleared_at),
+    'uncheckedAt', (SELECT decision.utc_text(x.ended_at) FROM decision.rule_exception x
+      WHERE x.tenant_id = a.tenant_id AND x.id = a.exception_id AND x.end_reason = 'NO_LONGER_CHECKED'),
     'recurrences', a.recurrences, 'status', a.status, 'verdict', a.verdict, 'outcome', a.outcome)
 $$;
-GRANT EXECUTE ON FUNCTION decision.alert_deadline(uuid, text, timestamptz), decision.alert_concerns(decision.alert, uuid, uuid, uuid),
+GRANT EXECUTE ON FUNCTION decision.worked_time(uuid, timestamptz, timestamptz),
+  decision.after_worked_time(uuid, timestamptz, interval), decision.alert_deadline(uuid, text, timestamptz), decision.alert_concerns(decision.alert, uuid, uuid, uuid),
   decision.alert_facts(decision.alert) TO nt_app, nt_worker;
 
 CREATE FUNCTION decision.guard_alert() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
@@ -569,7 +598,7 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     SELECT r.source, r.raises, (SELECT max(v.version) FROM decision.rule_version v WHERE v.rule_code = r.code) AS version
     INTO catalogue FROM decision.rule r WHERE r.code = NEW.rule_code;
-    IF (catalogue.source = 'PERSON') IS DISTINCT FROM (NEW.raised_by IS NOT NULL) OR (actor IS NOT NULL AND NEW.raised_by IS DISTINCT FROM actor) THEN
+    IF (catalogue.source = 'PERSON') IS DISTINCT FROM (NEW.raised_by IS NOT NULL) OR NEW.raised_by IS DISTINCT FROM actor THEN
       RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'alert_actor';
     END IF;
     NEW.rule_version := catalogue.version;
@@ -630,7 +659,8 @@ BEGIN
   IF OLD.status = 'CLOSED' THEN
     RAISE EXCEPTION 'Alerte fermée' USING ERRCODE = 'check_violation', CONSTRAINT = 'alert_closed';
   END IF;
-  IF actor IS NOT NULL AND NEW.changed_by IS DISTINCT FROM actor THEN
+  -- Sans personne dans la session, c'est le moteur : il ne signe au nom de personne.
+  IF NEW.changed_by IS DISTINCT FROM actor THEN
     RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'alert_actor';
   END IF;
   -- Le moteur suit les faits et l'heure ; il ne juge rien, ne reporte rien et ne ferme rien. Une personne, l'inverse.
@@ -651,16 +681,33 @@ BEGIN
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Exception d''un autre fait' USING ERRCODE = 'check_violation', CONSTRAINT = 'alert_exception';
     END IF;
-    NEW.recurrences := OLD.recurrences + 1;
-    INSERT INTO decision.alert_event (tenant_id, alert_id, kind) VALUES (NEW.tenant_id, NEW.id, 'RETURNED');
+    -- Seul un fait qui avait cessé revient ; sinon, il est seulement vérifié de nouveau.
+    IF OLD.cleared_at IS NOT NULL THEN
+      NEW.recurrences := OLD.recurrences + 1;
+    END IF;
+    INSERT INTO decision.alert_event (tenant_id, alert_id, kind)
+    VALUES (NEW.tenant_id, NEW.id, CASE WHEN OLD.cleared_at IS NOT NULL THEN 'RETURNED' ELSE 'RECHECKED' END);
   ELSIF NEW.cleared_at IS DISTINCT FROM OLD.cleared_at THEN
     IF NOT EXISTS (SELECT FROM decision.rule_exception x
-      WHERE x.tenant_id = NEW.tenant_id AND x.id = NEW.exception_id AND x.ended_at = NEW.cleared_at) THEN
+      WHERE x.tenant_id = NEW.tenant_id AND x.id = NEW.exception_id AND x.ended_at = NEW.cleared_at AND x.end_reason = 'PASS') THEN
       RAISE EXCEPTION 'Le fait n''a pas cessé' USING ERRCODE = 'check_violation', CONSTRAINT = 'alert_cleared';
     END IF;
     INSERT INTO decision.alert_event (tenant_id, alert_id, kind) VALUES (NEW.tenant_id, NEW.id, 'CLEARED');
   END IF;
 
+  -- Levée avant que le client ne confirme ses délais : l'échéance compte à partir d'aujourd'hui, une seule fois.
+  IF NEW.due_at IS DISTINCT FROM OLD.due_at THEN
+    NEW.due_at := decision.alert_deadline(NEW.tenant_id, NEW.severity, now);
+    IF OLD.due_at IS NOT NULL OR OLD.status = 'SNOOZED' OR NEW.due_at IS NULL THEN
+      RAISE EXCEPTION 'Échéance déjà fixée ou sans délai' USING ERRCODE = 'check_violation', CONSTRAINT = 'alert_schedule';
+    END IF;
+    INSERT INTO decision.alert_event (tenant_id, alert_id, kind, until) VALUES (NEW.tenant_id, NEW.id, 'SCHEDULED', NEW.due_at);
+  END IF;
+
+  -- Le moteur ne change la personne à prévenir que pour dire, à l'échéance, que celle qui était choisie ne peut plus la lire.
+  IF NEW.escalation_id IS DISTINCT FROM OLD.escalation_id AND (NEW.escalation_id IS NOT NULL OR NEW.escalated_at IS NULL OR OLD.escalated_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'Personne à prévenir changée' USING ERRCODE = 'check_violation', CONSTRAINT = 'alert_escalation';
+  END IF;
   IF NEW.escalated_at IS DISTINCT FROM OLD.escalated_at THEN
     -- À l'échéance, jamais avant, et une seule fois.
     IF OLD.escalated_at IS NOT NULL OR OLD.status = 'SNOOZED' OR OLD.due_at IS NULL OR OLD.due_at > now THEN
@@ -713,14 +760,17 @@ BEGIN
       END IF;
       NEW.snooze_count := OLD.snooze_count + 1;
       -- Le délai s'arrête pendant le report ; déjà passé, il reprend à la fin du report.
-      NEW.due_at := greatest(OLD.due_at, now) + (NEW.snoozed_until - now);
-      IF OLD.due_at IS NULL THEN
-        NEW.due_at := NULL;
-      END IF;
+      NEW.due_at := CASE
+        WHEN OLD.due_at IS NULL THEN NULL
+        WHEN NEW.severity = 'CRITICAL' THEN greatest(OLD.due_at, now) + (NEW.snoozed_until - now)
+        ELSE decision.after_worked_time(NEW.tenant_id, NEW.snoozed_until, decision.worked_time(NEW.tenant_id, now, OLD.due_at)) END;
     ELSE
       -- Reprise avant la date : le délai rend le temps qui n'a pas été pris.
       IF OLD.status = 'SNOOZED' AND OLD.snoozed_until > now THEN
-        NEW.due_at := OLD.due_at - (OLD.snoozed_until - now);
+        NEW.due_at := CASE
+          WHEN OLD.due_at IS NULL THEN NULL
+          WHEN NEW.severity = 'CRITICAL' THEN OLD.due_at - (OLD.snoozed_until - now)
+          ELSE decision.after_worked_time(NEW.tenant_id, now, decision.worked_time(NEW.tenant_id, OLD.snoozed_until, OLD.due_at)) END;
       END IF;
       NEW.snoozed_until := NULL;
     END IF;
@@ -939,6 +989,12 @@ BEGIN
     IF state = 'REJECTED' THEN
       RAISE EXCEPTION 'Anomalie d''origine rejetée' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_origin_rejected';
     END IF;
+    -- De même pour une alerte dont une personne a dit que le fait était faux.
+    SELECT a.verdict, a.verified_by IS DISTINCT FROM a.raised_by AS checked INTO alert FROM decision.alert a
+    WHERE a.tenant_id = NEW.tenant_id AND a.id = NEW.origin_alert_id FOR SHARE;
+    IF alert.verdict = 'NOT_CONFIRMED' THEN
+      RAISE EXCEPTION 'Fait d''origine non confirmé' USING ERRCODE = 'check_violation', CONSTRAINT = 'control_case_alert_refuted';
+    END IF;
     -- ARB-56 : une saisie manuelle que personne n'a confirmée reste « basse ». C'est l'anomalie d'origine, dans son
     -- dernier relevé, qui doit être confirmée : un autre fait vrai ne rend pas celui-ci plus sûr.
     IF NEW.reliability = 'MEDIUM' AND NEW.contract_id IS NULL AND NOT coalesce((
@@ -946,8 +1002,9 @@ BEGIN
       WHERE i.tenant_id = NEW.tenant_id AND i.case_id = NEW.id AND i.defect_id = NEW.origin_defect_id
       ORDER BY i.source_version DESC LIMIT 1
     ), false)
-      -- Sans anomalie, le fait de l'alerte d'origine, vérifié par une autre personne que celle qui l'a signalé.
-      AND NOT (NEW.origin_defect_id IS NULL AND coalesce((
+      -- Sans anomalie, le fait de l'alerte d'origine, vérifié par une autre personne que celle qui l'a signalé, au dossier
+      -- et encore maintenant.
+      AND NOT (NEW.origin_defect_id IS NULL AND coalesce(alert.verdict = 'CONFIRMED' AND alert.checked, false) AND coalesce((
       SELECT i.corroborated FROM decision.case_item i
       WHERE i.tenant_id = NEW.tenant_id AND i.case_id = NEW.id AND i.alert_id = NEW.origin_alert_id
       ORDER BY i.source_version DESC LIMIT 1
@@ -1145,6 +1202,7 @@ DECLARE
   actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
   target record;
   origin text;
+  verdict text;
   contract_version integer;
   involved boolean;
 BEGIN
@@ -1163,7 +1221,7 @@ BEGIN
   NEW.decided_at := statement_timestamp();
   NEW.inputs := '{}';
   NEW.inputs_hash := encode(sha256('{}'), 'hex');
-  SELECT c.status, c.version, c.reliability, c.opened_by, c.origin_defect_id, c.contract_id
+  SELECT c.status, c.version, c.reliability, c.opened_by, c.origin_defect_id, c.contract_id, c.origin_alert_id
   INTO target FROM decision.control_case c
   WHERE c.tenant_id = NEW.tenant_id AND c.id = NEW.case_id FOR NO KEY UPDATE;
   -- Dossier absent : la clé étrangère refusera.
@@ -1181,6 +1239,14 @@ BEGIN
   WHERE d.tenant_id = NEW.tenant_id AND d.id = target.origin_defect_id FOR SHARE;
   IF origin = 'REJECTED' AND NEW.kind = 'CHOICE' THEN
     RAISE EXCEPTION 'Anomalie d''origine rejetée' USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_origin_rejected';
+  END IF;
+  -- L'alerte d'origine aussi : son fait a pu être dit faux depuis l'instruction. Une fiabilité moyenne qui tient à elle
+  -- demande qu'il soit encore confirmé.
+  SELECT a.verdict INTO verdict FROM decision.alert a
+  WHERE a.tenant_id = NEW.tenant_id AND a.id = target.origin_alert_id FOR SHARE;
+  IF NEW.kind = 'CHOICE' AND target.origin_alert_id IS NOT NULL AND (verdict = 'NOT_CONFIRMED'
+    OR (target.reliability = 'MEDIUM' AND target.contract_id IS NULL AND target.origin_defect_id IS NULL AND verdict IS DISTINCT FROM 'CONFIRMED')) THEN
+    RAISE EXCEPTION 'Fait d''origine non confirmé' USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_alert_refuted';
   END IF;
   -- Fiabilité moyenne : elle tient au contrat confirmé. S'il a changé depuis son dernier relevé, elle se rejuge.
   IF target.contract_id IS NOT NULL AND target.reliability = 'MEDIUM' AND NEW.kind = 'CHOICE' THEN
