@@ -106,7 +106,7 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 
 **Contrôle séparé du coût des jours d'arrêt, 23/12/2026 :** aucun point bloquant, trois petits points, corrigés.
 
-**Cible.** La direction fictive vise 95 % de disponibilité : un exemple de réglage, à confirmer par Akram. Le produit ne propose aucune cible.
+**Cible.** La direction fictive vise 95 % de disponibilité : un exemple de réglage, confirmé par le porteur le 23/12/2026. Le produit ne propose aucune cible.
 
 ## À confirmer
 

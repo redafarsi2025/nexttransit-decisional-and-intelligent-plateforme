@@ -22,7 +22,7 @@
 | 3.1 Coût des jours d'arrêt (FL-20) | Fusionnée dans `main` (demande 28, le 23/12/2026) ; fiche `docs/missions/3.1-jours-d-arret.md` |
 | 3.2 Fichier de dépenses de l'entreprise | Fusionnée dans `main` (demande 24, le 23/12/2026) ; fiche `docs/missions/3.2-fichier-de-depenses.md`. Suite : 3.24, puis 3.37 |
 | 3.24 Clients, fournisseurs, contrats et chantiers | Fusionnée dans `main` (demande 29, le 23/12/2026) ; fiche `docs/missions/3.24-clients-contrats-chantiers.md` |
-| 3.37 Registre des indicateurs et panneau de preuves | Écrite et contrôlée, en attente de fusion ; fiche `docs/missions/3.37-registre-des-indicateurs.md`. Suite : 3.25 |
+| 3.37 Registre des indicateurs et panneau de preuves | Fusionnée dans `main` (demande 36, le 23/12/2026) ; fiche `docs/missions/3.37-registre-des-indicateurs.md`. Suite : 3.25 |
 
 ## Ce qu'apporte la 1.3b
 
