@@ -8,11 +8,16 @@ import { tenantCurrency, tenantToday, type TenantTransaction } from '@nexttransi
 import { readRuleParameters } from '@nexttransit/decision';
 import { coveredByOrder, firstOrderDay, openStops } from '@nexttransit/maintenance';
 
-type Judged = RuleReport & { insufficient: { recordId: string; periodKey: string }[] };
-
 /** En attente de réglage : aucune période jugée, une exception d'avant s'arrête sans être dite corrigée. */
 const awaiting: RuleReport = { findings: [], periods: [], insufficient: [] };
-const judging = (): Judged => ({ findings: [], periods: [ongoing], insufficient: [] });
+/** Les mêmes noms que dans les faits du constat : le moteur les compare. */
+const judging = <Settings extends Record<string, unknown>>(settings: Settings) => ({
+  findings: [] as RuleFinding[],
+  periods: [ongoing],
+  insufficient: [] as RuleReport['insufficient'],
+  unseen: 0,
+  settings,
+});
 const unknown = (recordId: string) => ({ recordId, periodKey: ongoing });
 
 const more = (value: string | null, limit: string | undefined) => value !== null && limit !== undefined && compareExact(value, limit) > 0;
@@ -25,12 +30,13 @@ const valueOf = <Meter extends { kind: 'KM' | 'HOURS' }>(meters: readonly Meter[
 /**
  * CX-STP-01, à l'arrêt mais utilisé : un plein après le jour où l'arrêt commence, ou un compteur qui avance pendant
  * l'arrêt de plus que la marge du client. Une seule preuve suffit, et les deux ne font qu'un constat. Une avance qui a pu
- * avoir lieu avant l'arrêt ne prouve rien : elle est comptée « non jugée ».
+ * avoir lieu avant l'arrêt ne prouve rien : elle est comptée « non jugée ». Chaque compteur se juge seul : l'un, immobile,
+ * ne dit rien de l'autre.
  */
 export async function usedWhileStopped(transaction: TenantTransaction): Promise<RuleReport> {
   const margins = await readRuleParameters(transaction, 'CX-STP-01');
   if (margins === null) return awaiting;
-  const report = judging();
+  const report = judging({ marginKm: margins.marginKm ?? null, marginHours: margins.marginHours ?? null });
   const marginOf = { KM: margins.marginKm, HOURS: margins.marginHours };
   for (const stopped of await useWhileStopped(transaction, await openStops(transaction))) {
     const { assetId, entityId, code, startedAt, startedOn, fuel, meters } = stopped;
@@ -40,11 +46,13 @@ export async function usedWhileStopped(transaction: TenantTransaction): Promise<
     };
     const [advancedKm, advancedHours] = [beyond('KM'), beyond('HOURS')];
     if (fuel === null && advancedKm === null && advancedHours === null) {
-      const maybeBefore = meters.some(({ kind, sinceBefore }) => more(sinceBefore, marginOf[kind]));
-      // Il a bougé, mais dans une unité pour laquelle le client n'a pas donné de marge : rien ne dit que c'est normal.
-      const unset = meters.every(({ kind }) => marginOf[kind] === undefined);
-      const moved = meters.some(({ during, sinceBefore }) => more(during, '0') || more(sinceBefore, '0'));
-      if (maybeBefore || (unset && moved)) report.insufficient.push(unknown(assetId));
+      const doubtful = meters.some(({ kind, during, sinceBefore }) =>
+        // Il a bougé dans une unité pour laquelle le client n'a pas donné de marge : rien ne dit que c'est normal.
+        marginOf[kind] === undefined ? more(during, '0') || more(sinceBefore, '0') : more(sinceBefore, marginOf[kind]),
+      );
+      if (doubtful) report.insufficient.push(unknown(assetId));
+      // Aucun compteur vu pendant l'arrêt : l'absence de plein ne suffit pas à dire qu'il n'a pas bougé.
+      else if (meters.every(({ during }) => during === null)) report.unseen += 1;
       continue;
     }
     report.findings.push({
@@ -62,8 +70,7 @@ export async function usedWhileStopped(transaction: TenantTransaction): Promise<
         lastFuelOn: fuel?.lastOn ?? null,
         advancedKm,
         advancedHours,
-        marginKm: margins.marginKm ?? null,
-        marginHours: margins.marginHours ?? null,
+        ...report.settings,
       },
       window: { from: startedOn, to: null },
     });
@@ -74,19 +81,24 @@ export async function usedWhileStopped(transaction: TenantTransaction): Promise<
 /**
  * CX-FUL-01, roule sans plein enregistré : l'usage depuis le dernier plein atteint ce que le client a fixé. Un
  * équipement sans aucun plein connu n'est pas jugé, car ses pleins ne sont pas suivis. Tant que les pleins des derniers
- * jours ne sont peut-être pas saisis, rien n'est conclu.
+ * jours ne sont peut-être pas saisis, rien n'est conclu. Les kilomètres ou les heures suffisent, dès que l'un des deux
+ * réglés a avancé.
  */
 export async function usedWithoutFuel(transaction: TenantTransaction): Promise<RuleReport> {
   const limits = await readRuleParameters(transaction, 'CX-FUL-01');
   if (limits === null) return awaiting;
-  const report = judging();
+  const report = judging({ limitKm: limits.usedKm ?? null, limitHours: limits.usedHours ?? null });
   const limitOf = { KM: limits.usedKm, HOURS: limits.usedHours };
-  for (const { assetId, entityId, code, lastFuelOn, meters } of await useSinceFuel(transaction)) {
+  const fleet = await useSinceFuel(transaction);
+  for (const { assetId, entityId, code, lastFuelOn, overdue, meters } of fleet) {
     const beyond = meters.filter(({ kind, checked }) => reached(checked, limitOf[kind]));
     const seenOn = beyond.flatMap(({ checkedOn }) => checkedOn ?? []).sort().at(-1);
     if (seenOn === undefined) {
-      const readable = meters.some(({ kind }) => limitOf[kind] !== undefined);
-      if (!readable || meters.some(({ kind, latest }) => reached(latest, limitOf[kind]))) report.insufficient.push(unknown(assetId));
+      const moved = (set: boolean) => meters.some(({ kind, latest }) => (limitOf[kind] !== undefined) === set && more(latest, '0'));
+      const notEntered = meters.some(({ kind, latest }) => reached(latest, limitOf[kind]));
+      if (notEntered || (moved(false) && !moved(true))) report.insufficient.push(unknown(assetId));
+      // Ni plein ni compteur depuis plus longtemps que d'habitude : personne ne sait s'il a roulé.
+      else if (overdue && meters.every(({ latest }) => latest === null)) report.unseen += 1;
       continue;
     }
     report.findings.push({
@@ -102,63 +114,51 @@ export async function usedWithoutFuel(transaction: TenantTransaction): Promise<R
         seenOn,
         usedKm: valueOf(beyond, 'KM')?.checked ?? null,
         usedHours: valueOf(beyond, 'HOURS')?.checked ?? null,
-        limitKm: limits.usedKm ?? null,
-        limitHours: limits.usedHours ?? null,
+        ...report.settings,
       },
       window: { from: lastFuelOn, to: null },
     });
   }
-  return report;
+  // Un équipement sorti du parc, ou dont les pleins ne sont plus suivis, n'est pas « redevenu conforme ».
+  return { ...report, followed: new Set(fleet.map(({ assetId }) => assetId)) };
 }
 
 /**
  * CX-WKO-01, réparation sans ordre de travail : une dépense de pièces ou d'atelier d'au moins le montant du client, et
- * aucun ordre du même équipement dans les jours autour. Elle attend que ces jours soient passés, et ne regarde pas les
- * dépenses d'avant le premier ordre du client : il n'écrivait pas encore d'ordres.
+ * aucun ordre du même équipement dans les jours autour. Elle attend que ces jours soient passés. Avant le premier ordre du
+ * client, rien n'est conclu : il n'en écrivait pas encore.
  */
 export async function repairedWithoutOrder(transaction: TenantTransaction): Promise<RuleReport> {
   const settings = await readRuleParameters(transaction, 'CX-WKO-01');
   if (settings === null) return awaiting;
   const { minimumAmount, nearbyDays } = settings as Required<RuleParameters>;
-  const report = judging();
-  const from = await firstOrderDay(transaction);
-  if (from === null) return report;
   const days = Number(nearbyDays);
+  const report = judging({ minimumAmount, nearbyDays: days });
+  const from = await firstOrderDay(transaction);
   const currency = await tenantCurrency(transaction);
   const until = dayBefore(await tenantToday(transaction), days + 1);
-  const expenses = await repairExpenses(transaction, { from, until, minimum: minimumAmount, currency });
+  const expenses = await repairExpenses(transaction, { until, minimum: minimumAmount, currency });
   const dated = expenses.flatMap(({ id, asset, spentOn }) => (asset === null ? [] : [{ id, assetId: asset.id, on: spentOn }]));
   const covered = await coveredByOrder(transaction, dated, days);
-  for (const { id, spentOn, nature, amount, currency: paidIn, asset } of expenses) {
+  for (const { id, spentOn, nature, amount, currency: paidIn, elsewhere, asset } of expenses) {
     if (covered.has(id)) continue;
-    if (asset === null || paidIn !== currency) {
+    if (from === null || spentOn < from || asset === null || paidIn !== currency) {
       report.insufficient.push(unknown(id));
       continue;
     }
-    report.findings.push(repair({ id, spentOn, nature, amount, currency }, asset, { minimumAmount, nearbyDays: days }));
+    report.findings.push({
+      recordType: 'EXPENSE',
+      recordId: id,
+      periodKey: ongoing,
+      subject: elsewhere === null ? { entityId: asset.entityId } : { nodeId: elsewhere },
+      // L'équipement réparé, jamais le fournisseur, qui peut être une personne.
+      label: asset.code,
+      responsibleId: null,
+      facts: { kind: 'REPAIR_WITHOUT_ORDER', spentOn, nature, amount, currency, ...report.settings },
+      window: { from: spentOn, to: spentOn },
+    });
   }
   return report;
-}
-
-type Repair = Extract<RuleFinding['facts'], { kind: 'REPAIR_WITHOUT_ORDER' }>;
-type Repaired = NonNullable<Awaited<ReturnType<typeof repairExpenses>>[number]['asset']>;
-
-function repair(
-  { id, ...expense }: Pick<Repair, 'spentOn' | 'nature' | 'amount' | 'currency'> & { id: string },
-  { entityId, code }: Repaired,
-  settings: Pick<Repair, 'minimumAmount' | 'nearbyDays'>,
-): RuleFinding {
-  return {
-    recordType: 'EXPENSE',
-    recordId: id,
-    periodKey: ongoing,
-    subject: { entityId },
-    // L'équipement réparé, jamais le fournisseur, qui peut être une personne.
-    label: code,
-    responsibleId: null,
-    facts: { kind: 'REPAIR_WITHOUT_ORDER', ...expense, ...settings },
-    window: { from: expense.spentOn, to: expense.spentOn },
-  };
 }
 
 function dayBefore(day: string, days: number): string {

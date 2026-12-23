@@ -189,6 +189,15 @@ export interface RuleReport {
   periods: readonly string[];
   /** Ce que la règle n'a pas pu juger : rien n'est conclu, une exception ouverte le reste. */
   insufficient: { recordId: string; periodKey: string }[];
+  /** Ce dont la règle ne sait rien, faute de donnée : compté « non jugé », sans retenir un constat dont la preuve est partie. */
+  unseen?: number;
+  /**
+   * Les réglages du client, écrits aussi dans les faits de chaque constat. Un constat qui disparaît avec un autre réglage
+   * n'est pas corrigé : il n'est plus vérifié.
+   */
+  settings?: Readonly<Record<string, unknown>>;
+  /** Quand la règle ne suit que certains enregistrements : ceux qu'elle a regardés. Un constat sur un autre n'est plus vérifié. */
+  followed?: ReadonlySet<string>;
 }
 
 // ————— API —————
@@ -401,7 +410,7 @@ export const ruleSettingRequest = z
     responsibleId: id<MembershipId>().nullable(),
     escalationId: id<MembershipId>().nullable(),
     /** Toutes les valeurs de la règle : une absente est retirée. */
-    parameters: z.partialRecord(z.enum(ruleParameterCodes), parameterValue).default({}),
+    parameters: z.partialRecord(z.enum(ruleParameterCodes), parameterValue),
   })
   .refine(({ mode, severity }) => mode === 'OBSERVATION' || severity !== null, { path: ['severity'] })
   .refine(({ mode, responsibleId }) => mode === 'OBSERVATION' || responsibleId !== null, { path: ['responsibleId'] });

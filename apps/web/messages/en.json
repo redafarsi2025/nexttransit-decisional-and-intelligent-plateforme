@@ -1909,8 +1909,8 @@
     "number": "Alert #{number}",
     "ruleVersion": "Rule {code}, version {version}",
     "openIndicator": "See the calculation and its lines",
-    "openFuel": "See these fuel entries",
-    "openExpense": "See the expense",
+    "openFuel": "See the expenses of these days",
+    "openExpense": "See the expenses of this day",
     "since": "Since <from></from>",
     "period": "From <from></from> to <to></to>",
     "formerMember": "Former member",
@@ -2243,7 +2243,7 @@
         },
         "DO_NOTHING": {
           "summary": "Do nothing for now",
-          "consequences": "No effort. The days stopped, their cost and the expenses of this equipment stay wrong."
+          "consequences": "No effort. The days stopped, their cost and the expenses of this equipment may stay wrong."
         }
       },
       "CX-FUL-01": {
@@ -2264,7 +2264,7 @@
         },
         "DO_NOTHING": {
           "summary": "Do nothing for now",
-          "consequences": "No effort. The fuel cost of this equipment stays too low in the reports."
+          "consequences": "No effort. The fuel cost of this equipment may stay too low in the reports."
         }
       },
       "CX-WKO-01": {

@@ -1909,8 +1909,8 @@
     "number": "Alerte n° {number}",
     "ruleVersion": "Règle {code}, version {version}",
     "openIndicator": "Voir le calcul et ses lignes",
-    "openFuel": "Voir ces pleins",
-    "openExpense": "Voir la dépense",
+    "openFuel": "Voir les dépenses de ces jours",
+    "openExpense": "Voir les dépenses de ce jour",
     "since": "Depuis le <from></from>",
     "period": "Du <from></from> au <to></to>",
     "formerMember": "Ancien membre",
@@ -2243,7 +2243,7 @@
         },
         "DO_NOTHING": {
           "summary": "Ne rien faire pour l’instant",
-          "consequences": "Aucun effort. Les jours d’arrêt, leur coût et les dépenses de cet équipement restent faux."
+          "consequences": "Aucun effort. Les jours d’arrêt, leur coût et les dépenses de cet équipement peuvent rester faux."
         }
       },
       "CX-FUL-01": {
@@ -2264,7 +2264,7 @@
         },
         "DO_NOTHING": {
           "summary": "Ne rien faire pour l’instant",
-          "consequences": "Aucun effort. Le coût du carburant de cet équipement reste trop bas dans les rapports."
+          "consequences": "Aucun effort. Le coût du carburant de cet équipement peut rester trop bas dans les rapports."
         }
       },
       "CX-WKO-01": {

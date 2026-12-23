@@ -128,14 +128,15 @@ interface Spent {
   km?: number;
   currency?: string;
   cancelled?: boolean;
+  site?: OrgNodeId;
 }
-const spend = (org: Company, asset: AssetId | null, { on, nature = 'FUEL', amount = 5000, km, currency = 'DZD', cancelled = false }: Spent) =>
+const spend = (org: Company, asset: AssetId | null, { on, nature = 'FUEL', amount = 5000, km, currency = 'DZD', cancelled = false, site = org.site }: Spent) =>
   history(
     `INSERT INTO assets.expense (tenant_id, spent_on, category_id, org_node_id, asset_id, amount, currency, km_value, supplier, source_level,
        cancelled_at, cancelled_by, cancel_reason, created_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Garage de M. Untel', 'N0', $9, $10, $11, $12)`,
     [
-      org.tenant, day(on), org.categories[nature], org.site, asset, amount, currency, km ?? null,
+      org.tenant, day(on), org.categories[nature], site, asset, amount, currency, km ?? null,
       cancelled ? new Date() : null, cancelled ? org.admin.id : null, cancelled ? 'Saisie deux fois' : null, org.admin.id,
     ],
   );
@@ -266,7 +267,8 @@ describe('CX-STP-01, à l’arrêt mais utilisé', () => {
     await reading(quiet, at(9), 100);
     await reading(quiet, at(1), 9000, { quality: 'QUARANTINED' });
     await setting(org, code, { marginKm: '50' });
-    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 0 });
+    // Deux d'entre eux n'ont aucun compteur vu pendant l'arrêt : rien ne dit qu'ils n'ont pas bougé.
+    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 2 });
     await setting(org, code, { marginKm: '49.99' });
     expect(labels((await judged(org, code)).found)).toEqual(['MARGE']);
   });
@@ -287,6 +289,39 @@ describe('CX-STP-01, à l’arrêt mais utilisé', () => {
     const { found, insufficient } = await judged(org, code);
     expect(labels(found)).toEqual(['JOUR-J']);
     expect(insufficient).toBe(2);
+  });
+
+  it('juge chaque compteur seul : des kilomètres immobiles ne rendent pas conformes des heures qui avancent', async () => {
+    const org = await company();
+    const digger = await truck(org, 'PELLE', { kinds: ['KM', 'HOURS'] });
+    await stop(org, digger, at(10));
+    for (const [ago, hours] of [[9, 100], [1, 180]] as const) {
+      await reading(digger, at(ago), 50);
+      await reading(digger, at(ago), hours, { kind: 'HOURS' });
+    }
+    await setting(org, code, { marginKm: '20' });
+    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 1 });
+    await setting(org, code, { marginKm: '20', marginHours: '2' });
+    expect(await judged(org, code)).toMatchObject({ found: [{ facts: { advancedKm: null, advancedHours: '80' } }], insufficient: 0 });
+    // Retirer la marge en heures ne corrige rien.
+    await setting(org, code, { marginKm: '20' });
+    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 1 });
+    expect((await register(org, 'ended')).items).toMatchObject([{ endReason: 'NO_LONGER_CHECKED' }]);
+  });
+
+  it('lit le jour de l’arrêt au calendrier du client, et le plein annulé fait cesser le constat', async () => {
+    const org = await company();
+    const [midnight, wrong] = [await truck(org, 'MINUIT'), await truck(org, 'ERREUR')];
+    // 00:30 à Alger est encore la veille en temps universel : ce plein du même jour ne prouve rien.
+    await stop(org, midnight, at(10, '00:30'));
+    await spend(org, midnight, { on: 10 });
+    await stop(org, wrong, at(10));
+    const fuel = await spend(org, wrong, { on: 5 });
+    await setting(org, code, { marginKm: '50' });
+    expect(labels((await judged(org, code)).found)).toEqual(['ERREUR']);
+    await history(`UPDATE assets.expense SET cancelled_at = now(), cancelled_by = created_by, cancel_reason = 'Erreur' WHERE id = $1`, [fuel]);
+    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 2 });
+    expect((await register(org, 'ended')).items).toMatchObject([{ record: { label: 'ERREUR' }, endReason: 'PASS' }]);
   });
 
   it('attend le réglage du client : rien n’est jugé, et retirer la marge ne dit pas que tout est rentré dans l’ordre', async () => {
@@ -342,7 +377,8 @@ describe('CX-FUL-01, roule sans plein enregistré', () => {
     await spend(org, other, { on: 4 });
     await setting(org, code, { usedKm: '1000', usedHours: '100' });
     const { found, insufficient } = await judged(org, code);
-    expect(insufficient).toBe(0);
+    // Le témoin n'a qu'un plein et aucun compteur.
+    expect(insufficient).toBe(1);
     expect(labels(found)).toEqual(['HEURES', 'LIMITE', 'LOIN']);
     expect(found.find(({ record }) => record.label === 'LOIN')).toMatchObject({
       domain: 'EQUIPMENT',
@@ -368,7 +404,43 @@ describe('CX-FUL-01, roule sans plein enregistré', () => {
     await history(`UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = now() WHERE id = $1`, [retired]);
     await spend(org, other, { on: 1 });
     await setting(org, code, { usedKm: '1000' });
-    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 0 });
+    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 1 });
+  });
+
+  it('dit « non jugé » sans plein ni compteur depuis plus longtemps que d’habitude, ou si seule l’autre unité avance', async () => {
+    const org = await company();
+    const [quiet, usual, both, hoursOnly] = [
+      await truck(org, 'SILENCE'), await truck(org, 'HABITUEL'), await truck(org, 'KM-OK', { kinds: ['KM', 'HOURS'] }), await truck(org, 'HEURES-SEULES', { kinds: ['KM', 'HOURS'] }),
+    ];
+    for (const on of [220, 210, 200]) await spend(org, quiet, { on, km: 1000 - on });
+    for (const on of [22, 12, 2]) await spend(org, usual, { on, km: 1000 - on });
+    for (const one of [both, hoursOnly]) {
+      await spend(org, one, { on: 20, km: 1000 });
+      await reading(one, at(19), 10, { kind: 'HOURS' });
+      await reading(one, at(3), 500, { kind: 'HOURS' });
+    }
+    await reading(both, at(3), 1200);
+    await reading(hoursOnly, at(3), 1000);
+    await setting(org, code, { usedKm: '1000' });
+    // SILENCE et HEURES-SEULES ; les kilomètres de KM-OK ont avancé, sous la limite.
+    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 2 });
+  });
+
+  it('un équipement sorti du parc, ou une autre limite, ne rend pas conforme', async () => {
+    const org = await company();
+    const [sold, loose] = [await truck(org, 'VENDU'), await truck(org, 'LIMITE')];
+    for (const one of [sold, loose]) {
+      await spend(org, one, { on: 30, km: 1000 });
+      await reading(one, at(5), 3000);
+    }
+    await spend(org, await truck(org, 'TEMOIN'), { on: 1 });
+    await setting(org, code, { usedKm: '1500' });
+    expect(labels((await judged(org, code)).found)).toEqual(['LIMITE', 'VENDU']);
+    await history(`UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = now() WHERE id = $1`, [sold]);
+    expect(labels((await judged(org, code)).found)).toEqual(['LIMITE']);
+    await setting(org, code, { usedKm: '5000' });
+    expect((await judged(org, code)).found).toEqual([]);
+    expect((await register(org, 'ended')).items.map(({ endReason }) => endReason)).toEqual(['NO_LONGER_CHECKED', 'NO_LONGER_CHECKED']);
   });
 
   it('ne conclut pas tant que les pleins des derniers jours ne sont peut-être pas saisis', async () => {
@@ -383,9 +455,10 @@ describe('CX-FUL-01, roule sans plein enregistré', () => {
     // Un autre site a déjà déposé ses pleins : cela ne dit rien de celui-ci.
     await spend(org, far, { on: 1 });
     await setting(org, code, { usedKm: '1000' });
-    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 1 });
+    // Avec les deux témoins, qui n'ont aucun compteur.
+    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 3 });
     await spend(org, witness, { on: 1 });
-    expect(await judged(org, code)).toMatchObject({ found: [{ record: { label: 'TARDIF' }, facts: { usedKm: '3000' } }], insufficient: 0 });
+    expect(await judged(org, code)).toMatchObject({ found: [{ record: { label: 'TARDIF' }, facts: { usedKm: '3000' } }], insufficient: 1 });
   });
 
   it('attend le réglage du client', async () => {
@@ -460,7 +533,8 @@ describe('CX-WKO-01, réparation sans ordre de travail', () => {
     await setting(org, code, settings);
     const { found, insufficient } = await judged(org, code);
     expect(labels(found)).toEqual(['ANNULE', 'EXACT', 'JUGEABLE', 'SIX-APRES', 'SIX-AVANT']);
-    expect(insufficient).toBe(0);
+    // ANCIEN : rien ne se conclut avant le premier ordre.
+    expect(insufficient).toBe(1);
   });
 
   it('ne conclut pas sans équipement ni dans une autre devise, et attend ses deux réglages', async () => {
@@ -473,11 +547,38 @@ describe('CX-WKO-01, réparation sans ordre de travail', () => {
     expect(await judged(org, code)).toMatchObject({ found: [], awaiting: false, insufficient: 2 });
   });
 
-  it('ne juge rien chez un client qui n’écrit pas encore d’ordres', async () => {
+  it('un écart plus large ou un montant plus haut ne corrige pas une dépense déjà signalée', async () => {
+    const org = await withOrders();
+    await spend(org, await truck(org, 'TR-1'), { on: 20, nature: 'PARTS', amount: 50000 });
+    await as(org, org.admin, (t, _, write) => setAlertPolicy(t, write.decisions, suggestedPolicy));
+    const active = { mode: 'ACTIVE', severity: 'MEDIUM', responsibleId: org.admin.id } as const;
+    await setting(org, code, settings, active);
+    expect((await judged(org, code)).found).toHaveLength(1);
+    await setting(org, code, { ...settings, nearbyDays: '30' }, active);
+    expect((await judged(org, code)).found).toEqual([]);
+    expect((await alerts(org)).items).toMatchObject([{ status: 'RAISED', clearedAt: null, uncheckedAt: expect.any(Date) as Date }]);
+    await setting(org, code, settings, active);
+    expect((await judged(org, code)).found).toHaveLength(1);
+    await setting(org, code, { ...settings, minimumAmount: '60000' }, active);
+    expect((await judged(org, code)).found).toEqual([]);
+    expect((await register(org, 'ended')).items.map(({ endReason }) => endReason)).toEqual(['NO_LONGER_CHECKED', 'NO_LONGER_CHECKED']);
+  });
+
+  it('une dépense portée par un autre lieu que l’équipement ne se lit que là', async () => {
+    const org = await withOrders();
+    const other = await make.node(org.tenant, 'SITE', { id: org.entity, type: 'LEGAL_ENTITY' });
+    await spend(org, await truck(org, 'TR-1'), { on: 20, nature: 'PARTS', amount: 77777, site: other.id });
+    await setting(org, code, settings);
+    expect((await judged(org, code)).found).toMatchObject([{ subject: { kind: 'NODE', id: other.id }, record: { label: 'TR-1' } }]);
+    const seenBy = async (node: OrgNodeId) => (await register(org, 'open', await memberWith(org, 'FLEET_MANAGER', node))).items.length;
+    expect([await seenBy(org.site), await seenBy(other.id)]).toEqual([0, 1]);
+  });
+
+  it('dit « non jugé » chez un client qui n’écrit pas encore d’ordres', async () => {
     const org = await company();
     await spend(org, await truck(org, 'TR-1'), { on: 20, nature: 'PARTS', amount: 90000 });
     await setting(org, code, settings);
-    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 0 });
+    expect(await judged(org, code)).toMatchObject({ found: [], insufficient: 1 });
   });
 });
 
@@ -523,6 +624,49 @@ describe('CX-DEC-01, dossier sans décideur possible', () => {
     // Cette personne a aussi travaillé sur le dossier : elle ne le décide plus seule.
     await helps(org, id, second);
     expect((await judged(org, code)).found).toHaveLength(1);
+  });
+
+  it('compte toutes les personnes qui ont instruit : preuve, hypothèse et soumission', async () => {
+    const org = await company();
+    const second = await memberWith(org, 'EXECUTIVE');
+    const evidence = await ready(org, org.admin);
+    await history(
+      `INSERT INTO decision.case_item (tenant_id, case_id, kind, statement, snapshot, corroborated, added_by)
+       VALUES ($1, $2, 'STATEMENT', 'Vu sur place', '{}', false, $3)`,
+      [org.tenant, evidence, second.id],
+    );
+    const hypothesis = await ready(org, org.admin);
+    await history(
+      `INSERT INTO decision.case_hypothesis (tenant_id, case_id, statement, added_by) VALUES ($1, $2, 'Une cause possible', $3)`,
+      [org.tenant, hypothesis, second.id],
+    );
+    const submitted = await ready(org, org.admin);
+    await history('UPDATE decision.case_transition SET actor_id = $2 WHERE case_id = $1', [submitted, second.id]);
+    await ready(org, org.admin);
+    expect((await judged(org, code)).found.map(({ record }) => record.id).sort()).toEqual([evidence, hypothesis, submitted].sort());
+  });
+
+  it('un dossier de contrat demande aussi le droit de lire les contrats, pour le décider et pour lire le constat', async () => {
+    const org = await company();
+    await admin.query(`INSERT INTO iam.role VALUES ('ESSAI_SANS_CONTRAT') ON CONFLICT DO NOTHING`);
+    for (const one of ['alert.read', 'decision_case.read', 'decision_case.decide']) {
+      await admin.query(`INSERT INTO iam.role_permission VALUES ('ESSAI_SANS_CONTRAT', $1) ON CONFLICT DO NOTHING`, [one]);
+    }
+    const reader = await memberWith(org, 'ESSAI_SANS_CONTRAT');
+    const id = await ready(org, org.admin);
+    expect((await judged(org, code)).found).toEqual([]);
+    const entity = await history(
+      `INSERT INTO org.operational_entity (tenant_id, entity_type, org_node_id, label) VALUES ($1, 'CONTRACT', $2, 'CT-1')`,
+      [org.tenant, org.site],
+    );
+    const contract = await history(
+      `INSERT INTO commercial.contract (tenant_id, entity_id, kind, code, title, created_by, updated_by, written_by)
+       VALUES ($1, $2, 'CONTRACT', 'CT-1', 'Contrat fictif', $3, $3, ARRAY[$3::uuid])`,
+      [org.tenant, entity, org.admin.id],
+    );
+    await history('UPDATE decision.control_case SET contract_id = $2, org_node_id = NULL WHERE id = $1', [id, contract]);
+    expect((await judged(org, code)).found).toMatchObject([{ subject: { kind: 'CONTRACT' }, record: { id } }]);
+    expect((await register(org, 'open', reader)).items).toEqual([]);
   });
 
   it('ne compte ni un compte parti, ni un droit sur un autre lieu, ni un rôle sans décision', async () => {
