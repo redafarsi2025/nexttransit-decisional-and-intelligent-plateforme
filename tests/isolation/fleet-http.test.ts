@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   assetClassesResponse,
   assetsResponse,
+  assetSystemsResponse,
   assetSummary,
   availabilityResponse,
   batchesResponse,
@@ -670,6 +671,52 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
     expect(workOrdersResponse.parse(await call(product, operator.cookie, 'GET', orders)).items).toHaveLength(1);
     const [downtime] = downtimesResponse.parse(await call(product, operator.cookie, 'GET', `/assets/${fleet.assetId}/downtimes`)).items;
     expect(downtime?.endedAt).toBe(detail.release?.signedAt);
+  });
+
+  it("le système touché passe par l'API, du signalement au constat ; un code mal écrit nomme son champ", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const { cookie: operator } = await product.colleague(admin, 'OPERATOR', fleet.site);
+    const { cookie: chief } = await product.colleague(admin, 'WORKSHOP_MANAGER', fleet.site);
+    expect(errorOf(await product.send('GET', '/asset-systems', {}))).toMatch(/^401 /);
+    const { items } = assetSystemsResponse.parse(await call(product, operator, 'GET', '/asset-systems'));
+    expect(items).toHaveLength(15);
+    expect(items[5]).toMatchObject({ code: 'BRAKES', label: { fr: 'Freins', ar: 'الفرامل', en: 'Brakes' }, retired: false });
+    const defects = `/assets/${fleet.assetId}/defects`;
+    const body = { severity: 'HIGH', description: 'La benne ne monte plus', observedAt: '2026-12-10T07:30', immobilize: false };
+    for (const [systemCode, refusal] of [
+      ['freins', '400 invalid_request systemCode'],
+      [12, '400 invalid_request systemCode'],
+      ['INCONNU', '422 rule_violated maintenance.system_unknown'],
+    ] as const) {
+      expect(errorOf(await send(operator, 'POST', defects, { ...body, systemCode })), String(systemCode)).toBe(refusal);
+    }
+    const { defectId } = reportedDefectResponse.parse(
+      await call(product, operator, 'POST', defects, { ...body, systemCode: 'BODY' }),
+    );
+    const triage = `/defects/${defectId}/triage`;
+    expect((await send(chief, 'POST', triage, { severity: 'HIGH', reason: null, systemCode: 'WORK_EQUIPMENT' })).status).toBe(204);
+    expect(defectsResponse.parse(await call(product, operator, 'GET', defects)).items).toMatchObject([
+      { systemCode: 'WORK_EQUIPMENT', history: [{ fromSystemCode: 'BODY', toSystemCode: 'WORK_EQUIPMENT' }] },
+    ]);
+    const { workOrderId } = workOrderCreatedResponse.parse(
+      await call(product, chief, 'POST', `/assets/${fleet.assetId}/work-orders`, {
+        kind: 'CORRECTIVE',
+        description: 'Contrôler la benne',
+        defectIds: [defectId],
+      }),
+    );
+    const order = `/work-orders/${workOrderId}`;
+    for (const to of ['APPROVED', 'IN_PROGRESS']) await call(product, chief, 'POST', `${order}/status`, { to, reason: null });
+    const finding = { cause: 'Flexible fissuré', confidence: 'CONFIRMED' };
+    expect(errorOf(await send(chief, 'POST', `${order}/findings`, { ...finding, systemCode: 'INCONNU' }))).toBe(
+      '422 rule_violated maintenance.system_unknown',
+    );
+    expect((await send(chief, 'POST', `${order}/findings`, { ...finding, systemCode: 'HYDRAULICS' })).status).toBe(204);
+    expect(workOrderResponse.parse(await call(product, operator, 'GET', order))).toMatchObject({
+      defects: [{ systemCode: 'WORK_EQUIPMENT' }],
+      findings: [{ systemCode: 'HYDRAULICS' }],
+    });
   });
 
   it("du dossier à la décision par l'API : le chef d'atelier instruit, le responsable du parc décide", async () => {

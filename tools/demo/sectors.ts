@@ -97,6 +97,14 @@ export interface DemoSector {
     /** Camion verbalisé pour surcharge. */
     fined: string;
   };
+  /**
+   * Système touché de chaque panne de l'histoire (`packs.taxonomy_item`) : celui que le conducteur nomme, et celui que
+   * l'atelier trouve en réparant. `null` : « Je ne sais pas ».
+   */
+  systems: Record<'failure' | 'toSign' | 'wear', { reported: string; repaired: string }> & {
+    falseAlarm: string;
+    uncertain: string | null;
+  };
   texts: {
     failure: string;
     failureAgain: string;
@@ -198,6 +206,13 @@ export const transport: DemoSector = {
     retired: 'DEMO-TR-06',
     thirsty: 'DEMO-TR-05',
     fined: 'DEMO-TR-05',
+  },
+  systems: {
+    failure: { reported: 'ENGINE', repaired: 'EXHAUST' },
+    toSign: { reported: 'BRAKES', repaired: 'BRAKES' },
+    wear: { reported: 'WHEELS_TYRES', repaired: 'WHEELS_TYRES' },
+    falseAlarm: 'BODY',
+    uncertain: 'SUSPENSION',
   },
   texts: {
     failure: 'Perte de puissance en montée, puis arrêt du moteur sur la route.',
@@ -306,6 +321,13 @@ export const logistics: DemoSector = {
     thirsty: 'DEMO-VU-03',
     fined: 'DEMO-PF-03',
   },
+  systems: {
+    failure: { reported: 'WORK_EQUIPMENT', repaired: 'WORK_EQUIPMENT' },
+    toSign: { reported: 'WORK_EQUIPMENT', repaired: 'HYDRAULICS' },
+    wear: { reported: 'WHEELS_TYRES', repaired: 'WHEELS_TYRES' },
+    falseAlarm: 'WHEELS_TYRES',
+    uncertain: 'STEERING',
+  },
   texts: {
     failure: 'Le groupe froid ne descend plus en température, tournée de produits frais arrêtée.',
     failureAgain: 'Même défaut du groupe froid, température en hausse après deux heures.',
@@ -412,6 +434,13 @@ export const construction: DemoSector = {
     retired: 'DEMO-CG-02',
     thirsty: 'DEMO-CB-03',
     fined: 'DEMO-CB-03',
+  },
+  systems: {
+    failure: { reported: 'HYDRAULICS', repaired: 'HYDRAULICS' },
+    toSign: { reported: 'WORK_EQUIPMENT', repaired: 'HYDRAULICS' },
+    wear: { reported: 'UNDERCARRIAGE', repaired: 'UNDERCARRIAGE' },
+    falseAlarm: 'ENGINE',
+    uncertain: null,
   },
   texts: {
     failure: 'La flèche perd sa force, fuite d’huile importante, terrassement arrêté.',

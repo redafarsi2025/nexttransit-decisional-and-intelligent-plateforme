@@ -7,6 +7,7 @@
     "events": "socle",
     "privacy": "socle",
     "ops": "socle",
+    "packs": "socle",
     "assets": "assets",
     "maintenance": "maintenance",
     "decision": "decision",
@@ -17,6 +18,9 @@
     "org.operational_entity": "socle"
   },
   "reads": {
+    "packs.taxonomy_item": {
+      "maintenance": "Une anomalie et un constat nomment un système de la liste commune : modules/maintenance la lit pour l'écran, sans l'écrire. Elle ne contient aucune donnée d'un client"
+    },
     "maintenance.defect": {
       "decision": "Un dossier de décision naît d'une anomalie triée et la suit : modules/decision lit son état et l'ordre qui la traite, sans les écrire. À remplacer par un contrat de lecture du module Maintenance si Redha le demande"
     },

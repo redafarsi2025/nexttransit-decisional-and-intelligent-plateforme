@@ -24,15 +24,28 @@ const description = z
   .max(2000)
   .regex(/^(?:[^\p{Cc}\p{Zl}\p{Zp}]|\n)+$/u);
 
+/** Code d'un système de la liste commune (`GET /asset-systems`) ; la base refuse un code inconnu ou retiré. */
+const systemCode = z
+  .string()
+  .max(40)
+  .regex(/^[A-Z][A-Z0-9_]*$/);
+
 export const defectRequest = z.strictObject({
   severity,
   description,
+  /** Système touché ; `null` ou absent : non précisé, l'atelier complète au tri. */
+  systemCode: systemCode.nullish(),
   /** Heure locale du client à laquelle l'anomalie a été vue. */
   observedAt: localDateTime,
   /** Déclarer en même temps l'actif immobilisé (panne), depuis l'heure où l'anomalie a été vue. */
   immobilize: z.boolean(),
 });
-export const triageRequest = z.strictObject({ severity, reason: optionalTextLine(500) });
+export const triageRequest = z.strictObject({
+  severity,
+  reason: optionalTextLine(500),
+  /** Système touché ; absent : inchangé, `null` : non précisé. */
+  systemCode: systemCode.nullish(),
+});
 export const rejectionRequest = z.strictObject({ reason: textLine(500) });
 export const downtimeRequest = z.strictObject({
   cause: z.enum(downtimeCauses),
@@ -51,6 +64,20 @@ export const reportedDefectResponse = z.strictObject({
 });
 export const downtimeResponse = z.strictObject({ downtimeId: id<DowntimeEventId>() });
 
+const threeLanguages = z.strictObject({ fr: z.string(), ar: z.string(), en: z.string() });
+/** Les systèmes d'un équipement, communs à tous les clients, dans l'ordre d'affichage. */
+export const assetSystemsResponse = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      code: systemCode,
+      label: threeLanguages,
+      examples: threeLanguages.nullable(),
+      /** Retiré : il nomme encore les anciennes anomalies, il ne se choisit plus. */
+      retired: z.boolean(),
+    }),
+  ),
+});
+
 export const defectsResponse = z.strictObject({
   items: z.array(
     z.strictObject({
@@ -59,6 +86,8 @@ export const defectsResponse = z.strictObject({
       severity,
       reportedSeverity: severity,
       status: z.enum(defectStatuses),
+      /** `null` : système non précisé. */
+      systemCode: systemCode.nullable(),
       description: z.string(),
       observedAt: instant,
       reportedAt: instant,
@@ -67,13 +96,15 @@ export const defectsResponse = z.strictObject({
       rejectionReason: z.string().nullable(),
       /** L'ordre de travail qui la traite ; `null` tant qu'elle n'est rattachée à aucun. */
       workOrderId: id<WorkOrderId>().nullable(),
-      /** Changements de gravité et d'état, du plus ancien au plus récent. */
+      /** Changements de gravité, de système et d'état, du plus ancien au plus récent. */
       history: z.array(
         z.strictObject({
           fromStatus: z.enum(defectStatuses),
           toStatus: z.enum(defectStatuses),
           fromSeverity: severity,
           toSeverity: severity,
+          fromSystemCode: systemCode.nullable(),
+          toSystemCode: systemCode.nullable(),
           at: instant,
           reason: z.string().nullable(),
         }),
@@ -149,7 +180,12 @@ export const partRequest = z.strictObject({
   supplier: optionalTextLine(200),
 });
 export const noPartsRequest = z.strictObject({ reason: textLine(500) });
-export const findingRequest = z.strictObject({ cause: description, confidence: z.enum(causalConfidences) });
+export const findingRequest = z.strictObject({
+  cause: description,
+  confidence: z.enum(causalConfidences),
+  /** Système réparé : il peut différer de celui de l'anomalie. `null` ou absent : non précisé. */
+  systemCode: systemCode.nullish(),
+});
 export const releaseRequest = z.strictObject({
   /** Obligatoire seulement si la personne qui signe a saisi du temps sur l'ordre (§30.9). */
   exceptionReason: optionalTextLine(500),
@@ -177,7 +213,13 @@ export const workOrderResponse = z.strictObject({
   proposedByMe: z.boolean(),
   noPartsReason: z.string().nullable(),
   defects: z.array(
-    z.strictObject({ id: id<DefectId>(), severity, status: z.enum(defectStatuses), description: z.string() }),
+    z.strictObject({
+      id: id<DefectId>(),
+      severity,
+      status: z.enum(defectStatuses),
+      systemCode: systemCode.nullable(),
+      description: z.string(),
+    }),
   ),
   history: z.array(
     z.strictObject({
@@ -193,7 +235,14 @@ export const workOrderResponse = z.strictObject({
   parts: z.array(
     z.strictObject({ designation: z.string(), quantity: z.string(), supplier: z.string().nullable(), at: instant }),
   ),
-  findings: z.array(z.strictObject({ cause: z.string(), confidence: z.enum(causalConfidences), at: instant })),
+  findings: z.array(
+    z.strictObject({
+      cause: z.string(),
+      confidence: z.enum(causalConfidences),
+      systemCode: systemCode.nullable(),
+      at: instant,
+    }),
+  ),
   /** Ce qui manque encore pour proposer la fin et clore. */
   missing: z.array(z.enum(closureElements)),
   /** La personne connectée a saisi du temps : elle ne signe qu'avec un motif d'exception. */
@@ -211,6 +260,7 @@ export const workOrderResponse = z.strictObject({
 export type DefectSeverityCode = (typeof defectSeverities)[number];
 export type DefectStatusCode = (typeof defectStatuses)[number];
 export type DowntimeCauseCode = (typeof downtimeCauses)[number];
+export type AssetSystemsResponse = z.infer<typeof assetSystemsResponse>;
 export type DefectsResponse = z.infer<typeof defectsResponse>;
 export type DowntimesResponse = z.infer<typeof downtimesResponse>;
 export type ReportedDefectResponse = z.infer<typeof reportedDefectResponse>;

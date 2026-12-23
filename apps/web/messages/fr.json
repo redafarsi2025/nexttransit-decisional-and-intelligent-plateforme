@@ -250,7 +250,8 @@
       "date_future": "Cette heure est dans le futur.",
       "asset_retired": "Cet actif est sorti du parc.",
       "defect_closed": "Cette anomalie est close : elle ne se trie plus.",
-      "nothing_changed": "Rien n'a changé : choisissez une autre gravité.",
+      "nothing_changed": "Rien n'a changé : choisissez une autre gravité ou un autre système.",
+      "system_unknown": "Ce système n'est pas, ou plus, dans la liste. Rechargez la page, puis choisissez-en un autre.",
       "reporter_lowers": "Vous avez signalé cette anomalie : vous ne pouvez pas en baisser la gravité.",
       "downtime_open": "Une immobilisation est déjà en cours pour cet actif.",
       "downtime_overlap": "Cette période chevauche une immobilisation déjà enregistrée.",
@@ -277,6 +278,18 @@
       "rate_target": "Choisissez une classe ou un actif, pas les deux.",
       "asset_unknown": "Aucun actif de votre périmètre ne porte cet identifiant.",
       "amount_invalid": "Montant invalide : un nombre positif, avec six décimales au plus."
+    },
+    "system": {
+      "label": "Système touché",
+      "unknown": "Je ne sais pas",
+      "unspecified": "Système non précisé",
+      "unlisted": "Système inconnu : rechargez la page",
+      "option": "{system} ({examples})",
+      "reportHint": "Dans le doute, choisissez « Je ne sais pas » : l'atelier complète au tri.",
+      "triageHint": "Se corrige tant que l'anomalie n'est pas rattachée à un ordre de travail.",
+      "repaired": "Système réparé",
+      "repairedHint": "Celui qui était vraiment en cause : il peut différer du système signalé.",
+      "repairedIs": "Système réparé : {system}"
     },
     "defects": {
       "title": "Anomalies",

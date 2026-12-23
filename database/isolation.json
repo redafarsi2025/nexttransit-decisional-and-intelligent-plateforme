@@ -428,13 +428,17 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "packs.taxonomy_item": {
+      "scope": "SHARED_VERSIONED",
+      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] }
+    },
     "maintenance.defect": {
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": [
           "SELECT",
           "INSERT (tenant_id, asset_id, reported_severity, severity, system_code, description, observed_at, reported_by)",
-          "UPDATE (severity, status, triaged_by, rejection_reason, triage_reason, work_order_id)"
+          "UPDATE (severity, system_code, status, triaged_by, rejection_reason, triage_reason, work_order_id)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -444,7 +448,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, defect_id, from_status, to_status, from_severity, to_severity, actor_id, reason)"
+          "INSERT (tenant_id, defect_id, from_status, to_status, from_severity, to_severity, from_system_code, to_system_code, actor_id, reason)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -495,7 +499,7 @@
     "maintenance.repair_finding": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, cause, causal_confidence, recorded_by)"],
+        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, cause, causal_confidence, system_code, recorded_by)"],
         "nt_worker": ["SELECT"]
       }
     },

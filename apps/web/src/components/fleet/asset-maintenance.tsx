@@ -4,6 +4,7 @@
 import {
   defectSeverities,
   downtimeCauses,
+  type AssetSystemsResponse,
   type DecisionCasesResponse,
   type DefectSeverityCode,
   type DefectsResponse,
@@ -16,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
+import { SystemBadge, systemAnswer, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
 import { WorkOrdersPanel } from './work-orders';
@@ -124,11 +126,12 @@ export function AssetMaintenance({
   const defects = useLoad<DefectsResponse>(`/assets/${assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(`/assets/${assetId}/downtimes`);
   const orders = useLoad<WorkOrdersResponse>(`/assets/${assetId}/work-orders`);
+  const systems = useLoad<AssetSystemsResponse>('/asset-systems');
   const readsCases = active.permissions.includes('decision_case.read');
   const cases = useLoad<DecisionCasesResponse>(readsCases ? `/assets/${assetId}/decision-cases` : null);
-  const problem = defects.failure ?? downtimes.failure ?? orders.failure ?? cases.failure;
+  const problem = defects.failure ?? downtimes.failure ?? orders.failure ?? systems.failure ?? cases.failure;
   if (problem) return <Failed failure={problem} />;
-  if (!defects.data || !downtimes.data || !orders.data || (readsCases && !cases.data)) return <Loading />;
+  if (!defects.data || !downtimes.data || !orders.data || !systems.data || (readsCases && !cases.data)) return <Loading />;
   // Un ordre de travail ouvert : la remise en service passe par sa signature (M-10), pas par la fin directe.
   const orderOpen = orders.data.items.some(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED');
   const can = (permission: string) => active.permissions.includes(permission);
@@ -153,6 +156,7 @@ export function AssetMaintenance({
         assetId={assetId}
         active={active}
         list={defects.data}
+        systems={systems.data.items}
         canReport={!retired && can('defect.report')}
         canImmobilize={!retired && open === null && can('downtime.declare')}
         canTriage={can('defect.triage')}
@@ -165,6 +169,7 @@ export function AssetMaintenance({
       assetId={assetId}
       list={orders.data}
       defects={defects.data.items}
+      systems={systems.data.items}
       onChanged={reload}
     />
     {cases.data && (
@@ -399,6 +404,7 @@ function DefectsPanel({
   assetId,
   active,
   list,
+  systems,
   canReport,
   canImmobilize,
   canTriage,
@@ -407,6 +413,7 @@ function DefectsPanel({
   assetId: string;
   active: Active;
   list: DefectsResponse;
+  systems: Systems;
   canReport: boolean;
   canImmobilize: boolean;
   canTriage: boolean;
@@ -417,13 +424,22 @@ function DefectsPanel({
   return (
     <section {...card('workshop')} aria-labelledby="defects-title">
       <h2 id="defects-title">{t('title')}</h2>
-      {canReport && <ReportForm assetId={assetId} active={active} canImmobilize={canImmobilize} onChanged={onChanged} />}
+      {canReport && (
+        <ReportForm assetId={assetId} active={active} systems={systems} canImmobilize={canImmobilize} onChanged={onChanged} />
+      )}
       {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
       ) : (
         <ul className="defect-list">
           {list.items.map((defect) => (
-            <DefectItem key={defect.id} defect={defect} active={active} canTriage={canTriage} onChanged={onChanged} />
+            <DefectItem
+              key={defect.id}
+              defect={defect}
+              active={active}
+              systems={systems}
+              canTriage={canTriage}
+              onChanged={onChanged}
+            />
           ))}
         </ul>
       )}
@@ -435,29 +451,34 @@ function DefectsPanel({
 function ReportForm({
   assetId,
   active,
+  systems,
   canImmobilize,
   onChanged,
 }: {
   assetId: string;
   active: Active;
+  systems: Systems;
   canImmobilize: boolean;
   onChanged: () => Promise<void>;
 }) {
   const t = useTranslations('Maintenance.defects');
+  const sy = useTranslations('Maintenance.system');
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
-  // Gravité obligatoire, jamais choisie d'office (§21, S-FL-07).
+  // Gravité obligatoire, jamais choisie d'office (§21, S-FL-07). Le système aussi se répond, « Je ne sais pas » compris.
   const [severity, setSeverity] = useState<DefectSeverityCode | ''>('');
+  const [system, setSystem] = useState('');
   const [description, setDescription] = useState('');
   const [observedAt, setObservedAt] = useState('');
   const [immobilize, setImmobilize] = useState(false);
   const { busy, refusal, done, send } = useSubmit();
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    const body = { severity, description, observedAt, immobilize: canImmobilize && immobilize };
+    const body = { severity, systemCode: systemCodeOf(system), description, observedAt, immobilize: canImmobilize && immobilize };
     send(`/assets/${assetId}/defects`, body, async (data) => {
       const { downtimeId } = data as ReportedDefectResponse;
       setSeverity('');
+      setSystem('');
       setDescription('');
       setObservedAt('');
       setImmobilize(false);
@@ -484,6 +505,7 @@ function ReportForm({
           ))}
         </select>
       </Labeled>
+      <SystemField id="defect-system" label={sy('label')} hint={sy('reportHint')} systems={systems} value={system} onChange={setSystem} />
       <Labeled id="defect-description" label={t('description')} hint={t('descriptionHint')}>
         <textarea
           id="defect-description"
@@ -521,21 +543,25 @@ function ReportForm({
 function DefectItem({
   defect,
   active,
+  systems,
   canTriage,
   onChanged,
 }: {
   defect: Defect;
   active: Active;
+  systems: Systems;
   canTriage: boolean;
   onChanged: () => Promise<void>;
 }) {
   const t = useTranslations('Maintenance.defects');
   const m = useTranslations('Maintenance');
+  const systemName = useSystemName(systems);
   const open = defect.status === 'REPORTED' || defect.status === 'TRIAGED';
   return (
     <li>
       <div className="defect-head">
         <SeverityBadge severity={defect.severity} />
+        <SystemBadge systems={systems} code={defect.systemCode} />
         <span className={`badge defect-${defect.status.toLowerCase()}`}>{m(`status.${defect.status}`)}</span>
         {defect.reportedByMe && <span className="badge">{t('mine')}</span>}
       </div>
@@ -558,13 +584,19 @@ function DefectItem({
           <summary>{t('history')}</summary>
           <ul className="history">
             {defect.history.map((change) => (
-              <li key={change.at + change.toStatus + change.toSeverity}>
+              <li key={change.at + change.toStatus + change.toSeverity + systemAnswer(change.toSystemCode)}>
                 <Instant value={change.at} timeZone={active.timeZone} />{' '}
                 {t('change', { from: m(`status.${change.fromStatus}`), to: m(`status.${change.toStatus}`) })}
                 {change.fromSeverity !== change.toSeverity && (
                   <>
                     {' · '}
                     {t('change', { from: m(`severity.${change.fromSeverity}`), to: m(`severity.${change.toSeverity}`) })}
+                  </>
+                )}
+                {change.fromSystemCode !== change.toSystemCode && (
+                  <>
+                    {' · '}
+                    {t('change', { from: systemName(change.fromSystemCode), to: systemName(change.toSystemCode) })}
                   </>
                 )}
                 {change.reason !== null && (
@@ -578,17 +610,19 @@ function DefectItem({
           </ul>
         </details>
       )}
-      {canTriage && open && <TriageForms defect={defect} onChanged={onChanged} />}
+      {canTriage && open && <TriageForms defect={defect} systems={systems} onChanged={onChanged} />}
     </li>
   );
 }
 
-function TriageForms({ defect, onChanged }: { defect: Defect; onChanged: () => Promise<void> }) {
+function TriageForms({ defect, systems, onChanged }: { defect: Defect; systems: Systems; onChanged: () => Promise<void> }) {
   const t = useTranslations('Maintenance.defects');
+  const sy = useTranslations('Maintenance.system');
   const m = useTranslations('Maintenance');
   // Le déclarant ne baisse pas la gravité : les gravités plus basses ne lui sont pas proposées.
   const offered = defectSeverities.filter((one) => !defect.reportedByMe || rank[one] >= rank[defect.severity]);
   const [severity, setSeverity] = useState<DefectSeverityCode>(defect.severity);
+  const [system, setSystem] = useState(systemAnswer(defect.systemCode));
   const [reason, setReason] = useState('');
   const [rejection, setRejection] = useState('');
   const triage = useSubmit();
@@ -602,7 +636,7 @@ function TriageForms({ defect, onChanged }: { defect: Defect; onChanged: () => P
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            triage.send(`/defects/${defect.id}/triage`, { severity, reason }, async () => {
+            triage.send(`/defects/${defect.id}/triage`, { severity, systemCode: systemCodeOf(system), reason }, async () => {
               setReason('');
               await onChanged();
               return t('triaged');
@@ -623,6 +657,14 @@ function TriageForms({ defect, onChanged }: { defect: Defect; onChanged: () => P
             </select>
           </Labeled>
           {defect.reportedByMe && <p className="hint">{t('lowerNotAllowed')}</p>}
+          <SystemField
+            id={`${prefix}-system`}
+            label={sy('label')}
+            hint={sy('triageHint')}
+            systems={systems}
+            value={system}
+            onChange={setSystem}
+          />
           <Labeled id={`${prefix}-reason`} label={t('reason')} hint={t('reasonHint')}>
             <input
               id={`${prefix}-reason`}
