@@ -57,8 +57,8 @@ export function calendarDate(text: string | null | undefined): string | null {
   return text;
 }
 
-/** Jour d'une dépense : une année mal lue (« 0226 ») se refuse ici, comme dans la base. */
-export function expenseDay(text: string): string {
+/** Jour d'une dépense ou d'une sortie du parc : une année mal lue (« 0226 ») se refuse ici. */
+export function recentDay(text: string): string {
   if (calendarDate(text) === null || text < '1900-01-01') refuse('assets.date_invalid');
   return text;
 }

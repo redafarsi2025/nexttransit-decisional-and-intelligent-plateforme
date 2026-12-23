@@ -5,8 +5,11 @@
 // HYPOTHÈSE O-03 : un arrêt planifié qui déborde devient non planifié à partir de sa fin prévue.
 import { parseInstant } from './quantity.js';
 
-/** Change à chaque modification qui peut changer un résultat. */
-const formula = { id: 'FL-01', version: 1 } as const;
+/**
+ * Change à chaque modification qui peut changer un résultat, y compris chez ceux qui préparent les données.
+ * Version 2, 23/12/2026 : le suivi s'arrête au jour de sortie dit par le client, plus à son enregistrement.
+ */
+const formula = { id: 'FL-01', version: 2 } as const;
 
 export interface Stop {
   readonly startedAt: string;

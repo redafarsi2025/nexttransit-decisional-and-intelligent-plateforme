@@ -457,7 +457,7 @@
     "noDataHint": "No data yet for this period. An asset counts from its activation, as soon as a reading, a defect or downtime is recorded within the period.",
     "excluded": {
       "title": "Left out of the calculation",
-      "unknown": "{count, plural, one {# unknown asset: no reading, defect or downtime in the period since its activation.} other {# unknown assets: no reading, defect or downtime in the period since their activation.}}",
+      "unknown": "{count, plural, one {# unknown asset: no reading, defect or downtime in the period between its activation and any exit.} other {# unknown assets: no reading, defect or downtime in the period between their activation and any exit.}}",
       "draft": "{count, plural, one {# draft asset, never activated.} other {# draft assets, never activated.}}",
       "draftLink": "Open the fleet",
       "outside": "{count, plural, one {# asset activated after the period or retired before it.} other {# assets activated after the period or retired before it.}}"
@@ -475,7 +475,7 @@
       "UNKNOWN": "Unknown",
       "RETIRED": "Retired"
     },
-    "unknownRow": "No information in the period since its activation: neither available nor down.",
+    "unknownRow": "No information in the period between its activation and any exit: neither available nor down.",
     "trackedSince": "tracked since <date></date>",
     "previousPage": "Previous page",
     "nextPage": "Next page",

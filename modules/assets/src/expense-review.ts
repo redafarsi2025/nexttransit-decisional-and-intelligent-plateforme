@@ -12,7 +12,7 @@ import {
   type OrgNodeId,
 } from '@nexttransit/domain';
 import type { Caller } from './caller.js';
-import { currencyCode, expenseDay, identifierCode, optionalName, positive, reading } from './values.js';
+import { currencyCode, recentDay, identifierCode, optionalName, positive, reading } from './values.js';
 
 /** Une dépense à contrôler, en valeurs canoniques. Un champ absent ne l'est pas par défaut : il manque. */
 export interface ExpenseLine {
@@ -62,7 +62,7 @@ export async function legalEntityNode(transaction: TenantTransaction, id: LegalE
 
 /** Les règles de forme de la saisie et de la base, champ par champ. */
 const fieldChecks: readonly (readonly [keyof ExpenseLine, (value: string) => unknown])[] = [
-  ['spent_on', expenseDay],
+  ['spent_on', recentDay],
   ['amount', positive],
   ['currency', currencyCode],
   ['contract_code', identifierCode],

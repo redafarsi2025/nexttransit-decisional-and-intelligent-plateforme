@@ -1000,6 +1000,7 @@ describe('sortie d’un actif', () => {
     const assetId = await truck(org, 'CAM-01', { commissionedOn: '2020-05-01' });
     expect(await refusal(() => retire(org, assetId, '2020-04-30'))).toBe('assets.exit_before_commissioning');
     expect(await refusal(() => retire(org, assetId, '2099-01-01'))).toBe('assets.exit_future');
+    expect(await refusal(() => retire(org, assetId, '0226-12-10'))).toBe('assets.date_invalid');
     const downtime = await inTenant(owner, org.tenant, () =>
       insert(owner, 'maintenance.downtime_event', {
         tenant_id: org.tenant,

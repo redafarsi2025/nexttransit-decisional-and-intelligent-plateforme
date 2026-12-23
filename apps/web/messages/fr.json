@@ -457,7 +457,7 @@
     "noDataHint": "Pas encore de données pour cette période. Un actif compte à partir de son activation, dès qu'un relevé, une anomalie ou une immobilisation est enregistré dans la période.",
     "excluded": {
       "title": "Hors du calcul",
-      "unknown": "{count, plural, one {# actif inconnu : aucun relevé, aucune anomalie et aucune immobilisation dans la période depuis son activation.} other {# actifs inconnus : aucun relevé, aucune anomalie et aucune immobilisation dans la période depuis leur activation.}}",
+      "unknown": "{count, plural, one {# actif inconnu : aucun relevé, aucune anomalie et aucune immobilisation dans la période, entre son activation et sa sortie éventuelle.} other {# actifs inconnus : aucun relevé, aucune anomalie et aucune immobilisation dans la période, entre leur activation et leur sortie éventuelle.}}",
       "draft": "{count, plural, one {# actif en brouillon, jamais activé.} other {# actifs en brouillon, jamais activés.}}",
       "draftLink": "Ouvrir le parc",
       "outside": "{count, plural, one {# actif activé après la période ou sorti avant.} other {# actifs activés après la période ou sortis avant.}}"
@@ -475,7 +475,7 @@
       "UNKNOWN": "Inconnu",
       "RETIRED": "Sorti du parc"
     },
-    "unknownRow": "Aucune information dans la période depuis son activation : ni disponible, ni arrêté.",
+    "unknownRow": "Aucune information dans la période, entre son activation et sa sortie éventuelle : ni disponible, ni arrêté.",
     "trackedSince": "suivi depuis le <date></date>",
     "previousPage": "Page précédente",
     "nextPage": "Page suivante",

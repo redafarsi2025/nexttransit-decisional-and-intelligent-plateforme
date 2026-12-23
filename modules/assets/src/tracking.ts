@@ -11,8 +11,8 @@ export interface AssetTracking {
   /** `null` : brouillon, jamais activé. */
   activatedAt: Date | null;
   /**
-   * Fin du suivi : la fin du jour de sortie dit par le client, sinon l'heure où la sortie est enregistrée. Avant
-   * `activatedAt` si l'actif était déjà parti : il n'a alors jamais été suivi. `null` : toujours dans le parc.
+   * Fin du suivi : la fin du jour de sortie dit par le client, ou l'heure où la sortie est enregistrée si ce jour
+   * est inconnu ou pas encore fini. Avant `activatedAt` si l'actif était déjà parti : il n'a alors jamais été suivi. `null` : toujours dans le parc.
    */
   retiredAt: Date | null;
   /** Dernier relevé valide avant l'instant demandé et la fin du suivi, exclus, tous compteurs confondus ; `null` : aucun. */

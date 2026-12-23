@@ -249,6 +249,18 @@ describe('actif sorti du parc', () => {
     expect(fleet.tracked).toBe(53 * day + 8 * hour);
   });
 
+  it('le jour de sortie se lit au fuseau du client, avec la sortie que l’application enregistre', async () => {
+    const { tenant, member } = await client();
+    await history("UPDATE iam.tenant SET timezone = 'Europe/Paris' WHERE id = $1", [tenant]);
+    const { id } = await assetSince(tenant, at(-60));
+    await reading(tenant, id, at(3), 'VALID');
+    await inTenant(app, tenant, () =>
+      app.query("UPDATE assets.asset SET lifecycle = 'RETIRED', exited_on = '2026-10-10' WHERE id = $1", [id]),
+    );
+    // Minuit à Paris tombe une heure avant minuit à Alger, où commence la période de l'essai.
+    expect((await availability(tenant, member)).fleet.tracked).toBe(10 * day - hour);
+  });
+
   it('un fait d’après la sortie ne dit rien du temps suivi', async () => {
     const { tenant, member } = await client();
     const read = await assetSince(tenant, at(-60));
