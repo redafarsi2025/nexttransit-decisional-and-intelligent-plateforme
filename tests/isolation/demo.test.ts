@@ -10,6 +10,7 @@ import {
   indicatorResponse,
   indicatorsResponse,
   assetsResponse,
+  assetServiceDuesResponse,
   assetSystemsResponse,
   batchesResponse,
   contractsResponse,
@@ -18,6 +19,9 @@ import {
   downtimeSteps,
   exceptionsResponse,
   expenseSummaryResponse,
+  serviceDuesResponse,
+  servicePlansResponse,
+  serviceStates,
   thirdPartiesResponse,
   unregisteredContractsResponse,
   workOrderResponse,
@@ -83,6 +87,10 @@ async function misplaced(): Promise<unknown[]> {
      UNION ALL SELECT 'alerte ' || a.number FROM decision.alert a
        JOIN decision.alert_event h ON h.tenant_id = a.tenant_id AND h.alert_id = a.id
        WHERE h.at < a.raised_at OR (h.kind <> 'RAISED' AND h.at = a.raised_at) OR a.due_at <= a.raised_at OR a.window_from > a.raised_at
+     UNION ALL SELECT 'entretien ' || b.asset_id FROM maintenance.service_baseline b
+       WHERE b.done_on > (b.created_at AT TIME ZONE 'Africa/Algiers')::date OR b.created_at > now() - interval '3 days'
+     UNION ALL SELECT 'échéance traitée ' || d.kind FROM maintenance.due_item d
+       WHERE d.done_on <> (d.completed_at AT TIME ZONE 'Africa/Algiers')::date OR d.completed_at > now() - interval '30 days'
      UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
   return rows;
@@ -212,6 +220,19 @@ describe('Données de démonstration', () => {
     const signed = await Promise.all(orders.map(async ({ id }) => workOrderResponse.parse(await get(`/work-orders/${id}`))));
     expect(signed.flatMap(({ findings }) => findings.map(({ systemCode }) => systemCode))).toContain(toSign.repaired);
 
+    // Les cinq états d'un entretien le même jour, en km et en heures moteur, sans rien supposer du dernier inconnu.
+    const plans = servicePlansResponse.parse(await get('/service-plans'));
+    expect(plans.items).toHaveLength(sector.services.length + 1);
+    expect(plans.setting?.usageDays).toBe(sector.usageDays);
+    const dues = serviceDuesResponse.parse(await get('/service-dues'));
+    for (const state of serviceStates) expect(dues.counts[state], state).toBeGreaterThan(0);
+    expect(dues.likelyReached).toBeGreaterThan(0);
+    expect(dues.assetsWithoutPlan).toBe(sector.slug === 'btph' ? 1 : 0);
+    expect(dues.items.filter(({ workOrder }) => workOrder !== null).length).toBeGreaterThan(0);
+    const planned = assetServiceDuesResponse.parse(await get(`/assets/${idOf(sector.cast.slot)}/service-dues`));
+    expect(planned.history).toMatchObject([{ planName: sector.services[0]?.name, withinTolerance: true }]);
+    expect(planned.history[0]?.meters.length).toBeGreaterThan(0);
+
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED', 'PREPARED']);
 
@@ -234,11 +255,25 @@ describe('Données de démonstration', () => {
     expect(alerts.open).toMatchObject({ unowned: 0, overdue: 0 });
     const complaint = alerts.items.find(({ ruleCode }) => ruleCode === 'HU-OBS-01');
     const { related } = alertResponse.parse(await get(`/alerts/${complaint?.id ?? ''}`));
-    expect(related.map(({ alert }) => alert.ruleCode)).toEqual(['CN-END-01']);
+    // Le véhicule à l'arrêt mais utilisé s'y rapproche aussi quand il est du même site que le contrat contesté.
+    const vehicle = sector.vehicles.find(({ code }) => code === sector.cast.toSign);
+    const sameSite = sector.contracts.find(({ endsIn }) => endsIn < 0)?.site === vehicle?.site;
+    expect(related.map(({ alert }) => alert.ruleCode).sort()).toEqual(['CN-END-01', ...(sameSite ? ['CX-STP-01'] : [])]);
     const exceptions = exceptionsResponse.parse(await get('/exceptions'));
     // Un site sous la cible s'y ajoute selon le mois écoulé.
     expect(exceptions.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['CN-END-01', 'DQ-IMP-01']));
     expect(exceptions.checks.every(({ succeededAt, failed }) => succeededAt !== null && !failed)).toBe(true);
+    // Le véhicule encore à l'arrêt qui a pris du gasoil et roulé : une alerte haute. La réparation sans ordre reste au
+    // registre. Aucune autre contradiction, sinon la démonstration raconterait une histoire que personne n'a écrite.
+    const crossed = exceptions.items.filter(({ ruleCode }) => ruleCode.startsWith('CX-'));
+    expect(crossed.map(({ ruleCode, record }) => `${ruleCode} ${record.label}`).sort()).toEqual([
+      `CX-STP-01 ${sector.cast.toSign}`,
+      `CX-WKO-01 ${sector.cast.falseAlarm}`,
+    ]);
+    const used = alerts.items.find(({ ruleCode }) => ruleCode === 'CX-STP-01');
+    expect(used).toMatchObject({ severity: 'HIGH', owner: { name: 'Responsable de parc démo (fictif)' }, facts: { fuelEntries: 1 } });
+    expect(used?.facts?.kind === 'USED_WHILE_STOPPED' && (used.facts.advancedKm ?? used.facts.advancedHours)).toBeTruthy();
+    expect(exceptions.checks.every(({ awaiting }) => !awaiting)).toBe(true);
     const { policy, rules } = alertRulesResponse.parse(await get('/alert-rules'));
     expect(policy).not.toBeNull();
     expect(rules.find(({ code }) => code === 'HU-OBS-01')?.verdicts).toEqual({ confirmed: 0, notConfirmed: 1, unknown: 0, open: 1 });

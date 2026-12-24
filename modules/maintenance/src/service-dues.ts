@@ -51,10 +51,10 @@ interface Known {
 /** Les échéances de ces équipements, la plus avancée d'abord. `formula` : celle du calcul, montrée avec le résultat. */
 export async function serviceDuesOf(
   transaction: TenantTransaction,
-  assets: readonly ServicedAsset[],
+  equipment: readonly ServicedAsset[],
 ): Promise<{ today: string; dues: AssetServiceDue[]; assetsWithoutPlan: number }> {
   const today = await tenantToday(transaction);
-  const ids = assets.map(({ id }) => id);
+  const ids = equipment.map(({ id }) => id);
   const { rows: plans } = await sql<{
     id: ServicePlanId;
     classId: AssetClassId | null;
@@ -93,7 +93,7 @@ export async function serviceDuesOf(
   const open = new Map(orders.map((one) => [keyOf(one), { id: one.id, number: one.number, status: one.status }]));
 
   let assetsWithoutPlan = 0;
-  const dues = assets.flatMap((asset) => {
+  const dues = equipment.flatMap((asset) => {
     const own = plans.filter((plan) => plan.assetId === asset.id);
     const replaced = new Set(own.map(({ replacesId }) => replacesId));
     const applied = [...own, ...plans.filter((plan) => plan.classId === asset.classId && !replaced.has(plan.id))];

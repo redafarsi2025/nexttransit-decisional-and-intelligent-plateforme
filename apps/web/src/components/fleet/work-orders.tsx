@@ -275,6 +275,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
               ))}
             </ul>
           )}
+          {data.services.length > 0 && <Services order={data} />}
           <h3>{t('history')}</h3>
           <ul className="history">
             {data.history.map((change) => (
@@ -319,6 +320,40 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
       </div>
       <FindingsPanel order={data} active={active} systems={systemList} canRecord={working && can('work_order.execute')} onChanged={reload} />
     </div>
+  );
+}
+
+/** Ce que la signature clôt, et ce qu'il faut faire avant : sans relevé, la prochaine échéance part d'un compteur ancien. */
+function Services({ order }: { order: Detail }) {
+  const t = useTranslations('Services');
+  return (
+    <>
+      <h3>{t('order.title')}</h3>
+      <ul className="defect-list">
+        {order.services.map(({ planId, name, work, kinds }) => (
+          <li key={planId}>
+            <div className="defect-head">
+              <strong>
+                <bdi>{name}</bdi>
+              </strong>
+              {kinds.map((kind) => (
+                <span key={kind} className="badge">
+                  {t(`kind.${kind}`)}
+                </span>
+              ))}
+            </div>
+            <p className="description">
+              <bdi>{work}</bdi>
+            </p>
+          </li>
+        ))}
+      </ul>
+      {order.status !== 'CLOSED' && order.status !== 'CANCELLED' && order.services.some(({ kinds }) => kinds.some((kind) => kind !== 'DAYS')) && (
+        <p className="warning">
+          {t.rich('order.reminder', { link: (text) => <Link href={`/assets/${order.assetId}`}>{text}</Link> })}
+        </p>
+      )}
+    </>
   );
 }
 

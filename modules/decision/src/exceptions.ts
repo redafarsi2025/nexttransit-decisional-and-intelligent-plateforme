@@ -5,6 +5,7 @@ import { sql, tenantTimeZone, type TenantTransaction } from '@nexttransit/databa
 import type { MembershipId, OrgNodeId } from '@nexttransit/domain';
 import { memberJson, namesRead, readableRow, subjectJoins, subjectJson, windowJson } from './alerts.js';
 import { canEverywhere, type Reader } from './caller.js';
+import { awaitingSetting } from './rules.js';
 
 export interface ExceptionFilter {
   state: 'open' | 'ended';
@@ -49,7 +50,7 @@ export async function listExceptions(
     WHERE ${readable} ORDER BY 2, 1`.execute(transaction);
   const { rows: checks } = await sql<ExceptionsResponse['checks'][number] & { permissions: AlertDataPermission[] }>`
     SELECT r.code AS "ruleCode", u.succeeded_at AS "succeededAt", coalesce(u.status = 'ERROR', false) AS failed,
-      coalesce(u.insufficient, 0) AS insufficient, r.permissions
+      coalesce(u.insufficient, 0) AS insufficient, ${awaitingSetting} AS awaiting, r.permissions
     FROM decision.rule r LEFT JOIN decision.rule_run u ON u.rule_code = r.code
     WHERE r.source = 'ENGINE' ORDER BY r.position`.execute(transaction);
   await namesRead(

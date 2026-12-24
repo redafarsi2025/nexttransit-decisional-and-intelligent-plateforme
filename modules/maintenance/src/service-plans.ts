@@ -206,6 +206,32 @@ export async function declareServiceBaseline(
   );
 }
 
+export interface ServiceSetting {
+  /** Jours de relevés sur lesquels se mesure l'usage quotidien moyen. */
+  usageDays: number;
+  changedAt: Date;
+  changedBy: string | null;
+}
+
+/** Le réglage en vigueur ; `null` : le client n'a rien donné, et rien n'est supposé à sa place. */
+export async function readServiceSetting(transaction: TenantTransaction): Promise<ServiceSetting | null> {
+  const { rows } = await sql<ServiceSetting>`
+    SELECT s.usage_days AS "usageDays", s.created_at AS "changedAt", author.display_name AS "changedBy"
+    FROM maintenance.service_setting s
+    LEFT JOIN iam.tenant_member_view author ON author.tenant_id = s.tenant_id AND author.membership_id = s.created_by
+    ORDER BY s.created_at DESC, s.id DESC LIMIT 1`.execute(transaction);
+  return rows[0] ?? null;
+}
+
+/** Il vaut pour tout le client : il demande le droit sur tout le client. */
+export async function changeServiceSetting(transaction: TenantTransaction, caller: Caller, usageDays: number): Promise<void> {
+  if (!(await caller.can('service_plan.manage', null))) throw new AccessDenied();
+  await transaction
+    .insertInto('maintenance.service_setting')
+    .values({ tenant_id: activeTenant, usage_days: usageDays, created_by: caller.membershipId })
+    .execute();
+}
+
 export interface ServicePlanSummary {
   id: ServicePlanId;
   classId: AssetClassId | null;

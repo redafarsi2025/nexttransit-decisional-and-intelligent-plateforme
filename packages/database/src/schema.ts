@@ -8,6 +8,9 @@ import type {
   AlertSeverity,
   AlertStatus,
   AlertVerdict,
+  RuleParameterCode,
+  RuleParameters,
+  RuleParameterUnit,
 } from '@nexttransit/contracts';
 import type {
   AlertId,
@@ -711,6 +714,14 @@ export interface Schema {
     plan_id: Once<ServicePlanId>;
     created_at: Fixed<Date>;
   };
+  /** Réglage du calcul des échéances, en ajout seul : la dernière ligne écrite vaut ; aucune : rien n'est supposé. */
+  'maintenance.service_setting': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    usage_days: Once<number>;
+    created_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+  };
   /** Échéance traitée par un ordre, un critère par ligne, écrite par la base à la clôture. */
   'maintenance.due_item': {
     id: Fixed<string>;
@@ -743,6 +754,16 @@ export interface Schema {
     position: Fixed<number>;
   };
   'decision.rule_version': { rule_code: Fixed<string>; version: Fixed<number>; since: Fixed<Date> };
+  /** Ce qu'une règle demande au client de régler ; les bornes gardent la saisie, sans être un seuil métier. */
+  'decision.rule_parameter': {
+    rule_code: Fixed<string>;
+    code: Fixed<RuleParameterCode>;
+    unit: Fixed<RuleParameterUnit>;
+    minimum: Fixed<string>;
+    maximum: Fixed<string>;
+    choice: Fixed<string>;
+    position: Fixed<number>;
+  };
   'decision.alert_policy': {
     id: Fixed<string>;
     tenant_id: Once<TenantId>;
@@ -763,6 +784,8 @@ export interface Schema {
     responsible_id: Once<MembershipId | null>;
     escalation_id: Once<MembershipId | null>;
     wait_days: Once<number>;
+    /** Décimales exactes, en texte, par code de `rule_parameter`. */
+    parameters: ColumnType<RuleParameters, string | undefined, never>;
     created_at: Fixed<Date>;
     created_by: Once<MembershipId>;
   };

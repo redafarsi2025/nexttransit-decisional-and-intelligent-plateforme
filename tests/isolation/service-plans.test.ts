@@ -1,6 +1,6 @@
 // Entretiens préventifs (mission 3.5) avec la vraie base : plans par classe et par actif, dernier entretien connu, échéances
 // en km et en heures moteur, ordre qui traite l'entretien, droits, règles tenues par la base et isolation entre clients.
-import { listMeteredAssets } from '@nexttransit/assets';
+import { listMeteredAssets, type Reader as AssetsReader } from '@nexttransit/assets';
 import { openDatabase, tenantToday, withTenant, type Database, type MeterKind, type TenantTransaction } from '@nexttransit/database';
 import {
   AccessDenied,
@@ -17,6 +17,7 @@ import {
 import { authorize } from '@nexttransit/identity';
 import {
   addFinding,
+  changeServiceSetting,
   createServicePlan,
   declareNoParts,
   declareServiceBaseline,
@@ -24,6 +25,7 @@ import {
   listServicePlans,
   moveWorkOrder,
   proposeWorkOrder,
+  readServiceSetting,
   readWorkOrder,
   recordLabour,
   releaseWorkOrder,
@@ -143,7 +145,7 @@ const read = ({ tenant }: Client, { id }: Machine, kind: MeterKind, days: number
     [tenant, id, kind, value, days, ago(days), quality],
   );
 
-const as = <T>({ tenant, member }: Client, work: (transaction: TenantTransaction, caller: Caller) => Promise<T>, who: Member = member) => {
+const as = <T>({ tenant, member }: Client, work: (transaction: TenantTransaction, caller: Caller & AssetsReader) => Promise<T>, who: Member = member) => {
   const actor = { kind: 'MEMBER' as const, membershipId: who.id };
   return withTenant(
     api,
@@ -279,7 +281,7 @@ describe('échéances', () => {
     expect(await first()).toMatchObject({ state: 'UNKNOWN', lastService: null });
   });
 
-  it('l’usage se mesure sur les relevés des 90 derniers jours ; sans eux, depuis le relevé d’avant', async () => {
+  it('l’usage se mesure sur les relevés des derniers jours réglés ; sans eux, depuis le relevé d’avant', async () => {
     const org = await client();
     const truck = await machine(org);
     await read(org, truck, 'KM', 400, '1000');
@@ -290,6 +292,29 @@ describe('échéances', () => {
     await read(org, truck, 'KM', 90, '3000');
     await read(org, truck, 'KM', 10, '3900');
     expect(await since()).toMatchObject([{ since: { on: ago(90), value: '3000' } }]);
+  });
+
+  it('aucune durée n’est supposée : sans réglage, l’usage part du dernier entretien ; le client donne la sienne', async () => {
+    const [org, other] = [await client(), await client()];
+    const truck = await machine(org);
+    const id = await plan(org, { classId: truck.classId });
+    await read(org, truck, 'KM', 60, '94000');
+    await baseline(org, id, truck, ago(50), { KM: '100000' });
+    const setting = (who?: Member) => as(org, async (t) => (await readServiceSetting(t))?.usageDays ?? null, who);
+    const first = async () =>
+      (await as(org, async (t, caller) => serviceDuesOf(t, await listMeteredAssets(t, caller, { usageDays: await readServiceSetting(t).then((one) => one?.usageDays ?? null) })))).dues[0];
+    expect(await setting()).toBeNull();
+    expect((await first())?.criteria[0]).toMatchObject({ missing: 'NO_READING', usage: null });
+    await read(org, truck, 'KM', 0, '105000');
+    expect((await first())?.criteria[0]).toMatchObject({ usage: { perDay: '100', from: ago(50), to: ago(0) } });
+    await as(org, (t, caller) => changeServiceSetting(t, caller, 30));
+    await as(org, (t, caller) => changeServiceSetting(t, caller, 60));
+    expect(await setting()).toBe(60);
+    expect((await first())?.criteria[0]).toMatchObject({ usage: { from: ago(60), to: ago(0) } });
+    expect(await as(other, (t) => readServiceSetting(t))).toBeNull();
+    const local = await colleague(org, 'FLEET_MANAGER', truck.site);
+    expect(await refusal(() => as(org, (t, caller) => changeServiceSetting(t, caller, 10), local))).toBe('refusé');
+    expect(await refusal(() => as(org, (t, caller) => changeServiceSetting(t, caller, 0)))).toBe('service_setting_usage_days_check');
   });
 
   it('le plan d’un actif s’ajoute à ceux de sa classe, ou en remplace un ; retiré, celui de la classe revient', async () => {
@@ -592,6 +617,9 @@ describe('règles tenues par la base, en SQL direct', () => {
     expect(await put(org, 'service_baseline', { ...last, km_value: '5', km_on: ago(0) })).toBe('23514 service_baseline_meters_check');
     expect(await put(org, 'service_baseline', { ...last, done_on: null, km_value: '5', km_on: ago(3) })).toBe('23514 service_baseline_meters_check');
     expect(await put(org, 'service_baseline', { ...last, km_value: '-5', km_on: ago(1) })).toBe('23514 service_baseline_km_value_check');
+    const days60 = { usage_days: 60, created_by: org.member.id };
+    expect(await put(org, 'service_setting', days60, support)).toBe('23514 service_setting_support');
+    expect(await put(org, 'service_setting', { ...days60, created_by: someone.id }, me)).toBe('23514 service_setting_actor');
     expect(await change('retired_at = $2', ['2020-01-01'])).toBe('accepté');
     const { rows } = await admin.query<{ recent: boolean; version: number }>(
       "SELECT retired_at > now() - interval '1 minute' AS recent, version FROM maintenance.service_plan WHERE id = $1",
@@ -601,7 +629,7 @@ describe('règles tenues par la base, en SQL direct', () => {
     expect(await change("name = 'x'", [])).toBe('23514 service_plan_retired');
     expect(await put(org, 'service_plan_criterion', { plan_id: id, kind: 'DAYS', interval_value: '9', notice: '1', tolerance: '1' }))
       .toBe('23514 service_plan_retired');
-    for (const table of ['service_plan', 'service_plan_criterion', 'service_baseline', 'work_order_service', 'due_item']) {
+    for (const table of ['service_plan', 'service_plan_criterion', 'service_baseline', 'work_order_service', 'due_item', 'service_setting']) {
       expect(await direct(org, `DELETE FROM maintenance.${table}`, []), table).toBe('42501');
     }
   });

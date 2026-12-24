@@ -548,6 +548,13 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "maintenance.service_setting": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, usage_days, created_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "maintenance.downtime_rate": {
       "scope": "TENANT_SCOPED",
       "rights": {
@@ -579,6 +586,13 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "decision.rule_parameter": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": {
+        "nt_app": ["SELECT"],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "decision.alert_policy": {
       "scope": "TENANT_SCOPED",
       "rights": {
@@ -589,7 +603,7 @@
     "decision.rule_setting": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, rule_code, mode, severity, responsible_id, escalation_id, wait_days, created_by)"],
+        "nt_app": ["SELECT", "INSERT (tenant_id, rule_code, mode, severity, responsible_id, escalation_id, wait_days, parameters, created_by)"],
         "nt_worker": ["SELECT"]
       }
     },

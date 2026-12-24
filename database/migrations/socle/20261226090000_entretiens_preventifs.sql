@@ -172,11 +172,28 @@ CREATE TABLE maintenance.due_item (
 );
 CREATE INDEX due_item_asset_idx ON maintenance.due_item (tenant_id, asset_id, completed_at DESC);
 
+-- ————— Réglage du calcul —————
+
+-- En ajout seul : la dernière ligne écrite vaut. Sans ligne, rien n'est supposé : l'usage quotidien moyen se mesure
+-- seulement entre le dernier entretien et le dernier relevé.
+CREATE TABLE maintenance.service_setting (
+  id uuid PRIMARY KEY DEFAULT uuidv7(),
+  tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
+  -- Jours de relevés sur lesquels se mesure l'usage moyen, comptés depuis le plus récent. Donné par le client.
+  usage_days integer NOT NULL CHECK (usage_days > 0 AND usage_days <= 3650),
+  created_by uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  UNIQUE (tenant_id, id),
+  FOREIGN KEY (tenant_id, created_by) REFERENCES iam.tenant_membership (tenant_id, id)
+);
+CREATE INDEX service_setting_idx ON maintenance.service_setting (tenant_id, created_at DESC, id DESC);
+
 DO $$
 DECLARE
   name text;
 BEGIN
-  FOREACH name IN ARRAY ARRAY['service_plan', 'service_plan_criterion', 'service_baseline', 'work_order_service', 'due_item'] LOOP
+  FOREACH name IN ARRAY ARRAY['service_plan', 'service_plan_criterion', 'service_baseline', 'work_order_service', 'due_item',
+    'service_setting'] LOOP
     EXECUTE format('ALTER TABLE maintenance.%I ENABLE ROW LEVEL SECURITY', name);
     EXECUTE format('ALTER TABLE maintenance.%I FORCE ROW LEVEL SECURITY', name);
     EXECUTE format($p$CREATE POLICY tenant_isolation ON maintenance.%I
@@ -197,6 +214,7 @@ GRANT SELECT,
     work_order_id, created_by)
   ON maintenance.service_baseline TO nt_app;
 GRANT SELECT, INSERT (tenant_id, work_order_id, asset_id, plan_id) ON maintenance.work_order_service TO nt_app;
+GRANT SELECT, INSERT (tenant_id, usage_days, created_by) ON maintenance.service_setting TO nt_app;
 -- Écrite seulement par le déclencheur de maintenance.work_order, qui s'exécute avec les droits de nt_app.
 GRANT SELECT,
   INSERT (tenant_id, plan_id, plan_version, asset_id, work_order_id, kind, interval_value, tolerance, reference_value,
@@ -362,6 +380,24 @@ $$;
 CREATE TRIGGER service_baseline_guard BEFORE INSERT ON maintenance.service_baseline FOR EACH ROW
   EXECUTE FUNCTION maintenance.guard_service_baseline();
 
+CREATE FUNCTION maintenance.guard_service_setting() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
+BEGIN
+  IF NULLIF(current_setting('app.actor_kind', true), '') = 'SUPPORT' THEN
+    RAISE EXCEPTION 'Un accès support n''écrit pas'
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'service_setting_support';
+  END IF;
+  IF actor IS NOT NULL AND NEW.created_by <> actor THEN
+    RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'service_setting_actor';
+  END IF;
+  NEW.created_at := clock_timestamp();
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER service_setting_guard BEFORE INSERT ON maintenance.service_setting FOR EACH ROW
+  EXECUTE FUNCTION maintenance.guard_service_setting();
+
 -- Un entretien se rattache à un ordre préventif encore « Proposé » : après l'approbation, le travail approuvé ne change
 -- plus. Un même entretien n'est pas commandé deux fois.
 CREATE FUNCTION maintenance.guard_work_order_service() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
@@ -486,6 +522,8 @@ CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON maintenance.service
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON maintenance.work_order_service
   FOR EACH ROW EXECUTE FUNCTION ops.audit_row();
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON maintenance.due_item
+  FOR EACH ROW EXECUTE FUNCTION ops.audit_row();
+CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON maintenance.service_setting
   FOR EACH ROW EXECUTE FUNCTION ops.audit_row();
 SET ROLE nt_definer;
 REVOKE EXECUTE ON FUNCTION ops.audit_row() FROM nt_owner;

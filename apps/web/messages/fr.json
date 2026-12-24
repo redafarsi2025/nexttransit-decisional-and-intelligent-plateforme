@@ -709,7 +709,9 @@
       "rule_raises": "Cette règle remplit le registre des exceptions, sans alerte pour l’instant.",
       "rule_responsible": "Une règle active a besoin d’un responsable qui peut la traiter.",
       "alert_refuted": "Le fait de l’alerte d’origine n’est plus confirmé : renvoyez le dossier, abstenez-vous ou classez-le.",
-      "rule_escalation": "Cette personne ne peut pas lire ces alertes dans toute l’entreprise : choisissez quelqu’un d’autre."
+      "rule_escalation": "Cette personne ne peut pas lire ces alertes dans toute l’entreprise : choisissez quelqu’un d’autre.",
+      "rule_parameter": "Une valeur est mal écrite ou hors des bornes permises : corrigez-la.",
+      "rule_awaiting": "Réglez d’abord les valeurs que cette règle demande."
     },
     "case": {
       "originRejected": "L’anomalie d’origine a été rejetée depuis : il ne reste qu’à s’abstenir ou à classer le dossier.",
@@ -1934,6 +1936,8 @@
     "number": "Alerte n° {number}",
     "ruleVersion": "Règle {code}, version {version}",
     "openIndicator": "Voir le calcul et ses lignes",
+    "openFuel": "Voir les dépenses de ces jours",
+    "openExpense": "Voir les dépenses de ce jour",
     "since": "Depuis le <from></from>",
     "period": "Du <from></from> au <to></to>",
     "formerMember": "Ancien membre",
@@ -2042,7 +2046,8 @@
       "CONTRACT": "Contrat ou chantier",
       "DECISION_CASE": "Dossier n°",
       "IMPORT_BATCH": "Lot importé",
-      "ASSET": "Équipement"
+      "ASSET": "Équipement",
+      "EXPENSE": "Dépense de l’équipement"
     },
     "rule": {
       "KP-TGT-01": {
@@ -2065,6 +2070,22 @@
         "name": "Relevés de compteur en quarantaine",
         "meaning": "Des relevés contredisent les précédents : ils ne comptent dans aucun calcul tant que personne ne les a vus."
       },
+      "CX-STP-01": {
+        "name": "À l’arrêt mais utilisé",
+        "meaning": "Un équipement est déclaré à l’arrêt, et pourtant un plein est enregistré ou son compteur avance au-delà de votre marge."
+      },
+      "CX-FUL-01": {
+        "name": "Roule sans plein enregistré",
+        "meaning": "Le compteur avance depuis le dernier plein, au-delà de ce que vous avez fixé. Un équipement dont les pleins ne sont pas suivis n’est pas jugé."
+      },
+      "CX-WKO-01": {
+        "name": "Réparation sans ordre de travail",
+        "meaning": "Une dépense de pièces ou d’atelier est enregistrée, sans ordre de travail de cet équipement autour de sa date."
+      },
+      "CX-DEC-01": {
+        "name": "Dossier sans décideur possible",
+        "meaning": "Un dossier attend une décision, et seuls ceux qui l’ont préparé ont le droit de la prendre. Les congés ne sont pas connus."
+      },
       "HU-OBS-01": {
         "name": "Constat d’une personne",
         "meaning": "Une personne a écrit ce qu’elle a vu. Une autre peut le confirmer."
@@ -2075,7 +2096,11 @@
       "CONTRACT_PAST_END": "Fin prévue le {date}, fiche toujours ouverte.",
       "CASE_OVERDUE": "Dossier n° {number} : échéance passée le {date}.",
       "IMPORT_BLOCKED": "{count, plural, one {# ligne refusée} other {# lignes refusées}}, import non publié.",
-      "READINGS_QUARANTINED": "{count, plural, one {# relevé en quarantaine} other {# relevés en quarantaine}}, le dernier le {date}."
+      "READINGS_QUARANTINED": "{count, plural, one {# relevé en quarantaine} other {# relevés en quarantaine}}, le dernier le {date}.",
+      "USED_WHILE_STOPPED": "Déclaré à l’arrêt depuis le {date}.{fuel, plural, =0 {} one { Un plein est enregistré pendant l’arrêt, le {last}.} other { # pleins sont enregistrés pendant l’arrêt, le dernier le {last}.}}{meter, select, KM { Le compteur a avancé de {km} km pendant l’arrêt, pour une marge de {marginKm} km.} HOURS { Le compteur a avancé de {hours} h pendant l’arrêt, pour une marge de {marginHours} h.} BOTH { Les compteurs ont avancé de {km} km et de {hours} h pendant l’arrêt, pour une marge de {marginKm} km et de {marginHours} h.} other {}}",
+      "USED_WITHOUT_FUEL": "Dernier plein enregistré le {date}. Depuis, le compteur a avancé de {meter, select, KM {{km} km (limite fixée : {limitKm} km)} HOURS {{hours} h (limite fixée : {limitHours} h)} other {{km} km et {hours} h (limites fixées : {limitKm} km et {limitHours} h)}}, vu le {seen}.",
+      "REPAIR_WITHOUT_ORDER": "{nature, select, PARTS {Pièces} other {Atelier extérieur}} : {amount}, le {date}. Aucun ordre de travail de cet équipement {days, plural, =0 {ce jour-là} one {à # jour près} other {à # jours près}}.",
+      "CASE_WITHOUT_DECIDER": "Dossier n° {number}, à décider avant le {date} : à part ceux qui l’ont préparé, aucun compte actif n’a le droit de le décider."
     },
     "nav": {
       "alerts": "Alertes",
@@ -2227,6 +2252,88 @@
           "consequences": "Aucune démarche. Des travaux faits après la fin peuvent être contestés ou non payés."
         }
       },
+      "CX-STP-01": {
+        "question": "Que faire de {subject}, déclaré à l’arrêt mais utilisé ?",
+        "cause": {
+          "a": "L’équipement a repris le travail et la fin de l’arrêt n’a pas été enregistrée",
+          "b": "Le plein ou le relevé a été saisi sur le mauvais équipement",
+          "c": "La date du plein ou celle du début de l’arrêt est fausse",
+          "d": "L’équipement a été déplacé ou essayé pendant l’arrêt"
+        },
+        "INSPECT": {
+          "summary": "Vérifier sur place l’état de l’équipement, et retrouver le bon de carburant",
+          "consequences": "Dit lequel des deux faits est juste avant toute correction. Demande un appel au site et la recherche du bon."
+        },
+        "ACT": {
+          "summary": "Remettre les données d’accord : finir l’arrêt, ou annuler la dépense mal saisie",
+          "consequences": "La disponibilité et les coûts redeviennent justes. Une correction faite sans vérifier peut cacher le vrai problème."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. Les jours d’arrêt, leur coût et les dépenses de cet équipement peuvent rester faux."
+        }
+      },
+      "CX-FUL-01": {
+        "question": "Que faire de {subject}, qui avance sans plein enregistré ?",
+        "cause": {
+          "a": "Des pleins pris à la cuve du dépôt ou payés en espèces ne sont pas enregistrés",
+          "b": "Un plein de cet équipement a été saisi sur un autre",
+          "c": "Le fichier des pleins est incomplet",
+          "d": "Un relevé de compteur est faux"
+        },
+        "INSPECT": {
+          "summary": "Comparer les pleins enregistrés aux bons et aux sorties de cuve",
+          "consequences": "Dit quels pleins manquent. Demande de réunir les bons de la période."
+        },
+        "ACT": {
+          "summary": "Enregistrer les pleins manquants, et noter les prochains le jour même",
+          "consequences": "Le coût du carburant de cet équipement redevient juste. Demande une habitude de plus sur le terrain."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. Le coût du carburant de cet équipement peut rester trop bas dans les rapports."
+        }
+      },
+      "CX-WKO-01": {
+        "question": "Que faire de cette réparation de {subject}, sans ordre de travail ?",
+        "cause": {
+          "a": "La réparation a été faite en urgence, sans écrire d’ordre",
+          "b": "L’ordre existe sur un autre équipement, ou à une autre date",
+          "c": "Les pièces ont été achetées pour le stock"
+        },
+        "INSPECT": {
+          "summary": "Demander à l’atelier quel travail cette dépense a payé",
+          "consequences": "Dit si un ordre manque ou si la dépense est mal rattachée. Demande de retrouver la facture."
+        },
+        "ACT": {
+          "summary": "Demander un ordre de travail avant chaque réparation de ce montant",
+          "consequences": "Garde la trace du travail et de la remise en service. Ajoute une étape avant la réparation."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. Le travail payé reste sans trace dans l’historique de l’équipement."
+        }
+      },
+      "CX-DEC-01": {
+        "question": "Qui peut décider ce dossier sur {subject} ?",
+        "cause": {
+          "a": "Une seule personne a le droit de décider, et elle a préparé le dossier",
+          "b": "La personne qui décidait a quitté l’organisation ou changé de rôle",
+          "c": "Le droit de décider ne couvre pas ce lieu"
+        },
+        "INSPECT": {
+          "summary": "Vérifier les rôles et les lieux de chaque personne",
+          "consequences": "Dit pourquoi personne d’autre ne peut décider. Le dossier attend pendant ce temps."
+        },
+        "ACT": {
+          "summary": "Donner le droit de décider à une personne qui n’a pas préparé le dossier",
+          "consequences": "Le dossier peut être décidé par un autre regard. Ce droit vaut aussi pour les autres dossiers du même lieu."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Une personne qui a préparé le dossier peut encore le décider, en écrivant pourquoi. Son échéance peut passer."
+        }
+      },
       "other": {
         "question": "Que faire après ce constat sur {subject} ?",
         "INSPECT": {
@@ -2263,7 +2370,8 @@
       },
       "alert": "Alerte liée",
       "noAlert": "Aucune",
-      "scopeHint": "Seules les exceptions dont vous pouvez lire les données sont affichées."
+      "scopeHint": "Seules les exceptions dont vous pouvez lire les données sont affichées.",
+      "awaiting": "En attente de réglage : elle ne juge rien."
     },
     "rules": {
       "title": "Règles et délais",
@@ -2307,7 +2415,39 @@
       "responsibleHint": "Utilisé quand l’enregistrement n’a pas son propre responsable.",
       "escalationHint": "Voit l’alerte dans sa liste quand le délai est dépassé. Doit pouvoir lire ces alertes dans toute l’entreprise.",
       "save": "Enregistrer",
-      "saved": "Règle enregistrée."
+      "saved": "Règle enregistrée.",
+      "awaiting": "En attente de réglage",
+      "awaitingHint": "Sans vos valeurs, cette règle ne juge rien. Aucune n’est proposée d’office.",
+      "limits": "Vos réglages",
+      "limitsHint": "Une valeur vide n’est pas zéro : elle n’est pas jugée.",
+      "oneIsEnough": "Une des deux valeurs suffit.",
+      "notSet": "Non réglé",
+      "parameter": {
+        "marginKm": {
+          "label": "Marge du compteur, en km",
+          "hint": "Ce que le compteur peut avancer à l’arrêt sans rien vouloir dire, comme un essai à l’atelier."
+        },
+        "marginHours": {
+          "label": "Marge du compteur, en heures",
+          "hint": "La même marge, pour un équipement suivi en heures moteur."
+        },
+        "usedKm": {
+          "label": "Distance sans plein, en km",
+          "hint": "La règle signale à partir de cette distance depuis le dernier plein."
+        },
+        "usedHours": {
+          "label": "Marche sans plein, en heures",
+          "hint": "La même limite, pour un équipement suivi en heures moteur."
+        },
+        "minimumAmount": {
+          "label": "Montant à partir duquel un ordre est attendu, en {currency}",
+          "hint": "Une dépense plus petite n’est pas signalée."
+        },
+        "nearbyDays": {
+          "label": "Écart de dates permis, en jours",
+          "hint": "L’ordre peut être en cours avant ou après la dépense, dans cet écart."
+        }
+      }
     },
     "noPolicy": "Délais non confirmés : pas encore d’échéance",
     "unchecked": "Le fait n’est plus vérifié",
@@ -2324,7 +2464,7 @@
       "DUE": "◆ Dû",
       "SOON": "● Bientôt dû",
       "UPCOMING": "○ À venir",
-      "UNKNOWN": "◌ À compléter"
+      "UNKNOWN": "◇ À compléter"
     },
     "gap": {
       "NO_BASELINE": "Le dernier entretien n'est pas connu : déclarez-le pour calculer l'échéance.",
@@ -2372,7 +2512,19 @@
       "previous": "Page précédente",
       "next": "Page suivante"
     },
-    "method": "Calcul {formula}, version {version}. Une date tirée d'un compteur est une estimation : elle suit l'usage moyen des {days} derniers jours de relevés (HYPOTHÈSE à confirmer). Un critère sans donnée empêche de dire « à venir ».",
+    "method": "Calcul {formula}, version {version}. Une date tirée d'un compteur est une estimation : elle suit l'usage moyen. Un compteur sans donnée empêche de dire « à venir ».",
+    "usageSet": "L'usage moyen se mesure sur les {days} derniers jours de relevés, réglage de votre entreprise.",
+    "usageUnset": "Durée de mesure de l'usage moyen en attente de réglage : il se mesure pour l'instant depuis le dernier entretien.",
+    "setting": {
+      "title": "Réglage du calcul",
+      "lead": "L'usage moyen (km ou heures par jour) sert à estimer la date d'une échéance. Dites sur combien de jours de relevés le mesurer. Aucune durée n'est proposée d'office.",
+      "pending": "En attente de réglage",
+      "current": "{days, plural, one {# jour} other {# jours}} de relevés, donné par <name></name> le <date></date>",
+      "days": "Nombre de jours",
+      "daysHint": "De 1 à 3650 jours, comptés depuis le relevé le plus récent.",
+      "save": "Enregistrer",
+      "saved": "Réglage enregistré."
+    },
     "detail": {
       "title": "Détail du calcul",
       "every": "Tous les {interval}",
@@ -2426,7 +2578,6 @@
       "inUnit": "{label} ({unit})",
       "unitDays": "jours",
       "marginsHint": "Le préavis dit « bientôt dû » avant l'échéance. Au-delà de la tolérance, l'entretien est « en retard ». Zéro est permis.",
-      "suggest": "Proposer {amount} de préavis et de tolérance",
       "save": "Enregistrer le plan",
       "reviseHint": "Le nouvel intervalle vaut depuis le dernier entretien connu. L'ancienne version reste dans l'historique."
     },

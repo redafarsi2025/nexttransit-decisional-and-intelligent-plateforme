@@ -709,7 +709,9 @@
       "rule_raises": "This rule fills the exception register, without alerts for now.",
       "rule_responsible": "An active rule needs a responsible person who can handle it.",
       "alert_refuted": "The original alert’s fact is no longer confirmed: send the case back, abstain or drop it.",
-      "rule_escalation": "This person cannot read these alerts across the whole company: choose someone else."
+      "rule_escalation": "This person cannot read these alerts across the whole company: choose someone else.",
+      "rule_parameter": "A value is badly written or outside the allowed bounds: correct it.",
+      "rule_awaiting": "First set the values this rule asks for."
     },
     "case": {
       "originRejected": "The original defect has since been rejected: you can only abstain or drop the case.",
@@ -1934,6 +1936,8 @@
     "number": "Alert #{number}",
     "ruleVersion": "Rule {code}, version {version}",
     "openIndicator": "See the calculation and its lines",
+    "openFuel": "See the expenses of these days",
+    "openExpense": "See the expenses of this day",
     "since": "Since <from></from>",
     "period": "From <from></from> to <to></to>",
     "formerMember": "Former member",
@@ -2042,7 +2046,8 @@
       "CONTRACT": "Contract or worksite",
       "DECISION_CASE": "Case #",
       "IMPORT_BATCH": "Imported batch",
-      "ASSET": "Equipment"
+      "ASSET": "Equipment",
+      "EXPENSE": "Expense of the equipment"
     },
     "rule": {
       "KP-TGT-01": {
@@ -2065,6 +2070,22 @@
         "name": "Meter readings in quarantine",
         "meaning": "Readings contradict earlier ones: they count in no calculation until someone looks at them."
       },
+      "CX-STP-01": {
+        "name": "Stopped but in use",
+        "meaning": "A piece of equipment is declared stopped, yet fuel is recorded or its meter moves beyond your margin."
+      },
+      "CX-FUL-01": {
+        "name": "Running with no fuel recorded",
+        "meaning": "The meter has moved since the last fuel entry, beyond the limit you set. Equipment whose fuel is not tracked is not judged."
+      },
+      "CX-WKO-01": {
+        "name": "Repair without a work order",
+        "meaning": "A parts or workshop expense is recorded, with no work order for this equipment around its date."
+      },
+      "CX-DEC-01": {
+        "name": "Case with no possible decider",
+        "meaning": "A case awaits a decision, and only those who prepared it are allowed to take it. Leave is not known."
+      },
       "HU-OBS-01": {
         "name": "Observation by a person",
         "meaning": "A person wrote what they saw. Another can confirm it."
@@ -2075,7 +2096,11 @@
       "CONTRACT_PAST_END": "End planned on {date}, record still open.",
       "CASE_OVERDUE": "Case #{number}: deadline passed on {date}.",
       "IMPORT_BLOCKED": "{count, plural, one {# refused row} other {# refused rows}}, import not published.",
-      "READINGS_QUARANTINED": "{count, plural, one {# reading in quarantine} other {# readings in quarantine}}, the latest on {date}."
+      "READINGS_QUARANTINED": "{count, plural, one {# reading in quarantine} other {# readings in quarantine}}, the latest on {date}.",
+      "USED_WHILE_STOPPED": "Declared stopped since {date}.{fuel, plural, =0 {} one { One fuel entry is recorded during the stop, on {last}.} other { # fuel entries are recorded during the stop, the latest on {last}.}}{meter, select, KM { The meter moved by {km} km during the stop, against a margin of {marginKm} km.} HOURS { The meter moved by {hours} h during the stop, against a margin of {marginHours} h.} BOTH { The meters moved by {km} km and {hours} h during the stop, against a margin of {marginKm} km and {marginHours} h.} other {}}",
+      "USED_WITHOUT_FUEL": "Last fuel entry recorded on {date}. Since then the meter has moved by {meter, select, KM {{km} km (limit set: {limitKm} km)} HOURS {{hours} h (limit set: {limitHours} h)} other {{km} km and {hours} h (limits set: {limitKm} km and {limitHours} h)}}, seen on {seen}.",
+      "REPAIR_WITHOUT_ORDER": "{nature, select, PARTS {Parts} other {External workshop}}: {amount}, on {date}. No work order for this equipment {days, plural, =0 {on that day} one {within # day} other {within # days}}.",
+      "CASE_WITHOUT_DECIDER": "Case #{number}, to be decided by {date}: apart from those who prepared it, no active account is allowed to decide it."
     },
     "nav": {
       "alerts": "Alerts",
@@ -2227,6 +2252,88 @@
           "consequences": "No action. Work done after the end may be disputed or left unpaid."
         }
       },
+      "CX-STP-01": {
+        "question": "What should be done about {subject}, declared stopped but in use?",
+        "cause": {
+          "a": "The equipment went back to work and the end of the stop was not recorded",
+          "b": "The fuel or the reading was entered on the wrong equipment",
+          "c": "The date of the fuel entry or of the start of the stop is wrong",
+          "d": "The equipment was moved or tested during the stop"
+        },
+        "INSPECT": {
+          "summary": "Check the equipment on site, and find the fuel slip",
+          "consequences": "Tells which of the two facts is right before any correction. Requires a call to the site and finding the slip."
+        },
+        "ACT": {
+          "summary": "Bring the data back in line: end the stop, or cancel the wrongly entered expense",
+          "consequences": "Availability and costs become right again. A correction made without checking may hide the real problem."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The days stopped, their cost and the expenses of this equipment may stay wrong."
+        }
+      },
+      "CX-FUL-01": {
+        "question": "What should be done about {subject}, moving with no fuel recorded?",
+        "cause": {
+          "a": "Fuel taken from the depot tank or paid in cash is not recorded",
+          "b": "A fuel entry for this equipment was made on another one",
+          "c": "The fuel file is incomplete",
+          "d": "A meter reading is wrong"
+        },
+        "INSPECT": {
+          "summary": "Compare the recorded fuel with the slips and the tank withdrawals",
+          "consequences": "Tells which fuel entries are missing. Requires gathering the slips of the period."
+        },
+        "ACT": {
+          "summary": "Record the missing fuel, and note the next ones the same day",
+          "consequences": "The fuel cost of this equipment becomes right again. Asks for one more habit in the field."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The fuel cost of this equipment may stay too low in the reports."
+        }
+      },
+      "CX-WKO-01": {
+        "question": "What should be done about this repair of {subject}, with no work order?",
+        "cause": {
+          "a": "The repair was done in an emergency, with no order written",
+          "b": "The order exists on another piece of equipment, or on another date",
+          "c": "The parts were bought for stock"
+        },
+        "INSPECT": {
+          "summary": "Ask the workshop which work this expense paid for",
+          "consequences": "Tells whether an order is missing or the expense is wrongly linked. Requires finding the invoice."
+        },
+        "ACT": {
+          "summary": "Require a work order before every repair of this amount",
+          "consequences": "Keeps a record of the work and of the return to service. Adds a step before the repair."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The work paid for leaves no trace in the history of the equipment."
+        }
+      },
+      "CX-DEC-01": {
+        "question": "Who can decide this case on {subject}?",
+        "cause": {
+          "a": "Only one person is allowed to decide, and they prepared the case",
+          "b": "The person who used to decide has left the organisation or changed role",
+          "c": "The right to decide does not cover this place"
+        },
+        "INSPECT": {
+          "summary": "Check the roles and places of each person",
+          "consequences": "Tells why nobody else can decide. The case waits in the meantime."
+        },
+        "ACT": {
+          "summary": "Give the right to decide to someone who did not prepare the case",
+          "consequences": "The case can be decided by another person. This right also applies to the other cases of the same place."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "Someone who prepared the case can still decide it, by writing why. Its deadline may pass."
+        }
+      },
       "other": {
         "question": "What should be done after this observation about {subject}?",
         "INSPECT": {
@@ -2263,7 +2370,8 @@
       },
       "alert": "Linked alert",
       "noAlert": "None",
-      "scopeHint": "Only exceptions whose data you can read are shown."
+      "scopeHint": "Only exceptions whose data you can read are shown.",
+      "awaiting": "Waiting to be set: it judges nothing."
     },
     "rules": {
       "title": "Rules and deadlines",
@@ -2307,7 +2415,39 @@
       "responsibleHint": "Used when the record has no responsible person of its own.",
       "escalationHint": "Sees the alert in their list when the deadline has passed. Must be able to read these alerts across the whole company.",
       "save": "Save",
-      "saved": "Rule saved."
+      "saved": "Rule saved.",
+      "awaiting": "Waiting to be set",
+      "awaitingHint": "Without your values, this rule judges nothing. None is proposed for you.",
+      "limits": "Your settings",
+      "limitsHint": "An empty value is not zero: it is not judged.",
+      "oneIsEnough": "One of the two values is enough.",
+      "notSet": "Not set",
+      "parameter": {
+        "marginKm": {
+          "label": "Meter margin, in km",
+          "hint": "How far the meter may move during a stop without meaning anything, such as a workshop test."
+        },
+        "marginHours": {
+          "label": "Meter margin, in hours",
+          "hint": "The same margin, for equipment tracked in engine hours."
+        },
+        "usedKm": {
+          "label": "Distance without fuel, in km",
+          "hint": "The rule reports from this distance since the last fuel entry."
+        },
+        "usedHours": {
+          "label": "Running time without fuel, in hours",
+          "hint": "The same limit, for equipment tracked in engine hours."
+        },
+        "minimumAmount": {
+          "label": "Amount from which an order is expected, in {currency}",
+          "hint": "A smaller expense is not reported."
+        },
+        "nearbyDays": {
+          "label": "Allowed gap between dates, in days",
+          "hint": "The order may be in progress before or after the expense, within this gap."
+        }
+      }
     },
     "noPolicy": "Deadlines not confirmed: no due date yet",
     "unchecked": "Fact no longer checked",
@@ -2324,7 +2464,7 @@
       "DUE": "◆ Due",
       "SOON": "● Due soon",
       "UPCOMING": "○ Upcoming",
-      "UNKNOWN": "◌ To complete"
+      "UNKNOWN": "◇ To complete"
     },
     "gap": {
       "NO_BASELINE": "The last service is not known: declare it to calculate the due point.",
@@ -2372,7 +2512,19 @@
       "previous": "Previous page",
       "next": "Next page"
     },
-    "method": "Calculation {formula}, version {version}. A date derived from a meter is an estimate: it follows the average use over the last {days} days of readings (HYPOTHESIS to be confirmed). A criterion with missing data prevents saying “upcoming”.",
+    "method": "Calculation {formula}, version {version}. A date derived from a meter is an estimate: it follows the average use. A meter with missing data prevents saying “upcoming”.",
+    "usageSet": "Average use is measured over the last {days} days of readings, as set by your company.",
+    "usageUnset": "The period for measuring average use is waiting to be set: for now it is measured from the last service.",
+    "setting": {
+      "title": "Calculation setting",
+      "lead": "Average use (km or hours per day) is used to estimate the date of a due point. Say over how many days of readings to measure it. No period is suggested by default.",
+      "pending": "Waiting to be set",
+      "current": "{days, plural, one {# day} other {# days}} of readings, set by <name></name> on <date></date>",
+      "days": "Number of days",
+      "daysHint": "From 1 to 3650 days, counted back from the latest reading.",
+      "save": "Save",
+      "saved": "Setting saved."
+    },
     "detail": {
       "title": "Calculation details",
       "every": "Every {interval}",
@@ -2426,7 +2578,6 @@
       "inUnit": "{label} ({unit})",
       "unitDays": "days",
       "marginsHint": "The notice says “due soon” before the due point. Beyond the tolerance, the service is “overdue”. Zero is allowed.",
-      "suggest": "Suggest {amount} for notice and tolerance",
       "save": "Save the plan",
       "reviseHint": "The new interval applies from the last known service. The previous version stays in the history."
     },

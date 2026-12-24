@@ -25,11 +25,12 @@ export interface MeteredAsset {
 /**
  * Les équipements en service que la personne peut lire, ou un seul, quel que soit son état. `since` est le plus ancien
  * compteur des `usageDays` jours qui précèdent le dernier ; à défaut, le plus récent d'avant.
+ * `usageDays` vient du réglage du client ; `null` : pas réglé, `since` reste vide.
  */
 export async function listMeteredAssets(
   transaction: TenantTransaction,
   reader: Reader,
-  { usageDays, assetId = null }: { usageDays: number; assetId?: AssetId | null },
+  { usageDays, assetId = null }: { usageDays: number | null; assetId?: AssetId | null },
 ): Promise<MeteredAsset[]> {
   const { rows } = await sql<MeteredAsset>`
     SELECT a.id, a.internal_code AS "internalCode", c.id AS "classId", c.name AS "className", n.id AS "siteId",
@@ -47,7 +48,7 @@ export async function listMeteredAssets(
           FROM assets.meter_points(k.tenant_id, k.asset_id, k.kind) p
         ), latest AS (SELECT day, point FROM points ORDER BY day DESC, value DESC LIMIT 1)
         SELECT l.point AS last, (
-          SELECT p.point FROM points p WHERE p.day < l.day
+          SELECT p.point FROM points p WHERE p.day < l.day AND ${usageDays}::int IS NOT NULL
           ORDER BY p.day < l.day - ${usageDays}::int,
             CASE WHEN p.day < l.day - ${usageDays}::int THEN l.day - p.day ELSE p.day - l.day END, p.value DESC
           LIMIT 1

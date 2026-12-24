@@ -21,14 +21,6 @@ export const serviceStates = ['OVERDUE', 'DUE', 'SOON', 'UPCOMING', 'UNKNOWN'] a
 export const serviceGaps = ['NO_BASELINE', 'NO_BASELINE_METER', 'NO_READING', 'METER_BEHIND'] as const;
 const state = z.enum(serviceStates);
 
-/**
- * Préavis et tolérance proposés à la saisie, HYPOTHÈSE (SD-12, ARB-39) : 10 % de l'intervalle pour un compteur, 7 jours
- * au calendrier. L'écran les montre avec leur marque ; rien ne vaut avant qu'une personne les écrive.
- */
-export const suggestedMargin = { usagePercent: 10, days: 7 } as const;
-/** HYPOTHÈSE : l'usage quotidien moyen se mesure sur les relevés des derniers jours, comptés depuis le plus récent. */
-export const serviceUsageDays = 90;
-
 /** Un critère : l'intervalle, le préavis avant l'échéance et la tolérance après, dans l'unité du genre. */
 const criterion = z.strictObject({ kind, interval: decimal, notice: decimal, tolerance: decimal });
 const content = {
@@ -62,6 +54,8 @@ export const servicePlanCreatedResponse = z.strictObject({ planId: id<ServicePla
 export const servicePlansResponse = z.strictObject({
   /** Un plan de classe vaut pour tout le client : il demande le droit sur tout le client. */
   canManageClasses: z.boolean(),
+  /** Réglage du calcul donné par le client ; `null` : en attente, l'usage moyen part du dernier entretien. */
+  setting: z.strictObject({ usageDays: count, changedAt: instant, changedBy: z.string().nullable() }).nullable(),
   /** Plans en vigueur, par nom. */
   items: z.array(
     z.strictObject({
@@ -84,6 +78,9 @@ export const servicePlansResponse = z.strictObject({
     }),
   ),
 });
+
+/** Jours de relevés sur lesquels se mesure l'usage quotidien moyen. Le client les donne : aucune valeur n'est supposée. */
+export const serviceSettingRequest = z.strictObject({ usageDays: z.number().int().min(1).max(3650) });
 
 /** Le dernier entretien, déclaré. `doneOn` à `null` : inconnu, une déclaration fausse est ainsi retirée. */
 export const serviceBaselineRequest = z
@@ -142,6 +139,8 @@ const due = z.strictObject({
     .strictObject({ id: id<WorkOrderId>(), number: z.number().int().positive(), status: z.enum(workOrderStatuses) })
     .nullable(),
 });
+/** Jours sur lesquels se mesure l'usage quotidien moyen, réglés par le client ; `null` : depuis le dernier entretien. */
+const usageDays = z.number().int().positive().nullable();
 const formula = z.strictObject({ id: z.literal('CAE-01'), version: z.number().int().positive() });
 
 export const serviceDuesQuery = z.strictObject({
@@ -153,8 +152,7 @@ export const serviceDuesResponse = z.strictObject({
   formula,
   /** Le jour qu'il est chez le client : celui du calcul. */
   today: day,
-  /** Jours sur lesquels se mesure l'usage quotidien moyen (HYPOTHÈSE). */
-  usageDays: z.number().int().positive(),
+  usageDays,
   counts: z.strictObject({ OVERDUE: count, DUE: count, SOON: count, UPCOMING: count, UNKNOWN: count }),
   /** Échéances que le dernier relevé ne dit pas atteintes, mais que l'usage moyen dit sans doute atteintes. */
   likelyReached: count,
@@ -172,7 +170,7 @@ export const serviceDuesResponse = z.strictObject({
 export const assetServiceDuesResponse = z.strictObject({
   formula,
   today: day,
-  usageDays: z.number().int().positive(),
+  usageDays,
   /** Faux pour un brouillon ou un actif sorti : aucune échéance n'est calculée. */
   inService: z.boolean(),
   canManage: z.boolean(),

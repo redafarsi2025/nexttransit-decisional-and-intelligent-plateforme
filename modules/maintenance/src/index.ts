@@ -7,6 +7,8 @@ export type { CostedDowntime, DowntimeCostReport } from './downtime-costs.js';
 export type { StopStep, StopTime } from '@nexttransit/calculation-engine';
 export { listDowntimeRates, setDowntimeRate } from './downtime-rates.js';
 export type { DowntimeRates, NewDowntimeRate, RateChange } from './downtime-rates.js';
+export { coveredByOrder, firstOrderDay, openStops } from './crossed.js';
+export type { DatedWork } from './crossed.js';
 export { downtimeIndicators } from './indicators.js';
 export { listDefects, rejectDefect, reportDefect, triageDefect } from './defects.js';
 export type { DefectChange, DefectSummary, NewDefect, ReportedDefect, Triage } from './defects.js';
@@ -27,13 +29,15 @@ export {
 } from './work-orders.js';
 export type { ClosureElement, NewWorkOrder, WorkOrderDetail, WorkOrderMove, WorkOrderSummary } from './work-orders.js';
 export {
+  changeServiceSetting,
   createServicePlan,
   declareServiceBaseline,
   listServicePlans,
+  readServiceSetting,
   retireServicePlan,
   reviseServicePlan,
 } from './service-plans.js';
-export type { NewServiceBaseline, NewServicePlan, PlanContent, PlanCriterion, ServicePlanSummary } from './service-plans.js';
+export type { NewServiceBaseline, NewServicePlan, PlanContent, PlanCriterion, ServicePlanSummary, ServiceSetting } from './service-plans.js';
 export { listCompletedServices, serviceDuesOf } from './service-dues.js';
 export type { AssetServiceDue, CompletedService, ServicedAsset } from './service-dues.js';
 export { serviceDueFormula } from '@nexttransit/calculation-engine';

@@ -605,6 +605,13 @@ describe('aucune fuite entre deux clients', () => {
       },
     },
     {
+      table: 'maintenance.service_setting',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'usage_days',
+      row: async (tenant) => ({ usage_days: 60, created_by: await newMember(tenant) }),
+      foreign: { column: 'created_by', target: (tenant) => newMember(tenant) },
+    },
+    {
       table: 'maintenance.work_order_service',
       operations: ['SELECT', 'INSERT'],
       updatable: 'plan_id',
@@ -1003,6 +1010,7 @@ describe('aucune fuite entre deux clients', () => {
     ['maintenance.service_plan', 'created_by'],
     ['maintenance.service_plan', 'changed_by'],
     ['maintenance.service_baseline', 'created_by'],
+    ['maintenance.service_setting', 'created_by'],
     ['maintenance.work_order', 'proposed_by'],
     ['maintenance.labour_entry', 'recorded_by'],
     ['maintenance.part_requirement', 'recorded_by'],

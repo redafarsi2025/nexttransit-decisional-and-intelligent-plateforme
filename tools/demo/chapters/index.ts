@@ -2,12 +2,14 @@
 import type { Chapter } from '../story.ts';
 import { alerts } from './alerts.ts';
 import { contracts } from './contracts.ts';
+import { contradictions } from './contradictions.ts';
 import { decisions } from './decisions.ts';
 import { downtime } from './downtime.ts';
 import { expenses } from './expenses.ts';
 import { indicators } from './indicators.ts';
 import { park } from './park.ts';
+import { services } from './services.ts';
 import { workshop } from './workshop.ts';
 
 /** `park` d'abord : il crée les lieux et les équipements que les autres nomment. */
-export const chapters: readonly Chapter[] = [park, contracts, expenses, downtime, workshop, decisions, indicators, alerts];
+export const chapters: readonly Chapter[] = [park, contracts, expenses, downtime, workshop, decisions, indicators, alerts, contradictions, services];

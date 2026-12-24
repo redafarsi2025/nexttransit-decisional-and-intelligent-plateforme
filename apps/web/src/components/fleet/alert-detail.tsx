@@ -99,7 +99,7 @@ function Finding({ data, active }: { data: AlertResponse; active: Active }) {
   return (
     <section {...card(domainTone[data.domain])} aria-labelledby="alert-finding">
       <h2 id="alert-finding">{t('detail.finding')}</h2>
-      {data.facts !== null && <Facts facts={data.facts} nodeId={data.subject.nodeId} active={active} />}
+      {data.facts !== null && <Facts facts={data.facts} subject={data.subject} active={active} />}
       {data.statement !== null && (
         <p className="description">
           <bdi>{data.statement}</bdi>
@@ -109,7 +109,7 @@ function Finding({ data, active }: { data: AlertResponse; active: Active }) {
       {data.factsNow !== null && (
         <div className="notice">
           <p>{t('detail.factsNow')}</p>
-          <Facts facts={data.factsNow} active={active} />
+          <Facts facts={data.factsNow} subject={data.subject} active={active} />
         </div>
       )}
       <dl className="facts">
@@ -437,6 +437,10 @@ function History({ data, active }: { data: AlertResponse; active: Active }) {
 const known = {
   'KP-TGT-01': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
   'CN-END-01': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CX-STP-01': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CX-FUL-01': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CX-WKO-01': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CX-DEC-01': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
 } as const;
 type Known = keyof typeof known;
 const isKnown = (code: RuleCode): code is Known => code in known;
