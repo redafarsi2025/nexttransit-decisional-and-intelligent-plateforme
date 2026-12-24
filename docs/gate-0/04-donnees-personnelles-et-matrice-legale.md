@@ -1,6 +1,6 @@
 # Données personnelles et matrice légale (livrables 5 et 6)
 
-**Ce document prépare le travail d'un professionnel du droit. Il n'est pas un avis juridique.** Les bases juridiques et les durées ne sont pas décidées ici. Source : chapitre 29 du document maître.
+**Ce document prépare le travail d'un professionnel du droit. Il n'est pas un avis juridique.** Les bases juridiques et les durées ne sont pas décidées ici. Source : chapitre 29 du document maître. « Loi 18-07 » s'entend ici modifiée et complétée par la **loi 25-11 du 24 juillet 2025**. La liste à cocher avant toute donnée réelle est dans `13-avant-donnees-reelles.md`.
 
 ## 1. Inventaire des données personnelles du premier lot
 
@@ -49,10 +49,11 @@
 |---|---|---|---|---|
 | Déclaration ou autorisation ANPDP | §29.4, loi 18-07, art. 12 à 14 et 17 | Registre des formalités, verrou S-08 | Régime de chaque traitement | Donnée réelle |
 | Base de chaque traitement | §29.4, art. 7 | Champ obligatoire du registre | Base pour salariés et conducteurs | Donnée réelle |
-| Délégué à la protection des données | §29.4, art. 41 bis | Désignation enregistrée | Personne désignée, côté NextTransit et client | Donnée réelle |
-| Registres et carnet | §29.4, art. 41 bis 2 et 41 bis 3 | Deux registres, carnet avec lectures | Modèle et niveau de détail attendus | Donnée réelle |
+| Délégué à la protection des données | §29.4, loi 25-11, art. 41 bis | Désignation enregistrée | Personne désignée, côté NextTransit et client | Donnée réelle |
+| Registres et carnet | §29.4, loi 25-11, art. 41 bis 2 et 41 bis 3 | Deux registres, carnet avec lectures | Modèle et niveau de détail attendus | Donnée réelle |
 | Contrat de sous-traitance | §29.4, art. 39 | Contrat versionné | Clauses | Donnée réelle |
-| Violation de données | §29.4, art. 43 | Alerte du client dès connaissance | Délai et régime applicables | Donnée réelle |
+| Profilage | §29.4, loi 25-11, art. 3 | Aucune note ni classement ; suivi par conducteur éteint | Régime des lignes D-04 à D-06 | Donnée réelle de ces lignes |
+| Violation de données | §29.4, art. 43 ; loi 25-11, art. 45 bis 8 (cinq jours, partie pénale) | Alerte du client dès connaissance | Délai et régime applicables | Donnée réelle |
 | Transfert hors d'Algérie | §29.4, art. 44 et 45 | Aucun flux par défaut | Cas de l'e-mail, des sauvegardes et du support | Choix du serveur |
 | Durées de conservation | §37.1, O-17 | Réglage par type de donnée | Durées approuvées | Donnée réelle |
 | Documents obligatoires des véhicules et engins | §29.2, §29.8 | Types de document par classe, marqués « non relu » | Liste et sources officielles par secteur | Alerte légale active |
