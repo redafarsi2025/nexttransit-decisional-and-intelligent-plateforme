@@ -26,6 +26,7 @@ async function* rules({ post, get }: Stage): Story {
       waitDays: 0,
       responsibleId: memberId(responsible),
       escalationId: memberId('Directeur général'),
+      parameters: {},
     });
   }
 }

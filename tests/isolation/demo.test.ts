@@ -7,9 +7,11 @@ import {
   availabilityResponse,
   decisionCaseResponse,
   decisionCasesResponse,
+  defectsResponse,
   indicatorResponse,
   indicatorsResponse,
   assetsResponse,
+  assetSystemsResponse,
   batchesResponse,
   contractsResponse,
   downtimeCostsResponse,
@@ -20,6 +22,8 @@ import {
   expenseSummaryResponse,
   thirdPartiesResponse,
   unregisteredContractsResponse,
+  workOrderResponse,
+  workOrdersResponse,
 } from '@nexttransit/contracts';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -194,6 +198,32 @@ describe('Données de démonstration', () => {
     const starts = [...rates.classes, ...rates.assets].flatMap(({ history }) => history.map(({ validFrom }) => validFrom));
     expect(starts.every((start) => start < rates.today)).toBe(true);
 
+    // Chaque panne réparée nomme son système, celui du conducteur et celui de l'atelier. Sans système : celle à trier en direct, et au BTPH
+    // une vibration que personne n'a su expliquer.
+    const known = assetSystemsResponse.parse(await get('/asset-systems')).items.map(({ code }) => code);
+    const idOf = (code: string) => assets.find(({ internalCode }) => internalCode === code)?.id ?? '';
+    const defectsOf = async (code: string) => defectsResponse.parse(await get(`/assets/${idOf(code)}/defects`)).items;
+    const { failure, toSign, wear, falseAlarm, uncertain } = sector.systems;
+    const told: [string, string | null][] = [
+      ...[1, 2, 3].map((): [string, string] => [sector.cast.repeat, failure.reported]),
+      [sector.cast.toSign, toSign.reported],
+      [sector.cast.wear, wear.reported],
+      [sector.cast.falseAlarm, falseAlarm],
+      [sector.cast.uncertain, uncertain],
+      [sector.cast.toTriage, null],
+      [sector.cast.retired, 'ELECTRICAL'],
+      [sector.cast.thirsty, 'COOLING'],
+    ];
+    // Un même équipement peut tenir deux rôles dans l'histoire.
+    for (const code of new Set(told.map(([asset]) => asset))) {
+      const expected = told.filter(([asset]) => asset === code).map(([, system]) => system);
+      expect((await defectsOf(code)).map(({ systemCode }) => systemCode).sort(), code).toEqual(expected.sort());
+      for (const system of expected) if (system !== null) expect(known).toContain(system);
+    }
+    const orders = workOrdersResponse.parse(await get(`/assets/${idOf(sector.cast.toSign)}/work-orders`)).items;
+    const signed = await Promise.all(orders.map(async ({ id }) => workOrderResponse.parse(await get(`/work-orders/${id}`))));
+    expect(signed.flatMap(({ findings }) => findings.map(({ systemCode }) => systemCode))).toContain(toSign.repaired);
+
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'DECIDED', 'DECIDED', 'DECIDED', 'PREPARED', 'PREPARED']);
 
@@ -238,11 +268,26 @@ describe('Données de démonstration', () => {
     const complaint = alerts.items.find(({ ruleCode }) => ruleCode === 'HU-OBS-01');
     const { related } = alertResponse.parse(await get(`/alerts/${complaint?.id ?? ''}`));
     // Au chantier, l'action en retard touche le même lieu.
-    expect(related.map(({ alert }) => alert.ruleCode).filter((code) => code !== 'DC-ACT-01')).toEqual(['CN-END-01']);
+    const codes = related.map(({ alert }) => alert.ruleCode).filter((code) => code !== 'DC-ACT-01');
+    // Le véhicule à l'arrêt mais utilisé s'y rapproche aussi quand il est du même site que le contrat contesté.
+    const vehicle = sector.vehicles.find(({ code }) => code === sector.cast.toSign);
+    const sameSite = sector.contracts.find(({ endsIn }) => endsIn < 0)?.site === vehicle?.site;
+    expect(codes.sort()).toEqual(['CN-END-01', ...(sameSite ? ['CX-STP-01'] : [])]);
     const exceptions = exceptionsResponse.parse(await get('/exceptions'));
     // Un site sous la cible s'y ajoute selon le mois écoulé.
     expect(exceptions.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['CN-END-01', 'DQ-IMP-01']));
     expect(exceptions.checks.every(({ succeededAt, failed }) => succeededAt !== null && !failed)).toBe(true);
+    // Le véhicule encore à l'arrêt qui a pris du gasoil et roulé : une alerte haute. La réparation sans ordre reste au
+    // registre. Aucune autre contradiction, sinon la démonstration raconterait une histoire que personne n'a écrite.
+    const crossed = exceptions.items.filter(({ ruleCode }) => ruleCode.startsWith('CX-'));
+    expect(crossed.map(({ ruleCode, record }) => `${ruleCode} ${record.label}`).sort()).toEqual([
+      `CX-STP-01 ${sector.cast.toSign}`,
+      `CX-WKO-01 ${sector.cast.falseAlarm}`,
+    ]);
+    const used = alerts.items.find(({ ruleCode }) => ruleCode === 'CX-STP-01');
+    expect(used).toMatchObject({ severity: 'HIGH', owner: { name: 'Responsable de parc démo (fictif)' }, facts: { fuelEntries: 1 } });
+    expect(used?.facts?.kind === 'USED_WHILE_STOPPED' && (used.facts.advancedKm ?? used.facts.advancedHours)).toBeTruthy();
+    expect(exceptions.checks.every(({ awaiting }) => !awaiting)).toBe(true);
     const { policy, rules } = alertRulesResponse.parse(await get('/alert-rules'));
     expect(policy).not.toBeNull();
     expect(rules.find(({ code }) => code === 'HU-OBS-01')?.verdicts).toEqual({ confirmed: 0, notConfirmed: 1, unknown: 0, open: 1 });

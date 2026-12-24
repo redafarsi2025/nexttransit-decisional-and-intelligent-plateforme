@@ -198,10 +198,14 @@ async function* repeated(stage: Stage): Story {
 /** Un dossier complet : anomalie, options, choix de la direction, travail fait, revue prévue. */
 async function* decided(stage: Stage): Story {
   const { sector, post } = stage;
-  const { cast, texts, amounts } = sector;
+  const { cast, systems, texts, amounts } = sector;
   const asset = cast.wear;
   yield [31, '10:10'];
-  const { defectId } = await report(stage, { asset, day: 31, description: texts.wearDefect, severity: 'MEDIUM', immobilize: false }, '09:40');
+  const { defectId } = await report(
+    stage,
+    { asset, day: 31, description: texts.wearDefect, severity: 'MEDIUM', reported: systems.wear.reported, immobilize: false },
+    '09:40',
+  );
   yield [31, '14:00'];
   await post('atelier', `/defects/${defectId}/triage`, { severity: 'HIGH', reason: 'Limite atteinte avant le prochain passage prévu.' });
   yield [29, '09:30'];
@@ -234,6 +238,7 @@ async function* decided(stage: Stage): Story {
     work: texts.wearAct,
     part: 'Pièces du devis retenu',
     cause: 'Usure normale au kilométrage ou aux heures atteints.',
+    repaired: systems.wear.repaired,
   });
   yield [24, '08:40'];
   await complete(stage, 'atelier', url, 'WORK_ORDER');
@@ -249,7 +254,14 @@ async function* abstained(stage: Stage): Story {
   yield [13, '16:20'];
   const { defectId } = await report(
     stage,
-    { asset, day: 13, description: sector.texts.uncertainDefect, severity: 'MEDIUM', immobilize: false },
+    {
+      asset,
+      day: 13,
+      description: sector.texts.uncertainDefect,
+      severity: 'MEDIUM',
+      reported: sector.systems.uncertain,
+      immobilize: false,
+    },
     '15:45',
   );
   yield [12, '08:40'];

@@ -314,7 +314,7 @@ describe('toutes les routes', () => {
     // Des alertes chez la victime : ses délais, une règle réglée, un constat sur son actif et le dossier qu'il ouvre.
     const policy = { criticalHours: 4, highDays: 2, mediumDays: 5, restDays: [5, 6], criticalBudget: 5 };
     await call(product, victim.cookie, 'POST', '/alert-policy', policy);
-    const setting = { mode: 'ACTIVE', severity: 'MEDIUM', waitDays: 0, responsibleId: id, escalationId: null };
+    const setting = { mode: 'ACTIVE', severity: 'MEDIUM', waitDays: 0, responsibleId: id, escalationId: null, parameters: {} };
     await call(product, victim.cookie, 'POST', '/alert-rules/CN-END-01/settings', setting);
     const observation = {
       subject: { kind: 'ASSET', id: fleet.assetId },
@@ -467,6 +467,8 @@ describe('toutes les routes', () => {
       'GET /places': () => own('/places?for=asset.read'),
       'GET /asset-classes': () => own('/asset-classes'),
       'GET /assets': () => own('/assets'),
+      // Commune à tous les clients : elle ne contient rien de la victime.
+      'GET /asset-systems': () => own('/asset-systems'),
       'GET /availability': () => own('/availability?from=2026-01-01&to=2099-12-31'),
       'GET /downtime-costs': () => own('/downtime-costs?from=2026-01-01&to=2099-12-31'),
       'GET /downtime-rates': () => own('/downtime-rates'),

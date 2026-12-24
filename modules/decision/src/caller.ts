@@ -103,6 +103,8 @@ export const decisionRefusals = [
   'decision.lesson_required',
   'decision.limits_invalid',
   'decision.limits_unlimited',
+  'decision.rule_parameter',
+  'decision.rule_awaiting',
 ] as const;
 export type DecisionRefusal = (typeof decisionRefusals)[number];
 
@@ -187,6 +189,8 @@ const refusals: Record<string, DecisionRefusal> = {
   outcome_lesson_required: 'decision.lesson_required',
   approval_policy_limits: 'decision.limits_invalid',
   approval_policy_unlimited: 'decision.limits_unlimited',
+  rule_setting_parameter: 'decision.rule_parameter',
+  rule_setting_awaiting: 'decision.rule_awaiting',
 };
 
 /** Une autre erreur passe telle quelle. Après un refus, la transaction entière est annulée. */

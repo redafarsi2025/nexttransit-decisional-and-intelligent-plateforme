@@ -8,13 +8,20 @@ interface Report {
   day: number;
   description: string;
   severity: Severity;
+  /** Système que le conducteur nomme ; `null` : « Je ne sais pas ». */
+  reported: string | null;
   immobilize: boolean;
 }
 
 /** Le conducteur signale, le chef d'atelier trie : le fait est alors confirmé par une seconde personne. */
-export async function report({ ids, calendar, post }: Stage, { asset, day, description, severity, immobilize }: Report, seenAt: string) {
+export async function report(
+  { ids, calendar, post }: Stage,
+  { asset, day, description, severity, reported, immobilize }: Report,
+  seenAt: string,
+) {
   return post<{ defectId: string; downtimeId: string | null }>('conducteur', `/assets/${idOf(ids.assets, asset)}/defects`, {
     severity,
+    systemCode: reported,
     description,
     observedAt: calendar.moment(calendar.isRest(day) ? day + 1 : day, seenAt),
     immobilize,
@@ -29,6 +36,8 @@ interface Work {
   work: string;
   part: string;
   cause: string;
+  /** Système que l'atelier trouve en cause : il peut différer de celui que le conducteur a nommé. */
+  repaired: string;
   /** S'arrête avant la fin : pièce attendue, ou signature attendue. */
   until?: 'WAITING_PARTS' | 'TO_VERIFY';
 }
@@ -46,6 +55,7 @@ async function* repair(stage: Stage, story: Report & Work): Story {
 export async function* fix(stage: Stage, defectId: string, story: Work): Story {
   const { calendar, ids, post, sector } = stage;
   const { day, wait } = story;
+  const found = { cause: story.cause, systemCode: story.repaired };
   const worked = (daysAgo: number, from: string, to: string) => {
     const date = calendar.isRest(daysAgo) ? daysAgo + 1 : daysAgo;
     return { startedAt: calendar.moment(date, from), endedAt: calendar.moment(date, to) };
@@ -65,7 +75,7 @@ export async function* fix(stage: Stage, defectId: string, story: Work): Story {
   if (wait > 0) {
     yield [day, '11:40'];
     await post('technicien', `${order}/labour`, worked(day, '09:00', '11:30'));
-    await post('technicien', `${order}/findings`, { cause: story.cause, confidence: 'SUPPORTED' });
+    await post('technicien', `${order}/findings`, { ...found, confidence: 'SUPPORTED' });
     yield [day, '11:50'];
     await move('technicien', 'WAITING_PARTS');
     if (story.until === 'WAITING_PARTS') return;
@@ -75,7 +85,7 @@ export async function* fix(stage: Stage, defectId: string, story: Work): Story {
   yield [day - wait, '15:20'];
   await post('technicien', `${order}/labour`, worked(day - wait, wait > 0 ? '09:05' : '09:10', '15:10'));
   await post('technicien', `${order}/parts`, { designation: story.part, quantity: '1', supplier: sector.suppliers.parts });
-  if (wait === 0) await post('technicien', `${order}/findings`, { cause: story.cause, confidence: 'CONFIRMED' });
+  if (wait === 0) await post('technicien', `${order}/findings`, { ...found, confidence: 'CONFIRMED' });
   yield [day - wait, '15:30'];
   await move('technicien', 'TO_VERIFY');
   if (story.until === 'TO_VERIFY') return;
@@ -139,25 +149,27 @@ async function* inspection({ sector, calendar, ids, post }: Stage): Story {
 async function* falseAlarm(stage: Stage): Story {
   const { sector, post } = stage;
   yield [18, '17:10'];
-  const story = { asset: sector.cast.falseAlarm, day: 18, description: sector.texts.falseAlarm, severity: 'LOW', immobilize: false } as const;
+  const story = { asset: sector.cast.falseAlarm, day: 18, description: sector.texts.falseAlarm, severity: 'LOW', reported: sector.systems.falseAlarm, immobilize: false } as const;
   const { defectId } = await report(stage, story, '16:50');
   yield [17, '09:15'];
   await post('atelier', `/defects/${defectId}/reject`, { reason: sector.texts.falseAlarmReason });
 }
 
-/** Signalée en arabe hier soir : personne ne l'a encore triée. */
+/** Signalée en arabe hier soir, sans système : personne ne l'a encore triée, le chef d'atelier le complète en direct. */
 async function* toTriage(stage: Stage): Story {
   const { sector } = stage;
   yield [1, '17:20'];
-  const story = { asset: sector.cast.toTriage, day: 1, description: sector.texts.arabicDefect, severity: 'HIGH', immobilize: false } as const;
+  const story = { asset: sector.cast.toTriage, day: 1, description: sector.texts.arabicDefect, severity: 'HIGH', reported: null, immobilize: false } as const;
   await report(stage, story, '17:00');
 }
 
 export const workshop: Chapter = (stage) => {
-  const { cast, texts } = stage.sector;
-  const repeated = { asset: cast.repeat, severity: 'CRITICAL', immobilize: true, work: texts.repair, part: texts.part, cause: texts.cause } as const;
+  const { cast, systems, texts } = stage.sector;
+  const repeated = { asset: cast.repeat, ...systems.failure, severity: 'CRITICAL', immobilize: true, work: texts.repair, part: texts.part, cause: texts.cause } as const;
   const starter = {
     asset: cast.retired,
+    reported: 'ELECTRICAL',
+    repaired: 'ELECTRICAL',
     severity: 'HIGH',
     immobilize: true,
     description: 'Ne démarre plus le matin.',
@@ -167,6 +179,8 @@ export const workshop: Chapter = (stage) => {
   } as const;
   const leak = {
     asset: cast.thirsty,
+    reported: 'COOLING',
+    repaired: 'COOLING',
     severity: 'HIGH',
     immobilize: true,
     description: 'Fuite de liquide de refroidissement, température en hausse.',
@@ -176,6 +190,7 @@ export const workshop: Chapter = (stage) => {
   } as const;
   const toSign = {
     asset: cast.toSign,
+    ...systems.toSign,
     severity: 'HIGH',
     immobilize: true,
     description: texts.toSignDefect,

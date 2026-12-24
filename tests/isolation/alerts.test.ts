@@ -191,7 +191,7 @@ const policy = (org: Company, more: Partial<AlertPolicy> = {}, member = org.admi
   as(org, member, (t, _, write) => setAlertPolicy(t, write.decisions, { ...suggestedPolicy, ...more }));
 const rule = (org: Company, code: EngineRuleCode, more: Partial<RuleChoice> = {}, member = org.admin) =>
   as(org, member, (t, _, write) =>
-    setRule(t, write.decisions, code, { mode: 'ACTIVE', severity: 'MEDIUM', waitDays: 0, responsibleId: org.admin.id, escalationId: null, ...more }),
+    setRule(t, write.decisions, code, { mode: 'ACTIVE', severity: 'MEDIUM', waitDays: 0, responsibleId: org.admin.id, escalationId: null, parameters: {}, ...more }),
   );
 const pass = (org: Company) => runAlertEngine(jobs, { tenantId: org.tenant });
 const list = (org: Company, more: Partial<Parameters<typeof listAlerts>[2]> = {}, member = org.admin): Promise<AlertsResponse> =>

@@ -6,7 +6,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '../../i18n/navigation';
 import type { Tone } from '../card';
 import { Hypothesis } from './availability';
-import { CalendarDate, dateText, Instant, instantText, percentText, type Active } from './common';
+import { CalendarDate, dateText, decimalText, Instant, instantText, percentText, type Active } from './common';
+import { listHref } from './expense-criteria';
 import { indicatorHref } from './indicator-criteria';
 
 /** Une alerte prend la couleur du sujet de sa règle ; sa gravité garde sa pastille et son mot. */
@@ -38,6 +39,8 @@ export function useFactsText(timeZone: string): (facts: RuleFacts) => string {
   const locale = useLocale();
   const t = useTranslations('Alerts.facts');
   const names = useTranslations('Indicators.name');
+  const number = (value: string | null) => (value === null ? '' : decimalText(locale, value));
+  const metersOf = (km: string | null, hours: string | null) => (km === null ? (hours === null ? 'NONE' : 'HOURS') : hours === null ? 'KM' : 'BOTH');
   return (facts) => {
     switch (facts.kind) {
       case 'INDICATOR_BELOW_TARGET':
@@ -60,23 +63,75 @@ export function useFactsText(timeZone: string): (facts: RuleFacts) => string {
         return t(facts.kind, { count: facts.invalid });
       case 'READINGS_QUARANTINED':
         return t(facts.kind, { count: facts.readings, date: instantText(locale, facts.lastAt, timeZone) });
+      case 'USED_WHILE_STOPPED':
+        return t(facts.kind, {
+          date: instantText(locale, facts.stoppedAt, timeZone),
+          fuel: facts.fuelEntries,
+          last: facts.lastFuelOn === null ? '' : dateText(locale, facts.lastFuelOn),
+          meter: metersOf(facts.advancedKm, facts.advancedHours),
+          km: number(facts.advancedKm),
+          hours: number(facts.advancedHours),
+          marginKm: number(facts.marginKm),
+          marginHours: number(facts.marginHours),
+        });
+      case 'USED_WITHOUT_FUEL':
+        return t(facts.kind, {
+          date: dateText(locale, facts.lastFuelOn),
+          seen: dateText(locale, facts.seenOn),
+          meter: metersOf(facts.usedKm, facts.usedHours),
+          km: number(facts.usedKm),
+          hours: number(facts.usedHours),
+          limitKm: number(facts.limitKm),
+          limitHours: number(facts.limitHours),
+        });
+      case 'REPAIR_WITHOUT_ORDER':
+        return t(facts.kind, {
+          nature: facts.nature,
+          // Isolé : un montant se lit de gauche à droite, même dans une phrase arabe.
+          amount: `\u2066${decimalText(locale, facts.amount, 2)}\u00a0${facts.currency}\u2069`,
+          date: dateText(locale, facts.spentOn),
+          days: facts.nearbyDays,
+        });
+      case 'CASE_WITHOUT_DECIDER':
+        return t(facts.kind, { number: String(facts.number), date: instantText(locale, facts.dueAt, timeZone) });
     }
   };
 }
 
-/** Les faits, leur marque d'hypothèse ; pour un indicateur le lien vers son calcul, pour une action celui de son dossier. */
-export function Facts({ facts, nodeId, active }: { facts: RuleFacts; nodeId?: string; active: Active }) {
+type Subject = AlertSummary['subject'];
+
+/** Les dépenses que citent les faits, sur la fiche de l'équipement : la preuve s'ouvre en un geste. */
+function citedExpenses(facts: RuleFacts, subject: Subject): { text: 'openFuel' | 'openExpense'; href: string } | null {
+  if (subject.kind !== 'ASSET') return null;
+  if (facts.kind === 'USED_WHILE_STOPPED' && facts.firstFuelOn !== null && facts.lastFuelOn !== null) {
+    return { text: 'openFuel', href: listHref({ asset: subject.id, from: facts.firstFuelOn, to: facts.lastFuelOn }) };
+  }
+  if (facts.kind === 'REPAIR_WITHOUT_ORDER') {
+    return { text: 'openExpense', href: listHref({ asset: subject.id, from: facts.spentOn, to: facts.spentOn }) };
+  }
+  return null;
+}
+
+/** Les faits, leur marque d'hypothèse, et le lien vers leur preuve : le calcul d'un indicateur, les dépenses citées, ou le dossier d'une action. */
+export function Facts({ facts, subject, active }: { facts: RuleFacts; subject?: Subject; active: Active }) {
   const t = useTranslations('Alerts');
   const text = useFactsText(active.timeZone);
   const cited = facts.kind === 'INDICATOR_BELOW_TARGET' ? facts : null;
+  const expenses = subject === undefined ? null : citedExpenses(facts, subject);
   return (
     <p className="description">
       {text(facts)}
       {cited !== null && cited.assumption !== null && <> <Hypothesis /></>}
-      {cited !== null && nodeId !== undefined && (
+      {cited !== null && subject !== undefined && (
         <>
           {' '}
-          <Link href={indicatorHref(cited.indicator, { from: cited.firstDay, to: cited.lastDay, node: nodeId })}>{t('openIndicator')}</Link>
+          <Link href={indicatorHref(cited.indicator, { from: cited.firstDay, to: cited.lastDay, node: subject.nodeId })}>{t('openIndicator')}</Link>
+        </>
+      )}
+      {expenses !== null && (
+        <>
+          {' '}
+          <Link href={expenses.href}>{t(expenses.text)}</Link>
         </>
       )}
       {facts.kind === 'ACTION_OVERDUE' && (
@@ -88,8 +143,6 @@ export function Facts({ facts, nodeId, active }: { facts: RuleFacts; nodeId?: st
     </p>
   );
 }
-
-type Subject = AlertSummary['subject'];
 
 /** L'équipement, le contrat ou le lieu en cause ; sa fiche s'ouvre quand elle existe. */
 export function AlertSubject({ subject: { kind, id, label, place } }: { subject: Subject }) {

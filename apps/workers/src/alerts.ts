@@ -21,6 +21,7 @@ import {
 } from '@nexttransit/database';
 import {
   applyReport,
+  findCasesWithoutDecider,
   findOverdueActions,
   findOverdueCases,
   findOverdueReviews,
@@ -35,6 +36,7 @@ import { findBlockedBatches } from '@nexttransit/ingestion';
 import { listTargets, targetReached, verifyReading, type IndicatorTarget } from '@nexttransit/kpi';
 import { downtimeIndicators } from '@nexttransit/maintenance';
 import type { JobsOptions } from 'bullmq';
+import { repairedWithoutOrder, usedWhileStopped, usedWithoutFuel } from './crossed-rules.js';
 import { runTenantJob } from './tenant-job.js';
 
 /** Réglages techniques du passage, pas des seuils métier : ceux-là sont choisis par chaque client. */
@@ -66,6 +68,10 @@ const everything = {
 
 const now = async (find: Promise<RuleFinding[]>): Promise<RuleReport> => ({ findings: await find, periods: [ongoing], insufficient: [] });
 
+const engineOf = (transaction: TenantTransaction): Engine => ({
+  membersWith: (permissions, node) => membersWith(transaction, permissions, node),
+});
+
 const rules: Record<EngineRuleCode, (transaction: TenantTransaction) => Promise<RuleReport>> = {
   'KP-TGT-01': indicatorsBelowTarget,
   'CN-END-01': (transaction) => now(findContractsPastEnd(transaction)),
@@ -74,6 +80,10 @@ const rules: Record<EngineRuleCode, (transaction: TenantTransaction) => Promise<
   'DC-OUT-01': (transaction) => now(findOverdueReviews(transaction)),
   'DQ-IMP-01': (transaction) => now(findBlockedBatches(transaction)),
   'DQ-RDG-01': (transaction) => now(findQuarantinedReadings(transaction)),
+  'CX-STP-01': usedWhileStopped,
+  'CX-FUL-01': usedWithoutFuel,
+  'CX-WKO-01': repairedWithoutOrder,
+  'CX-DEC-01': (transaction) => now(findCasesWithoutDecider(transaction, engineOf(transaction).membersWith)),
 };
 
 /**
@@ -82,9 +92,6 @@ const rules: Record<EngineRuleCode, (transaction: TenantTransaction) => Promise<
  */
 export async function runAlertEngine(database: Database, jobData: unknown): Promise<EngineRuleCode[]> {
   const failed: EngineRuleCode[] = [];
-  const engineOf = (transaction: TenantTransaction): Engine => ({
-    membersWith: (permissions, node) => membersWith(transaction, permissions, node),
-  });
   for (const code of Object.keys(rules) as EngineRuleCode[]) {
     try {
       await runTenantJob(database, jobData, (transaction) => applyReport(transaction, engineOf(transaction), code, () => rules[code](transaction)));

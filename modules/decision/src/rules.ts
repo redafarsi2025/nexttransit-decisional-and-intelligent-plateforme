@@ -1,13 +1,41 @@
 // Catalogue des règles et leurs réglages par client (§14.8, ARB-57). Une règle commence en observation : elle remplit
 // le registre des exceptions. Elle n'alerte qu'une fois sa gravité et son responsable confirmés par une personne.
-import type { AlertDataPermission, AlertPolicy, AlertRulesResponse, AlertSeverity, EngineRuleCode } from '@nexttransit/contracts';
-import { activeTenant, recordProcessing, sql, type TenantTransaction } from '@nexttransit/database';
+import type {
+  AlertDataPermission,
+  AlertPolicy,
+  AlertRulesResponse,
+  AlertSeverity,
+  EngineRuleCode,
+  RuleParameters,
+} from '@nexttransit/contracts';
+import { activeTenant, recordProcessing, sql, tenantCurrency, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type MembershipId, type OrgNodeId } from '@nexttransit/domain';
 import { readableRow } from './alerts.js';
 import { canEverywhere, refuse, translated, type Caller, type Reader } from './caller.js';
 
 type Listed = AlertRulesResponse['rules'][number];
 type Dated<T> = Omit<T, 'setBy'> & { setBy: { at: string; name: string | null } | null };
+
+/**
+ * Le client n'a pas donné ce que la règle `r` demande : un groupe de `rule_parameter` n'a aucune valeur dans son dernier
+ * réglage. Elle ne juge alors rien, et l'écran le dit. Tenu aussi par la base à l'activation.
+ */
+export const awaitingSetting = sql<boolean>`EXISTS (
+  SELECT FROM decision.rule_parameter p
+  LEFT JOIN LATERAL (
+    SELECT s.parameters FROM decision.rule_setting s WHERE s.rule_code = r.code ORDER BY s.created_at DESC, s.id DESC LIMIT 1
+  ) g ON true
+  WHERE p.rule_code = r.code GROUP BY p.choice HAVING NOT coalesce(bool_or(jsonb_exists(g.parameters, p.code)), false))`;
+
+/** Ce que le client a réglé pour une règle, en décimales exactes ; `null` : pas encore, la règle ne juge rien. */
+export async function readRuleParameters(transaction: TenantTransaction, code: EngineRuleCode): Promise<RuleParameters | null> {
+  const { rows } = await sql<{ parameters: RuleParameters | null }>`
+    SELECT CASE WHEN NOT ${awaitingSetting} THEN coalesce((
+      SELECT s.parameters FROM decision.rule_setting s WHERE s.rule_code = r.code ORDER BY s.created_at DESC, s.id DESC LIMIT 1
+    ), '{}') END AS parameters
+    FROM decision.rule r WHERE r.code = ${code}`.execute(transaction);
+  return rows[0]?.parameters ?? null;
+}
 
 /** Les règles et leurs réglages, avec les exceptions et les issues que la personne peut lire ; `null` : elles sont masquées. */
 export async function listRules(transaction: TenantTransaction, reader: Reader): Promise<AlertRulesResponse> {
@@ -25,6 +53,9 @@ export async function listRules(transaction: TenantTransaction, reader: Reader):
   const { rows: found } = await sql<Dated<Listed> & { permissions: AlertDataPermission[] }>`
     SELECT r.code, v.version, r.domain, r.source, r.suggested_severity AS "suggestedSeverity", r.raises, r.permissions,
       coalesce(s.mode, 'OBSERVATION') AS mode, s.severity, coalesce(s.wait_days, 0) AS "waitDays",
+      coalesce((SELECT json_agg(json_build_object('code', p.code, 'unit', p.unit, 'minimum', p.minimum::text,
+          'maximum', p.maximum::text, 'choice', p.choice, 'value', s.parameters ->> p.code) ORDER BY p.position)
+        FROM decision.rule_parameter p WHERE p.rule_code = r.code), '[]') AS parameters, ${awaitingSetting} AS awaiting,
       CASE WHEN s.responsible_id IS NOT NULL THEN
         json_build_object('membershipId', s.responsible_id, 'name', m.display_name) END AS responsible,
       CASE WHEN s.escalation_id IS NOT NULL THEN
@@ -66,7 +97,7 @@ export async function listRules(transaction: TenantTransaction, reader: Reader):
     subjectType: 'membership',
     subjectIds: members.map(({ membershipId }) => membershipId),
   });
-  return { policy: policies[0] ?? null, rules, canManage, members };
+  return { currency: await tenantCurrency(transaction), policy: policies[0] ?? null, rules, canManage, members };
 }
 
 /** Confirme les délais, les jours de repos et le budget d'alertes critiques. Les anciens réglages restent. */
@@ -94,6 +125,8 @@ export interface RuleChoice {
   waitDays: number;
   responsibleId: MembershipId | null;
   escalationId: MembershipId | null;
+  /** Toutes les valeurs de la règle : une absente est retirée. */
+  parameters: RuleParameters;
 }
 
 /** Une règle vaut partout : celle à qui ses alertes remontent doit pouvoir les lire dans chaque entité du client. */
@@ -116,7 +149,7 @@ export async function setRule(
   transaction: TenantTransaction,
   caller: Caller,
   code: EngineRuleCode,
-  { mode, severity, waitDays, responsibleId, escalationId }: RuleChoice,
+  { mode, severity, waitDays, responsibleId, escalationId, parameters }: RuleChoice,
 ): Promise<void> {
   if (!(await caller.can('alert_rule.manage', null))) throw new AccessDenied();
   if (escalationId !== null) await checkEscalation(transaction, caller, code, escalationId);
@@ -131,6 +164,7 @@ export async function setRule(
         responsible_id: responsibleId,
         escalation_id: escalationId,
         wait_days: waitDays,
+        parameters: JSON.stringify(parameters),
         created_by: caller.membershipId,
       })
       .execute(),
