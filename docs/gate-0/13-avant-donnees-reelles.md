@@ -2,7 +2,7 @@
 
 | Champ | Valeur |
 |---|---|
-| Date | 24 décembre 2026. État constaté dans le dépôt ce jour, `main` à `4bdca80` |
+| Date | 24 décembre 2026. État constaté dans le dépôt ce jour, `main` à `ca14f62` |
 | Règle | **Une case non cochée bloque l'arrivée d'une donnée réelle.** Cocher demande une preuve et un nom, écrits ici. Un point reporté demande un accord écrit du porteur, sauf ceux marqués ⛔, qui ne se reportent pas |
 | Référence | Document maître, §29.4, §29.9, §33.11, §34, §35, §37.1 ; `03-modele-de-menace.md` ; `04-donnees-personnelles-et-matrice-legale.md` |
 | Limite | Ce document prépare le travail d'un juriste, il ne le remplace pas |
@@ -19,12 +19,14 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 | ☐ | Exigence | État au 24/12/2026 | Preuve attendue | Qui |
 |---|---|---|---|---|
 | ☐ ⛔ | **Rôles écrits par traitement.** En général, le client est responsable de ses données d'exploitation et NextTransit son sous-traitant ; NextTransit est responsable pour les comptes et la sécurité (§29.5) | Principe écrit | Tableau signé par les deux | Akram, juriste |
+| ☐ ⛔ | **Base juridique de chaque traitement** (loi 18-07, art. 7 ; dossier 04, partie 4) | Rien d'approuvé | Une base par traitement, validée | Juriste |
 | ☐ ⛔ | **Contrat de sous-traitance** signé (loi 18-07, art. 39) | Rien | Contrat | Akram, juriste |
 | ☐ ⛔ | **Délégué à la protection des données** désigné, chez NextTransit et chez le client (art. 41 bis) | Rien ; table `dpo_designation` prévue, absente du code | Deux désignations, communiquées à l'autorité | Akram, client |
 | ☐ ⛔ | **Formalités ANPDP** faites pour chaque traitement (art. 12 à 14 et 17) | Rien ; table `authority_filing` et verrou S-08 prévus, absents du code | Récépissés | Akram, client |
 | ☐ ⛔ | **Deux registres des traitements**, responsable et sous-traitant (art. 41 bis 2) | Inventaire dans le dossier 04 ; pas de registre | Registres remplis | Akram |
-| ☐ ⛔ | **Carnet automatisé**, consultations comprises (art. 41 bis 3) | Construit, en ajout seul. **Manque** : le nom d'un fournisseur lu sur une dépense (O-40), et une revue de toutes les lectures de personnes | Essai S-04 sur chaque écran qui montre une personne | Redha |
+| ☐ ⛔ | **Carnet automatisé**, consultations comprises (art. 41 bis 3) | Construit, en ajout seul. **Manque** : les communications (e-mails), que la loi couvre ; le nom d'un fournisseur lu sur une dépense (O-40), et une revue de toutes les lectures de personnes | Essai S-04 sur chaque écran qui montre une personne | Redha |
 | ☐ ⛔ | **Personnes informées** : salariés, conducteurs, techniciens | Rien | Texte dans leur langue, date | Client, juriste |
+| ☐ ⛔ | **Droits des personnes** : accès, rectification, opposition, avec un registre des demandes (dossier 04, partie 4) | Rien | Contact publié, délais validés, essai d'une demande | Akram, juriste |
 | ☐ ⛔ | **Durées de conservation** approuvées, et effacement à l'échéance (§37.1, O-17) | Proposées ; **aucun effacement automatique dans le code** | Durées signées ; essai d'effacement et d'anonymisation | Juriste, Redha |
 | ☐ ⛔ | **Aucun flux hors d'Algérie** sans autorisation : e-mails, sauvegardes, support (art. 44 et 45) | Dépend du serveur (O-04) | Matrice des flux signée | Redha, juriste |
 | ☐ | **Étude d'impact** pour les traitements proches du profilage | Portée à confirmer (art. 45 bis 6) | Étude, ou avis écrit qu'elle n'est pas due | Juriste |
@@ -37,12 +39,12 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 
 | ☐ | Exigence | État au 24/12/2026 | Preuve attendue | Qui |
 |---|---|---|---|---|
-| ☐ ⛔ | **Isolation entre clients** essayée sur chaque table, route et tâche | En place ; un échec bloque chaque fusion | `verify` réussi sur la version livrée ; aucune ligne « non couvert » pour une fonction livrée | Contrôleur |
+| ☐ ⛔ | **Isolation entre clients** essayée sur chaque table, route et tâche | En place : `verify` tourne sur chaque demande. **Mais `main` n'est pas protégée** : GitHub laisserait fusionner malgré un échec | `verify` réussi sur la version livrée ; aucune ligne « non couvert » pour une fonction livrée ; `main` protégée, `verify` exigé | Contrôleur, Redha |
 | ☐ ⛔ | **Pièces jointes** : analyse antivirus, type réel vérifié, accès par droit, essai entre deux clients | Aucun stockage encore (ADR-009, O-44) | Essais de la 3.36 | Redha |
 | ☐ ⛔ | **Fichiers exportés** : droits de la personne, formules neutralisées, effacement (7 jours proposés, §37.1), export inscrit au journal | Aucun export n'existe | Essais avec le premier export | Redha |
 | ☐ ⛔ | **Second facteur** pour les rôles privilégiés et le support | En place | Essai sur le serveur réel | Redha |
 | ☐ | Second facteur aussi pour qui lit les coûts ou décide | Facultatif pour ces rôles ; obligation proposée pour le pilote | Choix écrit | Redha |
-| ☐ ⛔ | **Droits du service de fond** réduits : il peut aujourd'hui créer un jeton de connexion | Limite connue (`docs/security/matrice-isolation.md`) | Droit retiré, essai | Redha |
+| ☐ ⛔ | **Droits du service de fond** réduits : s'il était piraté, il lirait toutes les empreintes de mot de passe et pourrait prendre n'importe quel compte | Limite connue (`docs/security/matrice-isolation.md`) | Droit retiré, essai | Redha |
 | ☐ ⛔ | **Adresse réseau réelle** derrière le serveur : sinon les limites de tentatives sont communes à tous | Limite connue | Essai sur le serveur réel | Redha |
 | ☐ | Liste nommée des personnes du support, accès temporaire et visible du client | Accès temporaire en place ; liste absente | Liste signée | Redha |
 

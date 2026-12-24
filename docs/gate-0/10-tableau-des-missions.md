@@ -16,7 +16,7 @@
 | **Calcul fait** | Le calcul existe et ses essais passent ; ni donnée enregistrée, ni écran |
 | **À fusionner** | Écrite et contrôlée ; attend le porteur |
 | **Fusionnée** | Dans `main`, utilisable en démonstration |
-| **Métier accepté** | Akram a confirmé les règles, Redha la technique. Sans cette mention, des choix restent « à confirmer » dans la fiche |
+| **Métier accepté** | Les règles et la technique sont confirmées, par Akram et Redha ou par le porteur en leur nom. Sans cette mention, des choix restent « à confirmer » dans la fiche |
 | **Vérifiée sur le terrain** | Les seuils de `12-seuils-de-validation.md` sont atteints chez un vrai client. Aucune aujourd'hui |
 
 **Pilote.** **Avant** : nécessaire au départ. **Pendant** : livrée en cours de pilote. **Selon** : seulement si le client en a besoin. **Après** : ne concerne pas le pilote. Détail dans `09-version-pilote.md`.
@@ -41,9 +41,9 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.23** Règles croisées, première partie | À fusionner (41) | *2.3* à *2.5*, *3.2*, *3.25* | Un camion à l'arrêt qui prend du gasoil est signalé avec ses deux preuves ; sans réglage du client, rien n'est jugé | Akram, Redha | P | Avant |
 | **3.35** De la décision au résultat | À fusionner (42) | *2.5*, *3.25* | Chaque choix d'agir a une action, une personne, une date ; résultat confirmé, non confirmé ou non mesurable | Akram, Redha | G | Avant |
 | **3.13** Le prix de l'attente | À faire | *2.5*, *3.1*, *3.2*, 3.35 | Quatre choix côte à côte, chacun avec ses lignes de coût ; risque de panne « non chiffré » ; coût prévu et coût réel comparés à la revue | Akram | M | Avant |
-| **3.3** Système touché | À fusionner (40) | *2.5*, *2.6* | Chaque panne nomme un système ou « je ne sais pas » ; le système réparé peut différer | Akram, Redha | P | Avant |
-| **3.5** Plans préventifs et échéances | À faire | 3.3 | Le premier seuil atteint, en km, heures ou jours, fixe l'échéance ; relevé absent : « inconnue » ; entretien fait, l'échéance suivante repart | Akram, Redha | G | Avant |
-| **3.6** Inspections mesurées | À faire | 3.3 | Une mesure se compare à la limite du client ; sans limite, elle se garde sans jugement ; une mesure fausse s'écarte avec son motif | Akram, Redha | M | Avant |
+| **3.3** Système touché | Fusionnée | *2.5*, *2.6* | Chaque panne nomme un système ou « je ne sais pas » ; le système réparé peut différer | Akram, Redha | P | Avant |
+| **3.5** Plans préventifs et échéances | Commencée | *3.3* | Le premier seuil atteint, en km, heures ou jours, fixe l'échéance ; relevé absent : « inconnue » ; entretien fait, l'échéance suivante repart | Akram, Redha | G | Avant |
+| **3.6** Inspections mesurées | À faire | *3.3* | Une mesure se compare à la limite du client ; sans limite, elle se garde sans jugement ; une mesure fausse s'écarte avec son motif | Akram, Redha | M | Avant |
 | **3.36** Pièces jointes et photos | À faire, attend O-44 | ADR-009, antivirus | Un fichier piégé est refusé ; position et appareil retirés des photos ; un autre client ne l'ouvre pas, même avec son adresse | Redha | M | Avant |
 | **3.7** Documents, transferts, affectations | À faire | 3.36 pour les fichiers | « Expiré », « bientôt » et « absent » sont trois états ; un transfert demande une arrivée confirmée ; on sait qui avait l'équipement à une date | Akram, Redha | G | Avant |
 | **3.4** Gasoil sans boîtier | À faire | *3.2* | Consommation entre deux pleins complets seulement ; plein plus grand que le réservoir signalé ; cumul des écarts en observation | Akram, Redha | M | Avant |
@@ -57,7 +57,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.21** Appoints anormaux | À faire | *3.2*, 3.5 | Comparé à l'équipement lui-même ; aucun nom de personne | Akram | P | Pendant |
 | **3.22** Onze règles du catalogue | À faire | *2.5*, *3.2*, 3.4, 3.6, 3.12 | Cinq cas de référence par règle ; un fait vu par deux règles ne fait qu'une alerte | Akram | M | Pendant |
 | **3.23** Règles croisées, seconde partie | À faire | 3.5, 3.7, 3.12, 3.22 | Utilisé avec un document expiré ; deux entretiens proposés en un seul arrêt | Akram | P | Pendant |
-| **3.38** Ce que les résultats nous apprennent | À faire | 3.3, 3.10, *3.25*, 3.35 | Taux affiché avec son nombre de cas, selon le dossier 12 ; aucun seuil ne change sans une autre personne | Akram, Redha | M | Pendant |
+| **3.38** Ce que les résultats nous apprennent | À faire | *3.3*, 3.10, *3.25*, 3.35 | Taux affiché avec son nombre de cas, selon le dossier 12 ; aucun seuil ne change sans une autre personne | Akram, Redha | M | Pendant |
 | **3.27** Factures clients et retards | À faire, attend O-45 | *3.24*, *3.25* | Créances refaites depuis les lignes ; deux devises jamais additionnées | Akram, Redha | G | Après |
 | **3.26** Missions, tournées et rotations | À faire | *3.24*, *3.25*, 3.27 | Motif de retard saisi, jamais déduit ; travail fait et non facturé ouvrable ligne par ligne | Akram | G | Après |
 | **3.28** Marge observée | À faire | *2.5*, *3.1*, *3.2*, *3.24*, 3.26, 3.27 | Dépenses non rattachées affichées à côté ; hors taxes ou toutes taxes dit à l'écran (O-46) | Akram | M | Après |
@@ -78,11 +78,11 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.18** Console de la plateforme | À faire | Socle | L'équipe NextTransit ne voit aucune donnée d'un client sans accès accordé et visible ; second facteur obligatoire | Redha | G | Après, avant le deuxième client |
 | **3.19** Rapport mensuel, Excel et PDF | À faire, attend O-44 | *3.25*, 3.29, 3.35, *3.37* | Chiffres égaux à l'écran ; relu avant envoi ; formules dangereuses neutralisées dans l'export | Akram, Redha | G | Après |
 
-**Missions prêtes à partir**, sans changer l'ordre du plan : 3.13 après la fusion de la 3.35 ; 3.5 et 3.6 après la fusion de la 3.3 ; 3.4, 3.30 et 3.18 dès maintenant ; 3.27 une fois son module nommé (O-45) ; 3.36 dès le choix du stockage et de l'antivirus (O-44).
+**Missions prêtes à partir**, sans changer l'ordre du plan : 3.13 après la fusion de la 3.35 ; 3.6, 3.4, 3.30 et 3.18 dès maintenant ; 3.27 une fois son module nommé (O-45) ; 3.36 dès le choix du stockage et de l'antivirus (O-44).
 
 ## 3. Les chemins qui décident de la date
 
-- **Volet engins** : 3.3, puis 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie. La 3.12 attend cinq missions encore non fusionnées ; c'est le vrai verrou. La 3.8 vient après la 3.6.
+- **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie. La 3.12 attend cinq missions encore non fusionnées ; c'est le vrai verrou. La 3.8 vient après la 3.6.
 - **Volet transport et logistique** : le même chemin, plus 3.6 → 3.10.
 - **Contrat expliqué** : 3.27 → 3.26 → 3.28 → 3.29 seconde partie, indépendant du pilote.
 - **Hors du code** : stockage des fichiers (O-44), hébergement et ANPDP (O-04), entreprise volontaire (O-01). Un retard sur l'un d'eux retarde le pilote plus sûrement qu'une mission.
@@ -105,4 +105,4 @@ Le tableau ne remplace pas la fiche. Avant le code, elle dit : données d'entré
 | 3.25 | Rôles, délais, six suites à la fermeture | Tables, contrats |
 | 3.35 | Rôles, plafonds, règles de revue | Tables, contrats |
 
-Les choix de la 3.24 et de la 3.37 sont confirmés depuis le 23/12/2026. Aucun de ces points n'empêche une démonstration ; tous doivent être réglés avant le pilote.
+Le porteur a confirmé les choix de la 3.24 et de la 3.37 le 23/12/2026, pour Akram et Redha. L'avis du juriste sur les personnes physiques de la 3.24 reste attendu. Aucun de ces points n'empêche une démonstration ; tous doivent être réglés avant le pilote.

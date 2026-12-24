@@ -26,17 +26,17 @@ Les lignes marquées ◇ viennent de la mission 3.35 (demande 42, en attente de 
 | **9. Action** ◇ | Une personne, une date, une preuve d'exécution | `action`, `action_event` | « Action faite » n'est pas « résultat confirmé » |
 | **10. Résultat** ◇ | Situation de départ, effet attendu, effet constaté : confirmé, non confirmé ou non mesurable ; leçon | `decision` ; `outcome` | Pas avant la date dite. Un résultat ne se réécrit pas |
 
-Au moment de décider, les éléments 2 à 8 sont copiés dans une forme versionnée (`case_inputs/4`, puis `/5` ◇) avec leur empreinte. La décision ne se rouvre pas : un autre choix est un autre dossier.
+Au moment de décider, les éléments 2 à 7 sont copiés dans une forme versionnée (`case_inputs/4`, puis `/5` ◇, qui ajoute les plafonds) avec leur empreinte. Le décideur et son motif sont dans la ligne `decision`, en ajout seul. La décision ne se rouvre pas : un autre choix est un autre dossier.
 
 ## 2. Deux domaines, une même structure
 
-Exemples fictifs. Le premier existe avec la 3.23 ; le second viendra avec la 3.31.
+Exemples fictifs. Le premier vient avec la 3.23 (demande 41, en attente de fusion) ; le second viendra avec la 3.31.
 
 | Élément | Consommation de gasoil | Rupture de stock |
 |---|---|---|
 | Fait | Un plein daté pendant un arrêt déclaré | Douze filtres comptés, quatre sortis par semaine |
 | Preuves | La dépense et l'arrêt | Les sorties du magasin et la dernière commande |
-| Qualité | Moyenne : l'arrêt est confirmé par une autre personne | Basse si l'inventaire n'a pas été compté |
+| Qualité | Moyenne si une autre personne a vérifié et confirmé l'alerte ; basse sinon | Basse si l'inventaire n'a pas été compté |
 | Signal | « À l'arrêt, mais utilisé » | « Rupture probable », avec une fourchette |
 | Contexte | Un équipement | Un magasin, donc un lieu |
 | Options | Vérifier, corriger la saisie, ne rien faire | Commander, transférer, ne rien faire |

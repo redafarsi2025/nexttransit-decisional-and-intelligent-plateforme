@@ -91,7 +91,7 @@ Acceptée par le porteur le 20/12/2026, à condition que le développement reste
 - Lire `CLAUDE.md`, `docs/HANDOFF.md` (surtout « Pièges »), la fiche de mission, puis **seulement les sections que la fiche cite**. Le document maître ne se lit pas en entier.
 - Vérifier dans le code ce que la fiche affirme : un chemin, un nom de table ou une permission ont pu changer.
 - Chercher la pièce commune avant d'en créer une : import (`modules/ingestion`), entité d'exploitation (`createOperationalEntity`), dépenses, contrats, dossier, registre des indicateurs. Un domaine n'a jamais son propre import, son propre dossier ni son propre calcul d'indicateur.
-- Un domaine qui lève une alerte ou ouvre un dossier suit `docs/gate-0/11-dossier-de-decision.md`. Une prévision porte une des trois mentions de `docs/gate-0/12-seuils-de-validation.md`.
+- Un domaine qui lève une alerte ou ouvre un dossier suit `docs/gate-0/11-dossier-de-decision.md`. Une prévision suivra les trois mentions de `docs/gate-0/12-seuils-de-validation.md`, une fois acceptées par Akram et Redha.
 - Se demander si la fonction marche **sans équipement** : sur un contrat, un lieu ou un achat. Le produit n'est pas un logiciel de maintenance.
 - Une question ouverte est d'abord posée. Sans réponse, un choix que l'on peut défaire est retenu, écrit et marqué « à confirmer ». Attendent toujours une réponse : une étape qui ne se défait pas, une nouvelle règle d'alerte d'un domaine (§3.4), un seuil métier et un nouvel usage de données personnelles.
 

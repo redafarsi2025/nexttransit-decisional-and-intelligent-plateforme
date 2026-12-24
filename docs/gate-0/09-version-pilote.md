@@ -42,7 +42,7 @@ Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 
 
 Les fiches de contrats et de chantiers (3.24) sont déjà écrites : le client s'en sert s'il le souhaite. Elles ne sont pas un critère du pilote.
 
-**Dix-huit missions avant le pilote** pour le volet transport, dix-sept pour le volet engins. Au 24/12/2026, cinq sont fusionnées, trois attendent une fusion (3.3, 3.23 première partie, 3.35), dix restent à faire : 3.13, 3.5, 3.6, 3.36, 3.7, 3.4, 3.12, 3.8, 3.29 première partie, puis 3.10.
+**Dix-huit missions avant le pilote** pour le volet transport, dix-sept pour le volet engins. Au 24/12/2026, six sont fusionnées, la 3.3 comprise ; deux attendent une fusion (3.23 première partie, 3.35) ; dix restent à finir : 3.13, 3.5 (commencée), 3.6, 3.36, 3.7, 3.4, 3.12, 3.8, 3.29 première partie, puis 3.10.
 
 **Livré pendant le pilote, sans bloquer son départ** : 3.9 (pièces et garantie), 3.20 (plaquettes et batterie), 3.11 (réparation qui n'a pas tenu), 3.21 (appoints anormaux), 3.22 et 3.23 seconde partie (autres règles), 3.38 (ce que valaient les alertes). Chaque livraison est annoncée au client.
 
@@ -77,15 +77,19 @@ Mesures du §38.6 et critères du §38.5. Les cibles sont **proposées** ; le cl
 |---|---|---|
 | **Aucune saisie perdue, aucun doublon créé, aucune donnée vue par un autre client** | Zéro, obligatoire | §38.5 |
 | **Au moins un parcours complet**, de l'anomalie au résultat, sans boîtier | Un par site, obligatoire | §38.5 |
+| **Une règle validée a mené à un dossier, une décision, une action et un résultat observé** | Une fois, obligatoire | §38.5 |
+| **Les indicateurs montrés égalent la somme de leurs lignes** | Tous, obligatoire | §38.5 |
+| **Une mesure de valeur signée**, ou dite non mesurable par écrit | Une, obligatoire | §38.5 |
 | Équipements complets et vérifiés dans le registre | 95 % | §38.6 |
 | Équipements avec un relevé de moins de 7 jours | 90 % | SD-01 |
 | Entretiens faits à temps, sur les 30 derniers jours | 80 % | SD-19 |
 | Ordres clos avec toutes leurs preuves | 90 % | §38.6 |
-| Montant des dépenses rattaché à un équipement ou à un lieu | 80 % | §38.6 |
+| Montant des dépenses rattaché à un équipement, un contrat ou un chantier | 80 % | §38.6 |
 | Décisions prises dans un dossier, avec action, responsable et date | 5, dont une déjà revue | §38.5 |
 | Rôles invités qui s'en servent chaque semaine | Tous | §38.7 |
 
-- **Réussi** : les deux lignes obligatoires, et au moins cinq des sept autres (proposition).
+- **Réussi** : les cinq lignes obligatoires, et au moins cinq des sept autres (proposition).
+- Les autres critères du §38.5 (hors ligne, salle de contrôle, export, restauration, §29.9) sont vérifiés avant le départ, par l'étape 4 et le dossier 13.
 - Le temps d'arrêt non prévu, les retards d'entretien et le délai de décision se comparent à la situation de départ, sans cible : 60 jours ne prouvent pas une baisse des pannes.
 - Une mesure sans données fiables est « non mesurable », ni réussie ni ratée.
 - Le client signe le bilan et choisit : continuer, corriger ou arrêter. Son export et l'effacement de ses données sont prêts dans les trois cas.

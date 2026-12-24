@@ -24,15 +24,15 @@ Un total de dépenses ou de jours d'arrêt est un **résultat calculé** : il n'
 | Ce qu'on juge | Mission | Mesure | Cas au minimum | « Vérifiée » | En revue |
 |---|---|---|---|---|---|
 | **Une règle d'alerte** | 3.12, 3.22, 3.23, jugées en 3.38 | Alertes confirmées ÷ (confirmées + non confirmées) | 30 alertes fermées avec un verdict | 70 % ou plus | Sous 50 % sur un trimestre (SD-10) |
-| **Pannes manquées** | 3.38 | Pannes d'un système suivi, sans alerte ouverte ni levée dans les 30 jours d'avant | 20 pannes mesurables | 30 % ou moins | Plus de 50 % |
-| **Usure des pneus, plaquettes, batterie** | 3.10, 3.20 | Pièces dont la limite est atteinte dans la période annoncée | 30 pièces différentes | 80 % ou plus | Sous 70 % |
+| **Pannes manquées** | 3.38 | Pannes d'un système suivi, sans alerte ouverte ni levée dans les 30 jours d'avant | 30 pannes mesurables | 30 % ou moins | Plus de 50 % |
+| **Usure des pneus, plaquettes, batterie** | 3.10, 3.20 | Pièces dont la limite est atteinte dans la période annoncée | 30 pièces différentes | 80 % ou plus | Sous 80 % |
 | **Dérive du gasoil, appoints anormaux** | 3.4, 3.21 | Comme une règle d'alerte ; en observation jusque-là | 30 écarts vérifiés | 70 % ou plus | Sous 50 % |
 | **Rupture de stock** | 3.31 | Ruptures annoncées et arrivées ÷ annonces dont l'issue est connue | 30 annonces | 70 % ou plus | Sous 50 % |
 | **Trésorerie à 4 semaines** | 3.33 | Semaines dont le solde des mouvements réels tombe dans la fourchette | 12 semaines closes | 10 sur 12 | 8 sur 12 ou moins, ou plus de 5 % d'écart dans le même sens trois mois de suite (SD-32) |
 | **Distance par la route** | 3.39 | Écart avec un trajet connu | 20 trajets, pistes comptées à part | Écart médian de 5 % au plus, et 18 trajets sur 20 à moins de 10 % | Sinon, la distance reste saisie |
 | **Coût prévu d'une décision** | 3.13, 3.35 | Écart entre coût prévu et coût réel | 10 décisions revues | Écart médian de 20 % au plus | Plus de 40 % |
 
-**Pourquoi 30 cas et 70 %.** Avec 21 alertes justes sur 30, le vrai taux se situe entre 52 et 83 % environ (intervalle à 95 %) : on peut dire que la règle a raison plus souvent que tort. Avec 14 sur 20, il descend jusqu'à 48 % : on ne le peut pas.
+**Pourquoi 30 cas et 70 %.** Avec 21 alertes justes sur 30, le vrai taux se situe entre 52 et 83 % environ (intervalle à 95 %) : on peut dire que la règle a raison plus souvent que tort. Avec 14 sur 20, il descend jusqu'à 48 % : on ne le peut pas. Les pannes manquées suivent la même règle, à l'envers.
 
 **Pourquoi 80 % quand la confiance annoncée est de 90 %.** Si la fourchette était vraiment juste neuf fois sur dix, en trouver moins de 24 bonnes sur 30 arriverait moins de trois fois sur cent. En dessous, c'est la méthode qu'il faut revoir, pas la chance.
 
