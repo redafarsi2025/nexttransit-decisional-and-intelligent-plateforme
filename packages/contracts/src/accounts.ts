@@ -1,19 +1,18 @@
 // Ce que l'API accepte et rend pour les comptes, les sessions, les invitations et les membres.
-import { assignableRoles, type MembershipId, type OrgNodeId, type TenantId } from '@nexttransit/domain';
+import { assignableRoles, defaultLocale, locales, type MembershipId, type OrgNodeId, type TenantId } from '@nexttransit/domain';
 import { z } from 'zod';
+import { passwordLength, secondFactorCodeLength, textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 
-export const locales = ['fr', 'ar', 'en'] as const;
+export { defaultLocale, locales, type Locale } from '@nexttransit/domain';
 /** Langue choisie sur la page, avant la connexion (document maître, §31.3). */
-const locale = z.enum(locales).default('fr');
+const locale = z.enum(locales).default(defaultLocale);
 
-export const emailAddress = z.string().trim().max(254).pipe(z.email());
-/** Longueur d'un mot de passe, sans règle de composition. Les écrans la lisent ici. */
-export const passwordLength = { min: 12, max: 128 } as const;
+export const emailAddress = z.string().trim().max(textLimits.email).pipe(z.email());
 const password = z.string().min(passwordLength.min).max(passwordLength.max);
 /** Un nom tient sur une ligne : un retour à la ligne pourrait fabriquer du texte dans un message. */
-const name = z.string().trim().min(1).max(120).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
+const name = z.string().trim().min(1).max(textLimits.name).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
 /** 32 octets en base64url. */
 const token = z.string().regex(/^[\w-]{43}$/);
 
@@ -34,13 +33,13 @@ export const signupCompletion = z.strictObject({
   organization: z.strictObject({
     name,
     countryCode: country,
-    timezone: z.string().max(64),
+    timezone: z.string().max(textLimits.code),
     currency,
   }),
 });
-export const loginRequest = z.strictObject({ email: emailAddress, password: z.string().max(128) });
+export const loginRequest = z.strictObject({ email: emailAddress, password: z.string().max(passwordLength.max) });
 export const recoveryCompletion = z.strictObject({ token, password, locale });
-export const passwordChange = z.strictObject({ current: z.string().max(128), next: password });
+export const passwordChange = z.strictObject({ current: z.string().max(passwordLength.max), next: password });
 export const tenantChoice = z.strictObject({ tenantId: id<TenantId>() });
 /** Langue de la personne chez le client actif ; `null` : suivre celle du client. Toujours écrite. */
 export const personalLocaleChoice = z.strictObject({ locale: z.enum(locales).nullable() });
@@ -50,10 +49,10 @@ export const defaultLocaleChoice = z.strictObject({ locale: z.enum(locales) });
 /** Réponse de `POST /session/open` quand un second facteur est attendu (statut 202). Sinon : 204, sans corps. */
 export const loginResponse = z.strictObject({ next: z.literal('second_factor') });
 /** Un code à 6 chiffres, ou un code de secours ; espaces et tirets permis. */
-const code = z.string().trim().min(6).max(32);
+const code = z.string().trim().min(secondFactorCodeLength.min).max(secondFactorCodeLength.max);
 export const secondFactorCode = z.strictObject({ code });
 /** Activer ou retirer le facteur demande le mot de passe et un code : une session volée ne suffit pas. */
-export const secondFactorProof = z.strictObject({ password: z.string().max(128), code });
+export const secondFactorProof = z.strictObject({ password: z.string().max(passwordLength.max), code });
 export const secondFactorSetupResponse = z.strictObject({ secret: z.string(), uri: z.string() });
 /** Montrés une seule fois. */
 export const recoveryCodesResponse = z.strictObject({ recoveryCodes: z.array(z.string()) });
@@ -162,7 +161,6 @@ export type ErrorCode = (typeof errorCodes)[number];
 export type MeResponse = z.infer<typeof meResponse>;
 export type SecondFactorSetupResponse = z.infer<typeof secondFactorSetupResponse>;
 export type RecoveryCodesResponse = z.infer<typeof recoveryCodesResponse>;
-export type Locale = (typeof locales)[number];
 
 export const errorResponse = z.strictObject({
   error: z.enum(errorCodes),

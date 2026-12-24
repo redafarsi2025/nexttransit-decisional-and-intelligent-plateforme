@@ -14,8 +14,12 @@ import {
   type EventConsumer,
 } from '@nexttransit/database';
 import type { EventId, TenantId } from '@nexttransit/domain';
+import { settings } from '@nexttransit/settings';
 import { UnrecoverableError, type JobsOptions } from 'bullmq';
 import { runTenantJob } from './tenant-job.js';
+
+const { batchSize, relayEverySeconds, attempts, firstRetrySeconds, keepDoneDays, keepFailedDays } = settings.events;
+const daySeconds = 86_400;
 
 /**
  * Réglages techniques de la livraison, pas des seuils métier. Après le dernier essai, l'événement passe en
@@ -23,15 +27,14 @@ import { runTenantJob } from './tenant-job.js';
  */
 export const eventDelivery = {
   /** Événements publiés par transaction de l'outbox. */
-  batchSize: 100,
+  batchSize,
   /** Intervalle de la publication, en millisecondes. */
-  relayEveryMs: 1_000,
+  relayEveryMs: relayEverySeconds * 1000,
   jobOptions: {
-    attempts: 5,
-    backoff: { type: 'exponential', delay: 1_000 },
-    // Une tâche finie reste un jour : un renvoi pendant ce temps ne crée pas de seconde tâche.
-    removeOnComplete: { age: 86_400 },
-    removeOnFail: { age: 7 * 86_400 },
+    attempts,
+    backoff: { type: 'exponential', delay: firstRetrySeconds * 1000 },
+    removeOnComplete: { age: keepDoneDays * daySeconds },
+    removeOnFail: { age: keepFailedDays * daySeconds },
   } satisfies JobsOptions,
 } as const;
 

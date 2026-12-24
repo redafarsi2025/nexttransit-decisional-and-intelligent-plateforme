@@ -2,6 +2,7 @@
 // Contrats et chantiers : la liste, la création, et la fiche avec sa confirmation d'après le document signé, ses
 // dépenses et ses dossiers de décision. Les droits affichés ne sont qu'une aide : l'API et la base décident.
 import {
+  textLimits,
   contractKinds,
   partySides,
   type ContractKindCode,
@@ -331,7 +332,7 @@ function DetailFields({
             <input
               id="contract-title"
               required
-              maxLength={200}
+              maxLength={textLimits.title}
               dir="auto"
               autoComplete="off"
               aria-describedby="contract-title-hint"
@@ -369,7 +370,7 @@ function DetailFields({
               <input
                 id="contract-party"
                 required
-                maxLength={64}
+                maxLength={textLimits.code}
                 dir="auto"
                 autoComplete="off"
                 list="contract-parties"
@@ -417,7 +418,7 @@ function DetailFields({
             <input
               id="contract-currency"
               dir="ltr"
-              maxLength={3}
+              maxLength={textLimits.currency}
               pattern="[A-Za-z]{3}"
               autoComplete="off"
               aria-describedby="contract-currency-hint"
@@ -437,7 +438,7 @@ function DetailFields({
           <Labeled id="contract-document" label={t('documentRef')} hint={t('documentRefHint')}>
             <input
               id="contract-document"
-              maxLength={120}
+              maxLength={textLimits.name}
               dir="auto"
               autoComplete="off"
               aria-describedby="contract-document-hint"
@@ -501,7 +502,7 @@ function NewContract({ nodes, askedCode }: { nodes: PlacesResponse; askedCode: s
             <input
               id="contract-code"
               required
-              maxLength={64}
+              maxLength={textLimits.code}
               dir="auto"
               autoComplete="off"
               aria-describedby="contract-code-hint"

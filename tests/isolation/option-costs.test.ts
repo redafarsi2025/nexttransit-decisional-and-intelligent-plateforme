@@ -4,14 +4,15 @@
 import {
   cancelExpense, createClass, createExpenseCategories, listTracking, recordExpense, registerAsset, type Caller as AssetsCaller,
 } from '@nexttransit/assets';
-import type { ActualCostRequest, OptionCostRequest } from '@nexttransit/contracts';
-import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
+import { createContract, createThirdParty, type Caller as ContractsCaller } from '@nexttransit/commercial';
+import { listLimits, textLimits, type ActualCostRequest, type OptionCostRequest } from '@nexttransit/contracts';
+import { openDatabase, sql, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
 import {
   addOption, changeAction, decideCase, listCostChoices, listFollowUp, moveCase, readCase, recordOutcome, setApprovalLimits, type Caller, type NewOption,
 } from '@nexttransit/decision';
 import {
   AccessDenied, RuleViolation,
-  type AssetClassId, type AssetId, type DecisionCaseId, type DecisionOptionId, type DowntimeEventId, type ExpenseId, type MembershipId,
+  type AssetClassId, type AssetId, type ContractId, type DecisionCaseId, type DecisionOptionId, type DowntimeEventId, type ExpenseId, type MembershipId,
   type OrgNodeId, type TenantId, type UserId,
 } from '@nexttransit/domain';
 import { authorize, membersWith } from '@nexttransit/identity';
@@ -68,7 +69,7 @@ async function company(): Promise<Company> {
   return { tenant, site, boss: await memberWith(tenant, 'TENANT_ADMIN') };
 }
 
-type AnyCaller = Caller & AssetsCaller & MaintenanceCaller;
+type AnyCaller = Caller & AssetsCaller & MaintenanceCaller & ContractsCaller;
 /** Agit comme l'API : client et acteur de la session, droits relus en base. */
 function as<T>({ tenant }: Company, member: Member, work: (transaction: TenantTransaction, caller: AnyCaller) => Promise<T>) {
   const actor = { kind: 'MEMBER', membershipId: member.id } as const;
@@ -140,12 +141,12 @@ const stop = (org: Company, truck: Truck, start: Date, end: Date | null = null, 
      VALUES ($1, $2, $3, $4, $5, $6, 'Motif fictif', $7, $8)`,
     [org.tenant, truck.id, plannedEnd ? 'WORKSHOP_SLOT' : 'BREAKDOWN', start, plannedEnd, end, org.boss.id, end && org.boss.id],
   );
-async function spend(org: Company, truck: Truck | null, amount: string, spentOn = dayIn(0)): Promise<ExpenseId> {
+async function spend(org: Company, truck: Truck | null, amount: string, spentOn = dayIn(0), currency: string | null = null, contractCode: string | null = null): Promise<ExpenseId> {
   const known = await admin.query<{ id: string }>('SELECT id FROM assets.expense_category WHERE tenant_id = $1', [org.tenant]);
   return as(org, org.boss, async (t, caller) => {
     const ids = known.rows.length > 0 ? known.rows.map(({ id }) => id) : await createExpenseCategories(t, caller, [{ nature: 'PARTS', name: 'Pièces' }]);
     const outcome = await recordExpense(t, caller, {
-      spentOn, categoryId: ids[0] as never, amount, currency: null, assetCode: truck?.code ?? null, nodeId: org.site, contractCode: null, litres: null,
+      spentOn, categoryId: ids[0] as never, amount, currency, assetCode: truck?.code ?? null, nodeId: org.site, contractCode, litres: null,
       fullTank: null, quantity: null, kmValue: null, hoursValue: null, supplier: null, invoiceNumber: null, periodic: null, acceptedIssues: [],
     });
     if (outcome.outcome !== 'RECORDED') throw new Error(JSON.stringify(outcome));
@@ -153,12 +154,15 @@ async function spend(org: Company, truck: Truck | null, amount: string, spentOn 
   });
 }
 
-/** Un dossier sur un camion, ou sur un lieu, avec un fait déclaré. */
-async function caseOn(org: Company, truck: Truck | null): Promise<DecisionCaseId> {
+type Subject = Truck | { contractId: ContractId } | null;
+/** Un dossier sur un camion, un contrat ou, à défaut, un lieu, avec un fait déclaré. */
+async function caseOn(org: Company, subject: Subject): Promise<DecisionCaseId> {
+  const contractId = subject && 'contractId' in subject ? subject.contractId : null;
+  const truck = subject && 'code' in subject ? subject : null;
   const [opened] = await directly(
     org, org.boss,
-    `INSERT INTO decision.control_case (tenant_id, asset_id, org_node_id, question, due_at, opened_by) VALUES ($1, $2, $3, 'Le garder ?', now() + interval '1 day', $4) RETURNING id`,
-    [org.tenant, truck?.id ?? null, truck ? null : org.site, org.boss.id],
+    `INSERT INTO decision.control_case (tenant_id, asset_id, org_node_id, contract_id, question, due_at, opened_by) VALUES ($1, $2, $3, $5, 'Le garder ?', now() + interval '1 day', $4) RETURNING id`,
+    [org.tenant, truck?.id ?? null, subject ? null : org.site, org.boss.id, contractId],
   );
   const caseId = opened?.['id'] as DecisionCaseId;
   await directly(org, org.boss, `INSERT INTO decision.case_item (tenant_id, case_id, asset_id, kind, statement, added_by) VALUES ($1, $2, $3, 'STATEMENT', 'Boîte bruyante', $4)`, [
@@ -187,8 +191,8 @@ async function priced(org: Company, caseId: DecisionCaseId, costs: OptionCostReq
 }
 
 /** Dossier décidé il y a trente jours, dont l'option choisie a ces lignes ; la revue est due. */
-async function decided(org: Company, truck: Truck | null, costs: OptionCostRequest | null, estimatedCost: string | null = null) {
-  const caseId = await caseOn(org, truck);
+async function decided(org: Company, subject: Subject, costs: OptionCostRequest | null, estimatedCost: string | null = null) {
+  const caseId = await caseOn(org, subject);
   // Un fait seulement déclaré donne une fiabilité faible : le dossier permet d'inspecter, pas d'agir.
   await add(org, caseId, { kind: 'INSPECT', costs, estimatedCost });
   const { id: optionId } = await lastOption(org, caseId);
@@ -214,6 +218,25 @@ async function decided(org: Company, truck: Truck | null, costs: OptionCostReque
 }
 const review = (org: Company, caseId: DecisionCaseId, costs: ActualCostRequest | null, member = org.boss, nextReviewOn: string | null = null) =>
   as(org, member, (t, caller) => recordOutcome(t, caller, caseId, { result: 'CONFIRMED', observation: 'Il roule', resultId: null, nextReviewOn, costs }));
+/** La même revue écrite sans passer par le module. */
+const directOutcome = async (org: Company, caseId: DecisionCaseId, cited: unknown, state: string | null = 'PARTIAL') => {
+  const { rows } = await admin.query<{ id: string }>('SELECT id FROM decision.decision WHERE case_id = $1', [caseId]);
+  return refusal(() =>
+    directly(
+      org, org.boss,
+      `INSERT INTO decision.outcome (tenant_id, case_id, decision_id, result, observation, reviewed_by, cost_lines, cost_state) VALUES ($1, $2, $3, 'CONFIRMED', 'Vu', $4, $5, $6)`,
+      [org.tenant, caseId, rows[0]?.id, org.boss.id, JSON.stringify(cited), state],
+    ),
+  );
+};
+/** Une revue qui en demande une autre, puis le temps passe : la suivante est due aujourd'hui. */
+async function reviewThenWait(org: Company, caseId: DecisionCaseId, costs: ActualCostRequest) {
+  await review(org, caseId, costs, org.boss, dayIn(1));
+  await admin.query('BEGIN');
+  await admin.query('SET LOCAL session_replication_role = replica');
+  await admin.query('UPDATE decision.outcome SET next_review_on = next_review_on - 1 WHERE case_id = $1', [caseId]);
+  await admin.query('COMMIT');
+}
 const actual = async (org: Company, caseId: DecisionCaseId, member = org.boss) => (await read(org, caseId, member)).followUp?.outcomes.at(-1)?.cost;
 const expense = (expenseId: ExpenseId) => ({ kind: 'EXPENSE' as const, expenseId });
 const downtime = (downtimeId: DowntimeEventId) => ({ kind: 'STOP' as const, downtimeId });
@@ -229,12 +252,15 @@ describe('coût prévu de chaque choix', () => {
     const caseId = await caseOn(org, truck);
     await add(org, caseId, { course: 'REPAIR', costs: [spending('Boîte d’occasion', '480000'), spending('Main-d’œuvre', '35000.25'), stopped('4')] });
     await add(org, caseId, { course: 'POSTPONE', costs: [stopped('10.5')] });
+    await add(org, caseId, { course: 'POSTPONE', costs: [spending('Rien à acheter', '0'), stopped('10.5')] });
     await add(org, caseId, { course: 'REPLACE', costs: [spending('Camion', '9000000'), back('Reprise', '9500000'), stopped('0')] });
     await add(org, caseId, { kind: 'DO_NOTHING', costs: [stopped('30')] });
     const { options, subjectNow } = await read(org, caseId);
     // Le coût propre au camion passe avant celui de sa classe. 480 000 + 35 000,25 + 4 × 12 500,50.
     expect(options.map(({ course, estimatedCost, currency, costs, breakdownRisk }) => [course, estimatedCost, costs?.net, currency, breakdownRisk])).toEqual([
       ['REPAIR', '515000.25', '565002.25', 'DZD', false],
+      // Attendre sans dire de dépense : ce qui s'engage n'est pas connu, donc le total non plus.
+      ['POSTPONE', null, null, null, false],
       ['POSTPONE', '0.00', '131255.25', 'DZD', false],
       ['REPLACE', '9000000.00', '-500000.00', 'DZD', false],
       [null, '0.00', '375015.00', 'DZD', false],
@@ -318,9 +344,11 @@ describe('coût prévu de chaque choix', () => {
       {}, [], [{ kind: 'STOP' }], [{ kind: 'STOP', days: 3 }], [{ kind: 'STOP', days: '-1' }], [{ kind: 'AUTRE' }], ['STOP'], [null],
       [stopped('1'), { kind: 'EXPENSE', label: 'Pièces' }], [stopped('1'), { kind: 'EXPENSE', label: ' ', amount: '1' }], [stopped('1'), { kind: 'EXPENSE', label: 'Pièces', amount: 1 }],
       [stopped('1'), { kind: 'EXPENSE', label: 'Pièces', amount: '-1' }], [stopped('1'), { kind: 'EXPENSE', label: 'Pièces', amount: 'NaN' }],
-      [stopped('1'), ...Array.from({ length: 20 }, () => spending('Pièces', '1'))],
+      [stopped('1'), ...Array.from({ length: listLimits.optionCosts }, () => spending('Pièces', '1'))], [stopped('1'), spending('P'.repeat(textLimits.title + 1), '1')],
     ]) expect(await refusal(() => insert(lines)), JSON.stringify(lines)).toBe('decision_option_lines');
-    expect(await insert([{ ...stopped('2'), amount: '1', daily: { amount: '1', currency: 'DZD' } }])).toMatchObject([{ estimated_cost: '0.00', net_cost: '20000.00' }]);
+    expect(await insert([{ ...stopped('2'), amount: '1', daily: { amount: '1', currency: 'DZD' } }, spending('Rien', '0')])).toMatchObject([{ estimated_cost: '0.00', net_cost: '20000.00' }]);
+    // Les plus grandes saisies que l'écran et l'API laissent passer, la base les prend aussi.
+    expect(await insert([stopped('1'), ...Array.from({ length: listLimits.optionCosts - 1 }, () => spending('P'.repeat(textLimits.title), '1'))])).toHaveLength(1);
     expect(await refusal(() => insert([stopped('2')], ', net_cost', ', 1'))).toBe('42501');
     expect(await refusal(() => insert([stopped('2')], ', subject_stopped', ', false'))).toBe('42501');
   });
@@ -357,6 +385,11 @@ describe('droits et corrections', () => {
     // Corrigée par « ne rien faire » : il ne reste plus d'option d'agir.
     await add(org, caseId, { kind: 'DO_NOTHING', replacesId: wrong });
     expect((await read(org, caseId)).missing).toEqual(['OPTION']);
+    const nothing = (await read(org, caseId)).options.filter(({ kind }) => kind === 'DO_NOTHING');
+    await add(org, caseId, { kind: 'INSPECT', replacesId: nothing[0]?.id ?? null });
+    await add(org, caseId, { kind: 'INSPECT', replacesId: nothing[1]?.id ?? null });
+    expect((await read(org, caseId)).missing).toEqual(['DO_NOTHING']);
+    await add(org, caseId, { kind: 'DO_NOTHING', costs: [stopped('0')] });
     expect(await refusal(() => add(org, caseId, { course: 'REPAIR', replacesId: wrong }))).toBe('decision.option_replaced');
     await add(org, caseId, { kind: 'INSPECT' });
     const { id: second } = await lastOption(org, caseId);
@@ -373,8 +406,8 @@ describe('droits et corrections', () => {
       })));
     expect(await choose(second)).toBe('decision.option_replaced');
     expect(await choose(options.at(-1)?.id as DecisionOptionId)).toBe('accepté');
-    const { rows } = await admin.query<{ inputs: { format: string; options: Record<string, unknown>[] } }>('SELECT inputs FROM decision.decision WHERE case_id = $1', [caseId]);
-    expect(rows[0]?.inputs.format).toBe('case_inputs/6');
+    const { rows } = await admin.query<{ inputs: { format: string; versions: unknown; options: Record<string, unknown>[] } }>('SELECT inputs FROM decision.decision WHERE case_id = $1', [caseId]);
+    expect(rows[0]?.inputs).toMatchObject({ format: 'case_inputs/6', versions: { calculations: [{ id: 'OPTION_COST', version: 1 }] } });
     expect(rows[0]?.inputs.options.at(-1)).toMatchObject({ kind: 'INSPECT', course: null, replacesId: second, costLines: null, netCost: null, subjectStopped: false });
   });
 
@@ -404,6 +437,7 @@ describe('droits et corrections', () => {
     const manager = await memberWith(org.tenant, 'EXECUTIVE');
     await add(org, place, { kind: 'INSPECT', costs: [spending('Bureau neuf', '900'), back('Ancien bureau', '850')] });
     await add(org, place, { kind: 'INSPECT', costs: [spending('Peinture', '100')] });
+    await add(org, place, { kind: 'INSPECT', costs: [back('Ancien bureau', '850')] });
     await add(org, place, { kind: 'DO_NOTHING' });
     await as(org, org.boss, (t, caller) => moveCase(t, caller, place, { to: 'PREPARED', reliability: 'LOW', ...strength }));
     const { version, options } = await read(org, place);
@@ -411,6 +445,8 @@ describe('droits et corrections', () => {
       kind: 'CHOICE', optionId: options[index]?.id as DecisionOptionId, caseVersion: version, reason: 'Motif', expectedEffect: 'Effet', reviewOn: dayIn(30), baseline, action: firstAction(org.boss.id),
     })));
     expect(await choose(0)).toBe('decision.over_limit');
+    // Une dépense oubliée n'est pas une dépense nulle.
+    expect(await choose(2)).toBe('decision.cost_unknown');
     expect(await choose(1)).toBe('accepté');
   });
 });
@@ -432,10 +468,10 @@ describe('coût réel à la revue', () => {
     await review(org, caseId, { complete: true, lines: [expense(bill), downtime(planned), declared('Dépannage', '4999.50'), declared('Vieille boîte', '15000', true)] });
     // 130 000,50 + 10 000 + 4 999,50 − 15 000 = 130 000 ; prévu 100 000 + 40 000 − 20 000 = 120 000.
     const cost = await actual(org, caseId);
-    expect(cost).toMatchObject({ state: 'READ', complete: true, total: '130000.00', currency: 'DZD', expected: '120000.00', gap: '10000.00', gapPercent: '8.3' });
+    expect(cost).toMatchObject({ state: 'READ', complete: true, total: '130000.00', currency: 'DZD', expected: '120000.00', gap: '10000.00', gapPercent: '8.3', gapBlocked: null });
     expect(cost?.state === 'READ' && cost.lines).toMatchObject([
-      { kind: 'EXPENSE', expenseId: bill, spentOn: dayIn(-10), category: 'Pièces', amount: '130000.5' },
-      { kind: 'STOP', downtimeId: planned, ongoing: false, days: '1.00', amount: '10000.00' },
+      { kind: 'EXPENSE', expenseId: bill, spentOn: dayIn(-10), category: 'Pièces', amount: '130000.5', cancelled: false },
+      { kind: 'STOP', downtimeId: planned, ongoing: false, planned: true, days: '1.00', amount: '10000.00' },
       { kind: 'DECLARED', recovered: false, label: 'Dépannage', amount: '4999.50' },
       { kind: 'DECLARED', recovered: true, label: 'Vieille boîte', amount: '15000.00' },
     ]);
@@ -448,10 +484,10 @@ describe('coût réel à la revue', () => {
     const truck = await truckOf(org);
     const partial = await decided(org, truck, [spending('Pièces', '1000'), stopped('0')]);
     await review(org, partial, { complete: false, lines: [declared('Pièces', '400')] });
-    expect(await actual(org, partial)).toMatchObject({ complete: false, total: '400.00', expected: '1000.00', gap: null, gapPercent: null });
+    expect(await actual(org, partial)).toMatchObject({ complete: false, total: '400.00', expected: '1000.00', gap: null, gapPercent: null, gapBlocked: 'PARTIAL' });
     const unset = await decided(org, truck, [spending('Pièces', '1000'), stopped('0')]);
     await review(org, unset, { complete: true, lines: [downtime(await stop(org, truck, ago(3), ago(2)))] });
-    expect(await actual(org, unset)).toMatchObject({ total: null, expected: '1000.00', currency: 'DZD', gap: null, lines: [{ days: '1.00', amount: null }] });
+    expect(await actual(org, unset)).toMatchObject({ total: null, expected: '1000.00', currency: 'DZD', gap: null, gapBlocked: 'UNKNOWN', lines: [{ days: '1.00', amount: null }] });
     const unknown = await decided(org, null, null);
     await review(org, unknown, { complete: true, lines: [] });
     // Tout est relevé et rien n'a été dépensé : zéro est ici un fait dit, pas une absence.
@@ -486,20 +522,22 @@ describe('coût réel à la revue', () => {
     };
     for (const [name, cited] of Object.entries(lines)) expect(await refusal(() => review(org, caseId, { complete: false, lines: cited })), name).toBe('decision.cost_record');
     // La base seule tient les mêmes règles.
-    const { rows } = await admin.query<{ id: string }>('SELECT id FROM decision.decision WHERE case_id = $1', [caseId]);
-    const direct = (cited: unknown, state: string | null = 'PARTIAL') =>
-      refusal(() => directly(
-        org, org.boss,
-        `INSERT INTO decision.outcome (tenant_id, case_id, decision_id, result, observation, reviewed_by, cost_lines, cost_state) VALUES ($1, $2, $3, 'CONFIRMED', 'Vu', $4, $5, $6)`,
-        [org.tenant, caseId, rows[0]?.id, org.boss.id, JSON.stringify(cited), state],
-      ));
+    const direct = (cited: unknown, state?: string | null) => directOutcome(org, caseId, cited, state);
     for (const [name, cited] of Object.entries(lines)) expect(await direct(cited), name).toBe('outcome_cost_record');
+    // Le même enregistrement écrit autrement reste le même.
+    const halt = await stop(org, truck, ago(5), ago(4));
+    expect(await direct([expense(good), expense(`{${good}}` as ExpenseId)])).toBe('outcome_cost_record');
+    expect(await direct([downtime(halt), { ...downtime(halt), expenseId: 'x' }])).toBe('outcome_cost_record');
+    const many = (count: number, label = 'Pièces') => Array.from({ length: count }, () => ({ kind: 'EXPENSE', label, amount: '1' }));
+    expect(await direct(many(listLimits.reviewCosts + 1))).toBe('outcome_cost_lines');
+    expect(await direct(many(1, 'P'.repeat(textLimits.title + 1)))).toBe('outcome_cost_lines');
     expect(await direct([{ kind: 'EXPENSE', label: 'Pièces', amount: null }])).toBe('outcome_cost_lines');
     expect(await direct([{ kind: 'RECOVERY', label: '', amount: '1' }])).toBe('outcome_cost_lines');
     expect(await direct([], null)).toBe('outcome_cost_said');
+    expect(await direct(many(listLimits.reviewCosts, 'P'.repeat(textLimits.title)))).toBe('accepté');
   });
 
-  it('qui ne lit pas le coût d’un arrêt ne le compte pas et ne lit pas le coût réel qui le contient', async () => {
+  it('qui ne lit pas le coût d’un arrêt ne lit pas le coût réel qui le contient', async () => {
     const org = await company();
     const truck = await truckOf(org);
     await rate(org, { classId: truck.classId }, '10000');
@@ -510,6 +548,135 @@ describe('coût réel à la revue', () => {
     expect(await actual(org, caseId, workshop)).toEqual({ state: 'HIDDEN' });
     expect((await as(org, workshop, (t, caller) => listFollowUp(t, caller, { limit: 50 }))).costs).toEqual([]);
     expect((await as(org, org.boss, (t, caller) => listFollowUp(t, caller, { limit: 50 }))).costs).toHaveLength(1);
+  });
+
+  it('qui ne lit pas les dépenses d’un lieu ne lit pas le coût réel qui en cite une', async () => {
+    const org = await company();
+    const workshop = await memberWith(org.tenant, 'WORKSHOP_MANAGER', org.site);
+    const caseId = await decided(org, null, [spending('Peinture', '1000')]);
+    await review(org, caseId, { complete: true, lines: [declared('Peinture', '900')] });
+    expect(await actual(org, caseId, workshop)).toMatchObject({ state: 'READ', total: '900.00' });
+    // Un lieu n'a pas de journée d'arrêt : seule la dépense citée se masque.
+    const second = await decided(org, null, [spending('Peinture', '1000')]);
+    await review(org, second, { complete: true, lines: [expense(await spend(org, null, '1100'))] });
+    expect(await actual(org, second)).toMatchObject({ total: '1100.00', gap: '100.00', lines: [{ category: 'Pièces', amount: '1100' }] });
+    expect(await actual(org, second, workshop)).toEqual({ state: 'HIDDEN' });
+    const seenBy = async (member: Member) => (await as(org, member, (t, caller) => listFollowUp(t, caller, { limit: 50 }))).costs.map((one) => one.case.id);
+    expect(await seenBy(workshop)).toEqual([caseId]);
+    expect(await seenBy(org.boss)).toEqual([second, caseId]);
+  });
+
+  it('qui ne lit pas tout ne compte pas ce qu’il ne lit pas, et ne dit pas le relevé complet', async () => {
+    const org = await company();
+    const truck = await truckOf(org);
+    await rate(org, { classId: truck.classId }, '10000');
+    const caseId = await decided(org, truck, [spending('Pièces', '1000'), stopped('1')]);
+    const halt = await stop(org, truck, ago(3), ago(2));
+    const bill = await spend(org, truck, '900');
+    // Aucun rôle de départ ne revoit une décision sans lire ses coûts : le module tient la règle pour un rôle qui le ferait.
+    const without = <T,>(permission: string, work: (t: TenantTransaction, caller: Caller) => Promise<T>) =>
+      as(org, org.boss, (t, all) => {
+        const caller: Caller = all;
+        return work(t, {
+          ...caller,
+          can: (asked, node) => (asked === permission ? Promise.resolve(false) : caller.can(asked, node)),
+          visibleNodes: (asked) => (asked === permission ? sql<OrgNodeId>`(SELECT NULL::uuid WHERE false)` : caller.visibleNodes(asked)),
+        });
+      });
+    const listed = (permission: string) => without(permission, (t, caller) => listCostChoices(t, caller, caseId, { limit: 50 }));
+    expect(await listed('downtime_cost.read')).toMatchObject({ readable: { expenses: true, stops: false }, expenses: [{ id: bill }], stops: [] });
+    expect(await listed('expense.read')).toMatchObject({ readable: { expenses: false, stops: true }, expenses: [], stops: [{ downtimeId: halt }] });
+    const tries = (permission: string, costs: ActualCostRequest) =>
+      refusal(() => without(permission, (t, caller) => recordOutcome(t, caller, caseId, { result: 'CONFIRMED', observation: 'Il roule', resultId: null, nextReviewOn: dayIn(5), costs })));
+    expect(await tries('downtime_cost.read', { complete: false, lines: [downtime(halt)] })).toBe('refusé');
+    expect(await tries('expense.read', { complete: false, lines: [expense(bill)] })).toBe('decision.cost_record');
+    for (const permission of ['downtime_cost.read', 'expense.read']) expect(await tries(permission, { complete: true, lines: [] }), permission).toBe('refusé');
+    expect(await tries('downtime_cost.read', { complete: false, lines: [expense(bill)] })).toBe('accepté');
+  });
+
+  it('une dépense annulée après la revue se dit, retire l’écart, et le relevé suivant peut se refaire sans elle', async () => {
+    const org = await company();
+    const caseId = await decided(org, null, [spending('Peinture', '1000')]);
+    const [bill, twin] = [await spend(org, null, '1000'), await spend(org, null, '1500')];
+    await reviewThenWait(org, caseId, { complete: true, lines: [expense(bill), expense(twin)] });
+    const listed = async () => (await as(org, org.boss, (t, caller) => listFollowUp(t, caller, { limit: 50 }))).costs.map(({ gap }) => gap);
+    expect(await listed()).toEqual(['1500.00']);
+    await as(org, org.boss, (t, caller) => cancelExpense(t, caller, twin, 'Doublon'));
+    expect(await actual(org, caseId)).toMatchObject({ total: '2500.00', gap: null, gapPercent: null, gapBlocked: 'CANCELLED', lines: [{ cancelled: false }, { cancelled: true }] });
+    expect(await listed()).toEqual([]);
+    await reviewThenWait(org, caseId, { complete: true, lines: [expense(bill)] });
+    expect(await actual(org, caseId)).toMatchObject({ gap: '0.00', gapBlocked: null });
+    // Un relevé incomplet ne remplace pas, dans la liste, le dernier relevé complet.
+    await review(org, caseId, { complete: false, lines: [] });
+    expect(await listed()).toEqual(['0.00']);
+  });
+
+  it('un coût prévu d’un bloc ne se compare pas à un relevé qui compte des arrêts', async () => {
+    const org = await company();
+    const truck = await truckOf(org);
+    await rate(org, { classId: truck.classId }, '10000');
+    const caseId = await decided(org, truck, null, '1000');
+    await reviewThenWait(org, caseId, { complete: true, lines: [declared('Pièces', '1000')] });
+    expect(await actual(org, caseId)).toMatchObject({ expected: '1000.00', gap: '0.00' });
+    await review(org, caseId, { complete: true, lines: [declared('Pièces', '1000'), downtime(await stop(org, truck, ago(3), ago(2)))] });
+    expect(await actual(org, caseId)).toMatchObject({ total: '11000.00', expected: '1000.00', gap: null, gapBlocked: 'STOPS_NOT_PLANNED' });
+  });
+
+  it('une dépense ou un arrêt dans une autre devise ne s’additionne pas', async () => {
+    const org = await company();
+    const truck = await truckOf(org);
+    await rate(org, { assetCode: truck.code }, '80', '2026-01-01', 'EUR');
+    const [halt, bill] = [await stop(org, truck, ago(3), ago(2)), await spend(org, truck, '50', dayIn(0), 'EUR')];
+    for (const line of [downtime(halt), expense(bill)]) {
+      const caseId = await decided(org, truck, [spending('Pièces', '1000'), stopped('0')]);
+      await review(org, caseId, { complete: true, lines: [declared('Pièces', '10'), line] });
+      expect(await actual(org, caseId), line.kind).toMatchObject({ total: null, expected: '1000.00', gap: null, gapBlocked: 'UNKNOWN', lines: [{}, { currency: 'EUR' }] });
+    }
+    // Le coût change de devise pendant l'arrêt : les journées se comptent, le montant n'existe pas.
+    const [from, to] = [new Date('2026-10-10T11:00:00Z'), new Date('2026-10-15T11:00:00Z')];
+    await rate(org, { assetCode: truck.code }, '10000', '2026-10-12');
+    expect(await directly(org, org.boss, 'SELECT days::text, amount::text, currency FROM decision.stop_cost($1, $2, $3, $4)', [org.tenant, truck.id, from, to])).toEqual([
+      { days: '5.00', amount: null, currency: null },
+    ]);
+  });
+
+  it('un contrat, sans équipement : le relevé compte les dépenses qui portent son code, et elles seules', async () => {
+    const org = await company();
+    const contractOf = (contract: string) =>
+      as(org, org.boss, async (t, caller) => {
+        const party = `CL-${contract}`;
+        await createThirdParty(t, caller, { code: party, name: 'Société Fictive', customer: true, supplier: false, legalNature: 'COMPANY' });
+        return createContract(t, caller, {
+          code: contract, kind: 'CONTRACT', title: 'Transport de matériaux', nodeId: org.site, party: { side: 'CUSTOMER', code: party },
+          startsOn: '2026-01-01', endsOn: '2027-12-31', agreedAmount: null, currency: null, signedOn: null, documentRef: null,
+        });
+      });
+    const [mine, other] = [code('CT'), code('CT')];
+    const contractId = await contractOf(mine);
+    await contractOf(other);
+    const caseId = await decided(org, { contractId }, [spending('Renfort', '1000')]);
+    const [good, elsewhere, none] = [
+      await spend(org, null, '1200', dayIn(0), null, mine), await spend(org, null, '70', dayIn(0), null, other), await spend(org, null, '80'),
+    ];
+    const { expenses, stops } = await as(org, org.boss, (t, caller) => listCostChoices(t, caller, caseId, { limit: 50 }));
+    expect([expenses.map(({ id }) => id), stops]).toEqual([[good], []]);
+    for (const wrong of [elsewhere, none]) {
+      expect(await refusal(() => review(org, caseId, { complete: true, lines: [expense(wrong)] }))).toBe('decision.cost_record');
+      expect(await directOutcome(org, caseId, [expense(wrong)])).toBe('outcome_cost_record');
+    }
+    await review(org, caseId, { complete: true, lines: [expense(good)] });
+    expect(await actual(org, caseId)).toMatchObject({ total: '1200.00', expected: '1000.00', gap: '200.00', gapPercent: '20.0' });
+  });
+
+  it('pendant qu’une revue cite une dépense, personne ne l’annule', async () => {
+    const org = await company();
+    const caseId = await decided(org, null, null, '1000');
+    const bill = await spend(org, null, '1000');
+    const locked = await as(org, org.boss, async (t, caller) => {
+      await recordOutcome(t, caller, caseId, { result: 'CONFIRMED', observation: 'Vu', resultId: null, nextReviewOn: null, costs: { complete: true, lines: [expense(bill)] } });
+      return refusal(() => admin.query('SELECT 1 FROM assets.expense WHERE id = $1 FOR UPDATE NOWAIT', [bill]));
+    });
+    expect(locked).toBe('55P03');
   });
 
   it('un arrêt à cheval sur un changement de coût vaut ce que dit le calcul des jours d’arrêt', async () => {

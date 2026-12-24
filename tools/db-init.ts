@@ -14,13 +14,22 @@ if (foreign.length > 0) {
   process.exit(1);
 }
 
+/** Adresses du poste : les seules écrites dans le dépôt, avec les ports de infra/compose/compose.yaml. */
+const addresses = JSON.parse(readFileSync(join(root, 'infra/local-addresses.json'), 'utf8')) as Record<
+  'web' | 'api' | 'smtp' | 'mailbox' | 'postgres' | 'valkey',
+  string
+>;
+const api = new URL(addresses.api);
+
 const envFile = join(root, '.env');
 const variableOf = (role: LoginRole) => `DATABASE_URL_${role.slice(3).toUpperCase()}`;
 
-// Réglages du poste, sans secret. Les e-mails restent dans la boîte d'essai locale, http://127.0.0.1:8026.
+// Réglages du poste, sans secret. Les e-mails restent dans la boîte d'essai locale.
 const localSettings = {
-  WEB_ORIGIN: 'http://127.0.0.1:3100',
-  SMTP_URL: 'smtp://127.0.0.1:1026',
+  WEB_ORIGIN: addresses.web,
+  API_HOST: api.hostname,
+  API_PORT: api.port,
+  SMTP_URL: addresses.smtp,
   MAIL_FROM: 'ne-pas-repondre@nexttransit.invalid',
   // Limites techniques d'un fichier importé, pour le poste : HYPOTHÈSE, à fixer par Redha pour la production.
   IMPORT_MAX_BYTES: '5242880',
@@ -36,9 +45,9 @@ if (existsSync(envFile)) {
     '# Créé par « pnpm db:init » pour ce poste seulement. Ignoré par Git.',
     `POSTGRES_PASSWORD=${password()}`,
     `VALKEY_PASSWORD=${valkey}`,
-    `VALKEY_URL=redis://:${valkey}@127.0.0.1:6392`,
+    `VALKEY_URL=redis://:${valkey}@${addresses.valkey}`,
     ...loginRoles.map(
-      (role) => `${variableOf(role)}=postgresql://${role}:${password()}@127.0.0.1:5442/nexttransit`,
+      (role) => `${variableOf(role)}=postgresql://${role}:${password()}@${addresses.postgres}/nexttransit`,
     ),
   ];
   writeFileSync(envFile, `${lines.join('\n')}\n`, { mode: 0o600 });
@@ -69,7 +78,7 @@ execFileSync(
 const passwords = Object.fromEntries(
   loginRoles.map((role) => [role, new URL(required(variableOf(role))).password]),
 ) as Record<LoginRole, string>;
-const adminUrl = `postgresql://postgres:${required('POSTGRES_PASSWORD')}@127.0.0.1:5442/postgres`;
+const adminUrl = `postgresql://postgres:${required('POSTGRES_PASSWORD')}@${addresses.postgres}/postgres`;
 
 try {
   await prepareDatabase(adminUrl, passwords);
@@ -84,4 +93,4 @@ try {
   throw error;
 }
 migrate(required('DATABASE_URL_OWNER'));
-console.log('Base prête : PostgreSQL sur 127.0.0.1:5442, Valkey sur 127.0.0.1:6392, e-mails sur http://127.0.0.1:8026.');
+console.log(`Base prête : PostgreSQL sur ${addresses.postgres}, Valkey sur ${addresses.valkey}, e-mails sur ${addresses.mailbox}.`);

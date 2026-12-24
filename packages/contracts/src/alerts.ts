@@ -14,6 +14,7 @@ import type {
 import { z } from 'zod';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
 import { indicatorCodes } from './indicators.js';
+import { alertPolicyMaximum, lastPage, lastWeekday, textLimits, waitDaysMaximum } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -258,7 +259,7 @@ export const alertsQuery = z.strictObject({
   state: z.enum(['open', 'closed']).default('open'),
   domain: z.enum(alertDomains).optional(),
   severity: z.enum(alertSeverities).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  page: z.coerce.number().int().min(1).max(lastPage).default(1),
 });
 export const alertsResponse = z.strictObject({
   items: z.array(alertSummary),
@@ -317,7 +318,7 @@ export const observationRequest = z.strictObject({
     .string()
     .trim()
     .min(1)
-    .max(1000)
+    .max(textLimits.observation)
     .regex(/^(?:[^\p{Cc}\p{Zl}\p{Zp}]|\n)+$/u),
   observedOn: day,
 });
@@ -327,15 +328,15 @@ export const alertActionRequest = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('ACKNOWLEDGE') }),
   z.strictObject({ action: z.literal('ASSIGN'), ownerId: id<MembershipId>() }),
   /** Heure locale du client. */
-  z.strictObject({ action: z.literal('SNOOZE'), until: localDateTime, note: textLine(500) }),
+  z.strictObject({ action: z.literal('SNOOZE'), until: localDateTime, note: textLine(textLimits.note) }),
   z.strictObject({ action: z.literal('RESUME') }),
-  z.strictObject({ action: z.literal('VERIFY'), verdict: z.enum(alertVerdicts), note: optionalTextLine(500) }),
+  z.strictObject({ action: z.literal('VERIFY'), verdict: z.enum(alertVerdicts), note: optionalTextLine(textLimits.note) }),
   z.strictObject({
     action: z.literal('CLOSE'),
     outcome: z.enum(alertOutcomes),
     verdict: z.enum(alertVerdicts),
     /** Obligatoire, sauf quand l'action est faite. */
-    note: optionalTextLine(500),
+    note: optionalTextLine(textLimits.note),
   }),
 ]);
 export type AlertAction = z.infer<typeof alertActionRequest>;
@@ -345,7 +346,7 @@ export const exceptionsQuery = z.strictObject({
   domain: z.enum(alertDomains).optional(),
   node: id<OrgNodeId>().optional(),
   responsible: id<MembershipId>().optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  page: z.coerce.number().int().min(1).max(lastPage).default(1),
 });
 export const exceptionsResponse = z.strictObject({
   items: z.array(
@@ -386,27 +387,25 @@ export const exceptionsResponse = z.strictObject({
 
 const policy = {
   /** Heures continues. */
-  criticalHours: z.int().min(1).max(720),
+  criticalHours: z.int().min(1).max(alertPolicyMaximum.criticalHours),
   /** Jours travaillés. */
-  highDays: z.int().min(1).max(90),
-  mediumDays: z.int().min(1).max(90),
+  highDays: z.int().min(1).max(alertPolicyMaximum.highDays),
+  mediumDays: z.int().min(1).max(alertPolicyMaximum.mediumDays),
   /** 1 : lundi, 7 : dimanche. */
   restDays: z
-    .array(z.int().min(1).max(7))
-    .max(6)
+    .array(z.int().min(1).max(lastWeekday))
+    .max(lastWeekday - 1)
     .refine((days) => new Set(days).size === days.length),
-  criticalBudget: z.int().min(1).max(100),
+  criticalBudget: z.int().min(1).max(alertPolicyMaximum.criticalBudget),
 };
 export const alertPolicyRequest = z.strictObject(policy);
 export type AlertPolicy = z.infer<typeof alertPolicyRequest>;
-/** Proposées par le document maître (SD-07, SD-08, SD-11), marquées « hypothèse » tant que le client n'a pas confirmé. */
-export const suggestedPolicy: AlertPolicy = { criticalHours: 4, highDays: 2, mediumDays: 5, restDays: [5, 6], criticalBudget: 5 };
 
 const setting = {
   mode: z.enum(['OBSERVATION', 'ACTIVE']),
   severity: z.enum(alertSeverities).nullable(),
   /** Jours d'attente entre le constat et l'alerte. */
-  waitDays: z.int().min(0).max(90),
+  waitDays: z.int().min(0).max(waitDaysMaximum),
 };
 /** Décimale exacte et positive ; la base tient les bornes de chaque valeur. */
 const parameterValue = z.string().regex(/^\d{1,13}(\.\d{1,2})?$/);
@@ -425,6 +424,11 @@ export const alertRulesResponse = z.strictObject({
   currency: z.string().regex(/^[A-Z]{3}$/),
   /** `null` : jamais confirmés ; aucune règle ne peut alors alerter. */
   policy: z.strictObject({ ...policy, setAt: instant, setBy: z.string().nullable() }).nullable(),
+  /**
+   * Valeurs de départ des réglages de la plateforme (SD-07, SD-08, SD-11), à montrer comme des hypothèses : rien ne
+   * s'applique avant la confirmation du client. `restDays` est `null` si aucun calendrier n'est connu pour son pays.
+   */
+  suggestedPolicy: z.strictObject({ ...policy, restDays: policy.restDays.nullable() }),
   rules: z.array(
     z.strictObject({
       code: z.enum(ruleCodes),

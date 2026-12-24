@@ -53,9 +53,9 @@ export async function freezeReading(
       .returning('id')
       .executeTakeFirstOrThrow(),
   );
-  const size = 2000;
-  for (let first = 0; first < lines.length; first += size) {
-    const packet = lines.slice(first, first + size).map((line, index) => ({
+  const packetRows = 2000; // lignes par ordre INSERT
+  for (let first = 0; first < lines.length; first += packetRows) {
+    const packet = lines.slice(first, first + packetRows).map((line, index) => ({
       ...lineToRead(line),
       position: first + index + 1,
       counted: line.counted,

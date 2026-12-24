@@ -3,6 +3,7 @@
 // décisions, et les plafonds de montant. « Action faite » et « résultat confirmé » restent deux faits à part. Les droits
 // affichés ne sont qu'une aide : l'API et la base décident.
 import {
+  textLimits,
   outcomeResults,
   type ActionProofsResponse,
   type ApprovalLimitsResponse,
@@ -37,6 +38,7 @@ import {
 import { Tile } from './availability';
 import { ActualCostFacts, ActualCostFields, actualCostOf, actualDraftOf, ComparedCosts } from './option-costs';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
+import { dayLength } from '../../lib/days';
 
 type Case = DecisionCaseResponse;
 type Action = FollowUp['actions'][number];
@@ -51,7 +53,7 @@ function shift(day: string, days: number): string {
   return moved.toISOString().slice(0, 10);
 }
 const daysOf = ({ firstDay, lastDay }: IndicatorSummary['period']) =>
-  Math.round((Date.parse(`${lastDay}T00:00:00Z`) - Date.parse(`${firstDay}T00:00:00Z`)) / 86_400_000) + 1;
+  Math.round((Date.parse(`${lastDay}T00:00:00Z`) - Date.parse(`${firstDay}T00:00:00Z`)) / dayLength) + 1;
 /** Aujourd'hui et demain au calendrier du client. */
 export const todayIn = (timeZone: string) => nowIn(timeZone).slice(0, 10);
 export const tomorrowIn = (timeZone: string) => shift(todayIn(timeZone), 1);
@@ -185,7 +187,7 @@ export function ActionFields({
         <input
           id="action-summary"
           required
-          maxLength={200}
+          maxLength={textLimits.title}
           aria-describedby="action-summary-hint"
           value={value.summary}
           onChange={(event) => { onChange({ ...value, summary: event.target.value }); }}
@@ -432,7 +434,7 @@ function DoneForm({ one, onChanged }: { one: Action; onChanged: () => Promise<vo
           <textarea
             id={field('statement')}
             required
-            maxLength={2000}
+            maxLength={textLimits.text}
             aria-describedby={`${field('statement')}-hint`}
             value={statement}
             onChange={(event) => { setStatement(event.target.value); }}
@@ -516,7 +518,7 @@ function ChangeForm({ one, owners, active, onChanged }: { one: Action; owners: C
         <input
           id={field('note')}
           required={to !== 'REASSIGNED'}
-          maxLength={500}
+          maxLength={textLimits.note}
           aria-describedby={`${field('note')}-hint`}
           value={note}
           onChange={(event) => { setNote(event.target.value); }}
@@ -786,7 +788,7 @@ function ReviewForm({
         <textarea
           id="review-observation"
           required
-          maxLength={2000}
+          maxLength={textLimits.text}
           aria-describedby="review-observation-hint"
           value={observation}
           onChange={(event) => { setObservation(event.target.value); }}
@@ -804,7 +806,7 @@ function ReviewForm({
       <Labeled id="review-distortions" label={t('distortions')} hint={t('distortionsHint')}>
         <textarea
           id="review-distortions"
-          maxLength={2000}
+          maxLength={textLimits.text}
           aria-describedby="review-distortions-hint"
           value={distortions}
           onChange={(event) => { setDistortions(event.target.value); }}
@@ -814,7 +816,7 @@ function ReviewForm({
         <textarea
           id="review-lesson"
           required={result === 'NOT_CONFIRMED'}
-          maxLength={1000}
+          maxLength={textLimits.observation}
           aria-describedby="review-lesson-hint"
           value={lesson}
           onChange={(event) => { setLesson(event.target.value); }}
@@ -964,7 +966,7 @@ export function FollowUpRegister() {
       <section {...card('money')} aria-labelledby="follow-costs">
         <h2 id="follow-costs">{cost('comparedTitle')}</h2>
         <p className="hint">{cost('comparedHint')}</p>
-        <ComparedCosts costs={data.costs} subject={(one) => <CaseLink one={one} />} />
+        <ComparedCosts costs={data.costs} truncated={data.truncated.costs} subject={(one) => <CaseLink one={one} />} />
       </section>
       <section {...card('organization')} aria-labelledby="follow-lessons">
         <h2 id="follow-lessons">{t('lessons')}</h2>

@@ -2,7 +2,7 @@
 // Le secret est chiffré ici, avec une clé que la base ne connaît pas.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { callAuthFunction, type Database } from '@nexttransit/database';
-import type { UserId } from '@nexttransit/domain';
+import { productName, type UserId } from '@nexttransit/domain';
 import type { Session } from './accounts.js';
 import { durations, secondFactor } from './assumptions.js';
 import { hashToken, newToken, verifyPassword } from './secrets.js';
@@ -160,12 +160,12 @@ export async function startSecondFactor(
   const sealed = key.seal(session.userId, secret);
   const [started] = await callAuthFunction(auth, 'iam.start_second_factor', hashToken(session.token), sealed);
   if (!started) return null;
-  const { issuer, digits, period } = secondFactor;
+  const { digits, period } = secondFactor;
   const encoded = toBase32(secret);
-  const label = encodeURIComponent(`${issuer}:${session.email}`);
+  const label = encodeURIComponent(`${productName}:${session.email}`);
   const query = new URLSearchParams({
     secret: encoded,
-    issuer,
+    issuer: productName,
     algorithm: 'SHA1',
     digits: String(digits),
     period: String(period),

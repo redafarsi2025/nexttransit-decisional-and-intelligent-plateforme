@@ -93,6 +93,7 @@ DECLARE
   line jsonb;
   lines jsonb := '[]';
   stops integer := 0;
+  said boolean := false;
   value numeric;
   spent numeric := 0;
   net numeric := 0;
@@ -148,6 +149,7 @@ BEGIN
     -- Une seule ligne non estimée, et le total ne l'est plus : NULL se propage.
     net := net + CASE WHEN line ->> 'kind' = 'RECOVERY' THEN -value ELSE value END;
     IF line ->> 'kind' = 'EXPENSE' THEN
+      said := true;
       spent := spent + value;
     END IF;
   END LOOP;
@@ -155,6 +157,12 @@ BEGIN
   IF stops <> (subject.asset_id IS NOT NULL)::int THEN
     RAISE EXCEPTION 'Journées d''arrêt absentes, en double ou sans équipement'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'decision_option_stop';
+  END IF;
+  -- Aucune dépense dite n'est pas une dépense nulle : il faut l'écrire, à zéro. Sinon le plafond laisserait passer un
+  -- devis oublié. « Ne rien faire » n'engage rien.
+  IF NOT said AND NEW.kind <> 'DO_NOTHING' THEN
+    spent := NULL;
+    net := NULL;
   END IF;
   NEW.cost_lines := lines;
   NEW.estimated_cost := spent;
@@ -297,8 +305,9 @@ BEGIN
   END IF;
   -- Un enregistrement ne se compte qu'une fois.
   IF EXISTS (SELECT FROM jsonb_array_elements(NEW.cost_lines) l
-    WHERE coalesce(l ->> 'expenseId', l ->> 'downtimeId') IS NOT NULL
-    GROUP BY lower(coalesce(l ->> 'expenseId', l ->> 'downtimeId')) HAVING count(*) > 1) THEN
+    WHERE l ->> 'kind' = 'STOP' OR (l ->> 'kind' = 'EXPENSE' AND l ->> 'expenseId' IS NOT NULL)
+    GROUP BY l ->> 'kind', CASE l ->> 'kind' WHEN 'STOP' THEN (l ->> 'downtimeId')::uuid ELSE (l ->> 'expenseId')::uuid END
+    HAVING count(*) > 1) THEN
     RAISE EXCEPTION 'Enregistrement compté deux fois' USING ERRCODE = 'check_violation', CONSTRAINT = 'outcome_cost_record';
   END IF;
   SELECT t.currency INTO home FROM iam.tenant t WHERE t.tenant_id = NEW.tenant_id;
@@ -322,7 +331,7 @@ BEGIN
       total := total + value;
     ELSIF line ->> 'kind' = 'STOP' THEN
       -- Un arrêt du même équipement, pour sa seule part d'après la décision ; encore en cours, il s'arrête à maintenant.
-      SELECT greatest(e.started_at, choice.decided_at) AS since, e.ended_at IS NULL AS ongoing, cost.days, cost.amount, cost.currency
+      SELECT greatest(e.started_at, choice.decided_at) AS since, e.ended_at IS NULL AS ongoing, e.planned, cost.days, cost.amount, cost.currency
       INTO source FROM maintenance.downtime_event e
       CROSS JOIN LATERAL decision.stop_cost(e.tenant_id, e.asset_id, greatest(e.started_at, choice.decided_at), coalesce(e.ended_at, statement_timestamp())) cost
       WHERE e.tenant_id = NEW.tenant_id AND e.id = (line ->> 'downtimeId')::uuid AND e.asset_id = choice.asset_id
@@ -332,7 +341,7 @@ BEGIN
       END IF;
       value := CASE WHEN source.currency = home THEN source.amount END;
       lines := lines || jsonb_build_object('kind', 'STOP', 'downtimeId', (line ->> 'downtimeId')::uuid, 'since', decision.utc_text(source.since),
-        'ongoing', source.ongoing, 'days', source.days::text, 'amount', source.amount::text, 'currency', source.currency);
+        'ongoing', source.ongoing, 'planned', source.planned, 'days', source.days::text, 'amount', source.amount::text, 'currency', source.currency);
       total := total + value;
     ELSIF line ->> 'kind' IN ('EXPENSE', 'RECOVERY') THEN
       -- À défaut d'enregistrement : un montant déclaré, montré comme tel.

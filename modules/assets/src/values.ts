@@ -1,18 +1,19 @@
 // Contrôle des valeurs reçues d'une saisie. Les mêmes règles que la base, pour refuser avec un code clair.
+import { earliestDay, modelYearRange, textLimits } from '@nexttransit/contracts';
 import { normalizeCode } from '@nexttransit/domain';
 import { refuse } from './caller.js';
 
 /** Code d'une classe : majuscules, chiffres et soulignés (`PORTEUR`, `ENGIN_TP`). */
 export function classCode(text: string): string {
   const code = normalizeCode(text);
-  if (!/^[A-Z][A-Z0-9_]*$/.test(code) || code.length > 40) refuse('assets.code_invalid');
+  if (!/^[A-Z][A-Z0-9_]*$/.test(code) || code.length > textLimits.shortCode) refuse('assets.code_invalid');
   return code;
 }
 
 /** Identifiant interne, immatriculation, châssis, numéro de série : forme canonique commune à l'import. */
 export function identifierCode(text: string): string {
   const code = normalizeCode(text);
-  if (code === '' || code.length > 64) refuse('assets.code_invalid');
+  if (code === '' || code.length > textLimits.code) refuse('assets.code_invalid');
   return code;
 }
 
@@ -21,7 +22,7 @@ export function optionalName(text: string | null | undefined): string | null {
   if (text === null || text === undefined) return null;
   const name = text.trim().replace(/\s+/g, ' ');
   if (name === '') return null;
-  if (name.length > 120 || /\p{Cc}/u.test(name)) refuse('assets.name_invalid');
+  if (name.length > textLimits.name || /\p{Cc}/u.test(name)) refuse('assets.name_invalid');
   return name;
 }
 
@@ -44,7 +45,7 @@ export function dailyMaximum(text: string | null): string | null {
 
 export function modelYear(year: number | null | undefined): number | null {
   if (year === null || year === undefined) return null;
-  if (!Number.isInteger(year) || year < 1900 || year > 2200) refuse('assets.year_invalid');
+  if (!Number.isInteger(year) || year < modelYearRange.min || year > modelYearRange.max) refuse('assets.year_invalid');
   return year;
 }
 
@@ -59,7 +60,7 @@ export function calendarDate(text: string | null | undefined): string | null {
 
 /** Jour d'une dépense ou d'une sortie du parc : une année mal lue (« 0226 ») se refuse ici. */
 export function recentDay(text: string): string {
-  if (calendarDate(text) === null || text < '1900-01-01') refuse('assets.date_invalid');
+  if (calendarDate(text) === null || text < earliestDay) refuse('assets.date_invalid');
   return text;
 }
 

@@ -2,9 +2,7 @@
 // règle a ses cinq cas de référence (§33.2) : conforme, non conforme, en attente de réglage, donnée insuffisante et cas
 // limite, plus un second client qui ne voit et ne provoque rien.
 import {
-  alertRulesResponse,
   exceptionsResponse,
-  suggestedPolicy,
   type EngineRuleCode,
   type ExceptionsResponse,
   type RuleParameters,
@@ -19,6 +17,7 @@ import { readers, writers } from '../../apps/api/dist/callers.js';
 import { runAlertEngine } from '../../apps/workers/dist/alerts.js';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
+import { rulesOnly, testPolicy } from './policy.ts';
 import { inTenant } from './two-tenants.ts';
 
 let database: ProductDatabase;
@@ -342,7 +341,7 @@ describe('CX-STP-01, à l’arrêt mais utilisé', () => {
     const stopped = await truck(org, 'TR-1');
     const downtime = await stop(org, stopped, at(10));
     await spend(org, stopped, { on: 1 });
-    await as(org, org.admin, (t, _, write) => setAlertPolicy(t, write.decisions, suggestedPolicy));
+    await as(org, org.admin, (t, _, write) => setAlertPolicy(t, write.decisions, testPolicy));
     await setting(org, code, { marginKm: '50' }, { mode: 'ACTIVE', severity: 'HIGH', responsibleId: org.admin.id });
     await judged(org, code);
     await judged(org, code);
@@ -550,7 +549,7 @@ describe('CX-WKO-01, réparation sans ordre de travail', () => {
   it('un écart plus large ou un montant plus haut ne corrige pas une dépense déjà signalée', async () => {
     const org = await withOrders();
     await spend(org, await truck(org, 'TR-1'), { on: 20, nature: 'PARTS', amount: 50000 });
-    await as(org, org.admin, (t, _, write) => setAlertPolicy(t, write.decisions, suggestedPolicy));
+    await as(org, org.admin, (t, _, write) => setAlertPolicy(t, write.decisions, testPolicy));
     const active = { mode: 'ACTIVE', severity: 'MEDIUM', responsibleId: org.admin.id } as const;
     await setting(org, code, settings, active);
     expect((await judged(org, code)).found).toHaveLength(1);
@@ -695,7 +694,7 @@ describe('CX-DEC-01, dossier sans décideur possible', () => {
 describe('les valeurs réglées par le client', () => {
   it('sont gardées en décimales exactes, avec leur unité, sans aucune valeur proposée', async () => {
     const org = await company();
-    const rules = () => as(org, org.admin, async (t, read) => alertRulesResponse.parse(sent(await listRules(t, read.decisions))));
+    const rules = () => as(org, org.admin, async (t, read) => rulesOnly.parse(sent(await listRules(t, read.decisions))));
     const one = async (code: string) => (await rules()).rules.find((rule) => rule.code === code);
     expect((await rules()).currency).toBe('DZD');
     expect(await one('CX-STP-01')).toMatchObject({
@@ -713,7 +712,7 @@ describe('les valeurs réglées par le client', () => {
 
   it('une règle sans réglage ne s’active pas, et une valeur inconnue ou hors bornes est refusée', async () => {
     const org = await company();
-    await as(org, org.admin, (t, _, write) => setAlertPolicy(t, write.decisions, suggestedPolicy));
+    await as(org, org.admin, (t, _, write) => setAlertPolicy(t, write.decisions, testPolicy));
     const active = { mode: 'ACTIVE', severity: 'MEDIUM', responsibleId: org.admin.id } as const;
     const attempt = (code: EngineRuleCode, parameters: object, more: Partial<RuleChoice> = {}) =>
       refusal(() => setting(org, code, parameters, more));

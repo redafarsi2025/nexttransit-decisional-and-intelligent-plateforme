@@ -2,10 +2,11 @@
 // La fiche d'une alerte : le fait et ce que sa règle en sait, les gestes qui la font avancer, les alertes rapprochées,
 // l'historique, et « Décider », qui ouvre un dossier prérempli. Ouvrir un dossier n'autorise et ne lance rien.
 import {
+  textLimits,
   alertOutcomes,
   alertVerdicts,
   outcomeVerdicts,
-  relatedPerCase,
+  listLimits,
   type AlertAction,
   type AlertCaseResponse,
   type AlertOutcome,
@@ -284,7 +285,7 @@ function Gestures({ data, active, onChanged }: { data: AlertResponse; active: Ac
                   />
                 </Labeled>
                 <Labeled id="alert-snooze-note" label={t('reason')}>
-                  <input id="alert-snooze-note" required maxLength={500} value={snoozeNote} onChange={(event) => { setSnoozeNote(event.target.value); }} />
+                  <input id="alert-snooze-note" required maxLength={textLimits.note} value={snoozeNote} onChange={(event) => { setSnoozeNote(event.target.value); }} />
                 </Labeled>
                 <Submit busy={busy}>{t('snoozeSubmit')}</Submit>
               </form>
@@ -300,7 +301,7 @@ function Gestures({ data, active, onChanged }: { data: AlertResponse; active: Ac
             >
               <VerdictSelect id="alert-verdict" hint={t('verifyHint')} offered={alertVerdicts} value={verdict} onChange={setVerdict} />
               <Labeled id="alert-verify-note" label={t('noteOptional')}>
-                <input id="alert-verify-note" maxLength={500} value={verifyNote} onChange={(event) => { setVerifyNote(event.target.value); }} />
+                <input id="alert-verify-note" maxLength={textLimits.note} value={verifyNote} onChange={(event) => { setVerifyNote(event.target.value); }} />
               </Labeled>
               <Submit busy={busy}>{t('verifySubmit')}</Submit>
             </form>
@@ -341,7 +342,7 @@ function Gestures({ data, active, onChanged }: { data: AlertResponse; active: Ac
                 <input
                   id="alert-close-note"
                   required={outcome !== 'ACTION_DONE' && outcome !== ''}
-                  maxLength={500}
+                  maxLength={textLimits.note}
                   value={closeNote}
                   onChange={(event) => { setCloseNote(event.target.value); }}
                 />
@@ -501,7 +502,7 @@ function DecideForm({ data, active, onOpened }: { data: AlertResponse; active: A
   const [related, setRelated] = useState(
     data.related
       .filter(({ alert }) => alert.status !== 'CLOSED')
-      .slice(0, relatedPerCase)
+      .slice(0, listLimits.relatedAlerts)
       .map(({ alert }) => alert.id),
   );
   const { busy, refusal, send } = useSubmit();
@@ -540,7 +541,7 @@ function DecideForm({ data, active, onOpened }: { data: AlertResponse; active: A
           }}
         >
           <Labeled id="decide-question" label={d('cases.question')} hint={d('cases.questionHint')}>
-            <input id="decide-question" required maxLength={500} aria-describedby="decide-question-hint" value={question} onChange={(event) => { setQuestion(event.target.value); }} />
+            <input id="decide-question" required maxLength={textLimits.note} aria-describedby="decide-question-hint" value={question} onChange={(event) => { setQuestion(event.target.value); }} />
           </Labeled>
           <Labeled id="decide-due" label={d('cases.dueBefore')} hint={d('cases.dueHint', { timeZone: active.timeZone })}>
             <input
@@ -565,13 +566,13 @@ function DecideForm({ data, active, onOpened }: { data: AlertResponse; active: A
           <fieldset className="field">
             <legend>{t('related')}</legend>
             {data.related.length === 0 && <p className="muted">{a('detail.noRelated')}</p>}
-            {data.related.length > relatedPerCase && <p className="hint">{t('relatedLimit', { max: relatedPerCase })}</p>}
+            {data.related.length > listLimits.relatedAlerts && <p className="hint">{t('relatedLimit', { max: listLimits.relatedAlerts })}</p>}
             {data.related.map(({ alert, reason }) => (
               <label key={alert.id} className="check">
                 <input
                   type="checkbox"
                   checked={related.includes(alert.id)}
-                  disabled={related.length >= relatedPerCase && !related.includes(alert.id)}
+                  disabled={related.length >= listLimits.relatedAlerts && !related.includes(alert.id)}
                   onChange={(event) => {
                     setRelated(event.target.checked ? [...related, alert.id] : related.filter((one) => one !== alert.id));
                   }}
@@ -601,7 +602,7 @@ function DecideForm({ data, active, onOpened }: { data: AlertResponse; active: A
               </label>
             ))}
             <Labeled id="decide-cause" label={t('ownCause')}>
-              <input id="decide-cause" maxLength={500} value={ownCause} onChange={(event) => { setOwnCause(event.target.value); }} />
+              <input id="decide-cause" maxLength={textLimits.note} value={ownCause} onChange={(event) => { setOwnCause(event.target.value); }} />
             </Labeled>
           </fieldset>
 
@@ -620,7 +621,7 @@ function DecideForm({ data, active, onOpened }: { data: AlertResponse; active: A
                     id={`decide-summary-${one.kind}`}
                     required={one.kept}
                     disabled={!one.kept}
-                    maxLength={200}
+                    maxLength={textLimits.title}
                     value={one.summary}
                     onChange={(event) => { change(index, { summary: event.target.value }); }}
                   />
@@ -630,7 +631,7 @@ function DecideForm({ data, active, onOpened }: { data: AlertResponse; active: A
                     id={`decide-consequences-${one.kind}`}
                     required={one.kept}
                     disabled={!one.kept}
-                    maxLength={2000}
+                    maxLength={textLimits.text}
                     rows={4}
                     value={one.consequences}
                     onChange={(event) => { change(index, { consequences: event.target.value }); }}

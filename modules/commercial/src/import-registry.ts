@@ -1,6 +1,12 @@
 // Les tiers et les contrats vus par le centre d'import (packages/contracts, ImportRegistry) : contrôlés avant la
 // publication, puis écrits dans sa transaction. Un import ne confirme jamais une fiche.
-import type { ImportRegistry, RegistryBatch, RegistryIssue, RegistryRow } from '@nexttransit/contracts';
+import {
+  textLimits,
+  type ImportRegistry,
+  type RegistryBatch,
+  type RegistryIssue,
+  type RegistryRow,
+} from '@nexttransit/contracts';
 import { sql, tenantToday, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, normalizeCode, RuleViolation, type OrgNodeId, type SourceRecordId } from '@nexttransit/domain';
 import type { Caller } from './caller.js';
@@ -47,7 +53,7 @@ async function rootOf(transaction: TenantTransaction, caller: Caller, batch: Reg
 
 const partyChecks: Checks = [
   ['party_code', recordCode],
-  ['name', (value) => textLine(value, 120)],
+  ['name', (value) => textLine(value, textLimits.name)],
 ];
 
 async function reviewParties(transaction: TenantTransaction, caller: Caller, batch: RegistryBatch, rows: readonly RegistryRow[]) {
@@ -108,13 +114,13 @@ async function applyParties(transaction: TenantTransaction, caller: Caller, batc
 
 const contractChecks: Checks = [
   ['contract_code', recordCode],
-  ['title', (value) => textLine(value, 200)],
+  ['title', (value) => textLine(value, textLimits.title)],
   ['starts_on', calendarDay],
   ['ends_on', calendarDay],
   ['amount', amount],
   ['currency', currencyCode],
   ['signed_on', calendarDay],
-  ['document_ref', (value) => textLine(value, 120)],
+  ['document_ref', (value) => textLine(value, textLimits.name)],
 ];
 const partyFields = [
   ['customer_code', 'CUSTOMER'],

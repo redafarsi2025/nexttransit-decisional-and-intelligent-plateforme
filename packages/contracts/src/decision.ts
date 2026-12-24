@@ -27,6 +27,7 @@ import { localDateTime, optionalTextLine, textLine } from './fleet.js';
 import { actionRequest, approvalOf, baselineRequest, decisionBaseline, decisionStrengths, followUp, membersToName, optionalParagraph, paragraph } from './follow-up.js';
 import { indicatorCodes, indicatorEvidence, indicatorSummary } from './indicators.js';
 import { defectSeverities, defectStatuses, downtimeCauses, workOrderStatuses } from './maintenance.js';
+import { estimatedDelayMaximum, listLimits, textLimits } from './limits.js';
 import { optionCostRequest, optionCosts, optionCourses, subjectNow } from './option-costs.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
@@ -50,16 +51,16 @@ export const caseElements = ['EVIDENCE', 'OPTION', 'DO_NOTHING'] as const;
 export const decisionCaseRequest = z.strictObject({
   /** L'anomalie triée qui pose la question. */
   defectId: id<DefectId>(),
-  question: textLine(500),
+  question: textLine(textLimits.note),
   /** Heure locale du client avant laquelle il faut décider. */
   dueAt: localDateTime,
 });
 /** Un dossier ouvert depuis un contrat ou un chantier : sa fiche pose la question et devient la première preuve. */
-export const contractCaseRequest = z.strictObject({ question: textLine(500), dueAt: localDateTime });
+export const contractCaseRequest = z.strictObject({ question: textLine(textLimits.note), dueAt: localDateTime });
 export const evidenceRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('DEFECT'), defectId: id<DefectId>() }),
   z.strictObject({ kind: z.literal('DOWNTIME'), downtimeId: id<DowntimeEventId>() }),
-  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph(2000) }),
+  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph(textLimits.text) }),
   /** La fiche du contrat du dossier, telle qu'elle est maintenant. */
   z.strictObject({ kind: z.literal('CONTRACT') }),
   /** Une alerte du même sujet, ou rapprochée de l'alerte d'origine. */
@@ -68,11 +69,11 @@ export const evidenceRequest = z.discriminatedUnion('kind', [
 ]);
 export const decisionOptionRequest = z.strictObject({
   kind: z.enum(decisionOptionKinds),
-  summary: textLine(200),
-  consequences: paragraph(2000),
+  summary: textLine(textLimits.title),
+  consequences: paragraph(textLimits.text),
   /** Décimale exacte en texte, dans la devise du client ; `null` : non estimé, jamais zéro. */
   estimatedCost: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).nullable(),
-  estimatedDelayHours: z.int().min(0).max(100_000).nullable(),
+  estimatedDelayHours: z.int().min(0).max(estimatedDelayMaximum).nullable(),
   /** Réparer, reporter ou remplacer, pour une option d'agir ; `null` : une autre option. */
   course: z.enum(optionCourses).nullable().default(null),
   /** Lignes de coût ; `estimatedCost` est alors `null`, la base fait le total. `null` : un coût d'un bloc, ou inconnu. */
@@ -81,16 +82,14 @@ export const decisionOptionRequest = z.strictObject({
   replacesId: id<DecisionOptionId>().nullable().default(null),
 });
 /** « Décider » : un dossier prérempli, relu par la personne avant de l'ouvrir. Il n'autorise aucune action. */
-/** Alertes rapprochées versées à l'ouverture d'un dossier. */
-export const relatedPerCase = 20;
 export const alertCaseRequest = z.strictObject({
-  question: textLine(500),
+  question: textLine(textLimits.note),
   dueAt: localDateTime,
   /** Alertes rapprochées à verser au dossier. */
-  related: z.array(id<AlertId>()).max(relatedPerCase),
+  related: z.array(id<AlertId>()).max(listLimits.relatedAlerts),
   /** Causes possibles : des hypothèses, jamais des preuves. */
-  causes: z.array(textLine(500)).max(10),
-  options: z.array(decisionOptionRequest).max(10),
+  causes: z.array(textLine(textLimits.note)).max(listLimits.causes),
+  options: z.array(decisionOptionRequest).max(listLimits.options),
 });
 /** Les indicateurs cherchés : versés au dossier (`NO_DATA` : la preuve dit que la donnée manque), ou absents et pourquoi. */
 export const alertCaseResponse = z.strictObject({
@@ -100,36 +99,36 @@ export const alertCaseResponse = z.strictObject({
     z.strictObject({ code: z.enum(indicatorCodes), state: z.enum(['CITED', 'NO_DATA', 'NOT_READABLE', 'TOO_LONG']) }),
   ),
 });
-export const hypothesisRequest = z.strictObject({ statement: textLine(500) });
+export const hypothesisRequest = z.strictObject({ statement: textLine(textLimits.note) });
 
 export const decisionCaseMoveRequest = z.strictObject({
   to: z.enum(decisionCaseMoves),
   /** Obligatoire pour renvoyer, reprendre ou classer sans suite. */
-  reason: optionalTextLine(500),
+  reason: optionalTextLine(textLimits.note),
   /** Jugée à la soumission seulement. */
   reliability: z.enum(evidenceReliabilities).nullable(),
   /** Solidité de la décision et son motif, dits à la soumission seulement (§7.5, ARB-61). */
   strength: z.enum(decisionStrengths).nullable(),
-  strengthReason: optionalTextLine(500),
+  strengthReason: optionalTextLine(textLimits.note),
 });
 const decisionBase = {
   /** La version du dossier que la personne a lue. */
   caseVersion: z.int().positive(),
-  reason: paragraph(2000),
+  reason: paragraph(textLimits.text),
   reviewOn: z.iso.date(),
   /** Obligatoire seulement si la personne a instruit le dossier (§15.4). */
-  exceptionReason: optionalTextLine(500),
+  exceptionReason: optionalTextLine(textLimits.note),
 };
 export const decisionRequest = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('CHOICE'),
     ...decisionBase,
     optionId: id<DecisionOptionId>(),
-    expectedEffect: paragraph(2000),
+    expectedEffect: paragraph(textLimits.text),
     /** Le point de départ auquel le résultat sera comparé (§13.5). */
     baseline: baselineRequest,
     /** Ce qui peut fausser la comparaison, dit maintenant. */
-    confounders: optionalParagraph(2000),
+    confounders: optionalParagraph(textLimits.text),
     /** La première action ; `null` seulement pour « ne rien faire ». */
     action: actionRequest.nullable(),
   }),
@@ -163,6 +162,8 @@ const evidenceBase = {
   corroborated: z.boolean(),
 };
 export const decisionCaseResponse = z.strictObject({
+  /** Repères de revue des réglages de la plateforme (SD-06, hypothèse), en jours : montrés, jamais appliqués. */
+  suggestedReviewDays: z.array(z.int().positive()),
   ...summary.shape,
   reliability: z.enum(evidenceReliabilities).nullable(),
   /** `null` sur un dossier soumis : « non renseignée » (soumis avant qu'elle se dise). */

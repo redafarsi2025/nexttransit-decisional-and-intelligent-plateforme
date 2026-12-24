@@ -15,6 +15,7 @@ import { assetClassRequest, assetRequest, dailyMaximumRequest, readingRequest, r
 import { tenantLocalTime, type TenantTransaction } from '@nexttransit/database';
 import type { AssetClassId, AssetId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
+import { settings } from '@nexttransit/settings';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
@@ -26,7 +27,7 @@ import { Valid } from './valid.pipe.js';
 const uuid = new Valid(z.uuid());
 
 /** Taille d'une page de liste : une limite technique de la réponse, pas une règle métier. Au-delà, `truncated`. */
-export const pageSize = 200;
+export const { pageSize } = settings.api;
 
 /** Rend la page et dit s'il en reste : une ligne de plus est lue pour le savoir. */
 export function page<T>(rows: T[]): { items: T[]; truncated: boolean } {

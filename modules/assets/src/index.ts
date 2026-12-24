@@ -19,7 +19,7 @@ export { findQuarantinedReadings } from './findings.js';
 export { repairExpenses, useSinceFuel, useWhileStopped } from './crossed.js';
 export type { RepairExpense, Stop, UseSinceFuel, UseWhileStopped } from './crossed.js';
 export { assetImportRegistry } from './import-registry.js';
-export { spendingIndicators } from './indicators.js';
+export { spendingIndicators, usageMeterOf } from './indicators.js';
 export { listReadings, recordReading } from './readings.js';
 export type { ManualReading, ReadingSummary, RecordedReading } from './readings.js';
 export { activateAsset, listAssets, readAsset, registerAsset, retireAsset } from './register.js';

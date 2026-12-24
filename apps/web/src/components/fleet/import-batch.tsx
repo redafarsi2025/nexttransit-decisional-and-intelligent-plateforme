@@ -2,6 +2,7 @@
 // Un lot importé, étape par étape (§9.8) : associer les colonnes, contrôler, décider ligne par ligne (exclure),
 // puis publier ou rejeter. Une ligne rouge bloque ; une ligne ambre demande l'accord explicite de la personne.
 import {
+  textLimits,
   dateOrders,
   decimalSeparators,
   recordStatuses,
@@ -422,7 +423,7 @@ function Exclude({ recordId, onDone }: { recordId: string; onDone: () => Promise
   return (
     <form className="inline-form" onSubmit={submit}>
       <Labeled id={id} label={t('exclusionReason')} hint={t('exclusionHint')}>
-        <input id={id} required maxLength={500} dir="auto" value={reason} onChange={(event) => { setReason(event.target.value); }} />
+        <input id={id} required maxLength={textLimits.note} dir="auto" value={reason} onChange={(event) => { setReason(event.target.value); }} />
       </Labeled>
       <RefusalText answer={refusal} />
       <div className="actions">
@@ -517,7 +518,7 @@ function Reject({ batchId, onDone }: { batchId: string; onDone: () => Promise<un
       <form onSubmit={submit}>
         <p className="hint">{t('rejectLead')}</p>
         <Labeled id="reject-reason" label={t('rejectReason')}>
-          <input id="reject-reason" required maxLength={500} dir="auto" value={reason} onChange={(event) => { setReason(event.target.value); }} />
+          <input id="reject-reason" required maxLength={textLimits.note} dir="auto" value={reason} onChange={(event) => { setReason(event.target.value); }} />
         </Labeled>
         <RefusalText answer={refusal} />
         <div className="actions">

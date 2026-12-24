@@ -1,6 +1,6 @@
 // Le coût réel d'une décision, relevé à la revue et comparé au coût prévu (§13.7 ; mission 3.13). Chaque ligne est un
 // enregistrement, ou à défaut un montant déclaré. La base vérifie, chiffre et fait le total ; le module contrôle les droits.
-import type { ActualCost, ActualCostChoicesResponse, ActualCostRequest } from '@nexttransit/contracts';
+import { textLimits, type ActualCost, type ActualCostChoicesResponse, type ActualCostRequest } from '@nexttransit/contracts';
 import { sql, type RawBuilder, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type DecisionCaseId, type DecisionId, type DowntimeEventId, type ExpenseId } from '@nexttransit/domain';
 import { refuse, type Reader } from './caller.js';
@@ -33,14 +33,25 @@ export const costsReadable = (reader: Reader) => sql<boolean>`(
     WHERE l ->> 'expenseId' IS NOT NULL AND NOT EXISTS (SELECT FROM assets.expense x
       WHERE x.tenant_id = r.tenant_id AND x.id::text = l ->> 'expenseId' AND x.org_node_id IN ${reader.visibleNodes('expense.read')})))`;
 
-/** Réel et prévu d'un résultat « r » : l'écart n'existe que si le relevé est complet et les deux chiffrés, dans la même devise. */
+/** Les dépenses que cite un résultat « r », annulées depuis : elles ne coûtent plus rien, et l'écart ne tient plus. */
+const cancelledSince = sql`SELECT x.id FROM jsonb_array_elements(r.cost_lines) l
+  JOIN assets.expense x ON x.tenant_id = r.tenant_id AND x.id::text = l ->> 'expenseId' WHERE x.cancelled_at IS NOT NULL`;
+
+/**
+ * Réel et prévu d'un résultat « r ». L'écart n'existe que si le relevé est complet, sans dépense annulée depuis, et les
+ * deux chiffrés dans la même devise ; un coût prévu d'un bloc ne disait rien des arrêts : il ne se compare pas à eux.
+ */
 export const comparable = sql`
   JOIN decision.decision d ON d.tenant_id = r.tenant_id AND d.id = r.decision_id
   JOIN decision.decision_option o ON o.tenant_id = d.tenant_id AND o.id = d.option_id
   CROSS JOIN LATERAL (SELECT CASE WHEN r.currency IS DISTINCT FROM o.currency AND r.currency IS NOT NULL THEN NULL
     WHEN o.cost_lines IS NULL THEN o.estimated_cost ELSE o.net_cost END AS cost) planned
-  CROSS JOIN LATERAL (SELECT CASE WHEN r.cost_state = 'COMPLETE' THEN r.actual_cost - planned.cost END AS cost) difference
+  CROSS JOIN LATERAL (SELECT CASE WHEN r.cost_state <> 'COMPLETE' THEN 'PARTIAL' WHEN EXISTS (${cancelledSince}) THEN 'CANCELLED'
+    WHEN o.cost_lines IS NULL AND r.cost_lines @> '[{"kind":"STOP"}]' THEN 'STOPS_NOT_PLANNED'
+    WHEN r.actual_cost - planned.cost IS NULL THEN 'UNKNOWN' END AS reason) blocked
+  CROSS JOIN LATERAL (SELECT CASE WHEN blocked.reason IS NULL THEN r.actual_cost - planned.cost END AS cost) difference
   CROSS JOIN LATERAL (SELECT r.actual_cost::text AS actual, coalesce(r.currency, o.currency) AS currency, planned.cost::text AS expected, difference.cost::text AS gap,
+    blocked.reason AS "gapBlocked",
     CASE WHEN planned.cost > 0 THEN round(100 * difference.cost / planned.cost, 1)::text END AS "gapPercent") m`;
 
 type ReadCost = Extract<ActualCost, { state: 'READ' }>;
@@ -51,25 +62,25 @@ export type ActualCosts = ActualCost;
 type StoredLine =
   | { kind: 'EXPENSE'; expenseId: ExpenseId; spentOn: string; category: string; amount: string; currency: string }
   | { kind: 'EXPENSE' | 'RECOVERY'; expenseId?: undefined; label: string; amount: string; currency: string }
-  | { kind: 'STOP'; downtimeId: DowntimeEventId; since: string; ongoing: boolean; days: string; amount: string | null; currency: string | null };
+  | { kind: 'STOP'; downtimeId: DowntimeEventId; since: string; ongoing: boolean; planned: boolean; days: string; amount: string | null; currency: string | null };
 
-const lineOf = (line: StoredLine): Line => {
+const lineOf = (line: StoredLine, cancelled: readonly ExpenseId[]): Line => {
   if (line.kind === 'STOP') return line;
-  if (line.expenseId !== undefined) return line;
+  if (line.expenseId !== undefined) return { ...line, cancelled: cancelled.includes(line.expenseId) };
   return { kind: 'DECLARED', recovered: line.kind === 'RECOVERY', label: line.label, amount: line.amount, currency: line.currency };
 };
 
 /** Le coût réel de chaque revue d'un dossier que la personne lit déjà, par numéro de revue. */
 export async function actualCosts(transaction: TenantTransaction, reader: Reader, caseId: DecisionCaseId): Promise<Map<number, ActualCost>> {
-  const { rows } = await sql<Omit<ReadCost, 'state' | 'lines' | 'total'> & { position: number; readable: boolean; actual: string | null; lines: StoredLine[] }>`
+  const { rows } = await sql<Omit<ReadCost, 'state' | 'lines' | 'total'> & { position: number; readable: boolean; actual: string | null; lines: StoredLine[]; cancelled: ExpenseId[] }>`
     SELECT r.position, ${costsReadable(reader)} AS readable, r.cost_state = 'COMPLETE' AS complete, r.cost_lines AS lines,
-      m.actual, m.currency, m.expected, m.gap, m."gapPercent"
+      m.actual, m.currency, m.expected, m.gap, m."gapPercent", m."gapBlocked", ARRAY(${cancelledSince}) AS cancelled
     FROM decision.outcome r JOIN decision.control_case c ON c.tenant_id = r.tenant_id AND c.id = r.case_id ${comparable}
     WHERE r.case_id = ${caseId} AND r.cost_lines IS NOT NULL`.execute(transaction);
   return new Map(
-    rows.map(({ position, readable, actual, lines, ...cost }) => [
+    rows.map(({ position, readable, actual, lines, cancelled, ...cost }) => [
       position,
-      readable ? { state: 'READ', ...cost, total: actual, lines: lines.map(lineOf) } : { state: 'HIDDEN' },
+      readable ? { state: 'READ', ...cost, total: actual, lines: lines.map((line) => lineOf(line, cancelled)) } : { state: 'HIDDEN' },
     ]),
   );
 }
@@ -103,7 +114,7 @@ export async function costChoices(
     target.assetId === null || !readable.stops
       ? { rows: [] }
       : await sql<Omit<ActualCostChoicesResponse['stops'][number], 'since'> & { since: Date }>`
-        SELECT e.id AS "downtimeId", greatest(e.started_at, d.decided_at) AS since, e.ended_at IS NULL AS ongoing,
+        SELECT e.id AS "downtimeId", greatest(e.started_at, d.decided_at) AS since, e.ended_at IS NULL AS ongoing, e.planned,
           cost.days::text AS days, cost.amount::text AS amount, cost.currency
         FROM ${stopsSince(target, decisionId)} ORDER BY e.started_at DESC LIMIT ${limit + 1}`.execute(transaction);
   return {
@@ -132,7 +143,7 @@ export async function demandCosts(
   }
   return JSON.stringify(
     lines.map((line) =>
-      line.kind === 'DECLARED' ? { kind: line.recovered ? 'RECOVERY' : 'EXPENSE', label: textLine(line.label, 200), amount: line.amount } : line,
+      line.kind === 'DECLARED' ? { kind: line.recovered ? 'RECOVERY' : 'EXPENSE', label: textLine(line.label, textLimits.title), amount: line.amount } : line,
     ),
   );
 }

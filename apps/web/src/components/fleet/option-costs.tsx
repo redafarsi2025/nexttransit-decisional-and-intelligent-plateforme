@@ -2,15 +2,19 @@
 // Le prix de l'attente (§13.7, §14.13) : ce que coûte chaque choix d'un dossier, côte à côte, puis ce que la décision a
 // vraiment coûté. « Non estimé », « masqué » et « pas réglé » restent trois mots à part, et jamais un zéro ; le risque de
 // panne se dit sans chiffre. L'écran ne calcule aucun total : la base l'a fait.
-import type {
-  ActualCostChoicesResponse,
-  ActualCostRequest,
-  DecisionCaseResponse,
-  DecisionOptionKindCode,
-  FollowUp,
-  FollowUpResponse,
-  OptionCostRequest,
-  OptionCourseCode,
+import {
+  amountPattern,
+  listLimits,
+  stopDaysPattern,
+  textLimits,
+  type ActualCostChoicesResponse,
+  type ActualCostRequest,
+  type DecisionCaseResponse,
+  type DecisionOptionKindCode,
+  type FollowUp,
+  type FollowUpResponse,
+  type OptionCostRequest,
+  type OptionCourseCode,
 } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -80,6 +84,8 @@ function OptionCard({ option, chosen, onCorrect }: { option: Option; chosen: boo
   const name = useOptionName();
   const { costs, currency } = option;
   const total = costs === null ? option.estimatedCost : costs.net;
+  // Aucune dépense dite n'est pas une dépense nulle ; « ne rien faire » n'en engage aucune.
+  const unsaid = costs !== null && option.kind !== 'DO_NOTHING' && !costs.lines.some(({ kind }) => kind === 'EXPENSE');
   return (
     <article className={chosen ? 'choice chosen' : 'choice'} aria-label={option.summary}>
       <div className="defect-head">
@@ -96,6 +102,15 @@ function OptionCard({ option, chosen, onCorrect }: { option: Option; chosen: boo
       </p>
       <ul className="cost-lines">
         {costs?.lines.map((line, index) => <CostLine key={index} line={line} />)}
+        {unsaid && (
+          <li>
+            <span>
+              {t('expense')}
+              <span className="hint">{t('spendingUnsaid')}</span>
+            </span>
+            <span className="muted">{t('notEstimated')}</span>
+          </li>
+        )}
         {option.breakdownRisk && (
           <li>
             <span>
@@ -232,10 +247,6 @@ export function costsOf({ lines, days }: CostDraft, onAsset: boolean): OptionCos
   ];
 }
 
-/** Un montant écrit comme l'API l'attend : douze chiffres au plus, point décimal. */
-const amountPattern = String.raw`\d{1,12}(\.\d{1,2})?`;
-const labelLength = 200;
-
 export function CostFields({ value, onAsset, onChange }: { value: CostDraft; onAsset: boolean; onChange: (value: CostDraft) => void }) {
   const t = useTranslations('Decision.costs');
   const change = (index: number, part: Partial<CostDraft['lines'][number]>) => {
@@ -257,7 +268,7 @@ export function CostFields({ value, onAsset, onChange }: { value: CostDraft; onA
             <input
               id={`cost-label-${String(index)}`}
               required={line.amount !== ''}
-              maxLength={labelLength}
+              maxLength={textLimits.title}
               value={line.label}
               onChange={(event) => { change(index, { label: event.target.value }); }}
             />
@@ -280,7 +291,7 @@ export function CostFields({ value, onAsset, onChange }: { value: CostDraft; onA
         </div>
       ))}
       <div className="actions">
-        <button type="button" className="secondary" onClick={() => { onChange({ ...value, lines: [...value.lines, emptyLine] }); }}>
+        <button type="button" className="secondary" disabled={value.lines.length + Number(onAsset) >= listLimits.optionCosts} onClick={() => { onChange({ ...value, lines: [...value.lines, emptyLine] }); }}>
           {t('addLine')}
         </button>
       </div>
@@ -290,7 +301,7 @@ export function CostFields({ value, onAsset, onChange }: { value: CostDraft; onA
             id="cost-days"
             dir="ltr"
             inputMode="decimal"
-            pattern="\d{1,4}(\.\d)?"
+            pattern={stopDaysPattern}
             aria-describedby="cost-days-hint"
             value={value.days}
             onChange={(event) => { onChange({ ...value, days: event.target.value }); }}
@@ -338,6 +349,7 @@ export function ActualCostFacts({ cost, active }: { cost: Cost; active: Active }
                   <span className="hint">
                     {t.rich('stopSince', { since: () => <Instant value={line.since} timeZone={active.timeZone} />, days: decimalText(locale, line.days) })}
                     {line.ongoing && <> · {t('stillStopped')}</>}
+                    {line.planned && <> · {t('plannedStop')}</>}
                   </span>
                 </span>
                 <span>{line.amount !== null && line.currency !== null ? <Money amount={line.amount} currency={line.currency} /> : missing}</span>
@@ -351,6 +363,7 @@ export function ActualCostFacts({ cost, active }: { cost: Cost; active: Active }
                 <span className="hint">
                   {line.kind === 'EXPENSE' ? <>{t('recorded')} · <CalendarDate value={line.spentOn} /></> : t(line.recovered ? 'declaredRecovery' : 'declared')}
                 </span>
+                {line.kind === 'EXPENSE' && line.cancelled && <span className="reason">{t('cancelledSince')}</span>}
               </span>
               <span>
                 <Money amount={line.kind === 'DECLARED' && line.recovered ? minus(line.amount) : line.amount} currency={line.currency} />
@@ -373,7 +386,7 @@ export function ActualCostFacts({ cost, active }: { cost: Cost; active: Active }
           {cost.gap !== null && currency !== null ? (
             <Gap gap={cost.gap} percent={cost.gapPercent} currency={currency} />
           ) : (
-            <span className="muted">{t('noGap')}</span>
+            <span className="muted">{t(`noGap.${cost.gapBlocked ?? 'UNKNOWN'}`)}</span>
           )}
         </dd>
       </dl>
@@ -381,21 +394,25 @@ export function ActualCostFacts({ cost, active }: { cost: Cost; active: Active }
   );
 }
 
+type ActualLine = Extract<Cost, { state: 'READ' }>['lines'][number];
 export interface ActualDraft {
   expenses: string[];
   stops: string[];
   declared: { recovered: boolean; label: string; amount: string }[];
   complete: boolean | null;
+  /** Le relevé d'avant, tel que figé : une ligne que la liste ne montre plus doit pouvoir se décocher. */
+  before: ActualLine[];
 }
-/** Chaque revue redit tout le coût depuis la décision : le relevé d'avant revient, à compléter. */
+/** Chaque revue redit tout le coût depuis la décision : le relevé d'avant revient, à compléter, sauf ce qui a été annulé. */
 export function actualDraftOf(outcomes: FollowUp['outcomes']): ActualDraft {
   const last = outcomes.findLast(({ cost }) => cost.state === 'READ')?.cost;
   const lines = last?.state === 'READ' ? last.lines : [];
   return {
-    expenses: lines.flatMap((line) => (line.kind === 'EXPENSE' ? [line.expenseId] : [])),
+    expenses: lines.flatMap((line) => (line.kind === 'EXPENSE' && !line.cancelled ? [line.expenseId] : [])),
     stops: lines.flatMap((line) => (line.kind === 'STOP' ? [line.downtimeId] : [])),
     declared: lines.flatMap((line) => (line.kind === 'DECLARED' ? [{ recovered: line.recovered, label: line.label, amount: line.amount }] : [])),
     complete: null,
+    before: lines,
   };
 }
 export const actualCostOf = ({ expenses, stops, declared, complete }: ActualDraft): ActualCostRequest => ({
@@ -419,15 +436,21 @@ export function ActualCostFields({ caseId, active, value, onChange }: { caseId: 
     onChange({ ...value, declared: value.declared.map((line, at) => (at === index ? { ...line, ...part } : line)) });
   };
   const readable = data.readable.expenses && data.readable.stops;
+  const dropped = value.before.filter((line) => line.kind === 'EXPENSE' && line.cancelled).length;
+  const listed = new Set<string>([...data.expenses.map(({ id }) => id), ...data.stops.map(({ downtimeId }) => downtimeId)]);
+  const keptExpenses = value.before.flatMap((line) => (line.kind === 'EXPENSE' && !line.cancelled && !listed.has(line.expenseId) ? [{ ...line, id: line.expenseId, proof: false }] : []));
+  const keptStops = value.before.flatMap((line) => (line.kind === 'STOP' && !listed.has(line.downtimeId) ? [line] : []));
+  const full = value.expenses.length + value.stops.length + value.declared.length >= listLimits.reviewCosts;
   return (
     <>
       <fieldset className="field">
         <legend>{t('recordedExpenses')}</legend>
         {!data.readable.expenses && <p className="muted">{t('expensesHidden')}</p>}
         {data.readable.expenses && data.expenses.length === 0 && <p className="muted">{t('noExpense')}</p>}
-        {data.expenses.map((one) => (
+        {dropped > 0 && <p className="warning">{t('cancelledDropped', { count: dropped })}</p>}
+        {[...data.expenses, ...keptExpenses].map((one) => (
           <label key={one.id} className="check">
-            <input type="checkbox" checked={value.expenses.includes(one.id)} onChange={() => { onChange({ ...value, expenses: toggle(value.expenses, one.id) }); }} />
+            <input type="checkbox" disabled={full && !value.expenses.includes(one.id)} checked={value.expenses.includes(one.id)} onChange={() => { onChange({ ...value, expenses: toggle(value.expenses, one.id) }); }} />
             <span>
               {dateText(locale, one.spentOn)} · <bdi>{one.category}</bdi> · <Money amount={one.amount} currency={one.currency} />
               {one.proof && <span className="hint">{t('proof')}</span>}
@@ -439,12 +462,13 @@ export function ActualCostFields({ caseId, active, value, onChange }: { caseId: 
         <legend>{t('stopsSince')}</legend>
         {!data.readable.stops && <p className="muted">{t('stopsHidden')}</p>}
         {data.readable.stops && data.stops.length === 0 && <p className="muted">{t('noStop')}</p>}
-        {data.stops.map((one) => (
+        {[...data.stops, ...keptStops].map((one) => (
           <label key={one.downtimeId} className="check">
-            <input type="checkbox" checked={value.stops.includes(one.downtimeId)} onChange={() => { onChange({ ...value, stops: toggle(value.stops, one.downtimeId) }); }} />
+            <input type="checkbox" disabled={full && !value.stops.includes(one.downtimeId)} checked={value.stops.includes(one.downtimeId)} onChange={() => { onChange({ ...value, stops: toggle(value.stops, one.downtimeId) }); }} />
             <span>
               {t.rich('stopSince', { since: () => <Instant value={one.since} timeZone={active.timeZone} />, days: decimalText(locale, one.days) })}
-              {one.ongoing && <> · {t('stillStopped')}</>} ·{' '}
+              {one.ongoing && <> · {t('stillStopped')}</>}
+              {one.planned && <> · {t('plannedStop')}</>} ·{' '}
               {one.amount !== null && one.currency !== null ? <Money amount={one.amount} currency={one.currency} /> : <span className="muted">{t('notEstimated')}</span>}
             </span>
           </label>
@@ -463,7 +487,7 @@ export function ActualCostFields({ caseId, active, value, onChange }: { caseId: 
               </select>
             </Labeled>
             <Labeled id={`declared-label-${String(index)}`} label={t('lineLabel')}>
-              <input id={`declared-label-${String(index)}`} required maxLength={labelLength} value={line.label} onChange={(event) => { change(index, { label: event.target.value }); }} />
+              <input id={`declared-label-${String(index)}`} required maxLength={textLimits.title} value={line.label} onChange={(event) => { change(index, { label: event.target.value }); }} />
             </Labeled>
             <Labeled id={`declared-amount-${String(index)}`} label={t('lineAmount')}>
               <input
@@ -482,7 +506,7 @@ export function ActualCostFields({ caseId, active, value, onChange }: { caseId: 
           </div>
         ))}
         <div className="actions">
-          <button type="button" className="secondary" onClick={() => { onChange({ ...value, declared: [...value.declared, { recovered: false, label: '', amount: '' }] }); }}>
+          <button type="button" className="secondary" disabled={full} onClick={() => { onChange({ ...value, declared: [...value.declared, { recovered: false, label: '', amount: '' }] }); }}>
             {t('addLine')}
           </button>
         </div>
@@ -503,13 +527,14 @@ export function ActualCostFields({ caseId, active, value, onChange }: { caseId: 
 
 // ————— Prévu et réel, pour toutes les décisions —————
 
-export function ComparedCosts({ costs, subject }: { costs: FollowUpResponse['costs']; subject: (one: FollowUpResponse['costs'][number]['case']) => ReactNode }) {
+export function ComparedCosts({ costs, truncated, subject }: { costs: FollowUpResponse['costs']; truncated: boolean; subject: (one: FollowUpResponse['costs'][number]['case']) => ReactNode }) {
   const t = useTranslations('Decision.costs');
   const c = useTranslations('Decision.cases');
   if (costs.length === 0) return <p className="muted">{t('noCompared')}</p>;
   return (
+    <>
     <div className="table-wrap">
-      <table>
+      <table className="stacked">
         <thead>
           <tr>
             <th scope="col">{c('case')}</th>
@@ -522,13 +547,13 @@ export function ComparedCosts({ costs, subject }: { costs: FollowUpResponse['cos
           {costs.map((one) => (
             <tr key={one.case.id}>
               <td>{subject(one.case)}</td>
-              <td>
+              <td data-label={t('expected')}>
                 <Money amount={one.expected} currency={one.currency} />
               </td>
-              <td>
+              <td data-label={t('actual')}>
                 <Money amount={one.actual} currency={one.currency} />
               </td>
-              <td>
+              <td data-label={t('gap')}>
                 <Gap gap={one.gap} percent={one.gapPercent} currency={one.currency} />
               </td>
             </tr>
@@ -536,5 +561,7 @@ export function ComparedCosts({ costs, subject }: { costs: FollowUpResponse['cos
         </tbody>
       </table>
     </div>
+    {truncated && <p className="hint">{t('comparedTruncated', { count: costs.length })}</p>}
+    </>
   );
 }

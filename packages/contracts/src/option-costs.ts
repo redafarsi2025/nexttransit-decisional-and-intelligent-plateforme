@@ -3,20 +3,19 @@
 import type { DowntimeEventId, ExpenseId } from '@nexttransit/domain';
 import { z } from 'zod';
 import { textLine } from './fleet.js';
+import { amountPattern, listLimits, stopDaysPattern, textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const day = z.iso.date();
 const instant = z.iso.datetime({ offset: true });
 /** Décimale exacte en texte, dans la devise du client. */
-const amount = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/);
+const amount = z.string().regex(new RegExp(`^${amountPattern}$`));
 
 /** Ce que fait une option d'agir, quand elle est l'un des choix comparés. « Ne rien faire » est un genre d'option. */
 export const optionCourses = ['REPAIR', 'POSTPONE', 'REPLACE'] as const;
 export type OptionCourseCode = (typeof optionCourses)[number];
-export const costLinesPerOption = 20;
-export const costLinesPerReview = 200;
 
-const label = textLine(200);
+const label = textLine(textLimits.title);
 /** `null` : non estimé, jamais zéro. */
 const estimated = amount.nullable();
 export const optionCostRequest = z
@@ -24,13 +23,13 @@ export const optionCostRequest = z
     z.discriminatedUnion('kind', [
       z.strictObject({ kind: z.literal('EXPENSE'), label, amount: estimated }),
       /** Journées d'arrêt prévues ; la base les chiffre au coût que le client a donné. Pour un équipement seulement. */
-      z.strictObject({ kind: z.literal('STOP'), days: z.string().regex(/^\d{1,4}(\.\d)?$/).nullable() }),
+      z.strictObject({ kind: z.literal('STOP'), days: z.string().regex(new RegExp(`^${stopDaysPattern}$`)).nullable() }),
       /** Ce qui se reprend ou se revend : se déduit du coût. */
       z.strictObject({ kind: z.literal('RECOVERY'), label, amount: estimated }),
     ]),
   )
   .min(1)
-  .max(costLinesPerOption);
+  .max(listLimits.optionCosts);
 
 const dailyCost = z.strictObject({
   amount: z.string(),
@@ -59,7 +58,7 @@ export const optionCosts = z.strictObject({
       z.strictObject({ kind: z.literal('RECOVERY'), label: z.string(), amount: z.string().nullable(), currency: z.string() }),
     ]),
   ),
-  /** Dépenses et journées d'arrêt, moins ce qui se reprend ; peut être négatif. `null` : non estimé, ou masqué. */
+  /** Dépenses et journées d'arrêt, moins ce qui se reprend ; peut être négatif. `null` : non estimé, aucune dépense dite, ou masqué. */
   net: z.string().nullable(),
   /** Le total dépend d'un coût que la personne n'a pas le droit de lire. */
   hidden: z.boolean(),
@@ -85,13 +84,15 @@ export const actualCostRequest = z.strictObject({
         z.strictObject({ kind: z.literal('DECLARED'), recovered: z.boolean(), label, amount }),
       ]),
     )
-    .max(costLinesPerReview),
+    .max(listLimits.reviewCosts),
 });
 const stopped = {
   downtimeId: id<DowntimeEventId>(),
   /** Début de la part comptée : celui de l'arrêt, ou la décision s'il durait déjà. */
   since: instant,
   ongoing: z.boolean(),
+  /** Arrêt prévu à l'atelier : il compte aussi, mais l'écran le dit. */
+  planned: z.boolean(),
   days: z.string(),
   amount: z.string().nullable(),
   currency: z.string().nullable(),
@@ -116,7 +117,9 @@ export const actualCostChoicesResponse = z.strictObject({
   readable: z.strictObject({ expenses: z.boolean(), stops: z.boolean() }),
 });
 
-/** Le coût prévu de l'option choisie, et l'écart ; `null` : non estimé, incomplet, ou dans une autre devise. */
+/** Pourquoi l'écart ne se calcule pas : relevé incomplet, dépense annulée depuis, arrêts jamais prévus, montant inconnu ou dans une autre devise. */
+export const gapBlocks = ['PARTIAL', 'CANCELLED', 'STOPS_NOT_PLANNED', 'UNKNOWN'] as const;
+/** Le coût prévu de l'option choisie, et l'écart ; `null` : `gapBlocked` dit pourquoi. */
 const comparison = {
   expected: z.string().nullable(),
   /** Réel moins prévu. */
@@ -137,9 +140,10 @@ export const actualCost = z.discriminatedUnion('state', [
     /** Celle du total et du coût prévu ; `null` : ni l'un ni l'autre n'est chiffré. */
     currency: z.string().nullable(),
     ...comparison,
+    gapBlocked: z.enum(gapBlocks).nullable(),
     lines: z.array(
       z.discriminatedUnion('kind', [
-        z.strictObject({ kind: z.literal('EXPENSE'), expenseId: id<ExpenseId>(), spentOn: day, category: z.string(), amount: z.string(), currency: z.string() }),
+        z.strictObject({ kind: z.literal('EXPENSE'), expenseId: id<ExpenseId>(), spentOn: day, category: z.string(), amount: z.string(), currency: z.string(), /** Annulée depuis la revue. */ cancelled: z.boolean() }),
         z.strictObject({ kind: z.literal('STOP'), ...stopped }),
         z.strictObject({ kind: z.literal('DECLARED'), recovered: z.boolean(), label: z.string(), amount: z.string(), currency: z.string() }),
       ]),

@@ -2,7 +2,7 @@
 // en est vraiment. « Action faite » et « résultat confirmé » sont deux faits à part. Les dates, les preuves admises, la
 // comparaison au même indicateur et l'ordre des étapes sont tenus par la base ; le module contrôle les droits, traduit
 // les refus, écrit les événements et inscrit au carnet la lecture des noms.
-import { ongoing, type ActionProofsResponse, type ActualCostChoicesResponse, type ActualCostRequest, type FollowUp, type FollowUpResponse, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
+import { listLimits, textLimits, ongoing, type ActionProofsResponse, type ActualCostChoicesResponse, type ActualCostRequest, type FollowUp, type FollowUpResponse, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -71,7 +71,7 @@ export async function insertAction(
         tenant_id: activeTenant,
         case_id: caseId,
         decision_id: decisionId,
-        summary: textLine(summary, 200),
+        summary: textLine(summary, textLimits.title),
         owner_id: ownerId,
         due_on: dueOn,
         planned_by: caller.membershipId,
@@ -320,8 +320,8 @@ export async function recordOutcome(transaction: TenantTransaction, caller: Call
         result: outcome.result,
         observation: paragraph(outcome.observation),
         kpi_result_id: outcome.resultId,
-        distortions: text(outcome.distortions, 2000),
-        lesson: text(outcome.lesson, 1000),
+        distortions: text(outcome.distortions, textLimits.text),
+        lesson: text(outcome.lesson, textLimits.observation),
         next_review_on: outcome.nextReviewOn,
         reviewed_by: caller.membershipId,
         cost_lines: costs,
@@ -468,15 +468,15 @@ export async function listFollowUp(transaction: TenantTransaction, reader: Reade
   const { rows: lessons } = await sql<Row<FollowUpResponse>['lessons'][number]>`
     SELECT ${caseJson} AS case, r.result, r.lesson, r.reviewed_at AS "reviewedAt"
     FROM decision.outcome r JOIN decision.control_case c ON c.tenant_id = r.tenant_id AND c.id = r.case_id
-    WHERE r.lesson IS NOT NULL AND ${readable} ORDER BY r.reviewed_at DESC, r.id DESC LIMIT 10`.execute(transaction);
+    WHERE r.lesson IS NOT NULL AND ${readable} ORDER BY r.reviewed_at DESC, r.id DESC LIMIT ${listLimits.lessons}`.execute(transaction);
   // Le dernier relevé complet de chaque décision, quand l'option choisie avait un coût prévu dans la même devise.
   const { rows: costs } = await sql<FollowUpResponse['costs'][number]>`
     SELECT ${caseJson} AS case, last.actual, last.currency, last.expected, last.gap, last."gapPercent"
     FROM decision.control_case c CROSS JOIN LATERAL (
-      SELECT r.reviewed_at, m.* FROM decision.outcome r ${comparable}
-      WHERE r.tenant_id = c.tenant_id AND r.case_id = c.id AND ${costsReadable(reader)} AND r.cost_state IS NOT NULL
+      SELECT r.reviewed_at, ${costsReadable(reader)} AS readable, m.* FROM decision.outcome r ${comparable}
+      WHERE r.tenant_id = c.tenant_id AND r.case_id = c.id AND r.cost_state = 'COMPLETE'
       ORDER BY r.position DESC LIMIT 1) last
-    WHERE last.gap IS NOT NULL AND ${readable} ORDER BY last.reviewed_at DESC, c.number DESC LIMIT 10`.execute(transaction);
+    WHERE last.gap IS NOT NULL AND last.readable AND ${readable} ORDER BY last.reviewed_at DESC, c.number DESC LIMIT ${listLimits.comparedCosts + 1}`.execute(transaction);
   // Des noms affichés : la consultation s'inscrit au carnet (loi 18-07), sauf celle de son propre nom.
   await recordProcessing(transaction, {
     operation: 'READ',
@@ -489,8 +489,8 @@ export async function listFollowUp(transaction: TenantTransaction, reader: Reade
     reviews: reviews.slice(0, limit),
     results: results[0] ?? { confirmed: 0, notConfirmed: 0, notMeasurable: 0 },
     lessons,
-    costs,
-    truncated: { actions: actions.length > limit, reviews: reviews.length > limit },
+    costs: costs.slice(0, listLimits.comparedCosts),
+    truncated: { actions: actions.length > limit, reviews: reviews.length > limit, costs: costs.length > listLimits.comparedCosts },
   };
 }
 /** Les instants sortent en objets Date ; l'API les écrit en ISO. */

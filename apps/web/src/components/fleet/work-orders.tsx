@@ -3,6 +3,7 @@
 // ordre avec son chemin, le temps, les pièces, les constats, les éléments de clôture et la remise en service signée.
 // Les droits affichés ne sont qu'une aide : l'API et la base décident.
 import {
+  textLimits,
   causalConfidences,
   workOrderKinds,
   type AssetSystemsResponse,
@@ -153,7 +154,7 @@ function ProposeForm({
         <textarea
           id="work-order-description"
           required
-          maxLength={2000}
+          maxLength={textLimits.text}
           aria-describedby="work-order-description-hint"
           value={description}
           onChange={(event) => { setDescription(event.target.value); }}
@@ -349,7 +350,7 @@ function MoveForms({ order, can, onChanged }: { order: Detail; can: (permission:
         <Labeled id="move-reason" label={t('reason')} hint={t('reasonHint')}>
           <input
             id="move-reason"
-            maxLength={500}
+            maxLength={textLimits.note}
             aria-describedby="move-reason-hint"
             value={reason}
             onChange={(event) => { setReason(event.target.value); }}
@@ -499,7 +500,7 @@ function PartsPanel({
         >
           <h3 id="part-form-title">{t('partSubmit')}</h3>
           <Labeled id="part-designation" label={t('designation')}>
-            <input id="part-designation" required maxLength={200} value={designation} onChange={(event) => { setDesignation(event.target.value); }} />
+            <input id="part-designation" required maxLength={textLimits.title} value={designation} onChange={(event) => { setDesignation(event.target.value); }} />
           </Labeled>
           <Labeled id="part-quantity" label={t('quantity')} hint={t('quantityHint')}>
             <input
@@ -516,7 +517,7 @@ function PartsPanel({
           <Labeled id="part-supplier" label={t('supplier')} hint={t('optional')}>
             <input
               id="part-supplier"
-              maxLength={200}
+              maxLength={textLimits.title}
               aria-describedby="part-supplier-hint"
               value={supplier}
               onChange={(event) => { setSupplier(event.target.value); }}
@@ -541,7 +542,7 @@ function PartsPanel({
         >
           <h3 id="no-parts-title">{t('noPartsTitle')}</h3>
           <Labeled id="no-parts-reason" label={t('noPartsReason')}>
-            <input id="no-parts-reason" required maxLength={500} value={why} onChange={(event) => { setWhy(event.target.value); }} />
+            <input id="no-parts-reason" required maxLength={textLimits.note} value={why} onChange={(event) => { setWhy(event.target.value); }} />
           </Labeled>
           <RefusalText answer={none.refusal} />
           <Done text={none.done} />
@@ -614,7 +615,7 @@ function FindingsPanel({
             <textarea
               id="finding-cause"
               required
-              maxLength={2000}
+              maxLength={textLimits.text}
               aria-describedby="finding-cause-hint"
               value={cause}
               onChange={(event) => { setCause(event.target.value); }}
@@ -708,7 +709,7 @@ function ReleasePanel({ order, active, canRelease, onChanged }: { order: Detail;
                 <input
                   id="release-exception"
                   required
-                  maxLength={500}
+                  maxLength={textLimits.note}
                   value={exceptionReason}
                   onChange={(event) => { setExceptionReason(event.target.value); }}
                 />
@@ -718,7 +719,7 @@ function ReleasePanel({ order, active, canRelease, onChanged }: { order: Detail;
           <Labeled id="release-note" label={t('note')} hint={t('optional')}>
             <input
               id="release-note"
-              maxLength={500}
+              maxLength={textLimits.note}
               aria-describedby="release-note-hint"
               value={note}
               onChange={(event) => { setNote(event.target.value); }}
@@ -741,7 +742,7 @@ function ReleasePanel({ order, active, canRelease, onChanged }: { order: Detail;
         >
           <h3 id="fail-title">{t('failTitle')}</h3>
           <Labeled id="fail-reason" label={t('failReason')}>
-            <input id="fail-reason" required maxLength={500} value={failReason} onChange={(event) => { setFailReason(event.target.value); }} />
+            <input id="fail-reason" required maxLength={textLimits.note} value={failReason} onChange={(event) => { setFailReason(event.target.value); }} />
           </Labeled>
           <RefusalText answer={fail.refusal} />
           <Done text={fail.done} />

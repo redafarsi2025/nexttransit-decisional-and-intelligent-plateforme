@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 import { optionalTextLine, textLine } from './fleet.js';
 import { indicatorSummary } from './indicators.js';
+import { textLimits } from './limits.js';
 import { actualCost, actualCostRequest, comparedCost } from './option-costs.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
@@ -49,35 +50,35 @@ export type FollowUpStage = (typeof followUpStages)[number];
 export const baselineRequest = z.discriminatedUnion('kind', [
   /** Un indicateur calculé, déjà parmi les preuves du dossier. */
   z.strictObject({ kind: z.literal('INDICATOR'), itemId: z.uuid() }),
-  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph(1000) }),
+  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph(textLimits.observation) }),
 ]);
-export const actionRequest = z.strictObject({ summary: textLine(200), ownerId: id<MembershipId>(), dueOn: day });
+export const actionRequest = z.strictObject({ summary: textLine(textLimits.title), ownerId: id<MembershipId>(), dueOn: day });
 const proof = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('WORK_ORDER'), workOrderId: id<WorkOrderId>() }),
   z.strictObject({ kind: z.literal('EXPENSE'), expenseId: id<ExpenseId>() }),
   /** La fiche du contrat du dossier, changée depuis la décision. */
   z.strictObject({ kind: z.literal('CONTRACT'), doneOn: day }),
-  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph(2000), doneOn: day }),
+  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph(textLimits.text), doneOn: day }),
 ]);
 /** La version de l'action que la personne a lue. */
 const version = z.int().positive();
 export const actionChangeRequest = z.discriminatedUnion('to', [
-  z.strictObject({ to: z.literal('DONE'), version, proof, note: optionalTextLine(500) }),
-  z.strictObject({ to: z.literal('REASSIGNED'), version, ownerId: id<MembershipId>(), note: optionalTextLine(500) }),
-  z.strictObject({ to: z.literal('RESCHEDULED'), version, dueOn: day, note: textLine(500) }),
-  z.strictObject({ to: z.literal('CANCELLED'), version, note: textLine(500) }),
+  z.strictObject({ to: z.literal('DONE'), version, proof, note: optionalTextLine(textLimits.note) }),
+  z.strictObject({ to: z.literal('REASSIGNED'), version, ownerId: id<MembershipId>(), note: optionalTextLine(textLimits.note) }),
+  z.strictObject({ to: z.literal('RESCHEDULED'), version, dueOn: day, note: textLine(textLimits.note) }),
+  z.strictObject({ to: z.literal('CANCELLED'), version, note: textLine(textLimits.note) }),
 ]);
 export const reviewRequest = z.strictObject({
   result: z.enum(outcomeResults),
-  observation: paragraph(2000),
+  observation: paragraph(textLimits.text),
   /** Période sur laquelle recalculer l'indicateur de référence ; `null` : pas de chiffre. */
   period: z
     .strictObject({ from: day, to: day })
     .refine(({ from, to }) => from <= to, { path: ['to'] })
     .nullable(),
-  distortions: optionalParagraph(2000),
+  distortions: optionalParagraph(textLimits.text),
   /** Obligatoire quand l'effet attendu n'est pas confirmé. */
-  lesson: optionalParagraph(1000),
+  lesson: optionalParagraph(textLimits.observation),
   /** Une autre revue, à 90 jours par exemple ; `null` : le suivi se clôt. */
   nextReviewOn: day.nullable(),
   /** Ce que la décision a coûté jusqu'ici ; `null` : pas relevé. */
@@ -216,7 +217,7 @@ export const followUpResponse = z.strictObject({
   ),
   /** Coût prévu et coût réel des dernières décisions revues dont le relevé est complet. */
   costs: z.array(z.strictObject({ case: followedCase, ...comparedCost.shape })),
-  truncated: z.strictObject({ actions: z.boolean(), reviews: z.boolean() }),
+  truncated: z.strictObject({ actions: z.boolean(), reviews: z.boolean(), costs: z.boolean() }),
 });
 
 export const approvalLimitsResponse = z.strictObject({

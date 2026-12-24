@@ -2,6 +2,7 @@
 // Anomalies et immobilisation d'un actif, sur sa fiche (§11.6, §21) : signaler, trier ou rejeter avec motif, déclarer
 // une immobilisation et remettre en service. Les droits affichés ne sont qu'une aide : l'API et la base décident.
 import {
+  textLimits,
   defectSeverities,
   downtimeCauses,
   type AssetSystemsResponse,
@@ -18,7 +19,7 @@ import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
 import { SystemBadge, systemAnswer, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
-import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useLoad, type Active } from './common';
+import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useCitedBounds, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
 import { WorkOrdersPanel } from './work-orders';
 
@@ -353,7 +354,7 @@ function DeclareForm({ assetId, active, onChanged }: { assetId: string; active: 
         <input
           id="downtime-note"
           required
-          maxLength={500}
+          maxLength={textLimits.note}
           aria-describedby="downtime-note-hint"
           value={note}
           onChange={(event) => { setNote(event.target.value); }}
@@ -385,7 +386,7 @@ function EndForm({ downtime, active, onChanged }: { downtime: Downtime; active: 
       <Labeled id="downtime-end-note" label={t('endNote')} hint={t('optionalHint')}>
         <input
           id="downtime-end-note"
-          maxLength={500}
+          maxLength={textLimits.note}
           aria-describedby="downtime-end-note-hint"
           value={note}
           onChange={(event) => { setNote(event.target.value); }}
@@ -465,6 +466,7 @@ function ReportForm({
   const sy = useTranslations('Maintenance.system');
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
+  const bounds = useCitedBounds();
   // Gravité obligatoire, jamais choisie d'office (§21, S-FL-07). Le système aussi se répond, « Je ne sais pas » compris.
   const [severity, setSeverity] = useState<DefectSeverityCode | ''>('');
   const [system, setSystem] = useState('');
@@ -506,11 +508,11 @@ function ReportForm({
         </select>
       </Labeled>
       <SystemField id="defect-system" label={sy('label')} hint={sy('reportHint')} systems={systems} value={system} onChange={setSystem} />
-      <Labeled id="defect-description" label={t('description')} hint={t('descriptionHint')}>
+      <Labeled id="defect-description" label={t('description')} hint={t('descriptionHint', bounds)}>
         <textarea
           id="defect-description"
           required
-          maxLength={2000}
+          maxLength={textLimits.text}
           aria-describedby="defect-description-hint"
           value={description}
           onChange={(event) => { setDescription(event.target.value); }}
@@ -677,7 +679,7 @@ function TriageForms({ defect, systems, onChanged }: { defect: Defect; systems: 
             <input
               id={`${prefix}-reason`}
               required={lowering}
-              maxLength={500}
+              maxLength={textLimits.note}
               aria-describedby={`${prefix}-reason-hint`}
               value={reason}
               onChange={(event) => { setReason(event.target.value); }}
@@ -700,7 +702,7 @@ function TriageForms({ defect, systems, onChanged }: { defect: Defect; systems: 
             <input
               id={`${prefix}-rejection`}
               required
-              maxLength={500}
+              maxLength={textLimits.note}
               value={rejection}
               onChange={(event) => { setRejection(event.target.value); }}
             />
