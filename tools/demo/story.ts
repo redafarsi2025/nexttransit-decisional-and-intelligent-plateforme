@@ -34,6 +34,8 @@ export interface Stage {
     source: string;
     sites: Map<string, string>;
     assets: Map<string, string>;
+    /** Plans d'entretien, par code de classe et nom. */
+    services: Map<string, string>;
   };
 }
 

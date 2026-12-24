@@ -1,5 +1,5 @@
 // Contrôle d'isolation sur une base neuve, puis preuve que chaque règle refuse une faute.
-import { alertPolicyMaximum, duplicateWindowMaximum, labourEntryMaximumHours, modelYearRange, textLimits, waitDaysMaximum } from '@nexttransit/contracts';
+import { alertPolicyMaximum, duplicateWindowMaximum, labourEntryMaximumHours, modelYearRange, textLimits, usageDaysMaximum, waitDaysMaximum } from '@nexttransit/contracts';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -968,6 +968,7 @@ describe('bornes de saisie', () => {
       ['medium_days', alertPolicyMaximum.mediumDays],
       ['critical_budget', alertPolicyMaximum.criticalBudget],
       ['wait_days', waitDaysMaximum],
+      ['usage_days', usageDaysMaximum],
       ['duplicate_window_days', duplicateWindowMaximum],
       ['model_year', modelYearRange.max],
     ] as const) {

@@ -34,6 +34,15 @@ export interface DemoContract {
   amount: number;
 }
 
+/** Un plan d'entretien de l'entreprise fictive : des exemples, que le produit ne propose à personne. */
+export interface DemoServicePlan {
+  classCode: string;
+  name: string;
+  work: string;
+  systemCode: string | null;
+  criteria: { kind: 'KM' | 'HOURS' | 'DAYS'; interval: string; notice: string; tolerance: string }[];
+}
+
 export interface DemoSector {
   slug: string;
   tenantName: string;
@@ -54,6 +63,10 @@ export interface DemoSector {
     meters: { kind: 'KM' | 'HOURS'; maxDailyUsage: string }[];
   }[];
   vehicles: DemoVehicle[];
+  /** Le premier plan de la classe de `cast.slot` est celui que fait le créneau d'atelier. Une classe sans plan se voit à l'écran. */
+  services: DemoServicePlan[];
+  /** Jours de relevés sur lesquels l'entreprise mesure son usage moyen. */
+  usageDays: number;
   customers: { code: string; name: string }[];
   /** Le premier fait l'objet d'un dossier de décision ; le dernier attend sa confirmation devant le prospect. */
   contracts: DemoContract[];
@@ -166,6 +179,31 @@ export const transport: DemoSector = {
     { code: 'DEMO-PT-03', site: 'DEP-ORN', classCode: 'PORTEUR', model: 'Porteur démo 160', year: 2017, km: { start: 433_800, perDay: 165 }, consumption: 23, contract: 'DEMO-CT-DISTRIBUTION' },
     { code: 'DEMO-PT-04', site: 'DEP-ORN', classCode: 'PORTEUR', model: 'Porteur démo 160', year: 2018, km: { start: 375_400, perDay: 160 }, consumption: 23 },
   ],
+  // Intervalles d'exemple, estimation à confirmer par Akram.
+  services: [
+    {
+      classCode: 'TRACTEUR',
+      name: 'Vidange moteur et filtres',
+      work: 'Vidange, filtres à huile, à gasoil et à air, contrôle des niveaux.',
+      systemCode: 'ENGINE',
+      criteria: [{ kind: 'KM', interval: '40000', notice: '4000', tolerance: '2000' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+    {
+      classCode: 'TRACTEUR',
+      name: 'Contrôle des freins',
+      work: 'Épaisseur des garnitures, disques, circuit d’air.',
+      systemCode: 'BRAKES',
+      criteria: [{ kind: 'KM', interval: '30000', notice: '3000', tolerance: '1500' }],
+    },
+    {
+      classCode: 'PORTEUR',
+      name: 'Vidange moteur et filtres',
+      work: 'Vidange, filtres à huile, à gasoil et à air, contrôle des niveaux.',
+      systemCode: 'ENGINE',
+      criteria: [{ kind: 'KM', interval: '20000', notice: '2000', tolerance: '1000' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+  ],
+  usageDays: 60,
   customers: [
     { code: 'DEMO-CL-01', name: 'Cimenterie démo (fictif)' },
     { code: 'DEMO-CL-02', name: 'Armateur démo (fictif)' },
@@ -280,6 +318,38 @@ export const logistics: DemoSector = {
     { code: 'DEMO-CH-02', site: 'ENT-BLI', classCode: 'CHARIOT', model: 'Chariot démo 2T5', year: 2019, hours: { start: 10_680, perDay: 5 }, consumption: 3, contract: 'DEMO-CT-ENTREPOSAGE' },
     { code: 'DEMO-CH-03', site: 'PLT-SET', classCode: 'CHARIOT', model: 'Chariot démo 3T', year: 2018, hours: { start: 11_350, perDay: 4.5 }, consumption: 3.5, contract: 'DEMO-CT-ENTREPOSAGE' },
   ],
+  // Intervalles d'exemple, estimation à confirmer par Akram.
+  services: [
+    {
+      classCode: 'PORTEUR_FRIGO',
+      name: 'Révision du groupe froid',
+      work: 'Huile et filtres du groupe froid, courroies, contrôle de la température.',
+      systemCode: 'WORK_EQUIPMENT',
+      criteria: [{ kind: 'HOURS', interval: '1000', notice: '100', tolerance: '50' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+    {
+      classCode: 'PORTEUR_FRIGO',
+      name: 'Vidange moteur et filtres',
+      work: 'Vidange, filtres à huile, à gasoil et à air, contrôle des niveaux.',
+      systemCode: 'ENGINE',
+      criteria: [{ kind: 'KM', interval: '25000', notice: '2500', tolerance: '1250' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+    {
+      classCode: 'UTILITAIRE',
+      name: 'Vidange moteur et filtres',
+      work: 'Vidange, filtres, contrôle des niveaux et des pneus.',
+      systemCode: 'ENGINE',
+      criteria: [{ kind: 'KM', interval: '15000', notice: '1500', tolerance: '750' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+    {
+      classCode: 'CHARIOT',
+      name: 'Entretien des 500 heures',
+      work: 'Huile, filtres, chaînes de levage, contrôle des fourches.',
+      systemCode: null,
+      criteria: [{ kind: 'HOURS', interval: '500', notice: '50', tolerance: '25' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+  ],
+  usageDays: 60,
   customers: [
     { code: 'DEMO-CL-01', name: 'Produits frais démo (fictif)' },
     { code: 'DEMO-CL-02', name: 'Vente en ligne démo (fictif)' },
@@ -396,6 +466,45 @@ export const construction: DemoSector = {
     { code: 'DEMO-GE-01', site: 'PARC-MAT', classCode: 'GROUPE_ELEC', model: 'Groupe démo 100 kVA', year: 2018, hours: { start: 10_270, perDay: 5 }, consumption: 14 },
     { code: 'DEMO-CG-02', site: 'PARC-MAT', classCode: 'CHARGEUSE', model: 'Chargeuse démo 2 m3', year: 2008, hours: { start: 17_900, perDay: 4 }, consumption: 16 },
   ],
+  // Intervalles d'exemple, estimation à confirmer par Akram.
+  services: [
+    {
+      classCode: 'PELLE',
+      name: 'Entretien des 500 heures',
+      work: 'Vidange moteur, filtres, graissage complet, contrôle des niveaux.',
+      systemCode: 'ENGINE',
+      criteria: [{ kind: 'HOURS', interval: '500', notice: '50', tolerance: '25' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+    {
+      classCode: 'PELLE',
+      name: 'Filtres du circuit hydraulique',
+      work: 'Remplacement des filtres, contrôle des flexibles.',
+      systemCode: 'HYDRAULICS',
+      criteria: [{ kind: 'HOURS', interval: '750', notice: '75', tolerance: '40' }],
+    },
+    {
+      classCode: 'CHARGEUSE',
+      name: 'Entretien des 500 heures',
+      work: 'Vidange moteur, filtres, graissage complet, contrôle des niveaux.',
+      systemCode: 'ENGINE',
+      criteria: [{ kind: 'HOURS', interval: '500', notice: '50', tolerance: '25' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+    {
+      classCode: 'CAMION_BENNE',
+      name: 'Vidange moteur et filtres',
+      work: 'Vidange, filtres, graissage de la benne, contrôle des niveaux.',
+      systemCode: 'ENGINE',
+      criteria: [{ kind: 'KM', interval: '15000', notice: '1500', tolerance: '750' }, { kind: 'HOURS', interval: '800', notice: '80', tolerance: '40' }, { kind: 'DAYS', interval: '365', notice: '15', tolerance: '15' }],
+    },
+    {
+      classCode: 'GROUPE_ELEC',
+      name: 'Entretien des 250 heures',
+      work: 'Vidange, filtres, contrôle de la batterie et du refroidissement.',
+      systemCode: 'ENGINE',
+      criteria: [{ kind: 'HOURS', interval: '250', notice: '25', tolerance: '15' }, { kind: 'DAYS', interval: '180', notice: '10', tolerance: '10' }],
+    },
+  ],
+  usageDays: 60,
   customers: [
     { code: 'DEMO-CL-01', name: 'Maître d’ouvrage route démo (fictif)' },
     { code: 'DEMO-CL-02', name: 'Régie des eaux démo (fictif)' },

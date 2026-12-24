@@ -24,6 +24,23 @@ export {
   type StopTrack,
   type TrackStep,
 } from './downtime-cost.js';
+export {
+  earliestFirst,
+  serviceDue,
+  serviceDueFormula,
+  type CriterionDue,
+  type ServiceBaseline,
+  type ServiceCriterion,
+  type ServiceCriterionKind,
+  type ServiceDue,
+  type ServiceDueInput,
+  type ServiceGap,
+  type ServiceMeter,
+  type ServiceMeterKind,
+  type ServicePoint,
+  type ServiceState,
+  type ServiceUsage,
+} from './service-due.js';
 export { recordedSpending, type RecordedSpending } from './spending.js';
 export { compareExact, subtractExact, sumExact } from './exact.js';
 export type { Fitting, MeterReading, UsageUnit } from './part-usage.js';

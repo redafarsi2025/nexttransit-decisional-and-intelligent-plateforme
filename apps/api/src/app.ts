@@ -24,6 +24,7 @@ import { Limits } from './limits.js';
 import { MembersController } from './members.controller.js';
 import { OrganizationController } from './organization.controller.js';
 import { SecondFactorController } from './second-factor.controller.js';
+import { ServicePlansController } from './service-plans.controller.js';
 import { SessionController } from './session.controller.js';
 
 @Module({})
@@ -48,6 +49,7 @@ class AppModule {
         AlertsController,
         AvailabilityController,
         DowntimeCostsController,
+        ServicePlansController,
         IndicatorsController,
       ],
       providers: [

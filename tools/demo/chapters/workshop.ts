@@ -95,7 +95,10 @@ export async function* fix(stage: Stage, defectId: string, story: Work): Story {
 
 /** Un créneau d'atelier réservé, tenu dans les temps, avec son ordre préventif. */
 async function* slot(stage: Stage): Story {
-  const { sector, calendar, ids, post } = stage;
+  const { sector, calendar, usage, ids, post } = stage;
+  const vehicle = sector.vehicles.find(({ code }) => code === sector.cast.slot);
+  const plan = sector.services.find(({ classCode }) => classCode === vehicle?.classCode);
+  if (!vehicle || !plan) throw new Error(`Démonstration : aucun plan d'entretien pour ${sector.cast.slot}`);
   const day = calendar.isRest(40) ? 41 : 40;
   yield [day, '08:05'];
   const asset = `/assets/${idOf(ids.assets, sector.cast.slot)}`;
@@ -110,12 +113,19 @@ async function* slot(stage: Stage): Story {
     kind: 'PREVENTIVE',
     description: sector.texts.slotWork,
     defectIds: [],
+    servicePlanIds: [idOf(ids.services, `${plan.classCode} ${plan.name}`)],
   });
   const order = `/work-orders/${workOrderId}`;
   yield [day, '08:30'];
   await post('atelier', `${order}/status`, { to: 'APPROVED', reason: null });
   yield [day, '08:40'];
   await post('technicien', `${order}/status`, { to: 'IN_PROGRESS', reason: null });
+  // Le compteur du jour de l'entretien : la prochaine échéance part de lui.
+  yield [day, '09:00'];
+  for (const kind of ['KM', 'HOURS'] as const) {
+    if (kind === 'KM' ? !vehicle.km : !vehicle.hours) continue;
+    await post('technicien', `${asset}/readings`, { kind, value: String(usage.meter(vehicle, kind, day)), readAt: calendar.moment(day, '08:50') });
+  }
   yield [day, '14:30'];
   await post('technicien', `${order}/labour`, { startedAt: calendar.moment(day, '08:40'), endedAt: calendar.moment(day, '14:20') });
   await post('technicien', `${order}/parts`, { designation: 'Jeu de filtres', quantity: '1', supplier: sector.suppliers.parts });
