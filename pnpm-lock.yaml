@@ -180,6 +180,9 @@ importers:
       '@nexttransit/assets':
         specifier: workspace:*
         version: link:../../modules/assets
+      '@nexttransit/calculation-engine':
+        specifier: workspace:*
+        version: link:../../packages/calculation-engine
       '@nexttransit/commercial':
         specifier: workspace:*
         version: link:../../modules/commercial

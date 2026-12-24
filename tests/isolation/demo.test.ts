@@ -234,11 +234,25 @@ describe('Données de démonstration', () => {
     expect(alerts.open).toMatchObject({ unowned: 0, overdue: 0 });
     const complaint = alerts.items.find(({ ruleCode }) => ruleCode === 'HU-OBS-01');
     const { related } = alertResponse.parse(await get(`/alerts/${complaint?.id ?? ''}`));
-    expect(related.map(({ alert }) => alert.ruleCode)).toEqual(['CN-END-01']);
+    // Le véhicule à l'arrêt mais utilisé s'y rapproche aussi quand il est du même site que le contrat contesté.
+    const vehicle = sector.vehicles.find(({ code }) => code === sector.cast.toSign);
+    const sameSite = sector.contracts.find(({ endsIn }) => endsIn < 0)?.site === vehicle?.site;
+    expect(related.map(({ alert }) => alert.ruleCode).sort()).toEqual(['CN-END-01', ...(sameSite ? ['CX-STP-01'] : [])]);
     const exceptions = exceptionsResponse.parse(await get('/exceptions'));
     // Un site sous la cible s'y ajoute selon le mois écoulé.
     expect(exceptions.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['CN-END-01', 'DQ-IMP-01']));
     expect(exceptions.checks.every(({ succeededAt, failed }) => succeededAt !== null && !failed)).toBe(true);
+    // Le véhicule encore à l'arrêt qui a pris du gasoil et roulé : une alerte haute. La réparation sans ordre reste au
+    // registre. Aucune autre contradiction, sinon la démonstration raconterait une histoire que personne n'a écrite.
+    const crossed = exceptions.items.filter(({ ruleCode }) => ruleCode.startsWith('CX-'));
+    expect(crossed.map(({ ruleCode, record }) => `${ruleCode} ${record.label}`).sort()).toEqual([
+      `CX-STP-01 ${sector.cast.toSign}`,
+      `CX-WKO-01 ${sector.cast.falseAlarm}`,
+    ]);
+    const used = alerts.items.find(({ ruleCode }) => ruleCode === 'CX-STP-01');
+    expect(used).toMatchObject({ severity: 'HIGH', owner: { name: 'Responsable de parc démo (fictif)' }, facts: { fuelEntries: 1 } });
+    expect(used?.facts?.kind === 'USED_WHILE_STOPPED' && (used.facts.advancedKm ?? used.facts.advancedHours)).toBeTruthy();
+    expect(exceptions.checks.every(({ awaiting }) => !awaiting)).toBe(true);
     const { policy, rules } = alertRulesResponse.parse(await get('/alert-rules'));
     expect(policy).not.toBeNull();
     expect(rules.find(({ code }) => code === 'HU-OBS-01')?.verdicts).toEqual({ confirmed: 0, notConfirmed: 1, unknown: 0, open: 1 });

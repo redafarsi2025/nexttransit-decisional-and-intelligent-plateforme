@@ -38,9 +38,9 @@ Un compte n'a qu'un client : pour changer de secteur, se déconnecter et prendre
 
 | Compte | À montrer |
 |---|---|
-| `direction` | Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Indicateurs : ouvrir un chiffre sur ses lignes, ou le chiffre figé cité par les dossiers n° 3 et n° 4. Disponibilité. Alertes : un constat vérifié par la direction, « Règles et délais » |
-| `parc` | Parc, relevés (un relevé impossible en quarantaine), équipement sorti, brouillon. Import : `depenses-a-controler-demo.csv` attend, avec une dépense écrite deux fois, un prix au litre anormal, une dépense sur un équipement sorti et une ligne bloquante |
-| `atelier` | Une anomalie signalée en arabe à trier, dont le système touché se choisit en direct, un ordre de travail à signer (n° 8). Les mêmes jours d'arrêt, sans l'argent |
+| `direction` | **À montrer en premier** : Alertes, « À l'arrêt mais utilisé ». Un véhicule réparé attend la signature de l'atelier ; il est encore déclaré à l'arrêt, et il a pris du gasoil et roulé. Ouvrir le plein cité, puis « Règles et délais » : la marge vient du client. Registre des exceptions : une réparation payée sans ordre de travail. Décisions : le dossier n° 3 attend un choix (réparer une troisième fois, remplacer, expertiser, ne rien faire) ; le n° 4 porte sur un contrat. Contrats : la dernière fiche attend sa confirmation, face au document signé. Dépenses : coût au kilomètre ou à l'heure, un équipement qui consomme un quart de plus. Indicateurs : ouvrir un chiffre sur ses lignes, ou le chiffre figé cité par les dossiers n° 3 et n° 4. Disponibilité. Alertes : un constat vérifié par la direction, « Règles et délais » |
+| `parc` | L'alerte « À l'arrêt mais utilisé », dont il répond : « Préparer la décision » propose les causes possibles et les actions. Parc, relevés (un relevé impossible en quarantaine), équipement sorti, brouillon. Import : `depenses-a-controler-demo.csv` attend, avec une dépense écrite deux fois, un prix au litre anormal, une dépense sur un équipement sorti et une ligne bloquante |
+| `atelier` | Une anomalie signalée en arabe à trier, dont le système touché se choisit en direct, un ordre de travail à signer (n° 8) : une fois signé, l'arrêt est fini et, au passage suivant du moteur (cinq minutes, worker lancé), l'alerte dit que le fait a cessé. Les mêmes jours d'arrêt, sans l'argent |
 | `finances` | **Alertes, le geste à montrer en premier** : un contrat ouvert après sa date de fin et le client qui conteste, rapprochés ; « Préparer la décision » ouvre un dossier prérempli. À faire en direct : le dossier ouvert reste jusqu'au prochain `pnpm demo:reset`. Registre des exceptions : le contrat, l'import bloqué. Jours d'arrêt : à quelle étape ils partent et leur coût en dinars ; coût d'une journée réglé par classe, et un coût propre à l'équipement qui tombe toujours en panne. Au BTPH, les compacteurs restent « en attente de réglage ». Dépenses de toute l'entreprise, réglages. Contrats : fiches, dépenses rattachées, un code sans fiche (`DEMO-CT-SANS-FICHE`) à créer |
 | `conducteur` | Les mêmes écrans en arabe, de droite à gauche |
 
@@ -105,6 +105,8 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 **Contrôle séparé des montants, 23/12/2026 :** aucun point bloquant, trois importants et huit mineurs, tous corrigés. Le contrôle n'a pas ouvert les pages web citées.
 
 **Contrôle séparé du coût des jours d'arrêt, 23/12/2026 :** aucun point bloquant, trois petits points, corrigés.
+
+**Réglages des règles croisées (3.23).** Marge à l'arrêt : 20 km ou 1 heure. Sans plein : 2 000 km ou 120 heures. Réparation sans ordre : à partir de 30 000 DA, à 7 jours près. Ce sont des exemples choisis pour la démonstration, à confirmer par Akram ; le produit n'en propose aucun. Le plein à l'arrêt vaut 40 % du réservoir au prix officiel du litre, la réparation sans ordre le montant de main-d'œuvre du secteur.
 
 **Cible.** La direction fictive vise 95 % de disponibilité : un exemple de réglage, confirmé par le porteur le 23/12/2026. Le produit ne propose aucune cible.
 

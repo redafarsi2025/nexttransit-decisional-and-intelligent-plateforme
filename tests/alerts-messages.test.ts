@@ -11,6 +11,7 @@ import {
   alertVerdicts,
   ruleCodes,
   ruleFacts,
+  ruleParameterCodes,
 } from '@nexttransit/contracts';
 import { describe, expect, it } from 'vitest';
 import { readMessages } from '../tools/checks/translations.ts';
@@ -31,7 +32,14 @@ const expected: Record<string, readonly string[]> = {
   facts: ruleFacts.options.map(({ shape }) => shape.kind.value),
 };
 /** Les causes par règle, comme dans apps/web/src/components/fleet/alert-detail.tsx ; « other » n'en connaît aucune. */
-const prefilled: Record<string, readonly string[]> = { 'KP-TGT-01': ['a', 'b', 'c', 'd'], 'CN-END-01': ['a', 'b', 'c'] };
+const prefilled: Record<string, readonly string[]> = {
+  'KP-TGT-01': ['a', 'b', 'c', 'd'],
+  'CN-END-01': ['a', 'b', 'c'],
+  'CX-STP-01': ['a', 'b', 'c', 'd'],
+  'CX-FUL-01': ['a', 'b', 'c', 'd'],
+  'CX-WKO-01': ['a', 'b', 'c'],
+  'CX-DEC-01': ['a', 'b', 'c'],
+};
 const option = { summary: expect.any(String) as string, consequences: expect.any(String) as string };
 
 describe('textes des alertes', () => {
@@ -43,6 +51,9 @@ describe('textes des alertes', () => {
       expect(Object.keys(section[part] as Tree).sort(), part).toEqual([...codes].sort());
     }
     for (const one of Object.values(section['rule'] as Tree)) expect(Object.keys(one)).toEqual(['name', 'meaning']);
+    const { parameter } = section['rules'] as { parameter: Tree };
+    expect(Object.keys(parameter).sort()).toEqual([...ruleParameterCodes].sort());
+    for (const one of Object.values(parameter)) expect(Object.keys(one)).toEqual(['label', 'hint']);
   });
 
   it.each(['fr', 'ar', 'en'] as const)('%s : « Décider » propose une question, des causes et des actions complètes', (locale) => {

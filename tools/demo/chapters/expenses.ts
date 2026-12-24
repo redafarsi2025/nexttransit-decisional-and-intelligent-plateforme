@@ -173,6 +173,8 @@ function singular({ sector }: Facts): Line[] {
     on(cast.inspection, { day: 53, nature: 'TECHNICAL_INSPECTION', amount: amounts.inspection, supplier: suppliers.workshop, invoice: 'FA-DEMO-0236' }),
     on(cast.wear, { day: 24, nature: 'TYRES_TRACKS', amount: amounts.wear, supplier: suppliers.tyres, invoice: 'FA-DEMO-0279' }),
     on(cast.slot, { day: 39, nature: 'LUBRICANTS', amount: amounts.serviceOil * oilPrice, litres: amounts.serviceOil, supplier: suppliers.parts, invoice: 'FA-DEMO-0254' }),
+    // Une réparation dont personne n'a écrit l'ordre de travail : la règle CX-WKO-01 la met au registre.
+    on(cast.falseAlarm, { day: 31, nature: 'EXTERNAL_WORKSHOP', amount: amounts.labour, supplier: suppliers.workshop, invoice: 'FA-DEMO-0266' }),
     on(cast.fined, { day: 46, nature: 'FINE', amount: 8_000, invoice: 'PV-DEMO-01' }),
   ];
 }
