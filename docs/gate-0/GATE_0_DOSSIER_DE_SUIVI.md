@@ -226,6 +226,18 @@ Le porteur veut un MVP opérationnel qui convainque les clients, avec des foncti
 | §7.5, §13.5, §16.8 | Une « solidité de la décision », choisie et motivée par une personne, s'ajoute à la fiabilité de la preuve et à la confiance causale. Le §14.13 prévoit seulement une « force de recommandation plafonnée par la fiabilité ». Elle ne dépasse jamais la fiabilité de la preuve et n'est jamais calculée. Le reste des points retenus (accueil par rôle, registre des indicateurs et des exceptions, cycle de vie de la décision, rapport, huit mécanismes universels) y figure déjà | Demandé par le porteur le 22/12/2026. Corrélation par règles écrites et apprentissage approuvé par une personne : porteur, par la fusion. Niveaux : Akram. Stockage des pièces jointes, antivirus, outils PDF et Excel : Redha. Valeur juridique d'un PDF : juriste, par Akram |
 | §9.6, §35.6 ; ADR-019 | L'application web du chauffeur est aussi publiée pour Android (missions 3.41 et 3.42), alors que l'ADR-019 écartait tout magasin. Le chauffeur a un compte sans adresse e-mail et peut déclarer un plein. Aucune position n'est enregistrée | Application demandée par le porteur le 23/12/2026 ; forme et place dans le plan : porteur, par la fusion. Compte sans e-mail : Redha. Plein déclaré et heure de début d'un arrêt : Akram. Loi 18-07 : juriste, par Akram |
 
+## 4.7 Version pilote et corrections du plan, demandées le 24/12/2026
+
+Après un avis d'expert sur le plan, le porteur a demandé de préparer les corrections, avec l'entretien et la maintenance comme base du pilote. Les écarts au document maître restent ici jusqu'à la prochaine édition.
+
+| Passage | Écart | Accord |
+|---|---|---|
+| §38.3, §38.6 | Le pilote reçoit une version définie du MVP, avant les 42 missions : gestion de flotte, entretien et maintenance pour les engins ; le même contenu et la tendance d'usure pour le transport et la logistique. Contenu et exclusions : `09-version-pilote.md`. Le MVP complet reste l'objectif | Secteurs et base demandés par le porteur le 24/12/2026 ; contenu : porteur, par la fusion. Cibles de réussite (O-24) : porteur et client pilote |
+| Ordre des missions (plan) | L'entretien passe en vague 3, la prédiction et l'apprentissage en vague 4, le contrat expliqué en vague 5. La 3.29 se fait en deux parties. Remplace l'ordre du 23/12/2026 | Porteur, par la fusion |
+| §14.12, §17.10, annexe P | Nombre minimal de cas et seuils pour dire « vérifiée » une alerte ou une prévision, stocks, trésorerie et distances compris : `12-seuils-de-validation.md` | PROPOSÉ. Akram pour les seuils, Redha pour les calculs |
+| §38.8 | Le test d'intrusion par un tiers passe de « avant un grand compte » à « après le pilote, avant le deuxième client » | Porteur, par la fusion ; la dépense reste un accord séparé |
+| §29.4, S-08 | Pour un client unique, registres, désignations et récépissés peuvent être tenus hors du produit ; le verrou S-08 vient avant le deuxième client | PROPOSÉ. Redha et juriste, par Akram |
+
 ---
 
 # 5. Corrections à reporter dans le document maître
