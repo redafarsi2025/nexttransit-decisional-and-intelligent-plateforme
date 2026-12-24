@@ -333,7 +333,18 @@ describe('toutes les routes', () => {
       caseOnAlert,
     );
     expect(indicators.map(({ code }) => code)).toEqual(['FL-02', 'FL-20', 'FL-08']);
+    // Un plan d'entretien de la victime pour sa classe, son réglage du calcul et le dernier entretien déclaré.
+    const criteria = [{ kind: 'DAYS', interval: '180', notice: '10', tolerance: '5' }];
+    const plan = { name: 'PLAN-VICTIME', work: 'Vidange de la victime', systemCode: null, criteria };
+    const planTarget = { classId: fleet.classId, assetId: null, replacesId: null };
+    const { planId } = await call<{ planId: string }>(product, victim.cookie, 'POST', '/service-plans', { ...planTarget, ...plan });
+    await call(product, victim.cookie, 'POST', '/service-settings', { usageDays: 45 });
+    const lastService = { planId, doneOn: '2026-12-01', meters: [] };
+    await call(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/service-baselines`, lastService);
     const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', '/service-plans'),
+      await call(product, victim.cookie, 'GET', '/service-dues'),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/service-dues`),
       await call(product, victim.cookie, 'GET', '/alerts'),
       await call(product, victim.cookie, 'GET', `/alerts/${alertId}`),
       await call(product, victim.cookie, 'GET', '/exceptions'),
@@ -390,6 +401,8 @@ describe('toutes les routes', () => {
       resultId,
       alertId,
       alertCaseId,
+      planId,
+      'PLAN-VICTIME',
       'CONSTAT-VICTIME',
       '96.5',
       'CL-VICTIME',
@@ -566,6 +579,17 @@ describe('toutes les routes', () => {
         attempt(`/work-orders/${workOrderId}/findings`, { cause: 'Intrus', confidence: 'UNKNOWN' }),
       'POST /work-orders/:id/release': () =>
         attempt(`/work-orders/${workOrderId}/release`, { exceptionReason: null, note: 'Intrus' }),
+      'GET /service-plans': () => own('/service-plans'),
+      'GET /service-dues': () => own('/service-dues'),
+      'GET /assets/:id/service-dues': () => peek(`/assets/${fleet.assetId}/service-dues`),
+      'POST /service-plans': async () => {
+        await attempt('/service-plans', { ...planTarget, ...plan });
+        await attempt('/service-plans', { classId: null, assetId: fleet.assetId, replacesId: planId, ...plan });
+      },
+      'POST /service-plans/:id/revise': () => attempt(`/service-plans/${planId}/revise`, { version: 1, ...plan }),
+      'POST /service-plans/:id/retire': () => attempt(`/service-plans/${planId}/retire`),
+      'POST /service-settings': () => call(product, intruder.cookie, 'POST', '/service-settings', { usageDays: 7 }).then(() => undefined),
+      'POST /assets/:id/service-baselines': () => attempt(`/assets/${fleet.assetId}/service-baselines`, lastService),
       'GET /decision-cases': () => own('/decision-cases'),
       'GET /assets/:id/decision-cases': () => peek(`/assets/${fleet.assetId}/decision-cases`),
       'GET /decision-cases/:id': () => peek(`/decision-cases/${caseId}`),
@@ -676,7 +700,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(75);
+    expect(writes).toHaveLength(80);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {
