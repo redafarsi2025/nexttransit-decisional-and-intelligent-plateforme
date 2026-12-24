@@ -80,6 +80,7 @@ export const maintenanceRefusals = [
   'maintenance.plan_meter',
   'maintenance.meter_value_invalid',
   'maintenance.baseline_before_order',
+  'maintenance.baseline_proven',
   'maintenance.service_ordered',
   'maintenance.service_order_kind',
 ] as const;

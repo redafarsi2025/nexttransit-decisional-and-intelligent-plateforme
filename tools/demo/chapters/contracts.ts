@@ -99,7 +99,7 @@ async function* renewal(stage: Stage): Story {
   );
   await cite(stage, 'finances', url, ['DP-01']);
   yield [1, '15:00'];
-  await submit(stage, 'finances', url, 'MEDIUM');
+  await submit(stage, 'finances', url, 'MEDIUM', 'MEDIUM', 'Les dépenses rattachées sont connues ; la réponse du client ne l’est pas.');
 }
 
 export const contracts: Chapter = (stage) => [records(stage), renewal(stage)];

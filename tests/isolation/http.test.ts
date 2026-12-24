@@ -333,15 +333,45 @@ describe('toutes les routes', () => {
       caseOnAlert,
     );
     expect(indicators.map(({ code }) => code)).toEqual(['FL-02', 'FL-20', 'FL-08']);
+    // Une décision de la victime, avec son action, sa référence et ses plafonds.
+    const { alertId: decidedAlert } = await call<{ alertId: string }>(product, victim.cookie, 'POST', '/alerts', observation);
+    const free = { consequences: 'Suite', estimatedCost: null, estimatedDelayHours: null };
+    const { caseId: decidedCase } = await call<{ caseId: string }>(product, victim.cookie, 'POST', `/alerts/${decidedAlert}/case`, {
+      ...caseOnAlert,
+      options: [{ ...free, kind: 'INSPECT', summary: 'Regarder' }, { ...free, kind: 'DO_NOTHING', summary: 'Laisser' }],
+    });
+    const submission = { to: 'PREPARED', reason: null, reliability: 'LOW', strength: 'WEAK', strengthReason: 'Un seul constat' };
+    await call(product, victim.cookie, 'POST', `/decision-cases/${decidedCase}/status`, submission);
+    const limits = ['TENANT_ADMIN', 'EXECUTIVE', 'FLEET_MANAGER'].map((role) => ({ role, amount: null }));
+    await call(product, victim.cookie, 'POST', '/approval-limits', { limits });
+    const toDecide = await call<{ version: number; options: { id: string }[]; owners: { membershipId: string }[] }>(product, victim.cookie, 'GET', `/decision-cases/${decidedCase}`);
+    const plan = { summary: 'ACTION-VICTIME', ownerId: toDecide.owners[0]?.membershipId ?? '', dueOn: '2099-12-30' };
+    await call(product, victim.cookie, 'POST', `/decision-cases/${decidedCase}/decision`, {
+      kind: 'CHOICE',
+      caseVersion: toDecide.version,
+      optionId: toDecide.options[0]?.id,
+      reason: 'Motif',
+      expectedEffect: 'Effet',
+      reviewOn: '2099-12-31',
+      exceptionReason: 'Seule au bureau',
+      baseline: { kind: 'STATEMENT', statement: 'Départ' },
+      confounders: null,
+      action: plan,
+    });
+    const followed = await call<{ followUp: { actions: { id: string }[] } }>(product, victim.cookie, 'GET', `/decision-cases/${decidedCase}`);
+    const actionId = followed.followUp.actions[0]?.id ?? '';
     // Un plan d'entretien de la victime pour sa classe, son réglage du calcul et le dernier entretien déclaré.
     const criteria = [{ kind: 'DAYS', interval: '180', notice: '10', tolerance: '5' }];
-    const plan = { name: 'PLAN-VICTIME', work: 'Vidange de la victime', systemCode: null, criteria };
+    const servicePlan = { name: 'PLAN-VICTIME', work: 'Vidange de la victime', systemCode: null, criteria };
     const planTarget = { classId: fleet.classId, assetId: null, replacesId: null };
-    const { planId } = await call<{ planId: string }>(product, victim.cookie, 'POST', '/service-plans', { ...planTarget, ...plan });
+    const { planId } = await call<{ planId: string }>(product, victim.cookie, 'POST', '/service-plans', { ...planTarget, ...servicePlan });
     await call(product, victim.cookie, 'POST', '/service-settings', { usageDays: 45 });
     const lastService = { planId, doneOn: '2026-12-01', meters: [] };
     await call(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/service-baselines`, lastService);
     const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', `/decision-cases/${decidedCase}`),
+      await call(product, victim.cookie, 'GET', '/decision-follow-up'),
+      await call(product, victim.cookie, 'GET', '/approval-limits'),
       await call(product, victim.cookie, 'GET', '/service-plans'),
       await call(product, victim.cookie, 'GET', '/service-dues'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/service-dues`),
@@ -405,6 +435,7 @@ describe('toutes les routes', () => {
       'PLAN-VICTIME',
       'CONSTAT-VICTIME',
       '96.5',
+      'ACTION-VICTIME',
       'CL-VICTIME',
       'CT-VICTIME',
       'CODE-SANS-FICHE',
@@ -583,10 +614,10 @@ describe('toutes les routes', () => {
       'GET /service-dues': () => own('/service-dues'),
       'GET /assets/:id/service-dues': () => peek(`/assets/${fleet.assetId}/service-dues`),
       'POST /service-plans': async () => {
-        await attempt('/service-plans', { ...planTarget, ...plan });
-        await attempt('/service-plans', { classId: null, assetId: fleet.assetId, replacesId: planId, ...plan });
+        await attempt('/service-plans', { ...planTarget, ...servicePlan });
+        await attempt('/service-plans', { classId: null, assetId: fleet.assetId, replacesId: planId, ...servicePlan });
       },
-      'POST /service-plans/:id/revise': () => attempt(`/service-plans/${planId}/revise`, { version: 1, ...plan }),
+      'POST /service-plans/:id/revise': () => attempt(`/service-plans/${planId}/revise`, { version: 1, ...servicePlan }),
       'POST /service-plans/:id/retire': () => attempt(`/service-plans/${planId}/retire`),
       'POST /service-settings': () => call(product, intruder.cookie, 'POST', '/service-settings', { usageDays: 7 }).then(() => undefined),
       'POST /assets/:id/service-baselines': () => attempt(`/assets/${fleet.assetId}/service-baselines`, lastService),
@@ -608,7 +639,7 @@ describe('toutes les routes', () => {
           estimatedDelayHours: null,
         }),
       'POST /decision-cases/:id/status': () =>
-        attempt(`/decision-cases/${caseId}/status`, { to: 'DROPPED', reason: 'Intrus', reliability: null }),
+        attempt(`/decision-cases/${caseId}/status`, { to: 'DROPPED', reason: 'Intrus', reliability: null, strength: null, strengthReason: null }),
       'POST /decision-cases/:id/decision': () =>
         attempt(`/decision-cases/${caseId}/decision`, {
           kind: 'CHOICE',
@@ -618,7 +649,26 @@ describe('toutes les routes', () => {
           expectedEffect: 'Intrus',
           reviewOn: '2099-12-31',
           exceptionReason: null,
+          baseline: { kind: 'STATEMENT', statement: 'Intrus' },
+          confounders: null,
+          action: plan,
         }),
+      'GET /decision-follow-up': () => own('/decision-follow-up'),
+      'POST /decision-cases/:id/actions': () => attempt(`/decision-cases/${decidedCase}/actions`, plan),
+      'GET /decision-actions/:id/proofs': () => peek(`/decision-actions/${actionId}/proofs`),
+      'POST /decision-actions/:id/changes': () =>
+        attempt(`/decision-actions/${actionId}/changes`, { to: 'CANCELLED', version: 1, note: 'Intrus' }),
+      'POST /decision-cases/:id/outcomes': () =>
+        attempt(`/decision-cases/${decidedCase}/outcomes`, {
+          result: 'NOT_MEASURABLE',
+          observation: 'Intrus',
+          period: null,
+          distortions: null,
+          lesson: null,
+          nextReviewOn: null,
+        }),
+      'GET /approval-limits': () => own('/approval-limits'),
+      'POST /approval-limits': nothingToReach,
       'POST /import/batches': () =>
         attempt('/import/batches', {
           sourceId: fleet.sourceId,
@@ -700,7 +750,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(80);
+    expect(writes).toHaveLength(84);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

@@ -63,6 +63,27 @@ describe('échéance d’un entretien (CAE-01)', () => {
     expect(due.criteria.map(({ state }) => state)).toEqual(['DUE', 'UPCOMING']);
   });
 
+  it('le premier seuil décide de la date, même si un autre critère est déjà dans son préavis', () => {
+    // 1 900 km à 20 km par jour : 95 jours. Le calendrier tombe dans 20 jours, hors de son préavis de 7.
+    const due = serviceDue({
+      today: '2026-06-30',
+      criteria: [km, days],
+      baseline: { doneOn: '2025-07-20', meters: { KM: { on: '2025-07-20', value: '100000' } } },
+      meters: { KM: { last: { on: '2026-06-30', value: '118100' }, since: { on: '2026-06-20', value: '117900' } } },
+    });
+    expect(due).toMatchObject({ state: 'SOON', deciding: 'DAYS', dueOn: '2026-07-20', projected: false });
+    expect(due.criteria).toMatchObject([{ state: 'SOON', dueOn: '2026-10-03', projected: true }, { state: 'UPCOMING' }]);
+  });
+
+  it('un seuil atteint passe avant une date à venir ; deux atteints : le premier, avec l’état le plus grave', () => {
+    const both = (doneOn: string, value: string) =>
+      serviceDue(input({ criteria: [km, days], baseline: { doneOn, meters: { KM: { on: doneOn, value: '100000' } } },
+        meters: { KM: { last: { on: '2026-06-30', value }, since: { on: '2026-06-20', value: '100000' } } } }));
+    expect(both('2026-06-01', '125000')).toMatchObject({ state: 'OVERDUE', deciding: 'KM', dueOn: '2026-06-28' });
+    // Le calendrier est atteint depuis cinq jours, dans sa tolérance ; les kilomètres depuis deux, au-delà de la leur.
+    expect(both('2025-06-25', '125000')).toMatchObject({ state: 'OVERDUE', deciding: 'DAYS', dueOn: '2026-06-25', likelyReached: false });
+  });
+
   it('à état égal, la date la plus proche décide ; sans date, un critère passe après', () => {
     const both = serviceDue(input({ criteria: [days, km] }));
     expect(both).toMatchObject({ state: 'UPCOMING', deciding: 'KM', dueOn: '2026-10-08' });
@@ -103,7 +124,9 @@ describe('échéance d’un entretien (CAE-01)', () => {
     const estimated = serviceDue(
       input({ meters: { KM: { last: { on: '2025-12-31', value: '99900' }, since: { on: '2025-12-01', value: '90900' } } } }),
     );
-    expect(estimated).toMatchObject({ state: 'UPCOMING', dueOn: '2026-03-09', likelyReached: true });
+    expect(estimated).toMatchObject({ state: 'UPCOMING', dueOn: '2026-03-09', likelyReached: true, criteria: [{ unread: true }] });
+    expect(serviceDue(input({})).criteria[0]?.unread).toBe(false);
+    expect(serviceDue(input({ meters: {}, today: '2026-01-01' })).criteria[0]?.unread).toBe(false);
   });
 
   it('un relevé ancien : l’usage dit que le seuil est sans doute atteint, l’état reste celui du relevé', () => {
@@ -113,6 +136,18 @@ describe('échéance d’un entretien (CAE-01)', () => {
 
   it('un relevé postérieur plus petit que le compteur de l’entretien : aucun état annoncé', () => {
     expect(serviceDue(lastKm('99000'))).toMatchObject({ state: 'UNKNOWN', criteria: [{ missing: 'METER_BEHIND' }] });
+  });
+
+  it('un relevé d’avant l’entretien, plus grand que son compteur : aucun état annoncé non plus', () => {
+    const meters = (last: string, on: string, since: string) => ({ KM: { last: { on, value: last }, since: { on: '2025-12-01', value: since } } });
+    expect(serviceDue(input({ meters: meters('170000', '2025-12-31', '160000') }))).toMatchObject({ state: 'UNKNOWN', criteria: [{ missing: 'METER_BEHIND' }] });
+    expect(serviceDue(input({ meters: meters('110000', '2026-06-30', '160000') }))).toMatchObject({ criteria: [{ missing: 'METER_BEHIND', current: { value: '160000' } }] });
+  });
+
+  it('déjà atteinte par un critère, l’échéance ne se dit pas « sans doute » atteinte', () => {
+    const due = serviceDue(input({ ...lastKm('119000', '2026-06-01'), criteria: [km, days], baseline: { doneOn: '2025-06-01', meters: { KM: { on: '2025-06-01', value: '100000' } } } }));
+    expect(due).toMatchObject({ state: 'OVERDUE', deciding: 'DAYS', likelyReached: false });
+    expect(due.criteria[0]?.likelyReached).toBe(true);
   });
 
   it('avec un seul relevé après l’entretien, l’usage se mesure depuis l’entretien', () => {

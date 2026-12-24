@@ -11,6 +11,7 @@ import {
   type DecisionCaseStatus,
   type DecisionKind,
   type DecisionOptionKind,
+  type DecisionStrength,
   type DefectSeverity,
   type DefectStatus,
   type DowntimeCause,
@@ -29,13 +30,16 @@ import {
   type DefectId,
   type DowntimeEventId,
   type KpiResultId,
+  type MembershipId,
   type OrgNodeId,
   type WorkOrderId,
 } from '@nexttransit/domain';
 import { readableAlerts } from './alerts.js';
 import { refuse, translated, type Caller, type DecisionPermission, type Reader } from './caller.js';
+import { allowed, forChange, targetFrom } from './case-access.js';
+import { insertAction, ownersFor, readFollowUp, type CaseFollowUp, type NewAction } from './follow-up.js';
 import { recordDecisionEvent } from './outbox.js';
-import { contractTarget, targetAt, targetOf, type Target } from './places.js';
+import { contractTarget, targetOf, type Target } from './places.js';
 import { paragraph, reason, textLine } from './values.js';
 
 /** États qu'une personne demande ; « Décidé » et « Abstention » viennent de la décision elle-même. */
@@ -127,14 +131,6 @@ export async function openAlertCase(
   return { caseId, number, target };
 }
 
-/** Le droit demandé sur le lieu du dossier, et celui de lire la fiche s'il vise un contrat. */
-async function allowed(caller: Caller, permission: DecisionPermission, target: Target): Promise<boolean> {
-  return (
-    (await caller.can(permission, target.site)) &&
-    (target.contractId === null || (await caller.can('contract.read', target.site)))
-  );
-}
-
 async function insertCase(
   transaction: TenantTransaction,
   caller: Caller,
@@ -170,36 +166,6 @@ async function insertCase(
     target,
   });
   return { caseId: row.id, number: row.number };
-}
-
-/** Ce que vise un dossier ou une alerte : la base garantit un seul des trois. */
-async function targetFrom(
-  transaction: TenantTransaction,
-  found: { assetId: AssetId | null; contractId: ContractId | null; nodeId: OrgNodeId | null } | undefined,
-): Promise<Target> {
-  if (found?.assetId) return targetOf(transaction, found.assetId);
-  if (found?.contractId) return contractTarget(transaction, found.contractId);
-  if (found?.nodeId) return targetAt(transaction, found.nodeId);
-  throw new AccessDenied();
-}
-
-/** Le dossier, verrouillé pour le changement ; refus d'accès sans la permission sur le lieu qu'il vise. */
-async function forChange(
-  transaction: TenantTransaction,
-  caller: Caller,
-  caseId: DecisionCaseId,
-  permission: (status: DecisionCaseStatus) => DecisionPermission,
-): Promise<{ status: DecisionCaseStatus; target: Target }> {
-  const found = await transaction
-    .selectFrom('decision.control_case')
-    .select(['asset_id as assetId', 'contract_id as contractId', 'org_node_id as nodeId', 'status'])
-    .where('id', '=', caseId)
-    .forNoKeyUpdate()
-    .executeTakeFirst();
-  if (!found) throw new AccessDenied();
-  const target = await targetFrom(transaction, found);
-  if (!(await allowed(caller, permission(found.status), target))) throw new AccessDenied();
-  return { status: found.status, target };
 }
 
 export type NewEvidence =
@@ -302,18 +268,27 @@ export async function addOption(
   );
 }
 
-/** Soumet le dossier avec sa fiabilité, le renvoie, le reprend après une abstention, ou le classe sans suite. */
+/** Soumet le dossier avec sa fiabilité et sa solidité, le renvoie, le reprend après une abstention, ou le classe sans suite. */
 export async function moveCase(
   transaction: TenantTransaction,
   caller: Caller,
   caseId: DecisionCaseId,
-  move: { to: CaseMove; reason?: string | null; reliability?: EvidenceReliability | null },
+  move: {
+    to: CaseMove;
+    reason?: string | null;
+    reliability?: EvidenceReliability | null;
+    /** Solidité de la décision, choisie et motivée par celui qui soumet (§7.5, ARB-61). */
+    strength?: DecisionStrength | null;
+    strengthReason?: string | null;
+  },
 ): Promise<void> {
   // La permission dépend du chemin ; un chemin inconnu demande la plus haute, puis la base le refuse.
   await forChange(transaction, caller, caseId, (from) => moves[`${from}>${move.to}`] ?? 'decision_case.decide');
   const why = reason(move.reason);
   if (why === null && move.to !== 'PREPARED') refuse('decision.reason_required');
   if (move.to === 'PREPARED' && !move.reliability) refuse('decision.reliability_required');
+  const strengthReason = reason(move.strengthReason);
+  if (move.to === 'PREPARED' && (!move.strength || strengthReason === null)) refuse('decision.strength_required');
   await translated(() =>
     transaction
       .updateTable('decision.control_case')
@@ -322,6 +297,7 @@ export async function moveCase(
         status_by: caller.membershipId,
         status_reason: why,
         ...(move.to === 'PREPARED' && move.reliability && { reliability: move.reliability }),
+        ...(move.to === 'PREPARED' && move.strength && strengthReason !== null && { strength: move.strength, strength_reason: strengthReason }),
       })
       .where('id', '=', caseId)
       .execute(),
@@ -336,11 +312,24 @@ export type NewDecision = {
   reviewOn: string;
   /** Obligatoire seulement si la personne a instruit le dossier (§15.4). */
   exceptionReason?: string | null;
-} & ({ kind: 'CHOICE'; optionId: DecisionOptionId; expectedEffect: string } | { kind: 'ABSTENTION' });
+} & (
+  | {
+      kind: 'CHOICE';
+      optionId: DecisionOptionId;
+      expectedEffect: string;
+      /** Le point de départ : un indicateur calculé du dossier, ou la situation en mots. */
+      baseline: { kind: 'INDICATOR'; itemId: string } | { kind: 'STATEMENT'; statement: string };
+      confounders?: string | null;
+      /** La première action ; `null` seulement pour « ne rien faire ». */
+      action: NewAction | null;
+    }
+  | { kind: 'ABSTENTION' }
+);
 
 /**
  * Décide un dossier instruit (`decision_case.decide`) : choisit une option, ou s'abstient avec une date de revue. La
- * base fige les données d'entrée et leur empreinte (E-14), puis change l'état du dossier.
+ * base fige les données d'entrée et leur empreinte (E-14), puis change l'état du dossier. Choisir d'agir ou d'inspecter
+ * nomme tout de suite la première action, son responsable et sa date.
  */
 export async function decideCase(
   transaction: TenantTransaction,
@@ -349,6 +338,17 @@ export async function decideCase(
   choice: NewDecision,
 ): Promise<{ decisionId: DecisionId }> {
   const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.decide');
+  if (choice.kind === 'CHOICE') {
+    const option = await transaction
+      .selectFrom('decision.decision_option')
+      .select('kind')
+      .where('id', '=', choice.optionId)
+      .where('case_id', '=', caseId)
+      .executeTakeFirst();
+    if (option?.kind === 'DO_NOTHING' && choice.action !== null) refuse('decision.action_needless');
+    if (option && option.kind !== 'DO_NOTHING' && choice.action === null) refuse('decision.action_required');
+  }
+  const baseline = choice.kind === 'CHOICE' ? choice.baseline : null;
   const row = await translated(() =>
     transaction
       .insertInto('decision.decision')
@@ -361,6 +361,9 @@ export async function decideCase(
         expected_effect: choice.kind === 'CHOICE' ? paragraph(choice.expectedEffect) : null,
         review_on: choice.reviewOn,
         exception_reason: reason(choice.exceptionReason),
+        baseline_item_id: baseline?.kind === 'INDICATOR' ? baseline.itemId : null,
+        baseline_statement: baseline?.kind === 'STATEMENT' ? paragraph(baseline.statement, 1000) : null,
+        confounders: choice.kind === 'CHOICE' && choice.confounders ? paragraph(choice.confounders) : null,
         decided_by: caller.membershipId,
         case_version: choice.caseVersion,
       })
@@ -385,6 +388,9 @@ export async function decideCase(
       occurredAt: row.decided_at,
       target,
     });
+    if (choice.action !== null) {
+      await insertAction(transaction, caller, target, { caseId, decisionId: row.id }, choice.action);
+    }
   }
   return { decisionId: row.id };
 }
@@ -518,6 +524,15 @@ export type EvidenceDetail = { id: string; addedAt: Date; byMe: boolean; corrobo
 
 export interface CaseDetail extends CaseSummary {
   reliability: EvidenceReliability | null;
+  /** `null` sur un dossier soumis : « non renseignée ». */
+  strength: DecisionStrength | null;
+  strengthReason: string | null;
+  /** Jusqu'où la personne qui lit décide, avec les plafonds figés à l'ouverture ; `null` : aucun plafond. */
+  approval: { limit: string | null; unlimited: boolean; currency: string } | null;
+  /** À qui confier une action ici ; vide si la personne ne peut pas en prévoir. */
+  owners: { membershipId: MembershipId; name: string }[];
+  /** La suite d'un choix ; `null` tant que rien n'est décidé. */
+  followUp: CaseFollowUp | null;
   /** À rendre avec la décision : elle porte sur cette version, et sur aucune autre. */
   version: number;
   /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite ; `null` sans anomalie d'origine. */
@@ -559,6 +574,8 @@ export interface CaseDetail extends CaseSummary {
     optionId: DecisionOptionId | null;
     reason: string;
     expectedEffect: string | null;
+    baseline: { kind: 'INDICATOR'; itemId: string } | { kind: 'STATEMENT'; statement: string } | null;
+    confounders: string | null;
     reviewOn: string;
     exceptionReason: string | null;
     decidedAt: Date;
@@ -586,6 +603,10 @@ export async function readCase(
     .select(['al.id as alert_id', 'al.number as alert_number', 'al.status as alert_status', 'al.severity as alert_severity'])
     .select([
       'c.reliability',
+      'c.strength',
+      'c.strength_reason',
+      'c.org_node_id as nodeId',
+      'c.contract_id as contractId',
       'c.version',
       'c.opened_by',
       'd.id as defect_id',
@@ -598,6 +619,13 @@ export async function readCase(
       'k.confirmed_at as contract_confirmed_at',
       'k.closed_at as contract_closed_at',
     ])
+    .select(
+      sql<CaseDetail['approval']>`(SELECT json_build_object('limit', CASE WHEN m.amount < 'Infinity' THEN m.amount::text END,
+          'unlimited', coalesce(m.amount = 'Infinity', false), 'currency', p.currency)
+        FROM decision.approval_policy p
+        CROSS JOIN LATERAL (SELECT decision.member_limit(c.tenant_id, p.id, ${reader.self}::uuid, decision.case_place(c)) AS amount) m
+        WHERE p.tenant_id = c.tenant_id AND p.id = c.approval_policy_id)`.as('approval'),
+    )
     .select(sql<MissingElement[]>`decision.case_missing(c.tenant_id, c.id)`.as('missing'))
     .where('c.id', '=', caseId)
     .executeTakeFirst();
@@ -610,6 +638,7 @@ export async function readCase(
     transaction
       .selectFrom('decision.decision')
       .select(['kind', 'option_id', 'reason', 'expected_effect', 'exception_reason', 'decided_at', 'decided_by', 'inputs_hash'])
+      .select(['baseline_item_id', 'baseline_statement', 'confounders'])
       .select(sql<string>`to_char(review_on, 'YYYY-MM-DD')`.as('review_on'))
       .where('case_id', '=', caseId)
       .orderBy('id')
@@ -621,6 +650,14 @@ export async function readCase(
     reader,
     items.flatMap(({ alert_id }) => (alert_id === null ? [] : [alert_id])),
   );
+  const target = await targetFrom(transaction, row);
+  // Décider demande une première action ; ensuite, qui instruit ou décide en prévoit d'autres.
+  const plans =
+    (row.status === 'PREPARED' || row.status === 'DECIDED') &&
+    ((await allowed(reader, 'decision_case.decide', target)) ||
+      (row.status === 'DECIDED' && (await allowed(reader, 'decision_case.prepare', target))));
+  const owners = plans && reader.self !== null ? await ownersFor(transaction, reader, target) : [];
+  const follow = row.status === 'DECIDED' ? await readFollowUp(transaction, reader, caseId) : null;
   const me = (id: string) => id === reader.self;
   const instant = (value: unknown) => (typeof value === 'string' ? new Date(value) : null);
   const lastRecorded = Math.max(0, ...items.flatMap(({ kind, source_version }) => (kind === 'CONTRACT' ? [source_version ?? 0] : [])));
@@ -628,7 +665,14 @@ export async function readCase(
     operation: 'READ',
     purpose: 'decision_follow_up',
     subjectType: 'membership',
-    subjectIds: [...new Set([row.opened_by, ...decisions.map(({ decided_by }) => decided_by)])].filter((id) => !me(id)),
+    subjectIds: [
+      ...new Set([
+        row.opened_by,
+        ...decisions.map(({ decided_by }) => decided_by),
+        ...(follow?.members ?? []),
+        ...owners.map(({ membershipId }) => membershipId),
+      ]),
+    ].filter((id) => !me(id)),
   });
   return {
     id: row.id,
@@ -641,6 +685,11 @@ export async function readCase(
     dueAt: row.dueAt,
     openedAt: row.openedAt,
     reliability: row.reliability,
+    strength: row.strength,
+    strengthReason: row.strength_reason,
+    approval: row.approval,
+    owners,
+    followUp: follow?.followUp ?? null,
     version: row.version,
     origin:
       row.defect_id !== null && row.defect_severity !== null && row.defect_status !== null
@@ -772,6 +821,13 @@ export async function readCase(
       optionId: one.option_id,
       reason: one.reason,
       expectedEffect: one.expected_effect,
+      baseline:
+        one.baseline_item_id !== null
+          ? { kind: 'INDICATOR', itemId: one.baseline_item_id }
+          : one.baseline_statement !== null
+            ? { kind: 'STATEMENT', statement: one.baseline_statement }
+            : null,
+      confounders: one.confounders,
       reviewOn: one.review_on,
       exceptionReason: one.exception_reason,
       decidedAt: one.decided_at,

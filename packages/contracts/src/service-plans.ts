@@ -107,7 +107,7 @@ const due = z.strictObject({
   }),
   asset: z.strictObject({ id: id<AssetId>(), internalCode: z.string(), className: z.string(), siteName: z.string() }),
   state,
-  /** Le critère qui décide ; `null` : aucun n'est calculable. */
+  /** Le critère dont le seuil tombe le premier ; `null` : aucun n'est calculable. L'état peut venir d'un autre. */
   deciding: kind.nullable(),
   dueOn: day.nullable(),
   /** La date vient de l'usage moyen : une estimation, à montrer comme telle. */
@@ -127,12 +127,19 @@ const due = z.strictObject({
       dueOn: day.nullable(),
       projected: z.boolean(),
       usage: z.strictObject({ perDay: z.string(), from: day, to: day }).nullable(),
+      /** Aucun relevé depuis l'entretien : l'état se lit sur le compteur de l'entretien, à montrer comme une estimation. */
+      unread: z.boolean(),
       likelyReached: z.boolean(),
     }),
   ),
   /** `null` : le dernier entretien n'est pas connu. */
   lastService: z
-    .strictObject({ doneOn: day, workOrder: z.strictObject({ id: id<WorkOrderId>(), number: z.number().int().positive() }).nullable() })
+    .strictObject({
+      doneOn: day,
+      /** Dernière ligne écrite par une personne : elle se retire. Avec `workOrder`, elle complète l'ordre du même jour. */
+      declared: z.boolean(),
+      workOrder: z.strictObject({ id: id<WorkOrderId>(), number: z.number().int().positive() }).nullable(),
+    })
     .nullable(),
   /** L'ordre ouvert qui traite déjà cet entretien. */
   workOrder: z

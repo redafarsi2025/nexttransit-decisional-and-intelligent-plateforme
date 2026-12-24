@@ -155,7 +155,7 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `maintenance.service_plan_criterion` | C | `plan_id`, `kind`, `interval`, `unit_code`, `notice`, `tolerance` | `kind` : `KM`, `HOURS`, `CYCLES`, `DAYS`. Préavis et tolérance séparés (ARB-39) |
 | `maintenance.service_baseline` | C | `plan_id`, `asset_id`, `meter_values`, `done_on`, `source`, `work_order_id` | Dernier entretien connu, déclaré ou issu d'un ordre ; « inconnu » est un état permis |
 | `maintenance.due_item` | C | `plan_id`, `asset_id`, `criterion_id`, `due_value`, `due_on`, `projected`, `status`, `work_order_id`, `completed_at`, `within_tolerance` | L'échéance ouverte se reconstruit ; l'échéance faite est conservée pour FL-03 |
-| `maintenance.work_order_service` | C | `work_order_id`, `asset_id`, `plan_id` | Entretiens traités par un ordre préventif (3.5) ; un seul ordre ouvert par entretien |
+| `maintenance.work_order_service` | C | `work_order_id`, `asset_id`, `plan_id`, `plan_version`, `plan_name`, `plan_work` | Entretiens traités par un ordre préventif (3.5) ; un seul ordre ouvert par entretien. Version et texte du plan figés par la base le jour de l'ordre |
 | `maintenance.service_setting` | C | `usage_days`, `created_by`, `created_at` | Ajout seul (3.5) : jours de relevés pour l'usage moyen ; vide, il se mesure depuis le dernier entretien |
 | `maintenance.inspection`, `maintenance.inspection_result` | C | `asset_id`, `template`, `measure`, `limit_value`, `passed` | Limite fixée par le client, jamais par défaut |
 | `maintenance.defect` | C | `asset_id`, `severity`, `system_code`, `reported_by`, `reported_at`, `status`, `work_order_id` | Le déclarant ne baisse pas la gravité. `system_code` se corrige au tri, puis se fige au rattachement (3.3) |

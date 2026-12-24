@@ -748,7 +748,7 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
     );
     expect((await send(chief.cookie, 'POST', `${one}/evidence`, { kind: 'STATEMENT', statement: 'Livraison jeudi' })).status).toBe(204);
     expect((await send(chief.cookie, 'POST', `${one}/options`, option)).status).toBe(204);
-    const submit = { to: 'PREPARED', reason: null, reliability: 'MEDIUM' };
+    const submit = { to: 'PREPARED', reason: null, reliability: 'MEDIUM', strength: 'MEDIUM', strengthReason: 'Anomalie confirmée au tri' };
     expect(errorOf(await send(chief.cookie, 'POST', `${one}/status`, submit))).toBe('422 rule_violated decision.case_incomplete');
     const nothing = { ...option, kind: 'DO_NOTHING', summary: 'Laisser rouler', estimatedCost: '0.00', estimatedDelayHours: null };
     expect((await send(chief.cookie, 'POST', `${one}/options`, nothing)).status).toBe(204);
@@ -771,6 +771,9 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
       expectedEffect: 'Une réponse nette',
       reviewOn: '2099-12-31',
       exceptionReason: null,
+      baseline: { kind: 'STATEMENT', statement: 'Un arrêt par semaine' },
+      confounders: ' ',
+      action: { summary: 'Mesurer au banc', ownerId: seen.owners[0]?.membershipId, dueOn: '2099-12-30' },
     };
     expect(errorOf(await send(chief.cookie, 'POST', `${one}/decision`, choice))).toBe('403 access_denied');
     expect(errorOf(await send(manager.cookie, 'POST', `${one}/decision`, { ...choice, caseVersion: seen.version - 1 }))).toBe(

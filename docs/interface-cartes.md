@@ -11,12 +11,12 @@ Demande du porteur, 23/12/2026 : « Chaque page doit contenir des cartes colori�
 | Ton | Couleur | Sujet |
 |---|---|---|
 | `asset` | pétrole | équipements, classes, registre |
-| `time` | bleu | compteurs, arrêts, durées, mois, historique |
+| `time` | bleu | compteurs, arrêts, durées, mois, historique, actions à faire pour une date |
 | `money` | violet | dépenses, coûts, montants, options chiffrées |
 | `workshop` | cuivre | anomalies, ordres de travail, pièces |
 | `decision` | prune | dossiers, choix, publication d'un import |
 | `contract` | olive | contrats, chantiers, clients et fournisseurs |
-| `evidence` | bleu canard | preuves, contrôles, part renseignée, fichiers reçus |
+| `evidence` | bleu canard | preuves, contrôles, résultat d'une décision, part renseignée, fichiers reçus |
 | `organization` | ardoise | lieux, réglages, période et filtres |
 | `danger` | rouge | geste définitif (sortie du parc, rejet d'un lot) |
 

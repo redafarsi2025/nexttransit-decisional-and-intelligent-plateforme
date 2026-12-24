@@ -610,13 +610,12 @@ export async function readWorkOrder(
       .where('work_order_id', '=', workOrderId)
       .executeTakeFirst(),
     sql<WorkOrderDetail['services'][number]>`
-      SELECT p.id AS "planId", p.name, p.work, ARRAY(
+      SELECT s.plan_id AS "planId", s.plan_name AS name, s.plan_work AS work, ARRAY(
         SELECT c.kind FROM maintenance.service_plan_criterion c
-        WHERE c.tenant_id = p.tenant_id AND c.plan_id = p.id AND c.plan_version = p.version
+        WHERE c.tenant_id = s.tenant_id AND c.plan_id = s.plan_id AND c.plan_version = s.plan_version
         ORDER BY array_position(ARRAY['KM', 'HOURS', 'CYCLES', 'DAYS'], c.kind)) AS kinds
       FROM maintenance.work_order_service s
-      JOIN maintenance.service_plan p ON p.tenant_id = s.tenant_id AND p.id = s.plan_id
-      WHERE s.work_order_id = ${workOrderId} ORDER BY lower(p.name), p.id`.execute(transaction),
+      WHERE s.work_order_id = ${workOrderId} ORDER BY lower(s.plan_name), s.plan_id`.execute(transaction),
   ]);
   const others = [...new Set(labour.map(({ recorded_by }) => recorded_by))].filter((id) => id !== reader.self);
   await recordProcessing(transaction, {

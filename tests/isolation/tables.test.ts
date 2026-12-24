@@ -15,6 +15,8 @@ let app: pg.Client;
 let make: ReturnType<typeof fixture>;
 /** Prépare des entités pendant qu'une transaction de `owner` est ouverte. */
 let maker: pg.Client;
+/** Superutilisateur : pour dater une ligne que la base refuse de réécrire. */
+let admin: pg.Client;
 
 beforeAll(async () => {
   database = await startProductDatabase();
@@ -23,6 +25,7 @@ beforeAll(async () => {
   // Sa propre connexion : un essai prépare des lignes pendant qu'une transaction de `owner` est ouverte.
   make = fixture(await database.connect('nt_owner'));
   maker = await database.connect('nt_owner');
+  admin = await database.connect();
 });
 afterAll(async () => {
   await (database as ProductDatabase | undefined)?.stop();
@@ -193,7 +196,7 @@ describe('aucune fuite entre deux clients', () => {
       await option('DO_NOTHING');
       if (prepared) {
         await maker.query(
-          "UPDATE decision.control_case SET status = 'PREPARED', reliability = 'LOW', status_by = $2 WHERE id = $1",
+          "UPDATE decision.control_case SET status = 'PREPARED', reliability = 'LOW', strength = 'WEAK', strength_reason = 'x', status_by = $2 WHERE id = $1",
           [id, author],
         );
       }
@@ -201,8 +204,44 @@ describe('aucune fuite entre deux clients', () => {
       return { id, asset, inspect, version: rows[0]?.version ?? 0 };
     });
   };
+  /** Un dossier décidé : inspecter. `due` : sa revue est arrivée, et rien ne reste à faire. */
+  const decidedIn = async (tenant: string, due = false) => {
+    const found = await caseIn(tenant, true);
+    const author = await newMember(tenant);
+    const decision = await inTenant(maker, tenant, () =>
+      insert(maker, 'decision.decision', {
+        tenant_id: tenant,
+        case_id: found.id,
+        kind: 'CHOICE',
+        option_id: found.inspect,
+        reason: 'Motif fictif',
+        expected_effect: 'Effet fictif',
+        baseline_statement: 'Départ fictif',
+        review_on: inAMonth(),
+        decided_by: author,
+        case_version: found.version,
+      }),
+    );
+    if (due) {
+      // Sans les déclencheurs : une décision ne se réécrit pas, et sa revue est toujours à venir.
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      await admin.query('UPDATE decision.decision SET review_on = current_date - 1 WHERE id = $1', [decision]);
+      await admin.query('COMMIT');
+    }
+    return { ...found, decision, author };
+  };
   const inAMonth = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
+  const actionRow = async (tenant: string): Promise<Row> => {
+    const { id, decision, author } = await decidedIn(tenant);
+    return { case_id: id, decision_id: decision, summary: 'Action fictive', owner_id: author, due_on: inAMonth(), planned_by: author };
+  };
+  const outcomeRow = async (tenant: string): Promise<Row> => {
+    const { id, decision, author } = await decidedIn(tenant, true);
+    return { case_id: id, decision_id: decision, result: 'NOT_MEASURABLE', observation: 'Constat fictif', reviewed_by: author };
+  };
+  const limits = JSON.stringify({ TENANT_ADMIN: null, EXECUTIVE: null, FLEET_MANAGER: '1000' });
   const exceptionRow = (node: string): Row => ({
     rule_code: 'CN-END-01',
     rule_version: 1,
@@ -790,6 +829,27 @@ describe('aucune fuite entre deux clients', () => {
       foreign: { column: 'entity_id', target: newContractEntity, more: { org_node_id: null } },
     },
     {
+      table: 'decision.approval_policy',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'limits',
+      row: async (tenant) => ({ limits, created_by: await newMember(tenant) }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'decision.action',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'status',
+      row: actionRow,
+      foreign: { column: 'owner_id', target: newMember },
+    },
+    {
+      table: 'decision.outcome',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'observation',
+      row: outcomeRow,
+      foreign: { column: 'reviewed_by', target: newMember },
+    },
+    {
       table: 'decision.alert_policy',
       operations: ['SELECT', 'INSERT'],
       updatable: 'critical_hours',
@@ -1026,6 +1086,10 @@ describe('aucune fuite entre deux clients', () => {
     ['decision.rule_setting', 'created_by'],
     ['decision.rule_exception', 'responsible_id'],
     ['decision.case_hypothesis', 'added_by'],
+    ['decision.approval_policy', 'created_by'],
+    ['decision.action', 'owner_id'],
+    ['decision.action', 'planned_by'],
+    ['decision.outcome', 'reviewed_by'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, column) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const rowOfA = async () => ({ tenant_id: a, ...(await cases.find((one) => one.table === table)?.row(a)) });
@@ -1180,6 +1244,80 @@ describe('aucune fuite entre deux clients', () => {
     });
   });
 
+  // Et pour ce qui arrive à une action : son déclencheur seul l'écrit.
+  describe.each(['nt_app', 'nt_worker'] as const)('decision.action_event, %s', (role) => {
+    it('aucune fuite', async () => {
+      const tenants = [await make.tenant(), await make.tenant()] as const;
+      const client = await database.connect(role);
+      const found = await tenantLeaks(owner, client, tenants, {
+        table: 'decision.action_event',
+        operations: role === 'nt_app' ? ['SELECT', 'INSERT'] : ['SELECT'],
+        updatable: 'note',
+        insert: async (writer, tenant) => {
+          const id = await insert(writer, 'decision.action', { tenant_id: tenant, ...(await actionRow(tenant)) });
+          const events = await writer.query<{ id: string }>('SELECT id FROM decision.action_event WHERE action_id = $1', [id]);
+          return events.rows[0]?.id ?? '';
+        },
+      });
+      expect(found).toEqual([]);
+    });
+  });
+
+  it("une action, sa preuve, une revue et une référence viennent du même dossier et du même client", async () => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const [mine, neighbour, theirs] = [await actionRow(a), await actionRow(a), await actionRow(b)];
+    const plan = (decision: unknown) =>
+      verdict(() => inTenant(owner, a, () => insert(owner, 'decision.action', { tenant_id: a, ...mine, decision_id: decision })));
+    expect(await plan(theirs['decision_id'])).toContain('23503 action_decision_fkey');
+    expect(await plan(neighbour['decision_id'])).toContain('23503 action_decision_fkey');
+    expect(await plan(mine['decision_id'])).toBe('accepté');
+    const review = async (decision: unknown) => {
+      const row = await outcomeRow(a);
+      return verdict(() => inTenant(owner, a, () => insert(owner, 'decision.outcome', { tenant_id: a, ...row, decision_id: decision ?? row['decision_id'] })));
+    };
+    expect(await review(theirs['decision_id'])).toContain('23503 outcome_decision_fkey');
+    expect(await review(neighbour['decision_id'])).toContain('23503 outcome_decision_fkey');
+    expect(await review(null)).toBe('accepté');
+    // Les enregistrements d'un autre client ne prouvent rien ici.
+    const action = await inTenant(owner, a, () => insert(owner, 'decision.action', { tenant_id: a, ...neighbour }));
+    const proves = (column: string, kind: string, id: string) =>
+      verdict(() =>
+        inTenant(owner, a, () =>
+          owner.query(`UPDATE decision.action SET status = 'DONE', proof_kind = $2, ${column} = $3, done_on = current_date WHERE id = $1`, [action, kind, id]),
+        ),
+      );
+    expect(await proves('work_order_id', 'WORK_ORDER', await workOrderIn(b, 'PROPOSED'))).toContain('23503 action_work_order_fkey');
+    const expense = cases.find(({ table }) => table === 'assets.expense');
+    const theirExpense = await inTenant(owner, b, async () => insert(owner, 'assets.expense', { tenant_id: b, ...(await expense?.row(b)) }));
+    expect(await proves('expense_id', 'EXPENSE', theirExpense)).toContain('23503 action_expense_fkey');
+    const contract = cases.find(({ table }) => table === 'commercial.contract');
+    const theirContract = await inTenant(owner, b, async () => insert(owner, 'commercial.contract', { tenant_id: b, ...(await contract?.row(b)) }));
+    expect(await proves('contract_id', 'CONTRACT', theirContract)).toContain('23503 action_contract_fkey');
+    // La référence vient du dossier lui-même.
+    const [one, two] = [await caseIn(a, true), await caseIn(a, true)];
+    const item = async (id: string) =>
+      (await maker.query<{ id: string }>('SELECT i.id FROM decision.case_item i WHERE i.case_id = $1', [id])).rows[0]?.id ?? '';
+    const foreignItem = await inTenant(maker, a, () => item(two.id));
+    expect(
+      await verdict(async () =>
+        inTenant(owner, a, async () =>
+          insert(owner, 'decision.decision', {
+            tenant_id: a,
+            case_id: one.id,
+            kind: 'CHOICE',
+            option_id: one.inspect,
+            reason: 'x',
+            expected_effect: 'x',
+            baseline_item_id: foreignItem,
+            review_on: inAMonth(),
+            decided_by: await newMember(a),
+            case_version: one.version,
+          }),
+        ),
+      ),
+    ).toMatch(/decision_baseline/);
+  });
+
   it("une option choisie et une preuve viennent du même client, et du même dossier ou du même actif", async () => {
     const [a, b] = [await make.tenant(), await make.tenant()];
     const [mine, neighbour, theirs] = [await caseIn(a, true), await caseIn(a, true), await caseIn(b, true)];
@@ -1197,6 +1335,7 @@ describe('aucune fuite entre deux clients', () => {
             review_on: inAMonth(),
             decided_by: author,
             case_version: mine.version,
+            baseline_statement: 'Départ fictif',
           }),
         ),
       );

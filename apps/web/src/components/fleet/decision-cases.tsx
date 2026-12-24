@@ -4,6 +4,7 @@
 // aide : l'API et la base décident.
 import {
   decisionOptionKinds,
+  decisionStrengths,
   type AlertResponse,
   type ContractResponse,
   type DecisionCaseCreatedResponse,
@@ -12,6 +13,7 @@ import {
   type DecisionCasesResponse,
   type DecisionCaseStatusCode,
   type DecisionOptionKindCode,
+  type DecisionStrengthCode,
   type DefectsResponse,
   type DowntimesResponse,
   type EvidenceReliabilityCode,
@@ -25,6 +27,7 @@ import { AlertSeverityBadge, AlertStatusBadge, Facts, WindowText } from './alert
 import { Done, SeverityBadge, Submit, useSubmit } from './asset-maintenance';
 import {
   CalendarDate,
+  dateText,
   Failed,
   Instant,
   instantText,
@@ -39,6 +42,7 @@ import {
   type Active,
 } from './common';
 import { Hypothesis } from './availability';
+import { ActionFields, BaselineText, CaseFollowUp, DecisionLinks, emptyAction, limitOn, tomorrowIn } from './decision-follow-up';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
 
 type Detail = DecisionCaseResponse;
@@ -142,7 +146,9 @@ export function DecisionCaseRegister() {
   if (!active || !cases.data) return <Loading />;
   return (
     <div className="stack">
-      <PageHead title={t('title')} lead={t('lead')} />
+      <PageHead title={t('title')} lead={t('lead')}>
+        <DecisionLinks current="cases" />
+      </PageHead>
       {cases.data.items.length === 0 ? (
         <div className="empty">
           <p>{t('empty')}</p>
@@ -365,6 +371,16 @@ function CasePage({ id, active }: { id: string; active: Active }) {
           </dd>
           <dt>{t('reliability')}</dt>
           <dd>{data.reliability === null ? <span className="muted">{t('notJudged')}</span> : d(`reliability.${data.reliability}`)}</dd>
+          <dt>{t('strength')}</dt>
+          <dd>
+            {data.strength === null ? (
+              <span className="muted">{t(data.reliability === null ? 'notJudged' : 'strengthUnsaid')}</span>
+            ) : (
+              <>
+                {d(`strength.${data.strength}`)} · <bdi>{data.strengthReason}</bdi>
+              </>
+            )}
+          </dd>
           {data.origin !== null && (
             <>
               <dt>{t('originNow')}</dt>
@@ -404,6 +420,7 @@ function CasePage({ id, active }: { id: string; active: Active }) {
         </dl>
       </section>
 
+      <CaseFollowUp data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
       <div className="grid-2 align-start">
         <EvidencePanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />
         <OptionsPanel data={data} canAdd={canPrepare} onChanged={reload} />
@@ -993,7 +1010,7 @@ function DecisionPanel({
       <h2 id="decision-title">{t('decision')}</h2>
       {data.decisions.length === 0 && <p className="muted">{t('noDecision')}</p>}
       {data.decisions.map((one) => (
-        <DecisionRecord key={one.inputsHash} one={one} options={data.options} active={active} />
+        <DecisionRecord key={one.inputsHash} one={one} data={data} active={active} />
       ))}
       {data.status === 'OPEN' && canPrepare && <SubmitForm data={data} onChanged={onChanged} />}
       {data.status === 'PREPARED' && !canDecide && <p className="hint">{t('waitingDecision')}</p>}
@@ -1003,10 +1020,10 @@ function DecisionPanel({
   );
 }
 
-function DecisionRecord({ one, options, active }: { one: Detail['decisions'][number]; options: Option[]; active: Active }) {
+function DecisionRecord({ one, data, active }: { one: Detail['decisions'][number]; data: Detail; active: Active }) {
   const t = useTranslations('Decision.case');
   const d = useTranslations('Decision');
-  const option = options.find(({ id }) => id === one.optionId);
+  const option = data.options.find(({ id }) => id === one.optionId);
   return (
     <dl className="facts">
       <dt>{d(`kind.${one.kind}`)}</dt>
@@ -1020,6 +1037,22 @@ function DecisionRecord({ one, options, active }: { one: Detail['decisions'][num
           <dt>{t('expectedEffect')}</dt>
           <dd className="description">
             <bdi>{one.expectedEffect}</bdi>
+          </dd>
+        </>
+      )}
+      {one.baseline !== null && (
+        <>
+          <dt>{t('baseline')}</dt>
+          <dd className="description">
+            <BaselineText baseline={one.baseline} evidence={data.evidence} active={active} />
+          </dd>
+        </>
+      )}
+      {one.confounders !== null && (
+        <>
+          <dt>{t('confounders')}</dt>
+          <dd className="description">
+            <bdi>{one.confounders}</bdi>
           </dd>
         </>
       )}
@@ -1055,6 +1088,8 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
   const d = useTranslations('Decision');
   const fleet = useTranslations('Fleet');
   const [reliability, setReliability] = useState<EvidenceReliabilityCode | ''>('');
+  const [strength, setStrength] = useState<DecisionStrengthCode | ''>('');
+  const [strengthReason, setStrengthReason] = useState('');
   const { busy, refusal, done, send } = useSubmit();
   // Le refus « il manque une option » ne reste pas affiché une fois l'option ajoutée.
   const settled = data.missing.length === 0 && refusal?.ok === false && refusal.rule === 'decision.case_incomplete';
@@ -1077,7 +1112,7 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
       aria-labelledby="submit-case-title"
       onSubmit={(event) => {
         event.preventDefault();
-        send(`/decision-cases/${data.id}/status`, { to: 'PREPARED', reason: null, reliability }, async () => {
+        send(`/decision-cases/${data.id}/status`, { to: 'PREPARED', reason: null, reliability, strength, strengthReason }, async () => {
           await onChanged();
           return t('submitted');
         });
@@ -1106,7 +1141,11 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
           required
           aria-describedby="case-reliability-hint"
           value={reliability}
-          onChange={(event) => { setReliability(event.target.value as EvidenceReliabilityCode); }}
+          onChange={(event) => {
+            setReliability(event.target.value as EvidenceReliabilityCode);
+            // Jamais au-dessus des preuves : le choix se refait.
+            if (event.target.value === 'LOW' && strength !== 'WEAK') setStrength('');
+          }}
         >
           <option value="">{fleet('choose')}</option>
           {offered.map((one) => (
@@ -1115,6 +1154,34 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
             </option>
           ))}
         </select>
+      </Labeled>
+      <Labeled id="case-strength" label={t('strength')} hint={t('strengthHint')}>
+        <select
+          id="case-strength"
+          required
+          aria-describedby="case-strength-hint"
+          value={strength}
+          onChange={(event) => { setStrength(event.target.value as DecisionStrengthCode); }}
+        >
+          <option value="">{fleet('choose')}</option>
+          {decisionStrengths
+            .filter((one) => one === 'WEAK' || (one === 'MEDIUM' && reliability === 'MEDIUM'))
+            .map((one) => (
+              <option key={one} value={one}>
+                {d(`strength.${one}`)}
+              </option>
+            ))}
+        </select>
+      </Labeled>
+      <Labeled id="case-strength-reason" label={t('strengthReason')} hint={t('strengthReasonHint')}>
+        <input
+          id="case-strength-reason"
+          required
+          maxLength={500}
+          aria-describedby="case-strength-reason-hint"
+          value={strengthReason}
+          onChange={(event) => { setStrengthReason(event.target.value); }}
+        />
       </Labeled>
       <RefusalText answer={settled ? null : refusal} />
       <Done text={done} />
@@ -1125,28 +1192,33 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
 
 const abstain = 'ABSTENTION';
 
-/** Demain au calendrier du client (« 2026-12-23 ») : la revue vient après aujourd'hui. */
-function tomorrowIn(timeZone: string): string {
-  const day = new Date(`${nowIn(timeZone).slice(0, 10)}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() + 1);
-  return day.toISOString().slice(0, 10);
-}
+const inWords = 'STATEMENT';
 
 /** Monté de nouveau quand le dossier change de version : on décide sur ce qu'on vient de lire. */
 function DecideForm({ data, active, onChanged }: { data: Detail; active: Active; onChanged: () => Promise<void> }) {
   const t = useTranslations('Decision.case');
   const d = useTranslations('Decision');
+  const i = useTranslations('Indicators');
+  const fleet = useTranslations('Fleet');
+  const locale = useLocale();
   const [choice, setChoice] = useState('');
   const [reason, setReason] = useState('');
   const [expectedEffect, setExpectedEffect] = useState('');
   const [reviewOn, setReviewOn] = useState('');
   const [exceptionReason, setExceptionReason] = useState('');
+  // « STATEMENT », ou la preuve chiffrée qui sert de référence.
+  const [baseline, setBaseline] = useState('');
+  const [baselineStatement, setBaselineStatement] = useState('');
+  const [confounders, setConfounders] = useState('');
+  const [action, setAction] = useState(emptyAction);
   const { busy, refusal, send } = useSubmit();
   const low = data.reliability === 'LOW';
   const rejected = data.origin?.status === 'REJECTED';
   // Une fiabilité moyenne tient à la fiche confirmée : changée depuis, elle se rejuge.
   const stale = !low && data.contractNow?.changed === true;
   const abstaining = choice === abstain;
+  const chosen = data.options.find(({ id }) => id === choice);
+  const figures = data.evidence.flatMap((one) => (one.kind === 'INDICATOR' && one.result?.outcome.status === 'COMPUTED' ? [{ id: one.id, result: one.result }] : []));
   return (
     <form
       aria-labelledby="decide-title"
@@ -1160,7 +1232,15 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
         };
         const body = abstaining
           ? { kind: 'ABSTENTION', ...common }
-          : { kind: 'CHOICE', ...common, optionId: choice, expectedEffect };
+          : {
+              kind: 'CHOICE',
+              ...common,
+              optionId: choice,
+              expectedEffect,
+              baseline: baseline === inWords ? { kind: 'STATEMENT', statement: baselineStatement } : { kind: 'INDICATOR', itemId: baseline },
+              confounders,
+              action: chosen?.kind === 'DO_NOTHING' ? null : action,
+            };
         send(`/decision-cases/${data.id}/decision`, body, async () => {
           await onChanged();
           return '';
@@ -1171,10 +1251,18 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
       {rejected && <p className="reason">{t('originRejected')}</p>}
       {stale && <p className="reason">{t('contractStale')}</p>}
       {low && <p className="reason">{t('lowReliability')}</p>}
+      {data.approval !== null && !data.approval.unlimited && (
+        <p className="hint">
+          {data.approval.limit === null
+            ? t('noLimitForYou')
+            : t.rich('yourLimit', { amount: () => <Money amount={data.approval?.limit ?? '0'} currency={data.approval?.currency ?? ''} /> })}
+        </p>
+      )}
       <fieldset className="field">
         <legend>{t('choice')}</legend>
         {data.options.map((option) => {
-          const blocked = rejected || stale || (low && option.kind !== 'INSPECT');
+          const limit = limitOn(data, option);
+          const blocked = rejected || stale || (low && option.kind !== 'INSPECT') || limit !== null;
           return (
             <label key={option.id} className="check">
               <input
@@ -1187,6 +1275,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
               />
               <span>
                 {d(`optionKind.${option.kind}`)} · <bdi>{option.summary}</bdi>
+                {limit !== null && <span className="reason">{t(limit)}</span>}
               </span>
             </label>
           );
@@ -1217,6 +1306,54 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
             onChange={(event) => { setExpectedEffect(event.target.value); }}
           />
         </Labeled>
+      )}
+      {!abstaining && (
+        <>
+          <Labeled id="decision-baseline" label={t('baseline')} hint={t(figures.length === 0 ? 'baselineHintNone' : 'baselineHint')}>
+            <select
+              id="decision-baseline"
+              required
+              aria-describedby="decision-baseline-hint"
+              value={baseline}
+              onChange={(event) => { setBaseline(event.target.value); }}
+            >
+              <option value="">{fleet('choose')}</option>
+              {figures.map(({ id, result }) => (
+                <option key={id} value={id}>
+                  {i(`name.${result.code}`)} · {dateText(locale, result.period.firstDay)} – {dateText(locale, result.period.lastDay)}
+                </option>
+              ))}
+              <option value={inWords}>{t('baselineWords')}</option>
+            </select>
+          </Labeled>
+          {baseline === inWords && (
+            <Labeled id="decision-baseline-text" label={t('baselineStatement')} hint={t('baselineStatementHint')}>
+              <textarea
+                id="decision-baseline-text"
+                required
+                maxLength={1000}
+                aria-describedby="decision-baseline-text-hint"
+                value={baselineStatement}
+                onChange={(event) => { setBaselineStatement(event.target.value); }}
+              />
+            </Labeled>
+          )}
+          <Labeled id="decision-confounders" label={t('confounders')} hint={t('confoundersHint')}>
+            <textarea
+              id="decision-confounders"
+              maxLength={2000}
+              aria-describedby="decision-confounders-hint"
+              value={confounders}
+              onChange={(event) => { setConfounders(event.target.value); }}
+            />
+          </Labeled>
+          {chosen?.kind !== 'DO_NOTHING' && (
+            <fieldset className="field">
+              <legend>{t('firstAction')}</legend>
+              <ActionFields owners={data.owners} active={active} value={action} onChange={setAction} />
+            </fieldset>
+          )}
+        </>
       )}
       <Labeled id="decision-review" label={t('reviewOn')} hint={t('reviewHint')}>
         <input
@@ -1303,7 +1440,7 @@ function MoveForm({
             disabled={busy}
             aria-busy={busy}
             onClick={() => {
-              send(`/decision-cases/${data.id}/status`, { to, reason, reliability: null }, async () => {
+              send(`/decision-cases/${data.id}/status`, { to, reason, reliability: null, strength: null, strengthReason: null }, async () => {
                 setReason('');
                 await onChanged();
                 return t('moved');

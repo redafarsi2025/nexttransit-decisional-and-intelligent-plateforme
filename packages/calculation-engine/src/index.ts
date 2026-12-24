@@ -25,6 +25,7 @@ export {
   type TrackStep,
 } from './downtime-cost.js';
 export {
+  earliestFirst,
   serviceDue,
   serviceDueFormula,
   type CriterionDue,

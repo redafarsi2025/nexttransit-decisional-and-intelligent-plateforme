@@ -1,7 +1,7 @@
 // Plans d'entretien du client et dernier entretien connu (§21, S-FL-04, ARB-39). Un plan vaut pour une classe d'actifs ou
 // pour un actif ; il se modifie par une version de plus. Ni bibliothèque de constructeur, ni valeur par défaut.
-import { activeTenant, sql, type MeterKind, type ServiceCriterionKind, type TenantTransaction } from '@nexttransit/database';
-import { AccessDenied, type AssetClassId, type AssetId, type ServicePlanId } from '@nexttransit/domain';
+import { activeTenant, recordProcessing, sql, type MeterKind, type Expression, type ServiceCriterionKind, type TenantTransaction } from '@nexttransit/database';
+import { AccessDenied, type AssetClassId, type AssetId, type MembershipId, type OrgNodeId, type ServicePlanId } from '@nexttransit/domain';
 import { refuse, translated, type Caller, type MaintenanceRefusal, type Reader } from './caller.js';
 import { targetOf } from './places.js';
 import { calendarDay, description, textLine } from './values.js';
@@ -48,6 +48,7 @@ const refusals: Record<string, MaintenanceRefusal> = {
   service_baseline_asset_retired: 'maintenance.asset_retired',
   service_baseline_future: 'maintenance.date_future',
   service_baseline_before_order: 'maintenance.baseline_before_order',
+  service_baseline_proven: 'maintenance.baseline_proven',
 };
 
 /** Une décimale exacte, sans signe : un texte mal écrit est refusé, il ne devient pas zéro. */
@@ -164,7 +165,7 @@ export async function retireServicePlan(transaction: TenantTransaction, caller: 
 export interface NewServiceBaseline {
   planId: ServicePlanId;
   assetId: AssetId;
-  /** Jour de l'entretien, au calendrier du client ; `null` : inconnu, ce qui retire une déclaration fausse. */
+  /** Jour de l'entretien, au calendrier du client ; `null` retire les déclarations, et laisse l'entretien d'un ordre. */
   doneOn: string | null;
   meters: readonly { kind: MeterKind; value: string }[];
 }
@@ -213,14 +214,34 @@ export interface ServiceSetting {
   changedBy: string | null;
 }
 
-/** Le réglage en vigueur ; `null` : le client n'a rien donné, et rien n'est supposé à sa place. */
-export async function readServiceSetting(transaction: TenantTransaction): Promise<ServiceSetting | null> {
-  const { rows } = await sql<ServiceSetting>`
-    SELECT s.usage_days AS "usageDays", s.created_at AS "changedAt", author.display_name AS "changedBy"
+/** Les noms des auteurs sont montrés : leur lecture s'inscrit au carnet (loi 18-07). */
+const recordAuthors = (transaction: TenantTransaction, { self }: Reader, authors: readonly MembershipId[]) =>
+  recordProcessing(transaction, {
+    operation: 'READ',
+    purpose: 'service_plan_follow_up',
+    subjectType: 'membership',
+    subjectIds: [...new Set(authors)].filter((id) => id !== self),
+  });
+
+/** Les jours réglés, sans leur auteur ; `null` : le client n'a rien donné, et rien n'est supposé à sa place. */
+export async function serviceUsageDays(transaction: TenantTransaction): Promise<number | null> {
+  const { rows } = await sql<{ days: number }>`
+    SELECT usage_days AS days FROM maintenance.service_setting ORDER BY created_at DESC, id DESC LIMIT 1`.execute(transaction);
+  return rows[0]?.days ?? null;
+}
+
+/** Le réglage en vigueur, avec son auteur. */
+export async function readServiceSetting(transaction: TenantTransaction, reader: Reader): Promise<ServiceSetting | null> {
+  const { rows } = await sql<ServiceSetting & { author: MembershipId }>`
+    SELECT s.usage_days AS "usageDays", s.created_at AS "changedAt", author.display_name AS "changedBy", s.created_by AS author
     FROM maintenance.service_setting s
     LEFT JOIN iam.tenant_member_view author ON author.tenant_id = s.tenant_id AND author.membership_id = s.created_by
     ORDER BY s.created_at DESC, s.id DESC LIMIT 1`.execute(transaction);
-  return rows[0] ?? null;
+  const [found] = rows;
+  if (!found) return null;
+  await recordAuthors(transaction, reader, [found.author]);
+  const { usageDays, changedAt, changedBy } = found;
+  return { usageDays, changedAt, changedBy };
 }
 
 /** Il vaut pour tout le client : il demande le droit sur tout le client. */
@@ -256,23 +277,40 @@ export const currentCriteria = sql<PlanCriterion[]>`(
   FROM maintenance.service_plan_criterion c
   WHERE c.tenant_id = p.tenant_id AND c.plan_id = p.id AND c.plan_version = p.version)`;
 
-/** Plans en vigueur : ceux des classes, lisibles par qui lit des actifs, et ceux des actifs visibles. */
-export async function listServicePlans(
-  transaction: TenantTransaction,
-  reader: Reader,
-): Promise<{ canManageClasses: boolean; items: ServicePlanSummary[] }> {
+/** Lire des actifs, au moins quelque part, permet de lire les plans des classes. */
+async function readable(transaction: TenantTransaction, reader: Reader): Promise<Expression<OrgNodeId>> {
   const nodes = reader.visibleNodes('asset.read');
   if (!(await reader.can('asset.read', null))) {
     const { rows } = await sql<{ allowed: boolean }>`SELECT EXISTS ${nodes} AS allowed`.execute(transaction);
     if (rows[0]?.allowed !== true) throw new AccessDenied();
   }
+  return nodes;
+}
+
+/** Combien de plans en vigueur la personne peut lire. */
+export async function countServicePlans(transaction: TenantTransaction, reader: Reader): Promise<number> {
+  const nodes = await readable(transaction, reader);
+  const { rows } = await sql<{ count: number }>`
+    SELECT count(*)::int AS count FROM maintenance.service_plan p
+    LEFT JOIN assets.asset a ON a.tenant_id = p.tenant_id AND a.id = p.asset_id
+    LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
+    WHERE p.retired_at IS NULL AND (p.asset_id IS NULL OR (e.org_node_id IN ${nodes} AND a.lifecycle <> 'RETIRED'))`.execute(transaction);
+  return rows[0]?.count ?? 0;
+}
+
+/** Plans en vigueur : ceux des classes, lisibles par qui lit des actifs, et ceux des actifs visibles. */
+export async function listServicePlans(
+  transaction: TenantTransaction,
+  reader: Reader,
+): Promise<{ canManageClasses: boolean; items: ServicePlanSummary[] }> {
+  const nodes = await readable(transaction, reader);
   const canManageClasses = await reader.can('service_plan.manage', null);
-  const { rows } = await sql<ServicePlanSummary>`
+  const { rows } = await sql<ServicePlanSummary & { author: MembershipId }>`
     SELECT p.id, p.class_id AS "classId",
       CASE WHEN a.id IS NOT NULL THEN json_build_object('id', a.id, 'internalCode', a.internal_code) END AS asset,
       k.name AS "className", CASE WHEN r.id IS NOT NULL THEN json_build_object('id', r.id, 'name', r.name) END AS replaces,
       p.name, p.work, p.system_code AS "systemCode", p.version, p.changed_at AS "changedAt",
-      author.display_name AS "changedBy", ${currentCriteria} AS criteria,
+      author.display_name AS "changedBy", p.changed_by AS author, ${currentCriteria} AS criteria,
       CASE WHEN a.id IS NULL THEN ${canManageClasses}::boolean
         ELSE e.org_node_id IN ${reader.visibleNodes('service_plan.manage')} END AS "canManage"
     FROM maintenance.service_plan p
@@ -283,5 +321,7 @@ export async function listServicePlans(
     LEFT JOIN iam.tenant_member_view author ON author.tenant_id = p.tenant_id AND author.membership_id = p.changed_by
     WHERE p.retired_at IS NULL AND (p.asset_id IS NULL OR (e.org_node_id IN ${nodes} AND a.lifecycle <> 'RETIRED'))
     ORDER BY lower(p.name), p.id`.execute(transaction);
-  return { canManageClasses, items: rows };
+  const written = rows.map(({ author, ...plan }) => ({ author, plan }));
+  await recordAuthors(transaction, reader, written.map(({ author }) => author));
+  return { canManageClasses, items: written.map(({ plan }) => plan) };
 }

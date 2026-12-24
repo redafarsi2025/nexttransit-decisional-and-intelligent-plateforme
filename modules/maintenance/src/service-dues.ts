@@ -1,6 +1,7 @@
 // Échéances d'entretien (CAE-01, S-FL-04) : recalculées à chaque lecture depuis les plans en vigueur, le dernier entretien
 // connu et les compteurs, que l'application donne. Rien n'est rangé : une échéance suit toujours le dernier relevé.
 import {
+  earliestFirst,
   serviceDue,
   type ServiceBaseline,
   type ServiceDue,
@@ -28,7 +29,8 @@ export interface ServicedAsset {
 export interface AssetServiceDue extends Omit<ServiceDue, 'formula'> {
   plan: { id: ServicePlanId; name: string; work: string; systemCode: string | null; own: boolean };
   asset: { id: AssetId; internalCode: string; className: string; siteName: string };
-  lastService: { doneOn: string; workOrder: { id: WorkOrderId; number: number } | null } | null;
+  /** `declared` : la dernière ligne vient d'une personne ; elle peut compléter l'ordre du même jour, et se retire. */
+  lastService: { doneOn: string; declared: boolean; workOrder: { id: WorkOrderId; number: number } | null } | null;
   workOrder: { id: WorkOrderId; number: number; status: WorkOrderStatus } | null;
 }
 
@@ -37,7 +39,7 @@ const order: Record<ServiceState, number> = { OVERDUE: 0, DUE: 1, SOON: 2, UNKNO
 const rank = (due: AssetServiceDue) => (due.likelyReached && order[due.state] > order.SOON ? order.SOON + 0.5 : order[due.state]);
 const byUrgency = (a: AssetServiceDue, b: AssetServiceDue) =>
   rank(a) - rank(b) ||
-  (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') ||
+  earliestFirst(a.dueOn, b.dueOn) ||
   a.asset.internalCode.localeCompare(b.asset.internalCode) ||
   a.plan.name.localeCompare(b.plan.name);
 
@@ -71,18 +73,23 @@ export async function serviceDuesOf(
     WHERE p.retired_at IS NULL AND (p.asset_id IS NULL OR p.asset_id = ANY(${ids}::uuid[]))
     ORDER BY p.id`.execute(transaction);
   const { rows: known } = await sql<Known>`
-    SELECT DISTINCT ON (b.asset_id, b.plan_id) b.plan_id AS "planId", b.asset_id AS "assetId",
+    SELECT b.plan_id AS "planId", b.asset_id AS "assetId",
       CASE WHEN b.done_on IS NOT NULL THEN json_build_object('doneOn', to_char(b.done_on, 'YYYY-MM-DD'), 'meters', json_strip_nulls(json_build_object(
         'KM', CASE WHEN b.km_on IS NOT NULL THEN json_build_object('on', to_char(b.km_on, 'YYYY-MM-DD'), 'value', trim_scale(b.km_value)::text) END,
         'HOURS', CASE WHEN b.hours_on IS NOT NULL THEN json_build_object('on', to_char(b.hours_on, 'YYYY-MM-DD'), 'value', trim_scale(b.hours_value)::text) END,
         'CYCLES', CASE WHEN b.cycles_on IS NOT NULL THEN json_build_object('on', to_char(b.cycles_on, 'YYYY-MM-DD'), 'value', trim_scale(b.cycles_value)::text) END
       ))) END AS baseline,
-      CASE WHEN b.done_on IS NOT NULL THEN json_build_object('doneOn', to_char(b.done_on, 'YYYY-MM-DD'),
+      CASE WHEN b.done_on IS NOT NULL THEN json_build_object('doneOn', to_char(b.done_on, 'YYYY-MM-DD'), 'declared', b.source = 'DECLARED',
         'workOrder', CASE WHEN w.id IS NOT NULL THEN json_build_object('id', w.id, 'number', w.number) END) END AS "lastService"
-    FROM maintenance.service_baseline b
-    LEFT JOIN maintenance.work_order w ON w.tenant_id = b.tenant_id AND w.id = b.work_order_id
-    WHERE b.asset_id = ANY(${ids}::uuid[])
-    ORDER BY b.asset_id, b.plan_id, b.created_at DESC, b.id DESC`.execute(transaction);
+    FROM (SELECT DISTINCT tenant_id, asset_id, plan_id FROM maintenance.service_baseline WHERE asset_id = ANY(${ids}::uuid[])) k
+    CROSS JOIN LATERAL maintenance.known_service(k.tenant_id, k.asset_id, k.plan_id) b
+    -- L'ordre signé ce jour-là, même quand une déclaration a complété ses compteurs.
+    LEFT JOIN LATERAL (
+      SELECT o.work_order_id FROM maintenance.service_baseline o
+      WHERE o.tenant_id = b.tenant_id AND o.asset_id = b.asset_id AND o.plan_id = b.plan_id AND o.source = 'WORK_ORDER' AND o.done_on = b.done_on
+      ORDER BY o.created_at DESC, o.id DESC LIMIT 1
+    ) signed ON true
+    LEFT JOIN maintenance.work_order w ON w.tenant_id = b.tenant_id AND w.id = signed.work_order_id`.execute(transaction);
   const { rows: orders } = await sql<{ planId: ServicePlanId; assetId: AssetId } & NonNullable<AssetServiceDue['workOrder']>>`
     SELECT s.plan_id AS "planId", s.asset_id AS "assetId", w.id, w.number, w.status
     FROM maintenance.work_order_service s
@@ -143,7 +150,7 @@ export async function listCompletedServices(
   { limit }: { limit: number },
 ): Promise<CompletedService[]> {
   const { rows } = await sql<CompletedService>`
-    SELECT p.id AS "planId", p.name AS "planName", to_char(b.done_on, 'YYYY-MM-DD') AS "doneOn",
+    SELECT b.plan_id AS "planId", s.plan_name AS "planName", to_char(b.done_on, 'YYYY-MM-DD') AS "doneOn",
       json_build_object('id', w.id, 'number', w.number) AS "workOrder",
       -- Un seul critère dépassé suffit à dire non ; tous connus et tenus, à dire oui.
       (SELECT CASE WHEN bool_or(NOT d.within_tolerance) THEN false WHEN count(d.within_tolerance) = count(*) AND count(*) > 0
@@ -155,7 +162,7 @@ export async function listCompletedServices(
         FROM (VALUES ('KM', b.km_on, b.km_value), ('HOURS', b.hours_on, b.hours_value), ('CYCLES', b.cycles_on, b.cycles_value))
           m (kind, day, value) WHERE m.day IS NOT NULL) AS meters
     FROM maintenance.service_baseline b
-    JOIN maintenance.service_plan p ON p.tenant_id = b.tenant_id AND p.id = b.plan_id
+    JOIN maintenance.work_order_service s ON s.tenant_id = b.tenant_id AND s.work_order_id = b.work_order_id AND s.plan_id = b.plan_id
     JOIN maintenance.work_order w ON w.tenant_id = b.tenant_id AND w.id = b.work_order_id
     JOIN assets.asset a ON a.tenant_id = b.tenant_id AND a.id = b.asset_id
     JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id

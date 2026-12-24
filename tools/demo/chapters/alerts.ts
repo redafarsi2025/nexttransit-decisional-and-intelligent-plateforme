@@ -9,7 +9,7 @@ import { idOf, type Chapter, type Stage, type Story } from '../story.ts';
 const observe = async ({ post }: Stage, body: Record<string, unknown>) =>
   `/alerts/${(await post<{ alertId: string }>('finances', '/alerts', body)).alertId}`;
 
-/** La direction confirme les délais, puis active deux règles : les autres restent en observation. */
+/** La direction confirme les délais, puis active trois règles : les autres restent en observation. */
 async function* rules({ post, get }: Stage): Story {
   yield [historyDays - 20, '10:20'];
   await post('direction', '/alert-policy', { criticalHours: 4, highDays: 2, mediumDays: 5, restDays: [5, 6], criticalBudget: 5 });
@@ -18,6 +18,7 @@ async function* rules({ post, get }: Stage): Story {
   for (const [code, severity, responsible] of [
     ['KP-TGT-01', 'HIGH', 'Responsable de parc'],
     ['CN-END-01', 'MEDIUM', 'Directeur financier'],
+    ['DC-ACT-01', 'MEDIUM', 'Directeur financier'],
   ] as const) {
     await post('direction', `/alert-rules/${code}/settings`, {
       mode: 'ACTIVE',

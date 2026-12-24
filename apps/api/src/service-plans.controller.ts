@@ -18,8 +18,10 @@ import {
   createServicePlan,
   declareServiceBaseline,
   listCompletedServices,
+  countServicePlans,
   listServicePlans,
   readServiceSetting,
+  serviceUsageDays,
   retireServicePlan,
   reviseServicePlan,
   serviceDueFormula,
@@ -49,7 +51,7 @@ export class ServicePlansController {
       const { canManageClasses, items } = await listServicePlans(transaction, reader.maintenance);
       // Seulement pour compter les équipements suivis : l'usage moyen n'y change rien.
       const { dues } = await serviceDuesOf(transaction, await listMeteredAssets(transaction, reader.assets, { usageDays: null }));
-      const setting = await readServiceSetting(transaction);
+      const setting = await readServiceSetting(transaction, reader.maintenance);
       return {
         canManageClasses,
         setting: setting && { ...setting, changedAt: setting.changedAt.toISOString() },
@@ -111,8 +113,8 @@ export class ServicePlansController {
   ): Promise<ServiceDuesResponse> {
     return this.backend.inActiveTenant(session, async (transaction, actor) => {
       const reader = readers(transaction, actor);
-      const { items: plans } = await listServicePlans(transaction, reader.maintenance);
-      const usageDays = (await readServiceSetting(transaction))?.usageDays ?? null;
+      const plans = await countServicePlans(transaction, reader.maintenance);
+      const usageDays = await serviceUsageDays(transaction);
       const assets = await listMeteredAssets(transaction, reader.assets, { usageDays });
       const { today, dues, assetsWithoutPlan } = await serviceDuesOf(transaction, assets);
       const chosen = state === undefined ? dues : dues.filter((due) => due.state === state);
@@ -130,7 +132,7 @@ export class ServicePlansController {
         },
         likelyReached: dues.filter((due) => due.likelyReached).length,
         assetsWithoutPlan,
-        plans: plans.length,
+        plans,
         state: state ?? null,
         items: chosen.slice((page - 1) * pageSize, page * pageSize).map(itemOf),
         page,
@@ -145,7 +147,7 @@ export class ServicePlansController {
       const reader = readers(transaction, actor);
       // Un actif invisible répond comme un actif inexistant.
       await readAsset(transaction, reader.assets, id as AssetId);
-      const usageDays = (await readServiceSetting(transaction))?.usageDays ?? null;
+      const usageDays = await serviceUsageDays(transaction);
       const assets = await listMeteredAssets(transaction, reader.assets, { usageDays, assetId: id as AssetId });
       const inService = assets.filter(({ lifecycle }) => lifecycle === 'ACTIVE' || lifecycle === 'IN_TRANSFER');
       const { today, dues } = await serviceDuesOf(transaction, inService);

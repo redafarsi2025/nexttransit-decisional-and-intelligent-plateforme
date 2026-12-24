@@ -11,6 +11,9 @@ import { CalendarDate, Labeled, RefusalText, type Active } from './common';
 import { DueDetail, DueText, Method, StateBadge, useServiceAmount, useServiceUnit, type Systems } from './service-parts';
 import { ServicePlanForm } from './service-plan-form';
 
+/** Longueur que l'API accepte pour le travail demandé d'un ordre. */
+const longestDescription = 2000;
+
 interface Props {
   assetId: string;
   active: Active;
@@ -97,8 +100,8 @@ function Declare({ assetId, due, onChanged }: { assetId: string; due: ServiceDue
   const { busy, refusal, done, send } = useSubmit();
   const id = (name: string) => `service-${name}-${due.plan.id}`;
   const kinds = due.criteria.flatMap(({ kind }) => (kind === 'DAYS' ? [] : [kind]));
-  // Seule une déclaration se retire : un ordre signé est une preuve.
-  const declared = due.lastService !== null && due.lastService.workOrder === null;
+  // Seule une déclaration se retire : un ordre signé est une preuve, même quand une déclaration a complété ses compteurs.
+  const declared = due.lastService?.declared ?? false;
   const withdrawn = forget && declared;
   return (
     <details className="gesture">
@@ -159,7 +162,9 @@ function ProposeServices({ assetId, free, onChanged }: { assetId: string; free: 
   const [written, setWritten] = useState<string | null>(null);
   const { busy, refusal, done, send } = useSubmit();
   const picked = free.filter(({ plan }) => chosen.includes(plan.id));
-  const description = written ?? picked.map(({ plan }) => `${plan.name}\n${plan.work}`).join('\n\n');
+  const workOf = ({ plan }: ServiceDueItem) => `${plan.name}\n${plan.work}`;
+  const description = written ?? picked.map(workOf).join('\n\n');
+  const tooLong = description.trim().length > longestDescription;
   // Tout est commandé : il reste la confirmation du dernier envoi.
   if (free.length === 0) return <Done text={done} />;
   return (
@@ -181,7 +186,9 @@ function ProposeServices({ assetId, free, onChanged }: { assetId: string; free: 
         <p className="hint">{t('proposeHint')}</p>
         <fieldset className="field">
           <legend>{t('chosen')}</legend>
-          {free.map(({ plan, state }) => (
+          {free.map((due) => {
+            const { plan, state } = due;
+            return (
             <label key={plan.id} className="check">
               <input
                 type="checkbox"
@@ -190,18 +197,22 @@ function ProposeServices({ assetId, free, onChanged }: { assetId: string; free: 
                 checked={chosen.includes(plan.id)}
                 onChange={(event) => {
                   setChosen(event.target.checked ? [...chosen, plan.id] : chosen.filter((one) => one !== plan.id));
+                  // Un texte déjà repris garde les mots de la personne : le travail coché s'y ajoute.
+                  if (event.target.checked && written !== null) setWritten([written.trim(), workOf(due)].filter(Boolean).join('\n\n'));
                 }}
               />
               <StateBadge state={state} /> <bdi>{plan.name}</bdi>
             </label>
-          ))}
+            );
+          })}
         </fieldset>
         <Labeled id="service-description" label={t('description')} hint={t('descriptionHint')}>
-          <textarea id="service-description" required maxLength={2000} aria-describedby="service-description-hint" value={description} onChange={(event) => { setWritten(event.target.value); }} />
+          <textarea id="service-description" required aria-invalid={tooLong} aria-describedby="service-description-hint" value={description} onChange={(event) => { setWritten(event.target.value); }} />
         </Labeled>
+        {tooLong && <p className="reason" role="alert">{t('tooLong', { max: longestDescription })}</p>}
         <RefusalText answer={refusal} />
         <Done text={done} />
-        <Submit busy={busy}>{t('submit')}</Submit>
+        <Submit busy={busy || tooLong}>{t('submit')}</Submit>
       </form>
     </details>
   );
@@ -218,7 +229,7 @@ function OwnPlan({ assetId, data, systems, onChanged }: Omit<Props, 'active'>) {
       <>
         <Done text={saved ? t('plans.saved') : null} />
         <div className="actions">
-          <button type="button" className="secondary" onClick={() => { setOpen(true); }}>
+          <button type="button" className="secondary" onClick={() => { setSaved(false); setOpen(true); }}>
             {t('asset.add')}
           </button>
           <Link href="/preventive/plans">{t('plansLink')}</Link>

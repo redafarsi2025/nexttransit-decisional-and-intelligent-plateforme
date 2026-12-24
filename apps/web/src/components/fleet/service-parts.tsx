@@ -43,6 +43,8 @@ export function DueText({ due }: { due: ServiceDueItem }) {
   const amount = useServiceAmount();
   const deciding = due.criteria.find(({ kind }) => kind === due.deciding);
   const missing = due.criteria.filter((one) => one.missing !== null);
+  // Un autre critère peut être plus avancé que celui dont le seuil tombe le premier : dans son préavis, ou en retard.
+  const ahead = due.criteria.filter((one) => one !== deciding && deciding?.state !== due.state && one.state === due.state && one.missing === null);
   return (
     <>
       {deciding?.remaining != null && <span className="block">{remainingText(t, amount, deciding)}</span>}
@@ -52,6 +54,12 @@ export function DueText({ due }: { due: ServiceDueItem }) {
           {due.projected && <Estimate />}
         </span>
       )}
+      {ahead.map((one) => (
+        <span className="sub" key={one.kind}>
+          {t('list.count', { state: t(`kind.${one.kind}`), count: remainingText(t, amount, one) })}
+        </span>
+      ))}
+      {due.criteria.some(({ unread }) => unread) && <span className="sub">{t('due.unread')}</span>}
       {due.likelyReached && <span className="reason">{t('due.likely')}</span>}
       {/* Sans dernier entretien, tous les compteurs manquent pour la même raison : elle se dit une fois. */}
       {due.lastService === null && missing.length > 0 && <span className="reason">{t('gap.NO_BASELINE')}</span>}
@@ -104,6 +112,7 @@ export function DueDetail({ due }: { due: ServiceDueItem }) {
             <IntervalText criterion={one} />{' '}
             {one.kind === due.deciding && due.criteria.length > 1 && <span className="badge">{t('detail.decides')}</span>}
             {one.missing !== null && <span className="reason">{t(`gap.${one.missing}`)}</span>}
+            {one.unread && <span className="sub">{t('due.unread')}</span>}
             {one.reference && <span className="sub">{t.rich('detail.reference', point(one.kind, one.reference))}</span>}
             {one.current && <span className="sub">{t.rich('detail.current', point(one.kind, one.current))}</span>}
             {one.dueValue !== null && (

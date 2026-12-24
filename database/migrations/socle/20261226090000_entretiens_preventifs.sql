@@ -55,7 +55,7 @@ CREATE UNIQUE INDEX service_plan_replaces_key
   ON maintenance.service_plan (tenant_id, asset_id, replaces_id) WHERE retired_at IS NULL AND replaces_id IS NOT NULL;
 
 -- Un critère par genre et par version. Le préavis (avant) et la tolérance (après) sont deux réglages distincts (ARB-39) ;
--- aucun n'a de valeur par défaut : l'écran propose celles de SD-12, marquées HYPOTHÈSE, et une personne les écrit.
+-- aucun n'a de valeur par défaut, et l'écran n'en propose aucune : une personne les écrit.
 CREATE TABLE maintenance.service_plan_criterion (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
@@ -80,14 +80,15 @@ CREATE TABLE maintenance.service_plan_criterion (
 -- ————— Dernier entretien connu —————
 
 -- En ajout seul : la dernière ligne écrite d'un plan et d'un actif vaut. Déclarée par une personne, ou écrite par la base
--- quand un ordre se clôt. Une ligne sans jour dit « inconnu » : elle retire une déclaration fausse.
+-- quand un ordre se clôt. Une ligne sans jour retire les déclarations d'avant elle, jamais l'entretien qu'un ordre prouve
+-- (maintenance.known_service).
 CREATE TABLE maintenance.service_baseline (
   id uuid PRIMARY KEY DEFAULT uuidv7(),
   tenant_id uuid NOT NULL REFERENCES iam.tenant (tenant_id),
   plan_id uuid NOT NULL,
   asset_id uuid NOT NULL,
   -- Jour de l'entretien, au calendrier du client.
-  done_on date CHECK (done_on >= '1900-01-01' AND done_on < '3000-01-01'),
+  done_on date CHECK (done_on >= '1900-01-01'),
   -- Compteurs de l'entretien, et le jour où chacun a été lu : après un ordre, ce jour peut le précéder. NULL : inconnu.
   km_value numeric CHECK (km_value >= 0 AND km_value < 1000000000 AND scale(km_value) <= 6),
   km_on date,
@@ -124,6 +125,10 @@ CREATE TABLE maintenance.work_order_service (
   work_order_id uuid NOT NULL,
   asset_id uuid NOT NULL,
   plan_id uuid NOT NULL,
+  -- Posés par la base : le plan tel qu'il était ce jour-là. Le modifier ensuite ne change pas l'ordre déjà écrit.
+  plan_version integer NOT NULL,
+  plan_name text NOT NULL,
+  plan_work text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   UNIQUE (tenant_id, id),
   CONSTRAINT work_order_service_key UNIQUE (tenant_id, work_order_id, plan_id),
@@ -238,6 +243,20 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
 $$;
 GRANT EXECUTE ON FUNCTION maintenance.service_plan_applies(uuid, uuid, uuid) TO nt_app, nt_worker;
 
+-- Le dernier entretien connu d'un plan pour un actif : la dernière ligne écrite, sans les déclarations retirées.
+CREATE FUNCTION maintenance.known_service(p_tenant uuid, p_asset uuid, p_plan uuid) RETURNS SETOF maintenance.service_baseline
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT b.* FROM maintenance.service_baseline b
+  WHERE b.tenant_id = p_tenant AND b.asset_id = p_asset AND b.plan_id = p_plan
+    AND (b.source = 'WORK_ORDER' OR NOT EXISTS (
+      SELECT FROM maintenance.service_baseline w
+      WHERE w.tenant_id = b.tenant_id AND w.asset_id = b.asset_id AND w.plan_id = b.plan_id AND w.done_on IS NULL
+        AND (w.created_at, w.id) >= (b.created_at, b.id)
+    ))
+  ORDER BY b.created_at DESC, b.id DESC LIMIT 1
+$$;
+GRANT EXECUTE ON FUNCTION maintenance.known_service(uuid, uuid, uuid) TO nt_app, nt_worker;
+
 CREATE FUNCTION maintenance.guard_service_plan() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
@@ -332,11 +351,32 @@ CREATE TRIGGER service_plan_criterion_guard BEFORE INSERT ON maintenance.service
 
 -- Une déclaration : l'actif est dans le parc, le plan vaut pour lui, le jour est passé et ne précède pas le dernier
 -- entretien prouvé par un ordre. Une ligne d'ordre ne vient que de la clôture.
+-- Au jour même de l'ordre, une déclaration complète ses compteurs. Celui que l'ordre a lu ce jour-là reste, sauf si un
+-- relevé valide du même jour en donne un autre ; celui qu'il a lu avant peut seulement augmenter.
+CREATE FUNCTION maintenance.completed_meter(
+  p_tenant uuid, p_asset uuid, p_kind text, p_day date, p_given numeric, p_given_on date, p_proven numeric, p_proven_on date,
+  OUT value numeric, OUT day date
+) LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+BEGIN
+  IF p_proven IS NULL OR p_given IS NOT NULL THEN
+    value := p_given;
+    day := p_given_on;
+  ELSE
+    value := p_proven;
+    day := p_proven_on;
+  END IF;
+  IF p_given IS NOT NULL AND p_proven IS NOT NULL AND p_given <> p_proven AND (p_proven_on = p_day OR p_given < p_proven)
+    AND NOT EXISTS (SELECT FROM assets.meter_points(p_tenant, p_asset, p_kind) m WHERE m.day = p_day AND m.value = p_given) THEN
+    RAISE EXCEPTION 'L''ordre a lu un autre compteur' USING ERRCODE = 'check_violation', CONSTRAINT = 'service_baseline_proven';
+  END IF;
+END
+$$;
+GRANT EXECUTE ON FUNCTION maintenance.completed_meter(uuid, uuid, text, date, numeric, date, numeric, date) TO nt_app;
 CREATE FUNCTION maintenance.guard_service_baseline() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
   state text;
-  proven date;
+  proven maintenance.service_baseline;
 BEGIN
   IF NULLIF(current_setting('app.actor_kind', true), '') = 'SUPPORT' THEN
     RAISE EXCEPTION 'Un accès support n''écrit pas'
@@ -368,11 +408,27 @@ BEGIN
   IF NEW.done_on > (SELECT (statement_timestamp() AT TIME ZONE t.timezone)::date FROM iam.tenant t WHERE t.tenant_id = NEW.tenant_id) THEN
     RAISE EXCEPTION 'Entretien futur' USING ERRCODE = 'check_violation', CONSTRAINT = 'service_baseline_future';
   END IF;
-  SELECT max(b.done_on) INTO proven FROM maintenance.service_baseline b
-  WHERE b.tenant_id = NEW.tenant_id AND b.asset_id = NEW.asset_id AND b.plan_id = NEW.plan_id AND b.source = 'WORK_ORDER';
-  IF proven IS NOT NULL AND (NEW.done_on IS NULL OR NEW.done_on < proven) THEN
+  IF NEW.done_on IS NULL THEN
+    IF EXISTS (SELECT FROM maintenance.known_service(NEW.tenant_id, NEW.asset_id, NEW.plan_id) k WHERE k.source = 'WORK_ORDER') THEN
+      RAISE EXCEPTION 'Un entretien signé ne se retire pas'
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'service_baseline_proven';
+    END IF;
+    RETURN NEW;
+  END IF;
+  SELECT b.* INTO proven FROM maintenance.service_baseline b
+  WHERE b.tenant_id = NEW.tenant_id AND b.asset_id = NEW.asset_id AND b.plan_id = NEW.plan_id AND b.source = 'WORK_ORDER'
+  ORDER BY b.done_on DESC, b.created_at DESC, b.id DESC LIMIT 1;
+  IF NEW.done_on < proven.done_on THEN
     RAISE EXCEPTION 'Un ordre prouve un entretien plus récent'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'service_baseline_before_order';
+  END IF;
+  IF NEW.done_on = proven.done_on THEN
+    SELECT m.value, m.day INTO NEW.km_value, NEW.km_on FROM maintenance.completed_meter(
+      NEW.tenant_id, NEW.asset_id, 'KM', NEW.done_on, NEW.km_value, NEW.km_on, proven.km_value, proven.km_on) m;
+    SELECT m.value, m.day INTO NEW.hours_value, NEW.hours_on FROM maintenance.completed_meter(
+      NEW.tenant_id, NEW.asset_id, 'HOURS', NEW.done_on, NEW.hours_value, NEW.hours_on, proven.hours_value, proven.hours_on) m;
+    SELECT m.value, m.day INTO NEW.cycles_value, NEW.cycles_on FROM maintenance.completed_meter(
+      NEW.tenant_id, NEW.asset_id, 'CYCLES', NEW.done_on, NEW.cycles_value, NEW.cycles_on, proven.cycles_value, proven.cycles_on) m;
   END IF;
   RETURN NEW;
 END
@@ -403,16 +459,22 @@ CREATE TRIGGER service_setting_guard BEFORE INSERT ON maintenance.service_settin
 CREATE FUNCTION maintenance.guard_work_order_service() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   target record;
+  plan record;
 BEGIN
   IF NULLIF(current_setting('app.actor_kind', true), '') = 'SUPPORT' THEN
     RAISE EXCEPTION 'Un accès support n''écrit pas'
       USING ERRCODE = 'check_violation', CONSTRAINT = 'work_order_service_support';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('maintenance.service:' || NEW.asset_id::text, 0));
+  SELECT p.version, p.name, p.work INTO plan FROM maintenance.service_plan p
+  WHERE p.tenant_id = NEW.tenant_id AND p.id = NEW.plan_id FOR SHARE;
+  NEW.plan_version := coalesce(plan.version, 1);
+  NEW.plan_name := coalesce(plan.name, '');
+  NEW.plan_work := coalesce(plan.work, '');
   SELECT w.status, w.kind INTO target FROM maintenance.work_order w
   WHERE w.tenant_id = NEW.tenant_id AND w.id = NEW.work_order_id FOR SHARE;
   -- Ordre ou plan absent : la clé étrangère refusera.
-  IF NOT FOUND OR NOT EXISTS (SELECT FROM maintenance.service_plan p WHERE p.tenant_id = NEW.tenant_id AND p.id = NEW.plan_id) THEN
+  IF NOT FOUND OR plan.version IS NULL THEN
     RETURN NEW;
   END IF;
   IF target.status <> 'PROPOSED' OR target.kind <> 'PREVENTIVE' THEN
@@ -450,8 +512,8 @@ CREATE TRIGGER due_item_guard BEFORE INSERT ON maintenance.due_item FOR EACH ROW
   EXECUTE FUNCTION maintenance.guard_due_item();
 
 -- L'ordre se clôt : chaque entretien qu'il traite garde son échéance, puis devient le dernier entretien connu, au jour de
--- la signature. Le compteur est le dernier compteur valide connu ce jour-là, avec son jour ; aucun depuis l'entretien
--- précédent : il reste inconnu, il n'est jamais remplacé par un ancien.
+-- la signature. Le compteur est le dernier compteur valide connu ce jour-là, avec son jour. Un relevé qui a pu servir
+-- à l'entretien précédent ne compte pas : sans autre, le compteur reste inconnu.
 CREATE FUNCTION maintenance.complete_services() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   service record;
@@ -474,17 +536,18 @@ BEGIN
     WHERE s.tenant_id = NEW.tenant_id AND s.work_order_id = NEW.id ORDER BY s.id
   LOOP
     PERFORM pg_advisory_xact_lock(hashtextextended('maintenance.service:' || NEW.asset_id::text, 0));
-    SELECT b.* INTO previous FROM maintenance.service_baseline b
-    WHERE b.tenant_id = NEW.tenant_id AND b.asset_id = NEW.asset_id AND b.plan_id = service.plan_id
-    ORDER BY b.created_at DESC, b.id DESC LIMIT 1;
+    SELECT k.* INTO previous FROM maintenance.known_service(NEW.tenant_id, NEW.asset_id, service.plan_id) k;
     SELECT m.value, m.day INTO km FROM assets.meter_points(NEW.tenant_id, NEW.asset_id, 'KM') m
-    WHERE m.day <= signed_on AND m.day >= coalesce(previous.km_on, previous.done_on, m.day) AND m.value >= coalesce(previous.km_value, 0)
+    WHERE m.day <= signed_on AND m.value >= coalesce(previous.km_value, 0)
+      AND (previous.done_on IS NULL OR m.day > previous.done_on OR (m.day = previous.done_on AND m.value > previous.km_value))
     ORDER BY m.day DESC, m.value DESC LIMIT 1;
     SELECT m.value, m.day INTO hours FROM assets.meter_points(NEW.tenant_id, NEW.asset_id, 'HOURS') m
-    WHERE m.day <= signed_on AND m.day >= coalesce(previous.hours_on, previous.done_on, m.day) AND m.value >= coalesce(previous.hours_value, 0)
+    WHERE m.day <= signed_on AND m.value >= coalesce(previous.hours_value, 0)
+      AND (previous.done_on IS NULL OR m.day > previous.done_on OR (m.day = previous.done_on AND m.value > previous.hours_value))
     ORDER BY m.day DESC, m.value DESC LIMIT 1;
     SELECT m.value, m.day INTO cycles FROM assets.meter_points(NEW.tenant_id, NEW.asset_id, 'CYCLES') m
-    WHERE m.day <= signed_on AND m.day >= coalesce(previous.cycles_on, previous.done_on, m.day) AND m.value >= coalesce(previous.cycles_value, 0)
+    WHERE m.day <= signed_on AND m.value >= coalesce(previous.cycles_value, 0)
+      AND (previous.done_on IS NULL OR m.day > previous.done_on OR (m.day = previous.done_on AND m.value > previous.cycles_value))
     ORDER BY m.day DESC, m.value DESC LIMIT 1;
     INSERT INTO maintenance.due_item (tenant_id, plan_id, plan_version, asset_id, work_order_id, kind, interval_value,
       tolerance, reference_value, reference_on, done_value, done_on, done_exact)

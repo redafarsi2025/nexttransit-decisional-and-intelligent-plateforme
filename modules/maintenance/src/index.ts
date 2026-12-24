@@ -32,8 +32,10 @@ export {
   changeServiceSetting,
   createServicePlan,
   declareServiceBaseline,
+  countServicePlans,
   listServicePlans,
   readServiceSetting,
+  serviceUsageDays,
   retireServicePlan,
   reviseServicePlan,
 } from './service-plans.js';

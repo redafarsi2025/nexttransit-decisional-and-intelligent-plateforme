@@ -38,6 +38,8 @@ export const permissions = [
   'decision_case.read',
   'decision_case.prepare',
   'decision_case.decide',
+  'decision_action.execute',
+  'approval_limit.manage',
   'alert.read',
   'alert.treat',
   'alert_rule.manage',

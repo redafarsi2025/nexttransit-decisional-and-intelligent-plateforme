@@ -87,6 +87,8 @@ export function ServicePlanForm({
               <label className="check">
                 <input
                   type="checkbox"
+                  // Au moins un : sans intervalle, le plan n'annoncerait rien.
+                  required={criteria.length === 0}
                   checked={margins !== undefined}
                   onChange={(event) => {
                     setGiven({ ...given, [kind]: event.target.checked ? empty : undefined });

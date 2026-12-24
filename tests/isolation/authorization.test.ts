@@ -65,6 +65,7 @@ beforeAll(async () => {
       ('ESSAI_ROLES', 'defect.report'), ('ESSAI_ROLES', 'downtime.declare'), ('ESSAI_ROLES', 'downtime.plan'),
       ('ESSAI_ROLES', 'work_order.propose'), ('ESSAI_ROLES', 'service_plan.manage'),
       ('ESSAI_ROLES', 'decision_case.read'), ('ESSAI_ROLES', 'decision_case.prepare'), ('ESSAI_ROLES', 'decision_case.decide'),
+      ('ESSAI_ROLES', 'decision_action.execute'),
       ('ESSAI_ROLES', 'alert.read'), ('ESSAI_ROLES', 'alert.treat'),
       ('ESSAI_SUPPORT', 'support.grant'), ('ESSAI_MEMBRES', 'member.manage');`);
   world = await buildWorld();

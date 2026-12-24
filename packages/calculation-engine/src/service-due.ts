@@ -20,7 +20,7 @@ export type ServiceGap =
   | 'NO_BASELINE_METER'
   /** Aucun relevé depuis le dernier entretien, et aucun usage connu pour estimer. */
   | 'NO_READING'
-  /** Un relevé postérieur est plus petit que le compteur du dernier entretien : l'un des deux est faux. */
+  /** Un relevé postérieur plus petit que le compteur du dernier entretien, ou antérieur plus grand : l'un des deux est faux. */
   | 'METER_BEHIND';
 
 export interface ServiceCriterion {
@@ -77,13 +77,16 @@ export interface CriterionDue extends ServiceCriterion {
   /** La date vient de l'usage moyen, pas du calendrier. */
   readonly projected: boolean;
   readonly usage: ServiceUsage | null;
+  /** Aucun relevé depuis l'entretien : l'état se lit sur le compteur de l'entretien, et l'usage moyen donne la date. */
+  readonly unread: boolean;
   /** Le dernier relevé est d'avant l'échéance, mais l'usage moyen dit qu'elle est sans doute déjà atteinte. */
   readonly likelyReached: boolean;
 }
 export interface ServiceDue {
   readonly formula: typeof serviceDueFormula;
+  /** Le plus avancé des critères : un préavis peut être atteint avant celui du critère qui décide. */
   readonly state: ServiceState;
-  /** Le critère qui décide ; `null` : aucun critère n'est calculable. */
+  /** Le critère dont le seuil tombe le premier ; `null` : aucun critère n'est calculable. */
   readonly deciding: ServiceCriterionKind | null;
   readonly dueOn: string | null;
   readonly projected: boolean;
@@ -149,6 +152,7 @@ function criterionDue(criterion: ServiceCriterion, input: ServiceDueInput): Crit
     dueOn: null,
     projected: false,
     usage: null,
+    unread: false,
     likelyReached: false,
   } as const;
   const { baseline } = input;
@@ -163,17 +167,20 @@ function criterionDue(criterion: ServiceCriterion, input: ServiceDueInput): Crit
   const dueValue = sumExact([reference.value, criterion.interval]);
   const meter = input.meters[criterion.kind];
   const fresh = meter !== undefined && meter.last.on > reference.on;
-  if (fresh && compareExact(meter.last.value, reference.value) < 0) {
-    return { ...blank, missing: 'METER_BEHIND', reference, current: meter.last, dueValue };
-  }
+  // Un compteur ne recule pas : un relevé qui contredit celui de l'entretien n'annonce rien.
+  const contrary = [meter?.last, meter?.since].find((one) => {
+    if (!one || one.on === reference.on) return false;
+    const gap = compareExact(one.value, reference.value);
+    return one.on > reference.on ? gap < 0 : gap > 0;
+  });
+  if (contrary) return { ...blank, missing: 'METER_BEHIND', reference, current: contrary, dueValue };
   const sameDay = meter?.last.on === reference.on && compareExact(meter.last.value, reference.value) > 0;
   // Le compteur de l'entretien est lui-même un compteur connu : sans relevé plus récent, l'usage repart de lui.
   const current = meter !== undefined && (fresh || sameDay) ? meter.last : reference;
   const pace = (meter?.since ? paceOf(meter.since, meter.last) : null) ?? paceOf(reference, current);
   const usage = pace?.usage ?? null;
-  if (!fresh && pace === null && dayNumber(reference.on, 'on') < today) {
-    return { ...blank, missing: 'NO_READING', reference, dueValue };
-  }
+  const unread = !fresh && dayNumber(reference.on, 'on') < today;
+  if (unread && pace === null) return { ...blank, missing: 'NO_READING', reference, dueValue };
   const remaining = subtractExact(dueValue, current.value);
   const state = stateOf(remaining, criterion);
   const dueOn = pace && projection(current.on, remaining, pace);
@@ -187,27 +194,36 @@ function criterionDue(criterion: ServiceCriterion, input: ServiceDueInput): Crit
     dueOn,
     projected: dueOn !== null,
     usage,
+    unread,
     likelyReached: (state === 'UPCOMING' || state === 'SOON') && dueOn !== null && dueOn <= input.today,
   };
 }
 
-/** Le plus avancé d'abord, puis la date la plus proche ; une date inconnue vient après. */
-const byUrgency = (a: CriterionDue, b: CriterionDue) =>
-  ranks[b.state] - ranks[a.state] || (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999');
+/** Le jour le plus proche d'abord ; un jour inconnu vient après. */
+export function earliestFirst(a: string | null, b: string | null): number {
+  if (a === null || b === null) return Number(a === null) - Number(b === null);
+  return a.localeCompare(b);
+}
+const reached = ({ state }: CriterionDue) => state === 'DUE' || state === 'OVERDUE';
+/** Le premier seuil atteint : ceux qui le sont déjà, puis le jour le plus proche ; à jour égal, l'état le plus avancé. */
+const byThreshold = (a: CriterionDue, b: CriterionDue) =>
+  Number(reached(b)) - Number(reached(a)) || earliestFirst(a.dueOn, b.dueOn) || ranks[b.state] - ranks[a.state];
 
 export function serviceDue(input: ServiceDueInput): ServiceDue {
   const criteria = input.criteria.map((criterion) => criterionDue(criterion, input));
-  const known = criteria.filter(({ state }) => state !== 'UNKNOWN').sort(byUrgency);
+  const known = criteria.filter(({ state }) => state !== 'UNKNOWN').sort(byThreshold);
   const [first] = known;
+  const state = known.reduce<ServiceState>((most, one) => (ranks[one.state] > ranks[most] ? one.state : most), 'UNKNOWN');
   // « À venir » se dit seulement si tous les critères sont connus : celui qui manque est peut-être déjà atteint.
-  const incomplete = known.length < criteria.length && (first === undefined || first.state === 'UPCOMING');
+  const incomplete = known.length < criteria.length && state === 'UPCOMING';
   return {
     formula: serviceDueFormula,
-    state: first === undefined || incomplete ? 'UNKNOWN' : first.state,
+    state: incomplete ? 'UNKNOWN' : state,
     deciding: first?.kind ?? null,
     dueOn: first?.dueOn ?? null,
     projected: first?.projected ?? false,
-    likelyReached: known.some(({ likelyReached }) => likelyReached),
+    // Déjà atteinte par un critère, l'échéance n'est plus « sans doute » atteinte.
+    likelyReached: !known.some(reached) && known.some(({ likelyReached }) => likelyReached),
     criteria,
   };
 }

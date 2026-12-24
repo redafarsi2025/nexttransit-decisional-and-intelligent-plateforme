@@ -18,6 +18,7 @@ import { authorize } from '@nexttransit/identity';
 import {
   addFinding,
   changeServiceSetting,
+  countServicePlans,
   createServicePlan,
   declareNoParts,
   declareServiceBaseline,
@@ -32,6 +33,7 @@ import {
   retireServicePlan,
   reviseServicePlan,
   serviceDuesOf,
+  serviceUsageDays,
   type Caller,
   type NewServicePlan,
   type PlanCriterion,
@@ -47,6 +49,8 @@ let api: Database;
 let make: ReturnType<typeof fixture>;
 let app: pg.Client;
 let admin: pg.Client;
+let owner: pg.Client;
+let second: pg.Client;
 
 beforeAll(async () => {
   database = await startProductDatabase();
@@ -59,6 +63,8 @@ beforeAll(async () => {
   make = fixture(await database.connect('nt_owner'));
   app = await database.connect('nt_app');
   admin = await database.connect();
+  owner = await database.connect('nt_owner');
+  second = await database.connect('nt_app');
 });
 afterAll(async () => {
   await (api as Database | undefined)?.close();
@@ -259,7 +265,7 @@ describe('échéances', () => {
     ]);
     expect(found[0]?.criteria[0]).toMatchObject({ dueValue: '4250', remaining: '-10.5', usage: { perDay: '5' } });
     expect(found[1]?.criteria[0]).toMatchObject({ dueValue: '120000', remaining: '10000', current: { on: ago(0), value: '110000' } });
-    expect(found[1]?.lastService).toEqual({ doneOn: ago(100), workOrder: null });
+    expect(found[1]?.lastService).toEqual({ doneOn: ago(100), declared: true, workOrder: null });
   });
 
   it('sans dernier entretien connu, ou sans relevé : à compléter, jamais zéro ; une déclaration fausse se retire', async () => {
@@ -300,9 +306,9 @@ describe('échéances', () => {
     const id = await plan(org, { classId: truck.classId });
     await read(org, truck, 'KM', 60, '94000');
     await baseline(org, id, truck, ago(50), { KM: '100000' });
-    const setting = (who?: Member) => as(org, async (t) => (await readServiceSetting(t))?.usageDays ?? null, who);
+    const setting = (who?: Member) => as(org, serviceUsageDays, who);
     const first = async () =>
-      (await as(org, async (t, caller) => serviceDuesOf(t, await listMeteredAssets(t, caller, { usageDays: await readServiceSetting(t).then((one) => one?.usageDays ?? null) })))).dues[0];
+      (await as(org, async (t, caller) => serviceDuesOf(t, await listMeteredAssets(t, caller, { usageDays: await serviceUsageDays(t) })))).dues[0];
     expect(await setting()).toBeNull();
     expect((await first())?.criteria[0]).toMatchObject({ missing: 'NO_READING', usage: null });
     await read(org, truck, 'KM', 0, '105000');
@@ -311,7 +317,7 @@ describe('échéances', () => {
     await as(org, (t, caller) => changeServiceSetting(t, caller, 60));
     expect(await setting()).toBe(60);
     expect((await first())?.criteria[0]).toMatchObject({ usage: { from: ago(60), to: ago(0) } });
-    expect(await as(other, (t) => readServiceSetting(t))).toBeNull();
+    expect(await as(other, readServiceSetting)).toBeNull();
     const local = await colleague(org, 'FLEET_MANAGER', truck.site);
     expect(await refusal(() => as(org, (t, caller) => changeServiceSetting(t, caller, 10), local))).toBe('refusé');
     expect(await refusal(() => as(org, (t, caller) => changeServiceSetting(t, caller, 0)))).toBe('service_setting_usage_days_check');
@@ -336,6 +342,14 @@ describe('échéances', () => {
     expect(await refusal(() => plan(org, { assetId: truck.id, replacesId: extra, name: 'Encore' }))).toBe('maintenance.plan_replaces');
     await as(org, (t, caller) => retireServicePlan(t, caller, harsh));
     expect(await applied()).toEqual([[extra, shared].sort(), [shared]]);
+    // Il se déclare et se commande de nouveau, pas seulement à l'écran ; le nom du plan retiré est libre.
+    expect(await refusal(() => baseline(org, shared, truck, ago(1)))).toBe('accepté');
+    expect(await refusal(() => propose(org, truck, [shared]))).toBe('accepté');
+    const former = await plan(org, { classId: truck.classId, name: 'Ancien' });
+    await as(org, (t, caller) => retireServicePlan(t, caller, former));
+    expect(await refusal(() => plan(org, { assetId: truck.id, replacesId: former, name: 'Suite' }))).toBe('maintenance.plan_replaces');
+    const again = await plan(org, { classId: truck.classId, name: 'Ancien' });
+    await as(org, (t, caller) => retireServicePlan(t, caller, again));
     const { items } = await plans(org);
     expect(items.map((one) => [one.id, one.asset?.id ?? null, one.canManage])).toEqual([[extra, truck.id, true], [shared, null, true]]);
   });
@@ -393,13 +407,16 @@ describe('plans', () => {
     expect(await refusal(() => plan(org, { ...to, systemCode: 'INCONNU' }))).toBe('maintenance.system_unknown');
     for (const wrong of [
       { ...km, interval: '0' }, { ...km, notice: '20000' }, { ...km, tolerance: '20000' }, { ...km, interval: '-1' }, { ...km, notice: '' },
-      { ...days, interval: '1.5' }, { ...days, interval: '36501' },
+      { ...days, interval: '30.5' }, { ...days, notice: '1.5' }, { ...days, tolerance: '1.5' }, { ...days, interval: '36501' },
     ]) {
       expect(await refusal(() => plan(org, to, [wrong])), JSON.stringify(wrong)).toBe('maintenance.plan_margins');
     }
     expect(await refusal(() => plan(org, to))).toBe('accepté');
     expect(await refusal(() => plan(org, { ...to, name: ' VIDANGE ' }))).toBe('maintenance.plan_name_used');
-    // Le même nom sur une autre cible, ou après un retrait, ne se confond pas.
+    await raw("UPDATE packs.taxonomy_item SET retired_at = now() WHERE code = 'COOLING'", []);
+    expect(await refusal(() => plan(org, { ...to, name: 'Froid', systemCode: 'COOLING' }))).toBe('maintenance.system_unknown');
+    await raw("UPDATE packs.taxonomy_item SET retired_at = NULL WHERE code = 'COOLING'", []);
+    // Le même nom sur une autre cible ne se confond pas.
     expect(await refusal(() => plan(org, { assetId: truck.id }))).toBe('accepté');
   });
 
@@ -414,7 +431,7 @@ describe('plans', () => {
     const { workOrderId } = await propose(org, truck, [id]);
     await complete(org, workOrderId);
     expect(await refusal(() => baseline(org, id, truck, ago(1)))).toBe('maintenance.baseline_before_order');
-    expect(await refusal(() => baseline(org, id, truck, null))).toBe('maintenance.baseline_before_order');
+    expect(await refusal(() => baseline(org, id, truck, null))).toBe('maintenance.baseline_proven');
     // Le compteur oublié au moment de l'ordre se complète, au même jour.
     expect((await dues(org)).dues[0]?.criteria[0]).toMatchObject({ missing: 'NO_BASELINE_METER' });
     expect(await refusal(() => baseline(org, id, truck, ago(0), { KM: '30000' }))).toBe('accepté');
@@ -444,7 +461,7 @@ describe('ordre qui traite l’entretien', () => {
       [grease, 'UPCOMING', null, '1290'],
       [oil, 'UPCOMING', null, '1490'],
     ]);
-    expect(after[0]?.lastService).toEqual({ doneOn: ago(0), workOrder: { id: workOrderId, number } });
+    expect(after[0]?.lastService).toEqual({ doneOn: ago(0), declared: false, workOrder: { id: workOrderId, number } });
     // 1 240 h : dans la tolérance des 250 h (1 275), au-delà de celle des 50 h (1 235).
     const history = await as(org, (t, caller) => listCompletedServices(t, caller, digger.id, { limit: 10 }));
     expect(history.map((one) => [one.planId, one.withinTolerance, one.meters])).toEqual([
@@ -523,7 +540,153 @@ describe('ordre qui traite l’entretien', () => {
   });
 });
 
+describe('un ordre signé est une preuve', () => {
+  const all: MeterKind[] = ['KM', 'HOURS', 'CYCLES'];
+  const every = (value: string) => Object.fromEntries(all.map((kind) => [kind, value]));
+  const everyCriterion: PlanCriterion[] = [...all.map((kind) => ({ ...km, kind })), days];
+  const first = async (org: Client) => (await dues(org)).dues[0];
+  const references = async (org: Client) => ((await first(org))?.criteria ?? []).slice(0, 3).map(({ reference }) => reference && [reference.on, reference.value]);
+  /** Une machine à trois compteurs, avec un plan qui les suit tous. */
+  const threeMeters = async () => {
+    const org = await client();
+    const truck = await machine(org, all);
+    const id = await plan(org, { classId: truck.classId }, everyCriterion);
+    const readAll = async (day: number, value: string) => {
+      for (const kind of all) await read(org, truck, kind, day, value);
+    };
+    const sign = async (during?: () => Promise<void>) => complete(org, (await propose(org, truck, [id])).workOrderId, during);
+    return { org, truck, id, readAll, sign };
+  };
+  /** Le dernier ordre a eu lieu tant de jours plus tôt. */
+  const age = async (id: ServicePlanId, by: number) => {
+    await raw(
+      `UPDATE maintenance.service_baseline SET done_on = done_on - $2::int, created_at = created_at - $2::int * interval '1 day'
+       WHERE plan_id = $1 AND source = 'WORK_ORDER'`,
+      [id, by],
+    );
+  };
+
+  it('deux ordres de suite sans relevé entre eux : le second ne reprend pas le compteur du premier', async () => {
+    const { org, id, readAll, sign } = await threeMeters();
+    await readAll(60, '119000');
+    await sign();
+    expect(await references(org)).toEqual(all.map(() => [ago(60), '119000']));
+    await age(id, 50);
+    await sign();
+    expect(await references(org)).toEqual([null, null, null]);
+    expect((await first(org))?.criteria.slice(0, 3).map(({ missing }) => missing)).toEqual(all.map(() => 'NO_BASELINE_METER'));
+    const { rows } = await admin.query<{ kind: string; done: string | null }>(
+      `SELECT kind, done_value AS done FROM maintenance.due_item WHERE plan_id = $1 AND kind <> 'DAYS' ORDER BY kind`,
+      [id],
+    );
+    expect(rows.map(({ done }) => done)).toEqual([null, null, null]);
+  });
+
+  it('ni un relevé daté d’après la signature, ni un compteur en baisse ; le même jour, un relevé plus grand compte', async () => {
+    for (const [day, value, kept] of [
+      [-1, '16000', null],
+      [10, '9000', null],
+      [20, '15000', null],
+      [20, '15100', '15100'],
+      [19, '15000', '15000'],
+    ] as const) {
+      const { org, truck, id, readAll, sign } = await threeMeters();
+      await baseline(org, id, truck, ago(20), every('15000'));
+      await readAll(day, value);
+      await sign();
+      const { rows } = await admin.query<{ km: string | null; hours: string | null; cycles: string | null }>(
+        `SELECT trim_scale(km_value)::text AS km, trim_scale(hours_value)::text AS hours, trim_scale(cycles_value)::text AS cycles
+         FROM maintenance.service_baseline WHERE plan_id = $1 AND source = 'WORK_ORDER'`,
+        [id],
+      );
+      expect(rows, `${value}, ${String(day)} jours`).toEqual([{ km: kept, hours: kept, cycles: kept }]);
+    }
+  });
+
+  it('un critère sans compteur de départ n’a pas d’échéance à juger', async () => {
+    const { org, truck, id, sign } = await threeMeters();
+    await baseline(org, id, truck, ago(20), { HOURS: '10' });
+    await sign();
+    const { rows } = await admin.query('SELECT kind FROM maintenance.due_item WHERE plan_id = $1 ORDER BY kind', [id]);
+    expect(rows).toEqual([{ kind: 'DAYS' }, { kind: 'HOURS' }]);
+  });
+
+  it('une déclaration fausse écrite après un ordre se retire : l’entretien signé revient', async () => {
+    const { org, truck, id, readAll, sign } = await threeMeters();
+    await sign(() => readAll(0, '119000'));
+    await raw('UPDATE maintenance.service_baseline SET km_on = $2, hours_on = $2, cycles_on = $2 WHERE plan_id = $1', [id, ago(50)]);
+    await age(id, 50);
+    const proven = await first(org);
+    expect(proven).toMatchObject({ lastService: { doneOn: ago(50), declared: false, workOrder: { number: 1 } } });
+    await baseline(org, id, truck, ago(1), every('500000'));
+    expect((await first(org))?.lastService).toEqual({ doneOn: ago(1), declared: true, workOrder: null });
+    await baseline(org, id, truck, null);
+    expect(await first(org)).toEqual(proven);
+    expect(await refusal(() => baseline(org, id, truck, null))).toBe('maintenance.baseline_proven');
+  });
+
+  it('au jour de l’ordre, une déclaration complète ses compteurs et ne remplace pas ceux qu’il a lus', async () => {
+    const { org, truck, id, readAll, sign } = await threeMeters();
+    await sign(() => readAll(0, '119000'));
+    for (const kind of all) {
+      expect(await refusal(() => baseline(org, id, truck, ago(0), { [kind]: '180000' })), kind).toBe('maintenance.baseline_proven');
+      expect(await refusal(() => baseline(org, id, truck, ago(0), { [kind]: '119000' })), kind).toBe('accepté');
+    }
+    await baseline(org, id, truck, ago(0));
+    expect(await references(org)).toEqual(all.map(() => [ago(0), '119000']));
+    expect((await first(org))?.lastService).toMatchObject({ doneOn: ago(0), declared: true, workOrder: { number: 1 } });
+    // Un relevé valide du même jour corrige ce que l'ordre avait lu.
+    await readAll(0, '119400');
+    for (const kind of all) expect(await refusal(() => baseline(org, id, truck, ago(0), { [kind]: '119400' })), kind).toBe('accepté');
+    await baseline(org, id, truck, null);
+    expect((await first(org))?.lastService).toMatchObject({ declared: false });
+    expect(await references(org)).toEqual(all.map(() => [ago(0), '119000']));
+  });
+
+  it('un compteur lu avant le jour de l’ordre se précise à la hausse seulement', async () => {
+    const { org, truck, id, readAll, sign } = await threeMeters();
+    await readAll(5, '118000');
+    await sign();
+    expect(await refusal(() => baseline(org, id, truck, ago(0), { KM: '117000' }))).toBe('maintenance.baseline_proven');
+    await baseline(org, id, truck, ago(0), { KM: '118700' });
+    expect(await references(org)).toEqual([[ago(0), '118700'], [ago(5), '118000'], [ago(5), '118000']]);
+  });
+
+  it('un plan modifié ensuite ne réécrit ni l’ordre, ni l’historique', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    const id = await plan(org, { classId: truck.classId }, [days]);
+    const { workOrderId } = await propose(org, truck, [id]);
+    await as(org, (t, caller) =>
+      reviseServicePlan(t, caller, { planId: id, version: 1, name: 'Pneus', work: 'Changer les pneus', systemCode: null, criteria: [km] }));
+    const written = async () => (await as(org, (t, caller) => readWorkOrder(t, caller, workOrderId))).services;
+    expect(await written()).toEqual([{ planId: id, name: 'Vidange', work: 'Vidange et filtres', kinds: ['DAYS'] }]);
+    await complete(org, workOrderId);
+    expect(await written()).toEqual([{ planId: id, name: 'Vidange', work: 'Vidange et filtres', kinds: ['DAYS'] }]);
+    expect(await as(org, (t, caller) => listCompletedServices(t, caller, truck.id, { limit: 10 }))).toMatchObject([{ planName: 'Vidange' }]);
+    expect((await dues(org)).dues[0]).toMatchObject({ plan: { name: 'Pneus' }, lastService: { workOrder: { id: workOrderId } } });
+  });
+});
+
 describe('droits et isolation', () => {
+  it('lire le nom de qui a écrit un plan ou le réglage s’inscrit au carnet, pas lire ses propres écrits', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    await plan(org, { classId: truck.classId });
+    await as(org, (t, caller) => changeServiceSetting(t, caller, 30));
+    const reader = await colleague(org, 'FLEET_MANAGER', null);
+    const seen = async () =>
+      (await admin.query<{ subject: string }>("SELECT subject_id AS subject FROM privacy.processing_activity_log WHERE tenant_id = $1 AND purpose = 'service_plan_follow_up'", [org.tenant])).rows;
+    await plans(org);
+    await dues(org, reader);
+    expect(await as(org, countServicePlans, reader)).toBe(1);
+    expect(await seen()).toEqual([]);
+    await plans(org, reader);
+    expect(await seen()).toEqual([{ subject: org.member.id }]);
+    expect(await as(org, readServiceSetting, reader)).toMatchObject({ usageDays: 30, changedBy: 'Personne fictive' });
+    expect(await seen()).toHaveLength(2);
+  });
+
   it('écrire un plan revient au parc et à l’atelier ; celui d’une classe demande le droit sur tout le client', async () => {
     const { rows } = await admin.query<{ role_code: string }>(
       "SELECT role_code FROM iam.role_permission WHERE permission_code = 'service_plan.manage' ORDER BY 1",
@@ -617,15 +780,50 @@ describe('règles tenues par la base, en SQL direct', () => {
     expect(await put(org, 'service_baseline', { ...last, km_value: '5', km_on: ago(0) })).toBe('23514 service_baseline_meters_check');
     expect(await put(org, 'service_baseline', { ...last, done_on: null, km_value: '5', km_on: ago(3) })).toBe('23514 service_baseline_meters_check');
     expect(await put(org, 'service_baseline', { ...last, km_value: '-5', km_on: ago(1) })).toBe('23514 service_baseline_km_value_check');
+    for (const meter of ['hours', 'cycles']) {
+      expect(await put(org, 'service_baseline', { ...last, [`${meter}_value`]: '5' }), meter).toBe('23514 service_baseline_meters_check');
+      expect(await put(org, 'service_baseline', { ...last, [`${meter}_on`]: ago(1) }), meter).toBe('23514 service_baseline_meters_check');
+    }
+    expect(await put(org, 'service_baseline', { ...last, done_on: '1899-12-31' })).toBe('23514 service_baseline_done_on_check');
     const days60 = { usage_days: 60, created_by: org.member.id };
     expect(await put(org, 'service_setting', days60, support)).toBe('23514 service_setting_support');
     expect(await put(org, 'service_setting', { ...days60, created_by: someone.id }, me)).toBe('23514 service_setting_actor');
+    expect(await put(org, 'service_setting', { ...days60, usage_days: 3651 })).toBe('23514 service_setting_usage_days_check');
+    // Le propriétaire des tables a tous les droits de colonne : les déclencheurs tiennent quand même.
+    const asOwner = (text: string, values: unknown[]) => refusal(() => inTenant(owner, org.tenant, () => owner.query(text, values)));
+    const insertPlan = (column: string, value: string, name = 'Autre') =>
+      asOwner(
+        `INSERT INTO maintenance.service_plan (tenant_id, class_id, name, work, created_by, changed_by, ${column}) VALUES ($1, $2, $3, 'Travail', $4, $4, $5)`,
+        [org.tenant, truck.classId, name, org.member.id, value],
+      );
+    expect(await insertPlan('version', '4')).toBe('23514 service_plan_new');
+    expect(await insertPlan('retired_at', '2020-01-01')).toBe('23514 service_plan_new');
+    expect(await insertPlan('created_at', '2020-01-01', 'Daté')).toBe('accepté');
+    expect(await insertPlan('changed_at', '2020-01-01', 'Changé')).toBe('accepté');
+    const otherClass = await make.assetClass(org.tenant, ['KM']);
+    expect(await asOwner('UPDATE maintenance.service_plan SET class_id = $2 WHERE id = $1', [id, otherClass])).toBe('23514 service_plan_fixed');
+    expect(await asOwner('UPDATE maintenance.service_plan SET created_at = $2 WHERE id = $1', [id, '2020-01-01'])).toBe('23514 service_plan_fixed');
+    await asOwner(
+      "INSERT INTO maintenance.service_baseline (tenant_id, plan_id, asset_id, done_on, created_by, created_at) VALUES ($1, $2, $3, $4, $5, '2020-01-01')",
+      [org.tenant, id, truck.id, ago(1), org.member.id],
+    );
+    await asOwner("INSERT INTO maintenance.service_setting (tenant_id, usage_days, created_by, created_at) VALUES ($1, 9, $2, '2020-01-01')", [org.tenant, org.member.id]);
+    const old = await admin.query(
+      `SELECT FROM maintenance.service_plan WHERE tenant_id = $1 AND least(created_at, changed_at) < '2021-01-01'
+       UNION ALL SELECT FROM maintenance.service_baseline WHERE tenant_id = $1 AND created_at < '2021-01-01'
+       UNION ALL SELECT FROM maintenance.service_setting WHERE tenant_id = $1 AND created_at < '2021-01-01'`,
+      [org.tenant],
+    );
+    expect(old.rowCount).toBe(0);
+    expect(await change("work = 'Autre travail'", [])).toBe('accepté');
+    const changed = await admin.query<{ later: boolean }>('SELECT changed_at > created_at AS later FROM maintenance.service_plan WHERE id = $1', [id]);
+    expect(changed.rows).toEqual([{ later: true }]);
     expect(await change('retired_at = $2', ['2020-01-01'])).toBe('accepté');
     const { rows } = await admin.query<{ recent: boolean; version: number }>(
       "SELECT retired_at > now() - interval '1 minute' AS recent, version FROM maintenance.service_plan WHERE id = $1",
       [id],
     );
-    expect(rows).toEqual([{ recent: true, version: 1 }]);
+    expect(rows).toEqual([{ recent: true, version: 2 }]);
     expect(await change("name = 'x'", [])).toBe('23514 service_plan_retired');
     expect(await put(org, 'service_plan_criterion', { plan_id: id, kind: 'DAYS', interval_value: '9', notice: '1', tolerance: '1' }))
       .toBe('23514 service_plan_retired');
@@ -647,14 +845,59 @@ describe('règles tenues par la base, en SQL direct', () => {
         ...target, plan_version: 1, kind: 'DAYS', interval_value: '1', tolerance: '1', reference_on: ago(9), done_on: ago(0), done_exact: true,
       }),
     ).toBe('42501 due_item_direct');
+    // Une échéance en jours ne porte pas de compteur : vrai même pour qui passe les déclencheurs.
+    expect(
+      await refusal(() =>
+        raw(
+          `INSERT INTO maintenance.due_item (tenant_id, plan_id, plan_version, asset_id, work_order_id, kind, interval_value, tolerance, reference_value, reference_on, done_on, done_exact)
+           VALUES ($1, $2, 1, $3, $4, 'DAYS', 9, 1, 5, $5, $5, true)`,
+          [org.tenant, id, truck.id, workOrderId, ago(1)],
+        ),
+      ),
+    ).toBe('23514 due_item_values_check');
+    await admin.query('ROLLBACK');
     const other = await plan(org, { classId: truck.classId, name: 'Autre' }, [days]);
+    // Un ordre ne traite pas l'entretien d'un autre actif, même quand le plan vaut pour les deux.
+    const twin = await machine(org, ['KM'], truck);
+    expect(await put(org, 'work_order_service', { ...target, asset_id: twin.id, plan_id: other })).toBe('23503 work_order_service_work_order_fkey');
+    expect(await put(org, 'work_order_service', { ...target, plan_id: other, plan_name: 'Faux' })).toBe('42501');
     expect(await put(org, 'work_order_service', { ...target, plan_id: other }, actor('SUPPORT', org.member.id))).toBe('23514 work_order_service_support');
     // Approuvé, l'ordre ne reçoit plus d'entretien : le travail approuvé ne change pas en silence.
     await as(org, (t, caller) => moveWorkOrder(t, caller, { workOrderId, to: 'APPROVED' }));
     expect(await put(org, 'work_order_service', { ...target, plan_id: other })).toBe('23514 work_order_service_order');
-    // Un ordre ne traite pas l'entretien d'un autre actif.
-    const twin = await machine(org, ['KM'], truck);
-    expect(await put(org, 'work_order_service', { ...target, asset_id: twin.id, plan_id: other })).toMatch(/^23(503|514)/);
+  });
+
+  it('deux écritures du même entretien se suivent, verrou de la base compris', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    const [id, other] = [await plan(org, { classId: truck.classId }, [days]), await plan(org, { classId: truck.classId, name: 'Autre' }, [days])];
+    const orders = [(await propose(org, truck, [other])).workOrderId, (await propose(org, truck, [], 'CORRECTIVE')).workOrderId];
+    await raw("UPDATE maintenance.work_order SET kind = 'PREVENTIVE' WHERE id = ANY($1)", [orders]);
+    const service = 'INSERT INTO maintenance.work_order_service (tenant_id, work_order_id, asset_id, plan_id) VALUES ($1, $2, $3, $4)';
+    const last = 'INSERT INTO maintenance.service_baseline (tenant_id, plan_id, asset_id, done_on, created_by) VALUES ($1, $2, $3, $4, $5)';
+    const waits = (text: string, values: unknown[]) =>
+      refusal(() =>
+        inTenant(second, org.tenant, async () => {
+          await second.query("SET LOCAL lock_timeout = '300ms'");
+          await second.query(text, values);
+        }),
+      );
+    await inTenant(app, org.tenant, async () => {
+      await app.query(service, [org.tenant, orders[0], truck.id, id]);
+      expect(await waits(service, [org.tenant, orders[1], truck.id, id])).toBe('55P03');
+    });
+    expect(await waits(service, [org.tenant, orders[1], truck.id, id])).toBe('23514 work_order_service_ordered');
+    // La signature attend une déclaration en cours, et juge l'échéance depuis elle.
+    let signing: Promise<void> | undefined;
+    await inTenant(app, org.tenant, async () => {
+      await app.query(last, [org.tenant, id, truck.id, ago(10), org.member.id]);
+      expect(await waits(last, [org.tenant, id, truck.id, ago(9), org.member.id])).toBe('55P03');
+      signing = complete(org, orders[0] as WorkOrderId);
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+    });
+    await signing;
+    const { rows } = await admin.query('SELECT reference_on = $2::date AS judged FROM maintenance.due_item WHERE plan_id = $1', [id, ago(10)]);
+    expect(rows).toEqual([{ judged: true }]);
   });
 
   it('le jour est celui du client, et chaque écriture laisse sa trace dans le journal', async () => {
