@@ -1,6 +1,6 @@
 // Ce que l'API accepte et rend pour les anomalies et les immobilisations (§11.6, §21, annexe D « Anomalie »).
 // Les règles métier restent dans modules/maintenance : un contrat vérifie la forme, le module refuse par un code.
-import type { AssetId, DefectId, DowntimeEventId, WorkOrderId } from '@nexttransit/domain';
+import type { AssetId, DefectId, DowntimeEventId, ServicePlanId, WorkOrderId } from '@nexttransit/domain';
 import { z } from 'zod';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
 
@@ -17,7 +17,7 @@ export const downtimeCauses = ['BREAKDOWN', 'WORKSHOP_SLOT', 'LEGAL_INSPECTION']
 const severity = z.enum(defectSeverities);
 
 /** Ce que la personne a vu : plusieurs lignes permises, aucun autre caractère de contrôle. */
-const description = z
+export const longText = z
   .string()
   .trim()
   .min(1)
@@ -25,16 +25,16 @@ const description = z
   .regex(/^(?:[^\p{Cc}\p{Zl}\p{Zp}]|\n)+$/u);
 
 /** Code d'un système de la liste commune (`GET /asset-systems`) ; la base refuse un code inconnu ou retiré. */
-const systemCode = z
+export const assetSystemCode = z
   .string()
   .max(40)
   .regex(/^[A-Z][A-Z0-9_]*$/);
 
 export const defectRequest = z.strictObject({
   severity,
-  description,
+  description: longText,
   /** Système touché ; `null` ou absent : non précisé, l'atelier complète au tri. */
-  systemCode: systemCode.nullish(),
+  systemCode: assetSystemCode.nullish(),
   /** Heure locale du client à laquelle l'anomalie a été vue. */
   observedAt: localDateTime,
   /** Déclarer en même temps l'actif immobilisé (panne), depuis l'heure où l'anomalie a été vue. */
@@ -44,7 +44,7 @@ export const triageRequest = z.strictObject({
   severity,
   reason: optionalTextLine(500),
   /** Système touché ; absent : inchangé, `null` : non précisé. */
-  systemCode: systemCode.nullish(),
+  systemCode: assetSystemCode.nullish(),
 });
 export const rejectionRequest = z.strictObject({ reason: textLine(500) });
 export const downtimeRequest = z.strictObject({
@@ -69,7 +69,7 @@ const threeLanguages = z.strictObject({ fr: z.string(), ar: z.string(), en: z.st
 export const assetSystemsResponse = z.strictObject({
   items: z.array(
     z.strictObject({
-      code: systemCode,
+      code: assetSystemCode,
       label: threeLanguages,
       examples: threeLanguages.nullable(),
       /** Retiré : il nomme encore les anciennes anomalies, il ne se choisit plus. */
@@ -87,7 +87,7 @@ export const defectsResponse = z.strictObject({
       reportedSeverity: severity,
       status: z.enum(defectStatuses),
       /** `null` : système non précisé. */
-      systemCode: systemCode.nullable(),
+      systemCode: assetSystemCode.nullable(),
       description: z.string(),
       observedAt: instant,
       reportedAt: instant,
@@ -103,8 +103,8 @@ export const defectsResponse = z.strictObject({
           toStatus: z.enum(defectStatuses),
           fromSeverity: severity,
           toSeverity: severity,
-          fromSystemCode: systemCode.nullable(),
-          toSystemCode: systemCode.nullable(),
+          fromSystemCode: assetSystemCode.nullable(),
+          toSystemCode: assetSystemCode.nullable(),
           at: instant,
           reason: z.string().nullable(),
         }),
@@ -134,6 +134,8 @@ export const downtimesResponse = z.strictObject({
 
 // ————— Ordre de travail (mission 2.4 ; §21, annexe D, M-07, M-10) —————
 
+/** Ce qu'un plan d'entretien suit : kilomètres, heures moteur, cycles, jours. */
+export const serviceCriterionKinds = ['KM', 'HOURS', 'CYCLES', 'DAYS'] as const;
 export const workOrderKinds = ['CORRECTIVE', 'PREVENTIVE'] as const;
 /** Annexe D : Proposé → Approuvé → En attente de pièces → En cours → À vérifier → Clos ; Annulé avec motif. */
 export const workOrderStatuses = [
@@ -161,12 +163,18 @@ const quantity = z
 export const workOrderRequest = z.strictObject({
   kind: z.enum(workOrderKinds),
   /** Le travail demandé ; il ne change plus une fois l'ordre proposé. */
-  description,
+  description: longText,
   /** Anomalies triées du même actif que l'ordre traite ; aucune pour un ordre proposé seul. */
   defectIds: z
     .array(id<DefectId>())
     .max(50)
     .refine((ids) => new Set(ids).size === ids.length),
+  /** Entretiens de l'actif que l'ordre traite, en un seul arrêt ; seulement pour un ordre préventif. Absent : aucun. */
+  servicePlanIds: z
+    .array(id<ServicePlanId>())
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .optional(),
 });
 export const workOrderMoveRequest = z.strictObject({
   to: z.enum(workOrderMoves),
@@ -181,10 +189,10 @@ export const partRequest = z.strictObject({
 });
 export const noPartsRequest = z.strictObject({ reason: textLine(500) });
 export const findingRequest = z.strictObject({
-  cause: description,
+  cause: longText,
   confidence: z.enum(causalConfidences),
   /** Système réparé : il peut différer de celui de l'anomalie. `null` ou absent : non précisé. */
-  systemCode: systemCode.nullish(),
+  systemCode: assetSystemCode.nullish(),
 });
 export const releaseRequest = z.strictObject({
   /** Obligatoire seulement si la personne qui signe a saisi du temps sur l'ordre (§30.9). */
@@ -217,9 +225,13 @@ export const workOrderResponse = z.strictObject({
       id: id<DefectId>(),
       severity,
       status: z.enum(defectStatuses),
-      systemCode: systemCode.nullable(),
+      systemCode: assetSystemCode.nullable(),
       description: z.string(),
     }),
+  ),
+  /** Entretiens que l'ordre traite : sa clôture en fait le dernier entretien connu. */
+  services: z.array(
+    z.strictObject({ planId: id<ServicePlanId>(), name: z.string(), work: z.string(), kinds: z.array(z.enum(serviceCriterionKinds)) }),
   ),
   history: z.array(
     z.strictObject({
@@ -239,7 +251,7 @@ export const workOrderResponse = z.strictObject({
     z.strictObject({
       cause: z.string(),
       confidence: z.enum(causalConfidences),
-      systemCode: systemCode.nullable(),
+      systemCode: assetSystemCode.nullable(),
       at: instant,
     }),
   ),

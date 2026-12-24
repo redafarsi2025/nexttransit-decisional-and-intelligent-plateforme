@@ -8,11 +8,12 @@ import {
   type CausalConfidence,
   type DefectSeverity,
   type DefectStatus,
+  type ServiceCriterionKind,
   type TenantTransaction,
   type WorkOrderKind,
   type WorkOrderStatus,
 } from '@nexttransit/database';
-import { AccessDenied, type AssetId, type DefectId, type MembershipId, type WorkOrderId } from '@nexttransit/domain';
+import { AccessDenied, type AssetId, type DefectId, type MembershipId, type ServicePlanId, type WorkOrderId } from '@nexttransit/domain';
 import { randomUUID } from 'node:crypto';
 import { refuse, translated, type Caller, type MaintenancePermission, type Reader } from './caller.js';
 import { recordMaintenanceEvent, type MaintenanceEvent } from './outbox.js';
@@ -66,6 +67,10 @@ const refusals = {
   technical_release_own_work: 'maintenance.own_work',
   technical_release_needless_exception: 'maintenance.needless_exception',
   defect_transition: 'maintenance.defect_not_triaged',
+  service_plan_not_applied: 'maintenance.plan_not_applied',
+  work_order_service_plan_fkey: 'maintenance.plan_not_applied',
+  work_order_service_ordered: 'maintenance.service_ordered',
+  work_order_service_order: 'maintenance.service_order_kind',
 } as const;
 
 const open: readonly WorkOrderStatus[] = ['PROPOSED', 'APPROVED', 'WAITING_PARTS', 'IN_PROGRESS', 'TO_VERIFY'];
@@ -127,6 +132,8 @@ export interface NewWorkOrder {
   description: string;
   /** Anomalies triées du même actif, rattachées à l'ordre. */
   defectIds: readonly DefectId[];
+  /** Entretiens de l'actif que l'ordre traite en un seul arrêt ; seulement pour un ordre préventif. */
+  servicePlanIds?: readonly ServicePlanId[] | undefined;
 }
 
 /** Propose un ordre de travail (`work_order.propose`), seul ou depuis des anomalies triées de l'actif. */
@@ -174,6 +181,17 @@ export async function proposeWorkOrder(
           .updateTable('maintenance.defect')
           .set({ status: 'LINKED', work_order_id: row.id })
           .where('id', 'in', ids)
+          .execute(),
+      refusals,
+    );
+  }
+  const services = [...new Set(order.servicePlanIds ?? [])];
+  if (services.length > 0) {
+    await translated(
+      () =>
+        transaction
+          .insertInto('maintenance.work_order_service')
+          .values(services.map((plan) => ({ tenant_id: activeTenant, work_order_id: row.id, asset_id: target.id, plan_id: plan })))
           .execute(),
       refusals,
     );
@@ -519,6 +537,8 @@ export interface WorkOrderDetail extends WorkOrderSummary {
     systemCode: string | null;
     description: string;
   }[];
+  /** Entretiens que l'ordre traite, et les compteurs que leurs plans suivent. */
+  services: { planId: ServicePlanId; name: string; work: string; kinds: ServiceCriterionKind[] }[];
   history: { fromStatus: WorkOrderStatus | null; toStatus: WorkOrderStatus; at: Date; reason: string | null; byMe: boolean }[];
   /** `null` : réservé à l'atelier, et la personne qui lit n'en est pas. */
   labour: { startedAt: Date; endedAt: Date; byMe: boolean }[] | null;
@@ -546,7 +566,7 @@ export async function readWorkOrder(
     .executeTakeFirst();
   if (!row) throw new AccessDenied();
   const workshop = await reader.can('work_order_labour.read', row.org_node_id);
-  const [defects, history, labour, parts, findings, release] = await Promise.all([
+  const [defects, history, labour, parts, findings, release, services] = await Promise.all([
     transaction
       .selectFrom('maintenance.defect')
       .select(['id', 'severity', 'status', 'system_code', 'description'])
@@ -589,6 +609,14 @@ export async function readWorkOrder(
       .select(['signed_at', 'signed_by', 'exception_reason', 'note'])
       .where('work_order_id', '=', workOrderId)
       .executeTakeFirst(),
+    sql<WorkOrderDetail['services'][number]>`
+      SELECT p.id AS "planId", p.name, p.work, ARRAY(
+        SELECT c.kind FROM maintenance.service_plan_criterion c
+        WHERE c.tenant_id = p.tenant_id AND c.plan_id = p.id AND c.plan_version = p.version
+        ORDER BY array_position(ARRAY['KM', 'HOURS', 'CYCLES', 'DAYS'], c.kind)) AS kinds
+      FROM maintenance.work_order_service s
+      JOIN maintenance.service_plan p ON p.tenant_id = s.tenant_id AND p.id = s.plan_id
+      WHERE s.work_order_id = ${workOrderId} ORDER BY lower(p.name), p.id`.execute(transaction),
   ]);
   const others = [...new Set(labour.map(({ recorded_by }) => recorded_by))].filter((id) => id !== reader.self);
   await recordProcessing(transaction, {
@@ -610,6 +638,7 @@ export async function readWorkOrder(
       systemCode: one.system_code,
       description: one.description,
     })),
+    services: services.rows,
     history: history.map((one) => ({
       fromStatus: one.from_status,
       toStatus: one.to_status,

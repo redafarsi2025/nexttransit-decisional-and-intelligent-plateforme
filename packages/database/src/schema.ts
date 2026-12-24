@@ -31,6 +31,7 @@ import type {
   OperationalEntityId,
   OrgNodeId,
   RuleExceptionId,
+  ServicePlanId,
   SourceRecordId,
   SourceSystemId,
   TenantId,
@@ -95,6 +96,8 @@ export const downtimeCauses = ['BREAKDOWN', 'WORKSHOP_SLOT', 'LEGAL_INSPECTION']
 export type DowntimeCause = (typeof downtimeCauses)[number];
 export const workOrderKinds = ['CORRECTIVE', 'PREVENTIVE'] as const;
 export type WorkOrderKind = (typeof workOrderKinds)[number];
+/** Ce qu'un plan d'entretien suit : un compteur, ou le calendrier. */
+export type ServiceCriterionKind = MeterKind | 'DAYS';
 export const workOrderStatuses = [
   'PROPOSED',
   'APPROVED',
@@ -648,6 +651,86 @@ export interface Schema {
     signed_at: Fixed<Date>;
     exception_reason: Once<string | null>;
     note: Once<string | null>;
+  };
+  /** Plan d'entretien, pour une classe ou pour un actif : l'un des deux. Une modification ajoute une version. */
+  'maintenance.service_plan': {
+    id: Fixed<ServicePlanId>;
+    tenant_id: Once<TenantId>;
+    class_id: Once<AssetClassId | null>;
+    asset_id: Once<AssetId | null>;
+    /** Le plan de la classe que celui-ci remplace pour ce seul actif. */
+    replaces_id: Once<ServicePlanId | null>;
+    name: ColumnType<string, string, string>;
+    work: ColumnType<string, string, string>;
+    system_code: ColumnType<string | null, string | null, string | null>;
+    system_taxonomy: Fixed<'ASSET_SYSTEM'>;
+    version: ByDatabase<number>;
+    created_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+    changed_by: ColumnType<MembershipId, MembershipId, MembershipId>;
+    changed_at: Fixed<Date>;
+    retired_at: ColumnType<Date | null, never, Date>;
+  };
+  'maintenance.service_plan_criterion': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    plan_id: Once<ServicePlanId>;
+    /** Posée par la base : la version du plan au moment de l'écriture. */
+    plan_version: Fixed<number>;
+    kind: Once<ServiceCriterionKind>;
+    /** Décimales exactes, en texte, dans l'unité du genre. */
+    interval_value: Once<string>;
+    notice: Once<string>;
+    tolerance: Once<string>;
+  };
+  /** Dernier entretien connu, en ajout seul : la dernière ligne écrite vaut. Sans jour : inconnu. */
+  'maintenance.service_baseline': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    plan_id: Once<ServicePlanId>;
+    asset_id: Once<AssetId>;
+    /** Dates « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char). */
+    done_on: ColumnType<Date | null, string | null, never>;
+    km_value: Once<string | null>;
+    km_on: ColumnType<Date | null, string | null, never>;
+    hours_value: Once<string | null>;
+    hours_on: ColumnType<Date | null, string | null, never>;
+    cycles_value: Once<string | null>;
+    cycles_on: ColumnType<Date | null, string | null, never>;
+    /** WORK_ORDER : écrit par la clôture d'un ordre, jamais par le module. */
+    source: ByDatabase<'DECLARED' | 'WORK_ORDER'>;
+    work_order_id: Fixed<WorkOrderId | null>;
+    created_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+  };
+  'maintenance.work_order_service': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    work_order_id: Once<WorkOrderId>;
+    asset_id: Once<AssetId>;
+    plan_id: Once<ServicePlanId>;
+    created_at: Fixed<Date>;
+  };
+  /** Échéance traitée par un ordre, un critère par ligne, écrite par la base à la clôture. */
+  'maintenance.due_item': {
+    id: Fixed<string>;
+    tenant_id: Fixed<TenantId>;
+    plan_id: Fixed<ServicePlanId>;
+    plan_version: Fixed<number>;
+    asset_id: Fixed<AssetId>;
+    work_order_id: Fixed<WorkOrderId>;
+    kind: Fixed<ServiceCriterionKind>;
+    interval_value: Fixed<string>;
+    tolerance: Fixed<string>;
+    reference_value: Fixed<string | null>;
+    reference_on: Fixed<Date>;
+    done_value: Fixed<string | null>;
+    done_on: Fixed<Date>;
+    /** Le compteur a été lu pendant l'ordre. */
+    done_exact: Fixed<boolean>;
+    /** NULL : on ne sait pas, le compteur date d'avant l'ordre ou manque. */
+    within_tolerance: Fixed<boolean | null>;
+    completed_at: Fixed<Date>;
   };
   /** Règles et versions communes à tous les clients, écrites par les migrations seulement. */
   'decision.rule': {

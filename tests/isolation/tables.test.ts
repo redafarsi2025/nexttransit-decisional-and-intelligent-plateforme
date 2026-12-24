@@ -119,6 +119,36 @@ describe('aucune fuite entre deux clients', () => {
     });
   };
 
+  /** Un plan d'entretien pour un actif neuf ; `on` : pour cet actif. */
+  const servicePlanIn = async (tenant: string, on?: string) => {
+    const asset = on ?? (await make.asset(tenant as TenantId)).id;
+    const author = await newMember(tenant);
+    const id = await inTenant(maker, tenant, () =>
+      insert(maker, 'maintenance.service_plan', {
+        tenant_id: tenant,
+        asset_id: asset,
+        name: `Plan ${randomUUID()}`,
+        work: 'Vidange fictive',
+        created_by: author,
+        changed_by: author,
+      }),
+    );
+    return { id, asset, author };
+  };
+  /** Un ordre préventif proposé, pour cet actif. */
+  const preventiveOrder = async (tenant: string, asset: string) => {
+    const author = await newMember(tenant);
+    return inTenant(maker, tenant, () =>
+      insert(maker, 'maintenance.work_order', {
+        tenant_id: tenant,
+        asset_id: asset,
+        kind: 'PREVENTIVE',
+        description: 'Entretien fictif',
+        proposed_by: author,
+      }),
+    );
+  };
+
   /** Une anomalie triée du client, sur un actif neuf ; elle peut porter un dossier. */
   const triagedDefectIn = async (tenant: string) => {
     const asset = (await make.asset(tenant as TenantId)).id;
@@ -525,6 +555,76 @@ describe('aucune fuite entre deux clients', () => {
       foreign: { column: 'class_id', target: (tenant) => make.assetClass(tenant as TenantId) },
     },
     {
+      table: 'maintenance.service_plan',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'name',
+      row: async (tenant) => {
+        const author = await newMember(tenant);
+        return {
+          class_id: await make.assetClass(tenant as TenantId),
+          name: `Plan ${randomUUID()}`,
+          work: 'Vidange fictive',
+          created_by: author,
+          changed_by: author,
+        };
+      },
+      foreign: { column: 'class_id', target: (tenant) => make.assetClass(tenant as TenantId) },
+    },
+    {
+      table: 'maintenance.service_plan_criterion',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'notice',
+      row: async (tenant) => ({
+        plan_id: (await servicePlanIn(tenant)).id,
+        kind: 'KM',
+        interval_value: '10000',
+        notice: '1000',
+        tolerance: '500',
+      }),
+      foreign: { column: 'plan_id', target: (tenant) => servicePlanIn(tenant).then(({ id }) => id) },
+    },
+    {
+      table: 'maintenance.service_baseline',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'done_on',
+      row: async (tenant) => {
+        const { id, asset, author } = await servicePlanIn(tenant);
+        return { plan_id: id, asset_id: asset, done_on: '2026-01-05', created_by: author };
+      },
+      foreign: { column: 'plan_id', target: (tenant) => servicePlanIn(tenant).then(({ id }) => id) },
+      // Le plan d'un actif ne vaut que pour lui ; celui d'un autre client est invisible : la clé étrangère refuse.
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ asset_id: string }>('SELECT asset_id FROM maintenance.service_plan WHERE id = $1', [parent]);
+        return insert(client, 'maintenance.service_baseline', {
+          tenant_id: tenant,
+          plan_id: parent,
+          asset_id: rows[0]?.asset_id ?? (await make.asset(tenant as TenantId)).id,
+          done_on: '2026-01-05',
+          created_by: await newMember(tenant),
+        });
+      },
+    },
+    {
+      table: 'maintenance.work_order_service',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'plan_id',
+      row: async (tenant) => {
+        const { id, asset } = await servicePlanIn(tenant);
+        return { plan_id: id, asset_id: asset, work_order_id: await preventiveOrder(tenant, asset) };
+      },
+      foreign: { column: 'plan_id', target: (tenant) => servicePlanIn(tenant).then(({ id }) => id) },
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ asset_id: string }>('SELECT asset_id FROM maintenance.service_plan WHERE id = $1', [parent]);
+        const asset = rows[0]?.asset_id ?? (await make.asset(tenant as TenantId)).id;
+        return insert(client, 'maintenance.work_order_service', {
+          tenant_id: tenant,
+          plan_id: parent,
+          asset_id: asset,
+          work_order_id: await preventiveOrder(tenant, asset),
+        });
+      },
+    },
+    {
       table: 'maintenance.downtime_event',
       operations: ['SELECT', 'INSERT', 'UPDATE'],
       updatable: 'end_note',
@@ -900,6 +1000,9 @@ describe('aucune fuite entre deux clients', () => {
     ['maintenance.defect', 'reported_by'],
     ['maintenance.downtime_event', 'declared_by'],
     ['maintenance.downtime_rate', 'created_by'],
+    ['maintenance.service_plan', 'created_by'],
+    ['maintenance.service_plan', 'changed_by'],
+    ['maintenance.service_baseline', 'created_by'],
     ['maintenance.work_order', 'proposed_by'],
     ['maintenance.labour_entry', 'recorded_by'],
     ['maintenance.part_requirement', 'recorded_by'],
@@ -986,6 +1089,56 @@ describe('aucune fuite entre deux clients', () => {
             [id],
           );
           return found.rows[0]?.id ?? '';
+        },
+      });
+      expect(found).toEqual([]);
+    });
+  });
+
+  // Une échéance traitée naît de la clôture d'un ordre préventif, jamais d'une écriture directe.
+  describe.each(['nt_app', 'nt_worker'] as const)('maintenance.due_item, %s', (role) => {
+    it('aucune fuite', async () => {
+      const tenants = [await make.tenant(), await make.tenant()] as const;
+      const client = await database.connect(role);
+      const found = await tenantLeaks(owner, client, tenants, {
+        table: 'maintenance.due_item',
+        operations: role === 'nt_app' ? ['SELECT', 'INSERT'] : ['SELECT'],
+        updatable: 'tolerance',
+        insert: async (writer, tenant) => {
+          const { id: plan, asset, author } = await servicePlanIn(tenant);
+          await insert(writer, 'maintenance.service_plan_criterion', {
+            tenant_id: tenant,
+            plan_id: plan,
+            kind: 'DAYS',
+            interval_value: '365',
+            notice: '7',
+            tolerance: '7',
+          });
+          await insert(writer, 'maintenance.service_baseline', {
+            tenant_id: tenant,
+            plan_id: plan,
+            asset_id: asset,
+            done_on: '2026-01-05',
+            created_by: author,
+          });
+          const order = await preventiveOrder(tenant, asset);
+          await insert(writer, 'maintenance.work_order_service', { tenant_id: tenant, plan_id: plan, asset_id: asset, work_order_id: order });
+          const to = (status: string) =>
+            writer.query('UPDATE maintenance.work_order SET status = $2, status_by = $3 WHERE id = $1', [order, status, author]);
+          await to('APPROVED');
+          await to('IN_PROGRESS');
+          const entry = { tenant_id: tenant, work_order_id: order, recorded_by: author };
+          await insert(writer, 'maintenance.labour_entry', {
+            ...entry,
+            started_at: new Date(Date.now() - 7_200_000),
+            ended_at: new Date(Date.now() - 3_600_000),
+          });
+          await insert(writer, 'maintenance.repair_finding', { ...entry, cause: 'Entretien fictif', causal_confidence: 'CONFIRMED' });
+          await writer.query("UPDATE maintenance.work_order SET no_parts_reason = 'Aucune', no_parts_by = $2 WHERE id = $1", [order, author]);
+          await to('TO_VERIFY');
+          await insert(writer, 'maintenance.technical_release', { tenant_id: tenant, work_order_id: order, signed_by: await newMember(tenant) });
+          const done = await writer.query<{ id: string }>('SELECT id FROM maintenance.due_item WHERE work_order_id = $1', [order]);
+          return done.rows[0]?.id ?? '';
         },
       });
       expect(found).toEqual([]);

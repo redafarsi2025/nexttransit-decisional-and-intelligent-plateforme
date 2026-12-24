@@ -26,6 +26,7 @@ export type ContractId = Id<'ContractId'>;
 export type DefectId = Id<'DefectId'>;
 export type DowntimeEventId = Id<'DowntimeEventId'>;
 export type WorkOrderId = Id<'WorkOrderId'>;
+export type ServicePlanId = Id<'ServicePlanId'>;
 export type DecisionCaseId = Id<'DecisionCaseId'>;
 export type DecisionOptionId = Id<'DecisionOptionId'>;
 export type DecisionId = Id<'DecisionId'>;
