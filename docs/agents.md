@@ -108,6 +108,7 @@ Acceptée par le porteur le 20/12/2026, à condition que le développement reste
 - Un essai compare le chiffre à un calcul fait à la main, à l'écran d'origine et à la somme de ses lignes.
 - Un dossier fige ce qu'il cite. Un chiffre partiel peut servir de preuve, avec sa réserve.
 - Deux devises ne s'additionnent jamais. Aucun seuil, prix ou coût par défaut.
+- Aucune valeur en dur : la place de chaque sorte de valeur est dans `docs/missions/valeurs-en-dur.md`. Une longueur de champ vient de `textLimits`, un réglage de la plateforme de `packages/settings`.
 
 ### L'écran
 
