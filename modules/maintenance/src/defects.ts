@@ -8,6 +8,7 @@ import { refuse, translated, type Caller, type Reader } from './caller.js';
 import { openDowntime } from './downtimes.js';
 import { recordMaintenanceEvent } from './outbox.js';
 import { targetOf } from './places.js';
+import { systemRefusals } from './systems.js';
 import { description, pastInstant, reason } from './values.js';
 
 const rank: Record<DefectSeverity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
@@ -15,6 +16,8 @@ const rank: Record<DefectSeverity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, 
 export interface NewDefect {
   assetId: AssetId;
   severity: DefectSeverity;
+  /** Système touché, de la liste commune ; absent : non précisé. */
+  systemCode?: string | null | undefined;
   description: string;
   observedAt: Date;
   /** Déclarer aussi l'actif immobilisé (panne), depuis l'heure où l'anomalie a été vue. */
@@ -33,6 +36,7 @@ export async function reportDefect(transaction: TenantTransaction, caller: Calle
   if (defect.immobilize && !(await caller.can('downtime.declare', target.site))) throw new AccessDenied();
   if (target.lifecycle === 'RETIRED') refuse('maintenance.asset_retired');
   const observedAt = pastInstant(defect.observedAt);
+  const systemCode = defect.systemCode ?? null;
   const row = await translated(
     () =>
       transaction
@@ -42,14 +46,14 @@ export async function reportDefect(transaction: TenantTransaction, caller: Calle
           asset_id: target.id,
           reported_severity: defect.severity,
           severity: defect.severity,
-          system_code: null,
+          system_code: systemCode,
           description: description(defect.description),
           observed_at: observedAt,
           reported_by: caller.membershipId,
         })
         .returning(['id', 'reported_at', 'version'])
         .executeTakeFirstOrThrow(),
-    { defect_asset_retired: 'maintenance.asset_retired', defect_future: 'maintenance.date_future' },
+    { ...systemRefusals, defect_asset_retired: 'maintenance.asset_retired', defect_future: 'maintenance.date_future' },
   );
   const correlationId = randomUUID();
   await recordMaintenanceEvent(transaction, {
@@ -57,7 +61,7 @@ export async function reportDefect(transaction: TenantTransaction, caller: Calle
     aggregateType: 'defect',
     aggregateId: row.id,
     aggregateVersion: row.version,
-    payload: { assetId: target.id, severity: defect.severity, systemCode: null, reportedAt: row.reported_at.toISOString() },
+    payload: { assetId: target.id, severity: defect.severity, systemCode, reportedAt: row.reported_at.toISOString() },
     occurredAt: observedAt,
     actor: caller.userId,
     target,
@@ -79,6 +83,7 @@ export async function reportDefect(transaction: TenantTransaction, caller: Calle
 }
 
 const changeRefusals = {
+  ...systemRefusals,
   defect_closed: 'maintenance.defect_closed',
   defect_transition: 'maintenance.defect_closed',
   defect_reporter_lowers: 'maintenance.reporter_lowers',
@@ -89,7 +94,7 @@ const changeRefusals = {
 async function forChange(transaction: TenantTransaction, caller: Caller, defectId: DefectId) {
   const found = await transaction
     .selectFrom('maintenance.defect')
-    .select(['asset_id', 'severity', 'status', 'reported_by'])
+    .select(['asset_id', 'severity', 'system_code', 'status', 'reported_by'])
     .where('id', '=', defectId)
     .forNoKeyUpdate()
     .executeTakeFirst();
@@ -111,13 +116,16 @@ export interface Triage {
   severity: DefectSeverity;
   /** Obligatoire pour baisser la gravité. */
   reason?: string | null;
+  /** Système touché ; absent : inchangé, `null` : non précisé. */
+  systemCode?: string | null | undefined;
 }
 
-/** Trie une anomalie : confirme ou change sa gravité (`defect.triage`). */
+/** Trie une anomalie : confirme ou change sa gravité et son système (`defect.triage`). */
 export async function triageDefect(transaction: TenantTransaction, caller: Caller, triage: Triage): Promise<void> {
   const defect = await forChange(transaction, caller, triage.defectId);
   const why = reason(triage.reason);
-  if (defect.status === 'TRIAGED' && defect.severity === triage.severity) refuse('maintenance.nothing_changed');
+  const systemCode = triage.systemCode === undefined ? defect.system_code : triage.systemCode;
+  if (defect.status === 'TRIAGED' && defect.severity === triage.severity && defect.system_code === systemCode) refuse('maintenance.nothing_changed');
   if (rank[triage.severity] < rank[defect.severity]) {
     if (defect.reported_by === caller.membershipId) refuse('maintenance.reporter_lowers');
     if (why === null) refuse('maintenance.reason_required');
@@ -126,7 +134,13 @@ export async function triageDefect(transaction: TenantTransaction, caller: Calle
     () =>
       transaction
         .updateTable('maintenance.defect')
-        .set({ severity: triage.severity, status: 'TRIAGED', triaged_by: caller.membershipId, triage_reason: why })
+        .set({
+          severity: triage.severity,
+          system_code: systemCode,
+          status: 'TRIAGED',
+          triaged_by: caller.membershipId,
+          triage_reason: why,
+        })
         .where('id', '=', triage.defectId)
         .returning(['version', 'triaged_at'])
         .executeTakeFirstOrThrow(),
@@ -183,6 +197,8 @@ export interface DefectChange {
   toStatus: DefectStatus;
   fromSeverity: DefectSeverity;
   toSeverity: DefectSeverity;
+  fromSystemCode: string | null;
+  toSystemCode: string | null;
   at: Date;
   reason: string | null;
 }
@@ -193,6 +209,7 @@ export interface DefectSummary {
   severity: DefectSeverity;
   reportedSeverity: DefectSeverity;
   status: DefectStatus;
+  systemCode: string | null;
   description: string;
   observedAt: Date;
   reportedAt: Date;
@@ -215,7 +232,7 @@ export async function listDefects(
     .innerJoin('org.operational_entity as e', (join) =>
       join.onRef('e.tenant_id', '=', 'a.tenant_id').onRef('e.id', '=', 'a.entity_id'),
     )
-    .select(['d.id', 'd.asset_id', 'd.severity', 'd.reported_severity', 'd.status', 'd.description'])
+    .select(['d.id', 'd.asset_id', 'd.severity', 'd.reported_severity', 'd.status', 'd.system_code', 'd.description'])
     .select(['d.observed_at', 'd.reported_at', 'd.reported_by', 'd.rejection_reason', 'd.work_order_id'])
     .where('d.asset_id', '=', assetId)
     .where('e.org_node_id', 'in', reader.visibleNodes('asset.read'))
@@ -230,6 +247,7 @@ export async function listDefects(
       : await transaction
           .selectFrom('maintenance.defect_transition')
           .select(['defect_id', 'from_status', 'to_status', 'from_severity', 'to_severity', 'at', 'reason'])
+          .select(['from_system_code', 'to_system_code'])
           .where('defect_id', 'in', ids)
           .orderBy('at')
           .orderBy('id')
@@ -240,6 +258,7 @@ export async function listDefects(
     severity: row.severity,
     reportedSeverity: row.reported_severity,
     status: row.status,
+    systemCode: row.system_code,
     description: row.description,
     observedAt: row.observed_at,
     reportedAt: row.reported_at,
@@ -253,6 +272,8 @@ export async function listDefects(
         toStatus: change.to_status,
         fromSeverity: change.from_severity,
         toSeverity: change.to_severity,
+        fromSystemCode: change.from_system_code,
+        toSystemCode: change.to_system_code,
         at: change.at,
         reason: change.reason,
       })),

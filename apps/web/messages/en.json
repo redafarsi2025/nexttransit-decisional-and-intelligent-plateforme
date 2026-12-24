@@ -250,7 +250,8 @@
       "date_future": "This time is in the future.",
       "asset_retired": "This asset has left the fleet.",
       "defect_closed": "This defect is closed and can no longer be triaged.",
-      "nothing_changed": "Nothing changed: choose another severity.",
+      "nothing_changed": "Nothing changed: choose another severity or another system.",
+      "system_unknown": "This system is not, or no longer, in the list. Reload the page, then choose another one.",
       "reporter_lowers": "You reported this defect: you cannot lower its severity.",
       "downtime_open": "A downtime is already open for this asset.",
       "downtime_overlap": "This period overlaps a downtime already recorded.",
@@ -277,6 +278,18 @@
       "rate_target": "Choose a class or an asset, not both.",
       "asset_unknown": "No asset within your scope has this identifier.",
       "amount_invalid": "Invalid amount: a positive number, with at most six decimals."
+    },
+    "system": {
+      "label": "System affected",
+      "unknown": "I do not know",
+      "unspecified": "System not specified",
+      "unlisted": "Unknown system: reload the page",
+      "option": "{system} ({examples})",
+      "reportHint": "If in doubt, choose “I do not know”: the workshop completes it at triage.",
+      "triageHint": "Can be corrected until the defect is linked to a work order.",
+      "repaired": "System repaired",
+      "repairedHint": "The one really at fault: it may differ from the system reported.",
+      "repairedIs": "System repaired: {system}"
     },
     "defects": {
       "title": "Defects",

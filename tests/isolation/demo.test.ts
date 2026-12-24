@@ -6,9 +6,11 @@ import {
   availabilityResponse,
   decisionCaseResponse,
   decisionCasesResponse,
+  defectsResponse,
   indicatorResponse,
   indicatorsResponse,
   assetsResponse,
+  assetSystemsResponse,
   batchesResponse,
   contractsResponse,
   downtimeCostsResponse,
@@ -18,6 +20,8 @@ import {
   expenseSummaryResponse,
   thirdPartiesResponse,
   unregisteredContractsResponse,
+  workOrderResponse,
+  workOrdersResponse,
 } from '@nexttransit/contracts';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -181,6 +185,32 @@ describe('Données de démonstration', () => {
     // Déjà en vigueur : un coût à venir ne chiffrerait aucun arrêt.
     const starts = [...rates.classes, ...rates.assets].flatMap(({ history }) => history.map(({ validFrom }) => validFrom));
     expect(starts.every((start) => start < rates.today)).toBe(true);
+
+    // Chaque panne réparée nomme son système, celui du conducteur et celui de l'atelier. Sans système : celle à trier en direct, et au BTPH
+    // une vibration que personne n'a su expliquer.
+    const known = assetSystemsResponse.parse(await get('/asset-systems')).items.map(({ code }) => code);
+    const idOf = (code: string) => assets.find(({ internalCode }) => internalCode === code)?.id ?? '';
+    const defectsOf = async (code: string) => defectsResponse.parse(await get(`/assets/${idOf(code)}/defects`)).items;
+    const { failure, toSign, wear, falseAlarm, uncertain } = sector.systems;
+    const told: [string, string | null][] = [
+      ...[1, 2, 3].map((): [string, string] => [sector.cast.repeat, failure.reported]),
+      [sector.cast.toSign, toSign.reported],
+      [sector.cast.wear, wear.reported],
+      [sector.cast.falseAlarm, falseAlarm],
+      [sector.cast.uncertain, uncertain],
+      [sector.cast.toTriage, null],
+      [sector.cast.retired, 'ELECTRICAL'],
+      [sector.cast.thirsty, 'COOLING'],
+    ];
+    // Un même équipement peut tenir deux rôles dans l'histoire.
+    for (const code of new Set(told.map(([asset]) => asset))) {
+      const expected = told.filter(([asset]) => asset === code).map(([, system]) => system);
+      expect((await defectsOf(code)).map(({ systemCode }) => systemCode).sort(), code).toEqual(expected.sort());
+      for (const system of expected) if (system !== null) expect(known).toContain(system);
+    }
+    const orders = workOrdersResponse.parse(await get(`/assets/${idOf(sector.cast.toSign)}/work-orders`)).items;
+    const signed = await Promise.all(orders.map(async ({ id }) => workOrderResponse.parse(await get(`/work-orders/${id}`))));
+    expect(signed.flatMap(({ findings }) => findings.map(({ systemCode }) => systemCode))).toContain(toSign.repaired);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED', 'PREPARED']);

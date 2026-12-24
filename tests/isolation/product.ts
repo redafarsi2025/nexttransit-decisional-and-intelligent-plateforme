@@ -1,5 +1,5 @@
 // Le produit entier pour les essais : base et Valkey neufs, l'API réelle et le worker des e-mails réel.
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { openDatabase } from '@nexttransit/database';
 import { GenericContainer, Wait } from 'testcontainers';
 import { createApp } from '../../apps/api/dist/app.js';
@@ -15,12 +15,20 @@ import { startProductDatabase } from './database.ts';
 export const webOrigin = 'http://127.0.0.1:3100';
 export const newEmail = () => `${randomUUID()}@essai.invalid`;
 export const newSecret = () => randomBytes(12).toString('hex');
-/** Une adresse IP réservée aux essais (RFC 2544), pour que les limites d'un essai ne touchent pas les autres. */
 /** Une clé de chiffrement des seconds facteurs, propre à chaque produit lancé. */
 export const newSecondFactorKey = () => randomBytes(32).toString('base64url');
 /** Le code TOTP d'un secret en base32, pour la période courante décalée de `offset`. */
 export const codeFor = (secret: string, offset = 0) => hotp(fromBase32(secret) ?? Buffer.alloc(0), stepAt(Date.now()) + offset);
-export const newNetwork = () => `198.18.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
+let networks = 0;
+/**
+ * Une adresse IP réservée aux essais (RFC 2544), jamais rendue deux fois : tirée au hasard, elle retombait parfois sur
+ * celle d'un autre essai, avec ses tentatives déjà comptées.
+ */
+export const newNetwork = () => {
+  networks += 1;
+  if (networks >= 65_536) throw new Error('Plus d’adresse pour les essais');
+  return `198.18.${String(networks >> 8)}.${String(networks & 255)}`;
+};
 
 export async function startValkey() {
   const password = newSecret();
