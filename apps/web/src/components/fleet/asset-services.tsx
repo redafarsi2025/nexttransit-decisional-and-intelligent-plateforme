@@ -1,7 +1,14 @@
 'use client';
 // Les entretiens d'un actif, sur sa fiche : échéances, dernier entretien déclaré, ordre préventif qui en groupe plusieurs,
 // plan propre à l'actif et entretiens déjà faits. L'API et la base décident des droits.
-import type { AssetServiceDuesResponse, MeterKindCode, ServiceDueItem, WorkOrderCreatedResponse } from '@nexttransit/contracts';
+import {
+  earliestDay,
+  textLimits,
+  type AssetServiceDuesResponse,
+  type MeterKindCode,
+  type ServiceDueItem,
+  type WorkOrderCreatedResponse,
+} from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
@@ -10,9 +17,6 @@ import { Done, Submit, useSubmit } from './asset-maintenance';
 import { CalendarDate, Labeled, RefusalText, type Active } from './common';
 import { DueDetail, DueText, Method, StateBadge, useServiceAmount, useServiceUnit, type Systems } from './service-parts';
 import { ServicePlanForm } from './service-plan-form';
-
-/** Longueur que l'API accepte pour le travail demandé d'un ordre. */
-const longestDescription = 2000;
 
 interface Props {
   assetId: string;
@@ -130,7 +134,7 @@ function Declare({ assetId, due, onChanged }: { assetId: string; due: ServiceDue
         {!withdrawn && (
           <div className="grid-2">
             <Labeled id={id('day')} label={t('asset.doneOn')}>
-              <input id={id('day')} type="date" required dir="ltr" min="1900-01-01" value={doneOn} onChange={(event) => { setDoneOn(event.target.value); }} />
+              <input id={id('day')} type="date" required dir="ltr" min={earliestDay} value={doneOn} onChange={(event) => { setDoneOn(event.target.value); }} />
             </Labeled>
             {kinds.map((kind) => (
               <Labeled key={kind} id={id(kind)} label={t('asset.meterThen', { kind: t(`kind.${kind}`), unit: unit(kind) })}>
@@ -164,7 +168,7 @@ function ProposeServices({ assetId, free, onChanged }: { assetId: string; free: 
   const picked = free.filter(({ plan }) => chosen.includes(plan.id));
   const workOf = ({ plan }: ServiceDueItem) => `${plan.name}\n${plan.work}`;
   const description = written ?? picked.map(workOf).join('\n\n');
-  const tooLong = description.trim().length > longestDescription;
+  const tooLong = description.trim().length > textLimits.text;
   // Tout est commandé : il reste la confirmation du dernier envoi.
   if (free.length === 0) return <Done text={done} />;
   return (
@@ -209,10 +213,10 @@ function ProposeServices({ assetId, free, onChanged }: { assetId: string; free: 
         <Labeled id="service-description" label={t('description')} hint={t('descriptionHint')}>
           <textarea id="service-description" required aria-invalid={tooLong} aria-describedby="service-description-hint" value={description} onChange={(event) => { setWritten(event.target.value); }} />
         </Labeled>
-        {tooLong && <p className="reason" role="alert">{t('tooLong', { max: longestDescription })}</p>}
+        {tooLong && <p className="reason" role="alert">{t('tooLong', { max: textLimits.text })}</p>}
         <RefusalText answer={refusal} />
         <Done text={done} />
-        <Submit busy={busy || tooLong}>{t('submit')}</Submit>
+        <Submit busy={busy} disabled={tooLong}>{t('submit')}</Submit>
       </form>
     </details>
   );

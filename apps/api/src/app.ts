@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { Module, type DynamicModule } from '@nestjs/common';
+import { settings } from '@nexttransit/settings';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AccessGuard } from './access.guard.js';
@@ -62,10 +63,11 @@ class AppModule {
 export async function createApp(config: ApiConfig): Promise<NestFastifyApplication> {
   const backend = new Backend(config);
   // Aucun formulaire n'envoie plus que quelques champs.
-  const adapter = new FastifyAdapter({ bodyLimit: 16 * 1024 });
+  const formLimit = settings.api.formMaxKibibytes * 1024;
+  const adapter = new FastifyAdapter({ bodyLimit: formLimit });
   // Sauf le dépôt d'un fichier, en base64 dans du JSON : un tiers de plus que le fichier, et ses autres champs.
   // Le module refuse ensuite un fichier plus long que la limite (`import.file_too_large`).
-  const depositLimit = Math.ceil(config.importLimits.maxBytes / 3) * 4 + 16 * 1024;
+  const depositLimit = Math.ceil(config.importLimits.maxBytes / 3) * 4 + formLimit;
   adapter.getInstance().addHook('onRoute', (route) => {
     if ([route.method].flat().includes(depositRoute.method) && route.url === depositRoute.url) {
       route.bodyLimit = depositLimit;

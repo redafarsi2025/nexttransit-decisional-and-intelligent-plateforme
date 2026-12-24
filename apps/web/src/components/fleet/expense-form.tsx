@@ -1,12 +1,13 @@
 'use client';
 // Saisie d'une dépense, avec les mêmes contrôles qu'un fichier importé. Un avertissement n'empêche rien : la personne
 // le voit, vérifie, puis l'accepte ; il reste écrit avec la dépense.
-import type {
-  AssetsResponse,
-  ExpenseCategoriesResponse,
-  ExpenseOutcomeResponse,
-  ExpenseSettingsResponse,
-  PlacesResponse,
+import {
+  textLimits,
+  type AssetsResponse,
+  type ExpenseCategoriesResponse,
+  type ExpenseOutcomeResponse,
+  type ExpenseSettingsResponse,
+  type PlacesResponse,
 } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState, type HTMLAttributes, type ReactNode, type SyntheticEvent } from 'react';
@@ -205,7 +206,7 @@ function Entry({
               required
               dir="ltr"
               pattern="[A-Z]{3}"
-              maxLength={3}
+              maxLength={textLimits.currency}
               autoComplete="off"
               aria-describedby="expense-currency-hint"
               value={currency}
@@ -221,7 +222,7 @@ function Entry({
       <fieldset {...card('asset')}>
         <legend>{t('where')}</legend>
         <div className="grid-3">
-          {!payroll && field('assetCode', t('asset'), { list: 'expense-assets', maxLength: 64, dir: 'ltr' }, t('assetHint'))}
+          {!payroll && field('assetCode', t('asset'), { list: 'expense-assets', maxLength: textLimits.code, dir: 'ltr' }, t('assetHint'))}
           <Labeled id="expense-node" label={t('place')} hint={t('placeHint')}>
             <select
               id="expense-node"
@@ -238,7 +239,7 @@ function Entry({
               ))}
             </select>
           </Labeled>
-          {field('contractCode', t('contract'), { maxLength: 64, dir: 'ltr' }, t('contractHint'))}
+          {field('contractCode', t('contract'), { maxLength: textLimits.code, dir: 'ltr' }, t('contractHint'))}
         </div>
         <datalist id="expense-assets">
           {assetCodes.map((code) => (
@@ -250,8 +251,8 @@ function Entry({
         <legend>{t('more')}</legend>
         <p className="hint">{t('moreHint')}</p>
         <div className="grid-3">
-          {!payroll && field('supplier', fields('supplier'), { maxLength: 120 }, t('supplierHint'))}
-          {field('invoiceNumber', fields('invoice_number'), { maxLength: 64, dir: 'ltr' })}
+          {!payroll && field('supplier', fields('supplier'), { maxLength: textLimits.name }, t('supplierHint'))}
+          {field('invoiceNumber', fields('invoice_number'), { maxLength: textLimits.code, dir: 'ltr' })}
           {field('quantity', fields('quantity'), number)}
           {field('litres', fields('litres'), number)}
           {yesNo('fullTank')}

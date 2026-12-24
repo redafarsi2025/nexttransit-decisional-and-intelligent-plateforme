@@ -57,12 +57,13 @@ async function insertExpenses(transaction: TenantTransaction, caller: Caller, ac
         created_by: caller.membershipId,
       };
     });
+  const packetRows = 500; // lignes par ordre INSERT
   // La base juge un compteur d'après les dépenses déjà écrites : celles qui en portent un partent une par une.
   const packets: (typeof rows)[] = [];
   for (const row of rows) {
     const last = packets.at(-1);
     const metered = row.km_value !== null || row.hours_value !== null;
-    if (metered || last === undefined || last.length >= 500 || last[0]?.km_value != null || last[0]?.hours_value != null) {
+    if (metered || last === undefined || last.length >= packetRows || last[0]?.km_value != null || last[0]?.hours_value != null) {
       packets.push([row]);
     } else last.push(row);
   }

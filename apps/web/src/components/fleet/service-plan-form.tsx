@@ -1,7 +1,7 @@
 'use client';
 // Saisie d'un plan d'entretien : le travail, et tous les combien. Aucun intervalle, préavis ni tolérance n'est proposé :
 // l'entreprise donne les siens.
-import type { ServiceCriterionKindCode, ServicePlansResponse } from '@nexttransit/contracts';
+import { textLimits, type ServiceCriterionKindCode, type ServicePlansResponse } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { post } from '../../lib/api';
@@ -71,10 +71,10 @@ export function ServicePlanForm({
       {plan && <p className="hint">{t('form.reviseHint')}</p>}
       {children}
       <Labeled id={`${id}-name`} label={t('form.name')} hint={t('form.nameHint')}>
-        <input id={`${id}-name`} required maxLength={120} autoComplete="off" aria-describedby={`${id}-name-hint`} value={name} onChange={(event) => { setName(event.target.value); }} />
+        <input id={`${id}-name`} required maxLength={textLimits.name} autoComplete="off" aria-describedby={`${id}-name-hint`} value={name} onChange={(event) => { setName(event.target.value); }} />
       </Labeled>
       <Labeled id={`${id}-work`} label={t('form.work')} hint={t('form.workHint')}>
-        <textarea id={`${id}-work`} required maxLength={2000} aria-describedby={`${id}-work-hint`} value={work} onChange={(event) => { setWork(event.target.value); }} />
+        <textarea id={`${id}-work`} required maxLength={textLimits.text} aria-describedby={`${id}-work-hint`} value={work} onChange={(event) => { setWork(event.target.value); }} />
       </Labeled>
       <SystemField id={`${id}-system`} label={t('form.system')} hint={t('form.systemHint')} systems={systems} value={systemCode} onChange={setSystemCode} />
       <fieldset className="field">

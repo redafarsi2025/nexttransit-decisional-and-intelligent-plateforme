@@ -1,6 +1,6 @@
 'use client';
 // Les plans d'entretien de l'entreprise, par classe et par actif, et le réglage du calcul. Rien n'est proposé d'office.
-import type { AssetClassesResponse, AssetSystemsResponse, ServicePlansResponse } from '@nexttransit/contracts';
+import { usageDaysMaximum, type AssetClassesResponse, type AssetSystemsResponse, type ServicePlansResponse } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
@@ -273,7 +273,7 @@ function Setting({
           )}
         >
           <Labeled id="service-usage-days" label={t('days')} hint={t('daysHint')}>
-            <input id="service-usage-days" type="number" required min={1} max={3650} dir="ltr" aria-describedby="service-usage-days-hint" value={days} onChange={(event) => { setDays(event.target.value); }} />
+            <input id="service-usage-days" type="number" required min={1} max={usageDaysMaximum} dir="ltr" aria-describedby="service-usage-days-hint" value={days} onChange={(event) => { setDays(event.target.value); }} />
           </Labeled>
           <RefusalText answer={refusal} />
           <div className="actions">

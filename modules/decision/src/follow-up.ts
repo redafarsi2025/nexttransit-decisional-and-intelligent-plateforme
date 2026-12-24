@@ -2,7 +2,7 @@
 // en est vraiment. « Action faite » et « résultat confirmé » sont deux faits à part. Les dates, les preuves admises, la
 // comparaison au même indicateur et l'ordre des étapes sont tenus par la base ; le module contrôle les droits, traduit
 // les refus, écrit les événements et inscrit au carnet la lecture des noms.
-import { ongoing, type ActionProofsResponse, type FollowUp, type FollowUpResponse, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
+import { listLimits, textLimits, ongoing, type ActionProofsResponse, type FollowUp, type FollowUpResponse, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -73,7 +73,7 @@ export async function insertAction(
         tenant_id: activeTenant,
         case_id: caseId,
         decision_id: decisionId,
-        summary: textLine(summary, 200),
+        summary: textLine(summary, textLimits.title),
         owner_id: ownerId,
         due_on: dueOn,
         planned_by: caller.membershipId,
@@ -320,8 +320,8 @@ export async function recordOutcome(transaction: TenantTransaction, caller: Call
         result: outcome.result,
         observation: paragraph(outcome.observation),
         kpi_result_id: outcome.resultId,
-        distortions: text(outcome.distortions, 2000),
-        lesson: text(outcome.lesson, 1000),
+        distortions: text(outcome.distortions, textLimits.text),
+        lesson: text(outcome.lesson, textLimits.observation),
         next_review_on: outcome.nextReviewOn,
         reviewed_by: caller.membershipId,
       })
@@ -464,7 +464,7 @@ export async function listFollowUp(transaction: TenantTransaction, reader: Reade
   const { rows: lessons } = await sql<Row<FollowUpResponse>['lessons'][number]>`
     SELECT ${caseJson} AS case, r.result, r.lesson, r.reviewed_at AS "reviewedAt"
     FROM decision.outcome r JOIN decision.control_case c ON c.tenant_id = r.tenant_id AND c.id = r.case_id
-    WHERE r.lesson IS NOT NULL AND ${readable} ORDER BY r.reviewed_at DESC, r.id DESC LIMIT 10`.execute(transaction);
+    WHERE r.lesson IS NOT NULL AND ${readable} ORDER BY r.reviewed_at DESC, r.id DESC LIMIT ${listLimits.lessons}`.execute(transaction);
   // Des noms affichés : la consultation s'inscrit au carnet (loi 18-07), sauf celle de son propre nom.
   await recordProcessing(transaction, {
     operation: 'READ',

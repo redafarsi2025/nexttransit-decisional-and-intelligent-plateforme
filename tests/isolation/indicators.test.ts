@@ -687,6 +687,20 @@ describe('dépenses et coûts (DP-01, FL-08, FL-09)', () => {
     });
   });
 
+  it('sans compteur choisi, le coût d’usage suit celui de l’équipement : les heures d’un engin, jamais des km supposés', async () => {
+    const org = await company();
+    const [engine, bare] = [await truck(org, org.site), await truck(org, org.site)];
+    await meter(org, engine, '100', at(5, 8), 'HOURS');
+    await meter(org, engine, '300', at(25, 8), 'HOURS');
+    await expense(org, day(10), '90000', { assetCode: engine.code });
+    expect(await panel(org, 'FL-09', { asset: engine.id })).toMatchObject({ meter: 'HOURS', outcome: { value: '450', denominator: '200' } });
+    await meter(org, engine, '10', at(6, 8));
+    expect(await panel(org, 'FL-09', { asset: engine.id })).toMatchObject({ meter: 'KM' });
+    expect(await panel(org, 'FL-09', { asset: engine.id, meter: 'HOURS' })).toMatchObject({ meter: 'HOURS' });
+    // Aucun compteur : l'unité n'est pas supposée.
+    expect(await panel(org, 'FL-09', { asset: bare.id })).toMatchObject({ meter: null, outcome: { missing: 'TWO_READINGS' } });
+  });
+
   it('deux compteurs qui se contredisent n’annoncent aucun coût ; un compteur écarté et une dépense absente se disent', async () => {
     const org = await company();
     const [torn, idle] = [await truck(org, org.site), await truck(org, org.site)];

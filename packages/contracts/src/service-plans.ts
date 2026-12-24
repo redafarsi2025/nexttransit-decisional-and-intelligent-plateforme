@@ -3,6 +3,7 @@
 import type { AssetClassId, AssetId, ServicePlanId, WorkOrderId } from '@nexttransit/domain';
 import { z } from 'zod';
 import { meterKinds, textLine } from './fleet.js';
+import { lastPage, textLimits, usageDaysMaximum } from './limits.js';
 import { assetSystemCode, longText, serviceCriterionKinds, workOrderStatuses } from './maintenance.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
@@ -24,7 +25,7 @@ const state = z.enum(serviceStates);
 /** Un critère : l'intervalle, le préavis avant l'échéance et la tolérance après, dans l'unité du genre. */
 const criterion = z.strictObject({ kind, interval: decimal, notice: decimal, tolerance: decimal });
 const content = {
-  name: textLine(120),
+  name: textLine(textLimits.name),
   /** Ce qu'il faut faire, dans les mots du client. */
   work: longText,
   systemCode: assetSystemCode.nullable(),
@@ -80,7 +81,7 @@ export const servicePlansResponse = z.strictObject({
 });
 
 /** Jours de relevés sur lesquels se mesure l'usage quotidien moyen. Le client les donne : aucune valeur n'est supposée. */
-export const serviceSettingRequest = z.strictObject({ usageDays: z.number().int().min(1).max(3650) });
+export const serviceSettingRequest = z.strictObject({ usageDays: z.number().int().min(1).max(usageDaysMaximum) });
 
 /** Le dernier entretien, déclaré. `doneOn` à `null` : inconnu, une déclaration fausse est ainsi retirée. */
 export const serviceBaselineRequest = z
@@ -152,7 +153,7 @@ const formula = z.strictObject({ id: z.literal('CAE-01'), version: z.number().in
 
 export const serviceDuesQuery = z.strictObject({
   state: state.optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  page: z.coerce.number().int().min(1).max(lastPage).default(1),
 });
 /** Les échéances de tous les équipements en service visibles, la plus avancée d'abord. */
 export const serviceDuesResponse = z.strictObject({

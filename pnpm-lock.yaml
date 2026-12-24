@@ -47,6 +47,9 @@ importers:
       '@nexttransit/organization':
         specifier: workspace:*
         version: link:modules/organization
+      '@nexttransit/settings':
+        specifier: workspace:*
+        version: link:packages/settings
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -131,6 +134,9 @@ importers:
       '@nexttransit/organization':
         specifier: workspace:*
         version: link:../../modules/organization
+      '@nexttransit/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       bullmq:
         specifier: 6.9.0
         version: 6.9.0(ioredis@6.2.0(supports-color@7.2.0))(pg@8.23.1)
@@ -210,6 +216,9 @@ importers:
       '@nexttransit/maintenance':
         specifier: workspace:*
         version: link:../../modules/maintenance
+      '@nexttransit/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       bullmq:
         specifier: 6.9.0
         version: 6.9.0(ioredis@6.2.0(supports-color@7.2.0))(pg@8.23.1)
@@ -270,6 +279,9 @@ importers:
       '@nexttransit/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@nexttransit/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       '@node-rs/argon2':
         specifier: 2.2.2
         version: 2.2.2
@@ -356,6 +368,12 @@ importers:
         version: 8.23.1
 
   packages/domain: {}
+
+  packages/settings:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
 packages:
 

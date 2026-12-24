@@ -3,6 +3,7 @@
 import type { AssetId, DefectId, DowntimeEventId, ServicePlanId, WorkOrderId } from '@nexttransit/domain';
 import { z } from 'zod';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
+import { listLimits, textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -21,13 +22,13 @@ export const longText = z
   .string()
   .trim()
   .min(1)
-  .max(2000)
+  .max(textLimits.text)
   .regex(/^(?:[^\p{Cc}\p{Zl}\p{Zp}]|\n)+$/u);
 
 /** Code d'un système de la liste commune (`GET /asset-systems`) ; la base refuse un code inconnu ou retiré. */
 export const assetSystemCode = z
   .string()
-  .max(40)
+  .max(textLimits.shortCode)
   .regex(/^[A-Z][A-Z0-9_]*$/);
 
 export const defectRequest = z.strictObject({
@@ -42,20 +43,20 @@ export const defectRequest = z.strictObject({
 });
 export const triageRequest = z.strictObject({
   severity,
-  reason: optionalTextLine(500),
+  reason: optionalTextLine(textLimits.note),
   /** Système touché ; absent : inchangé, `null` : non précisé. */
   systemCode: assetSystemCode.nullish(),
 });
-export const rejectionRequest = z.strictObject({ reason: textLine(500) });
+export const rejectionRequest = z.strictObject({ reason: textLine(textLimits.note) });
 export const downtimeRequest = z.strictObject({
   cause: z.enum(downtimeCauses),
   startedAt: localDateTime,
   /** Obligatoire pour un arrêt planifié, absent pour une panne. */
   plannedEndAt: localDateTime.nullable(),
   /** Le motif de la déclaration (§11.6). */
-  note: textLine(500),
+  note: textLine(textLimits.note),
 });
-export const downtimeEndRequest = z.strictObject({ endedAt: localDateTime, note: optionalTextLine(500) });
+export const downtimeEndRequest = z.strictObject({ endedAt: localDateTime, note: optionalTextLine(textLimits.note) });
 
 export const reportedDefectResponse = z.strictObject({
   defectId: id<DefectId>(),
@@ -167,27 +168,27 @@ export const workOrderRequest = z.strictObject({
   /** Anomalies triées du même actif que l'ordre traite ; aucune pour un ordre proposé seul. */
   defectIds: z
     .array(id<DefectId>())
-    .max(50)
+    .max(listLimits.workOrderDefects)
     .refine((ids) => new Set(ids).size === ids.length),
   /** Entretiens de l'actif que l'ordre traite, en un seul arrêt ; seulement pour un ordre préventif. Absent : aucun. */
   servicePlanIds: z
     .array(id<ServicePlanId>())
-    .max(50)
+    .max(listLimits.workOrderServices)
     .refine((ids) => new Set(ids).size === ids.length)
     .optional(),
 });
 export const workOrderMoveRequest = z.strictObject({
   to: z.enum(workOrderMoves),
   /** Obligatoire pour annuler et pour renvoyer en cours après une vérification. */
-  reason: optionalTextLine(500),
+  reason: optionalTextLine(textLimits.note),
 });
 export const labourRequest = z.strictObject({ startedAt: localDateTime, endedAt: localDateTime });
 export const partRequest = z.strictObject({
-  designation: textLine(200),
+  designation: textLine(textLimits.title),
   quantity,
-  supplier: optionalTextLine(200),
+  supplier: optionalTextLine(textLimits.title),
 });
-export const noPartsRequest = z.strictObject({ reason: textLine(500) });
+export const noPartsRequest = z.strictObject({ reason: textLine(textLimits.note) });
 export const findingRequest = z.strictObject({
   cause: longText,
   confidence: z.enum(causalConfidences),
@@ -196,8 +197,8 @@ export const findingRequest = z.strictObject({
 });
 export const releaseRequest = z.strictObject({
   /** Obligatoire seulement si la personne qui signe a saisi du temps sur l'ordre (§30.9). */
-  exceptionReason: optionalTextLine(500),
-  note: optionalTextLine(500),
+  exceptionReason: optionalTextLine(textLimits.note),
+  note: optionalTextLine(textLimits.note),
 });
 
 export const workOrderCreatedResponse = z.strictObject({ workOrderId: id<WorkOrderId>(), number: z.int().positive() });

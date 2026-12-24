@@ -2,7 +2,16 @@
 // soumettre, la fiabilité, la séparation des tâches et l'empreinte des données d'entrée sont tenus par la base ; le
 // module contrôle les droits, traduit les refus, écrit les événements et inscrit au carnet la lecture des décisions
 // des autres (donnée personnelle D-08).
-import type { AlertDomain, AlertOutcome, AlertSeverity, AlertStatus, AlertVerdict, RuleCode, RuleFacts } from '@nexttransit/contracts';
+import {
+  textLimits,
+  type AlertDomain,
+  type AlertOutcome,
+  type AlertSeverity,
+  type AlertStatus,
+  type AlertVerdict,
+  type RuleCode,
+  type RuleFacts,
+} from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -258,7 +267,7 @@ export async function addOption(
         tenant_id: activeTenant,
         case_id: caseId,
         kind: option.kind,
-        summary: textLine(option.summary, 200),
+        summary: textLine(option.summary, textLimits.title),
         consequences: paragraph(option.consequences),
         estimated_cost: option.estimatedCost,
         estimated_delay_hours: option.estimatedDelayHours,
@@ -362,7 +371,7 @@ export async function decideCase(
         review_on: choice.reviewOn,
         exception_reason: reason(choice.exceptionReason),
         baseline_item_id: baseline?.kind === 'INDICATOR' ? baseline.itemId : null,
-        baseline_statement: baseline?.kind === 'STATEMENT' ? paragraph(baseline.statement, 1000) : null,
+        baseline_statement: baseline?.kind === 'STATEMENT' ? paragraph(baseline.statement, textLimits.observation) : null,
         confounders: choice.kind === 'CHOICE' && choice.confounders ? paragraph(choice.confounders) : null,
         decided_by: caller.membershipId,
         case_version: choice.caseVersion,

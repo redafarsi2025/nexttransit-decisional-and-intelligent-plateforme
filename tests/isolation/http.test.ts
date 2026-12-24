@@ -1,11 +1,14 @@
 // L'API réelle, vue de l'extérieur : parcours, sessions, isolation, CSRF, limites et réponses sans fuite.
 import { randomUUID } from 'node:crypto';
 import {
+  alertRulesResponse,
+  decisionCaseResponse,
   errorResponse,
   invitationsResponse,
   membersResponse,
   meResponse,
 } from '@nexttransit/contracts';
+import { settings } from '@nexttransit/settings';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ErrorsFilter } from '../../apps/api/dist/errors.filter.js';
 import { networkOf, quotas } from '../../apps/api/dist/limits.js';
@@ -359,6 +362,8 @@ describe('toutes les routes', () => {
       action: plan,
     });
     const followed = await call<{ followUp: { actions: { id: string }[] } }>(product, victim.cookie, 'GET', `/decision-cases/${decidedCase}`);
+    // Les valeurs proposées par la plateforme arrivent avec les deux réponses complètes.
+    expect(decisionCaseResponse.parse(await call(product, victim.cookie, 'GET', `/decision-cases/${decidedCase}`)).suggestedReviewDays).toEqual(settings.proposals.decisionReviewDays);
     const actionId = followed.followUp.actions[0]?.id ?? '';
     // Un plan d'entretien de la victime pour sa classe, son réglage du calcul et le dernier entretien déclaré.
     const criteria = [{ kind: 'DAYS', interval: '180', notice: '10', tolerance: '5' }];
@@ -736,6 +741,14 @@ describe('toutes les routes', () => {
     for (const attack of Object.values(attacks)) await attack();
     expect([await members(victim.cookie), await invitations(victim.cookie)]).toEqual(before);
     expect(await fleetBefore()).toEqual(fleetState);
+  });
+
+  it('les jours de repos proposés sont ceux du pays du client, et aucun si ce pays n’est pas réglé', async () => {
+    const [algerian, other] = [await product.signUp(), await product.signUp({ countryCode: 'FR' })];
+    const rules = async (cookie: string) => alertRulesResponse.parse(await call(product, cookie, 'GET', '/alert-rules'));
+    const { alertPolicy, restDaysByCountry } = settings.proposals;
+    expect(await rules(algerian.cookie)).toMatchObject({ policy: null, suggestedPolicy: { ...alertPolicy, restDays: restDaysByCountry['DZ'] } });
+    expect(await rules(other.cookie)).toMatchObject({ policy: null, suggestedPolicy: { ...alertPolicy, restDays: null } });
   });
 
   it('une écriture sans origine, depuis une autre origine ou sans JSON est refusée partout', async () => {

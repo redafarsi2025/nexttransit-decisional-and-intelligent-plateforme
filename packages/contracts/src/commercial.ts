@@ -3,6 +3,7 @@
 import type { ContractId, OrgNodeId, ThirdPartyId } from '@nexttransit/domain';
 import { z } from 'zod';
 import { optionalTextLine, textLine } from './fleet.js';
+import { textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -17,13 +18,13 @@ export const legalNatures = ['COMPANY', 'INDIVIDUAL'] as const;
 // ————— Clients et fournisseurs —————
 
 const partyDetails = {
-  name: textLine(120),
+  name: textLine(textLimits.name),
   customer: z.boolean(),
   supplier: z.boolean(),
   /** `null` : non dit ; protégé comme une personne physique (loi 18-07). */
   legalNature: z.enum(legalNatures).nullable(),
 };
-export const thirdPartyRequest = z.strictObject({ code: textLine(64), ...partyDetails });
+export const thirdPartyRequest = z.strictObject({ code: textLine(textLimits.code), ...partyDetails });
 /** `version` : la fiche que la personne a lue. Une fiche changée entre-temps se relit d'abord. */
 export const thirdPartyDetailsRequest = z.strictObject({ ...partyDetails, version });
 export const closedRequest = z.strictObject({ closed: z.boolean(), version });
@@ -52,20 +53,20 @@ export const createdThirdPartyResponse = z.strictObject({ thirdPartyId: id<Third
 
 const contractDetails = {
   kind: z.enum(contractKinds),
-  title: textLine(200),
+  title: textLine(textLimits.title),
   /** Site, unité ou entité juridique qui en répond. */
   nodeId: id<OrgNodeId>(),
   /** Le client ou le fournisseur, par son code. */
-  party: z.strictObject({ side: z.enum(partySides), code: textLine(64) }).nullable(),
+  party: z.strictObject({ side: z.enum(partySides), code: textLine(textLimits.code) }).nullable(),
   startsOn: day.nullable(),
   endsOn: day.nullable(),
   agreedAmount: decimal.nullable(),
   /** `null` : la devise du client. */
   currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
   signedOn: day.nullable(),
-  documentRef: optionalTextLine(120),
+  documentRef: optionalTextLine(textLimits.name),
 };
-export const contractRequest = z.strictObject({ code: textLine(64), ...contractDetails });
+export const contractRequest = z.strictObject({ code: textLine(textLimits.code), ...contractDetails });
 export const contractDetailsRequest = z.strictObject({ ...contractDetails, version });
 export const contractConfirmationRequest = z.strictObject({ version });
 export const contractsQuery = z.strictObject({

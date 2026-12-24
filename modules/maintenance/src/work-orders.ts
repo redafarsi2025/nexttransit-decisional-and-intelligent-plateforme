@@ -1,6 +1,7 @@
 // Ordre de travail et remise en service signée (§21, §30.9, annexe D « Ordre de travail », M-07, M-10). Le chemin,
 // les éléments de clôture et la séparation des tâches sont tenus par la base ; le module refuse d'abord avec un code
 // clair, écrit les événements et inscrit au carnet la lecture du temps des autres (donnée personnelle).
+import { textLimits } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -299,9 +300,9 @@ export async function addPart(
         .values({
           tenant_id: activeTenant,
           work_order_id: order.id,
-          designation: textLine(part.designation, 200),
+          designation: textLine(part.designation, textLimits.title),
           quantity: part.quantity,
-          supplier: part.supplier === null || part.supplier === undefined ? null : textLine(part.supplier, 200),
+          supplier: part.supplier === null || part.supplier === undefined ? null : textLine(part.supplier, textLimits.title),
           recorded_by: caller.membershipId,
         })
         .execute(),

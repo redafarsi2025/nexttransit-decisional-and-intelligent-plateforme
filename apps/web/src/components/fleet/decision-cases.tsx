@@ -3,6 +3,8 @@
 // fiche d'un dossier avec ses preuves, ses options, sa soumission et sa décision. Les droits affichés ne sont qu'une
 // aide : l'API et la base décident.
 import {
+  earliestDay,
+  textLimits,
   decisionOptionKinds,
   decisionStrengths,
   type AlertResponse,
@@ -17,6 +19,7 @@ import {
   type DefectsResponse,
   type DowntimesResponse,
   type EvidenceReliabilityCode,
+  type IndicatorMeter,
   type IndicatorsResponse,
 } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
@@ -301,7 +304,7 @@ function OpenForm({
         <input
           id="case-question"
           required
-          maxLength={500}
+          maxLength={textLimits.note}
           aria-describedby="case-question-hint"
           value={question}
           onChange={(event) => { setQuestion(event.target.value); }}
@@ -697,7 +700,7 @@ function Hypotheses({ data, active, canAdd, onChanged }: { data: Detail; active:
           }}
         >
           <Labeled id="hypothesis" label={t('hypothesisAdd')}>
-            <input id="hypothesis" required maxLength={500} value={statement} onChange={(event) => { setStatement(event.target.value); }} />
+            <input id="hypothesis" required maxLength={textLimits.note} value={statement} onChange={(event) => { setStatement(event.target.value); }} />
           </Labeled>
           <RefusalText answer={refusal} />
           <Done text={done} />
@@ -726,7 +729,7 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
   const [from, setFrom] = useState('');
   const [to, setTo] = useState(today);
   const [currency, setCurrency] = useState('');
-  const [meter, setMeter] = useState<'KM' | 'HOURS'>('KM');
+  const [meter, setMeter] = useState<IndicatorMeter | ''>('');
   // « STATEMENT », ou le genre et l'identifiant de l'enregistrement à relever.
   const [source, setSource] = useState('STATEMENT');
   const [statement, setStatement] = useState('');
@@ -742,7 +745,7 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
           : kind === 'ALERT'
             ? { kind, alertId: recordId }
           : kind === 'INDICATOR'
-            ? { kind, code: recordId, from, to, currency: currency === '' ? null : currency, meter }
+            ? { kind, code: recordId, from, to, currency: currency === '' ? null : currency, meter: meter === '' ? null : meter }
             : { kind, statement };
   const chosen = kind === 'INDICATOR' ? indicators.find(({ code }) => code === recordId) : undefined;
   return (
@@ -793,7 +796,7 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
           <textarea
             id="evidence-statement"
             required
-            maxLength={2000}
+            maxLength={textLimits.text}
             aria-describedby="evidence-statement-hint"
             value={statement}
             onChange={(event) => { setStatement(event.target.value); }}
@@ -805,10 +808,10 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
           <p className="hint">{t('indicatorHint')}</p>
           <div className="grid-3">
             <Labeled id="evidence-from" label={t('indicatorFrom')}>
-              <input id="evidence-from" type="date" required dir="ltr" min="1900-01-01" max={today} value={from} onChange={(event) => { setFrom(event.target.value); }} />
+              <input id="evidence-from" type="date" required dir="ltr" min={earliestDay} max={today} value={from} onChange={(event) => { setFrom(event.target.value); }} />
             </Labeled>
             <Labeled id="evidence-to" label={t('indicatorTo')}>
-              <input id="evidence-to" type="date" required dir="ltr" min={from || '1900-01-01'} max={today} value={to} onChange={(event) => { setTo(event.target.value); }} />
+              <input id="evidence-to" type="date" required dir="ltr" min={from || earliestDay} max={today} value={to} onChange={(event) => { setTo(event.target.value); }} />
             </Labeled>
             {(chosen.unit === 'MONEY' || chosen.unit === 'MONEY_PER_USE') && (
               <Labeled id="evidence-currency" label={t('indicatorCurrency')} hint={t('indicatorCurrencyHint')}>
@@ -816,7 +819,7 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
                   id="evidence-currency"
                   dir="ltr"
                   pattern="[A-Z]{3}"
-                  maxLength={3}
+                  maxLength={textLimits.currency}
                   aria-describedby="evidence-currency-hint"
                   value={currency}
                   onChange={(event) => { setCurrency(event.target.value.toUpperCase()); }}
@@ -825,7 +828,8 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
             )}
             {chosen.unit === 'MONEY_PER_USE' && (
               <Labeled id="evidence-meter" label={i('panel.meter')}>
-                <select id="evidence-meter" value={meter} onChange={(event) => { setMeter(event.target.value === 'HOURS' ? 'HOURS' : 'KM'); }}>
+                <select id="evidence-meter" value={meter} onChange={(event) => { setMeter(event.target.value as IndicatorMeter | ''); }}>
+                  <option value="">{i('panel.assetMeter')}</option>
                   <option value="KM">{i('panel.km')}</option>
                   <option value="HOURS">{i('panel.hours')}</option>
                 </select>
@@ -946,13 +950,13 @@ function OptionsPanel({ data, canAdd, onChanged }: { data: Detail; canAdd: boole
             </select>
           </Labeled>
           <Labeled id="option-summary" label={t('summary')}>
-            <input id="option-summary" required maxLength={200} value={summary} onChange={(event) => { setSummary(event.target.value); }} />
+            <input id="option-summary" required maxLength={textLimits.title} value={summary} onChange={(event) => { setSummary(event.target.value); }} />
           </Labeled>
           <Labeled id="option-consequences" label={t('consequences')} hint={t('consequencesHint')}>
             <textarea
               id="option-consequences"
               required
-              maxLength={2000}
+              maxLength={textLimits.text}
               aria-describedby="option-consequences-hint"
               value={consequences}
               onChange={(event) => { setConsequences(event.target.value); }}
@@ -1177,7 +1181,7 @@ function SubmitForm({ data, onChanged }: { data: Detail; onChanged: () => Promis
         <input
           id="case-strength-reason"
           required
-          maxLength={500}
+          maxLength={textLimits.note}
           aria-describedby="case-strength-reason-hint"
           value={strengthReason}
           onChange={(event) => { setStrengthReason(event.target.value); }}
@@ -1289,7 +1293,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
         <textarea
           id="decision-reason"
           required
-          maxLength={2000}
+          maxLength={textLimits.text}
           aria-describedby="decision-reason-hint"
           value={reason}
           onChange={(event) => { setReason(event.target.value); }}
@@ -1300,7 +1304,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
           <textarea
             id="decision-effect"
             required
-            maxLength={2000}
+            maxLength={textLimits.text}
             aria-describedby="decision-effect-hint"
             value={expectedEffect}
             onChange={(event) => { setExpectedEffect(event.target.value); }}
@@ -1331,7 +1335,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
               <textarea
                 id="decision-baseline-text"
                 required
-                maxLength={1000}
+                maxLength={textLimits.observation}
                 aria-describedby="decision-baseline-text-hint"
                 value={baselineStatement}
                 onChange={(event) => { setBaselineStatement(event.target.value); }}
@@ -1341,7 +1345,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
           <Labeled id="decision-confounders" label={t('confounders')} hint={t('confoundersHint')}>
             <textarea
               id="decision-confounders"
-              maxLength={2000}
+              maxLength={textLimits.text}
               aria-describedby="decision-confounders-hint"
               value={confounders}
               onChange={(event) => { setConfounders(event.target.value); }}
@@ -1355,7 +1359,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
           )}
         </>
       )}
-      <Labeled id="decision-review" label={t('reviewOn')} hint={t('reviewHint')}>
+      <Labeled id="decision-review" label={t('reviewOn')} hint={t('reviewHint', { days: new Intl.ListFormat(locale).format(data.suggestedReviewDays.map(String)) })}>
         <input
           id="decision-review"
           type="date"
@@ -1374,7 +1378,7 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
             <input
               id="decision-exception"
               required
-              maxLength={500}
+              maxLength={textLimits.note}
               value={exceptionReason}
               onChange={(event) => { setExceptionReason(event.target.value); }}
             />
@@ -1421,7 +1425,7 @@ function MoveForm({
           <Labeled id="case-move-reason" label={t('moveReason')} hint={t('moveReasonHint')}>
             <input
               id="case-move-reason"
-              maxLength={500}
+              maxLength={textLimits.note}
               aria-describedby="case-move-reason-hint"
               value={reason}
               onChange={(event) => { setReason(event.target.value); }}

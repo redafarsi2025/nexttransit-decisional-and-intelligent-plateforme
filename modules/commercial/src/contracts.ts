@@ -1,5 +1,6 @@
 // Contrats et chantiers : la fiche que les dépenses citent par son code, et d'où s'ouvre un dossier de décision. Les
 // règles sont tenues par la base ; le module contrôle les droits sur le lieu de la fiche et traduit les refus.
+import { textLimits } from '@nexttransit/contracts';
 import {
   activeTenant,
   createOperationalEntity,
@@ -59,7 +60,7 @@ async function columns(transaction: TenantTransaction, details: ContractDetails)
   const agreed = optional(details.agreedAmount, amount);
   return {
     kind: details.kind,
-    title: textLine(details.title, 200),
+    title: textLine(details.title, textLimits.title),
     customer_id: details.party?.side === 'CUSTOMER' ? (party?.id ?? null) : null,
     supplier_id: details.party?.side === 'SUPPLIER' ? (party?.id ?? null) : null,
     starts_on: optional(details.startsOn, calendarDay),
@@ -67,7 +68,7 @@ async function columns(transaction: TenantTransaction, details: ContractDetails)
     agreed_amount: agreed,
     currency: agreed === null ? null : (optional(details.currency, currencyCode) ?? (await tenantCurrency(transaction))),
     signed_on: optional(details.signedOn, calendarDay),
-    document_ref: optional(details.documentRef, (text) => textLine(text, 120)),
+    document_ref: optional(details.documentRef, (text) => textLine(text, textLimits.name)),
   };
 }
 

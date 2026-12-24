@@ -1,5 +1,6 @@
 // Plans d'entretien du client et dernier entretien connu (§21, S-FL-04, ARB-39). Un plan vaut pour une classe d'actifs ou
 // pour un actif ; il se modifie par une version de plus. Ni bibliothèque de constructeur, ni valeur par défaut.
+import { textLimits } from '@nexttransit/contracts';
 import { activeTenant, recordProcessing, sql, type MeterKind, type Expression, type ServiceCriterionKind, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type AssetClassId, type AssetId, type MembershipId, type OrgNodeId, type ServicePlanId } from '@nexttransit/domain';
 import { refuse, translated, type Caller, type MaintenanceRefusal, type Reader } from './caller.js';
@@ -102,7 +103,7 @@ export async function createServicePlan(
           class_id: classId,
           asset_id: assetId,
           replaces_id: replacesId,
-          name: textLine(name, 120),
+          name: textLine(name, textLimits.name),
           work: description(work),
           system_code: systemCode,
           created_by: caller.membershipId,
@@ -144,7 +145,7 @@ export async function reviseServicePlan(
     () =>
       transaction
         .updateTable('maintenance.service_plan')
-        .set({ name: textLine(name, 120), work: description(work), system_code: systemCode, changed_by: caller.membershipId })
+        .set({ name: textLine(name, textLimits.name), work: description(work), system_code: systemCode, changed_by: caller.membershipId })
         .where('id', '=', planId)
         .execute(),
     refusals,

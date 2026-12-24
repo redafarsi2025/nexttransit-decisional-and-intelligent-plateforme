@@ -198,7 +198,7 @@ export async function startProduct(sender?: MailSender) {
     currency: 'DZD',
   };
   /** Inscription complète par l'API et l'e-mail reçu, puis connexion. */
-  async function signUp(more: { timezone?: string } = {}) {
+  async function signUp(more: { timezone?: string; countryCode?: string } = {}) {
     const [email, password] = [newEmail(), newSecret()];
     await send('POST', '/signup/request', { body: { email } });
     const token = tokenIn((await mailbox.take(email)).text);

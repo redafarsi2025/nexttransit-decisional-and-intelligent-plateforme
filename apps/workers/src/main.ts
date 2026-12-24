@@ -1,4 +1,5 @@
 import { openDatabase } from '@nexttransit/database';
+import { settings, settingsFile } from '@nexttransit/settings';
 import { smtpSender } from './mail-sender.js';
 import { startWorker } from './worker.js';
 
@@ -9,7 +10,7 @@ const required = (name: string): string => {
 };
 const open = (name: string) =>
   openDatabase(required(name), {
-    maxConnections: 5,
+    maxConnections: settings.worker.databaseConnections,
     onError: (error) => {
       console.error(`Base : ${error.message}`);
     },
@@ -23,6 +24,7 @@ const services = {
 };
 const worker = await startWorker(required('VALKEY_URL'), services);
 if (!services.sender) console.error("Aucun envoi d'e-mails n'est réglé : chaque e-mail échouera");
+console.log(`Réglages de la plateforme : ${settingsFile}`);
 console.log('Worker prêt : connecté à Valkey');
 
 let stopping = false;

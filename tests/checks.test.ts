@@ -9,6 +9,7 @@ import { dependencyFaults, type DependencyInputs } from '../tools/checks/depende
 import { disabledTestFaults, isTestFile, unreportedTestFaults } from '../tools/checks/disabled-tests.ts';
 import { repositoryFiles } from '../tools/checks/files.ts';
 import { hardcodedTextFaults, repositoryHardcodedTextFaults } from '../tools/checks/hardcoded-text.ts';
+import { hardcodedValueFaults, hardcodedValues } from '../tools/checks/hardcoded-values.ts';
 import { migrationFaults, strayMigrationFaults } from '../tools/checks/migrations.ts';
 import { ownershipFaults, readOwnershipInputs } from '../tools/checks/ownership.ts';
 import { secretFaults } from '../tools/checks/secrets.ts';
@@ -307,6 +308,71 @@ describe('textes écrits en dur (§31.3)', () => {
 
   it('le dépôt n’en contient aucun', () => {
     expect(repositoryHardcodedTextFaults(root, repositoryFiles(root))).toEqual([]);
+  });
+});
+
+describe('valeurs en dur', () => {
+  const found = (source: string) => hardcodedValues('modules/essai/src/essai.ts', source).map(({ kind }) => kind);
+
+  it.each([
+    ['une adresse', "const api = 'http://api.essai.invalid';", 'adresse'],
+    ['une adresse dans un gabarit', 'const api = `https://essai.invalid/${path}`;', 'adresse'],
+    ['une adresse IP', "listen('10.0.0.1');", 'adresse'],
+    ['une boîte', "const from = 'alertes@essai.invalid';", 'adresse e-mail'],
+    ['une devise', "const currency = 'DZD';", 'devise'],
+    ['un fuseau', "const zone = 'Africa/Algiers';", 'fuseau horaire'],
+    ['une durée dans une requête', "sql`now() - interval '30 days'`;", 'durée'],
+    ['un délai nommé', 'const retryDelay = 5 * 60;', 'réglage'],
+    ['un montant dans un objet', 'const rule = { dailyCost: 15_000 };', 'réglage'],
+    ['un maximum par défaut', 'function cut(text: string, max = 500) { return text.slice(0, max); }', 'réglage'],
+    ['un seuil comparé', 'if (alert.days >= 30) raise();', 'seuil'],
+    ['un seuil à gauche', 'if (5 < openCount) raise();', 'seuil'],
+    ['une longueur comparée', 'if (name.length > 120) refuse();', 'seuil'],
+    ['une unité supposée', "const unit = meter ?? 'KM';", 'valeur supposée'],
+    ['un nombre supposé', 'const days = policy.days ?? 30;', 'valeur supposée'],
+    ['un réglage du serveur supposé', "const host = process.env['API_HOST'] ?? 'api';", 'valeur supposée'],
+    ['une borne de contrat', 'const name = z.string().max(200);', 'borne'],
+    ['une longueur passée à un contrôle', 'const title = textLine(details.title, 200);', 'borne'],
+    ['un nombre de lignes', 'sql`SELECT id FROM decision.outcome LIMIT 10`;', 'borne'],
+    ['une taille de réserve de connexions', "openDatabase(url, { maxConnections: 10 });", 'réglage'],
+    ['une limite de tentatives', 'const login = { pair: 10 };', 'réglage'],
+    ['la durée d’un lien', 'const lasts = { recoveryToken: 30 * 60 };', 'réglage'],
+    ['un week-end', 'const policy = { restDays: [5, 6] };', 'réglage'],
+    ['un défaut de requête', 'const { limit = 200 } = query;', 'réglage'],
+    ['un montant converti puis comparé', 'if (Number(amount) > 50_000) raise();', 'seuil'],
+    ['un montant exact comparé', "if (compareExact(amount, '50000') > 0) raise();", 'seuil'],
+    ['un montant dans une requête', 'sql`SELECT id FROM t WHERE amount > 50000`;', 'seuil'],
+    ['une durée calculée dans une requête', 'sql`now() - make_interval(days => 30)`;', 'durée'],
+    ['une unité supposée par condition', "const unit = meter ? meter : 'KM';", 'valeur supposée'],
+    ['une unité par défaut', "const label = (meter = 'KM') => meter;", 'valeur supposée'],
+    ['un réglage lu ailleurs et supposé', "const host = env['API_HOST'] ?? 'api';", 'valeur supposée'],
+    ['une borne avec son message', "const name = z.string().max(200, 'trop long');", 'borne'],
+    ['un minuteur', 'setTimeout(retry, 5000);', 'délai'],
+  ])('refuse %s', (_case, source, kind) => {
+    expect(found(source)).toEqual([kind]);
+  });
+
+  it('refuse une longueur de champ écrite dans un écran', () => {
+    const screen = 'export const X = () => <><input maxLength={120} /><input max="366" /><input min={0} max={limit} /></>;';
+    expect(hardcodedValues('apps/web/src/essai.tsx', screen)).toMatchObject([{ kind: 'borne' }, { kind: 'borne' }]);
+  });
+
+  it('accepte ce qui vient d’ailleurs, zéro et un, les conversions et les mots du code', () => {
+    const source = `const daySeconds = 86_400;
+      const retryDelay = settings.mail.retryDelay;
+      const empty = { count: 0, firstDay: 1, scope: 'ALL', zone: 'UTC', unit: 'KM' };
+      if (names.length > 1 || names.length === 2 || age.days > policy.days) raise(name ?? 'aucun');
+      const label = z.string().min(1).max(textLimits.name);`;
+    expect(found(source)).toEqual([]);
+  });
+
+  it('refuse une exception qui ne sert plus', () => {
+    const useless = { file: 'modules/essai/src/essai.ts', found: 'x', reason: 'essai' };
+    expect(hardcodedValueFaults(root, [], [useless])).toEqual(['modules/essai/src/essai.ts : exception inutile « x »']);
+  });
+
+  it('le dépôt n’en contient aucune', () => {
+    expect(hardcodedValueFaults(root, repositoryFiles(root))).toEqual([]);
   });
 });
 

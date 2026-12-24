@@ -1,10 +1,11 @@
 // Contrôle des valeurs reçues d'une saisie. Les mêmes règles que la base, pour refuser avec un code clair.
+import { earliestDay, latestDay, textLimits } from '@nexttransit/contracts';
 import { refuse } from './caller.js';
 
 /** Ce que la personne a vu, dans ses mots : plusieurs lignes, sans autre caractère de contrôle. */
 export function description(text: string): string {
   const value = text.trim();
-  if (value === '' || value.length > 2000 || /[^\P{Cc}\n]|[\p{Zl}\p{Zp}]/u.test(value)) {
+  if (value === '' || value.length > textLimits.text || /[^\P{Cc}\n]|[\p{Zl}\p{Zp}]/u.test(value)) {
     refuse('maintenance.description_invalid');
   }
   return value;
@@ -15,7 +16,7 @@ export function reason(text: string | null | undefined): string | null {
   if (text === null || text === undefined) return null;
   const value = text.trim().replace(/\s+/g, ' ');
   if (value === '') return null;
-  if (value.length > 500 || /\p{Cc}/u.test(value)) refuse('maintenance.reason_invalid');
+  if (value.length > textLimits.note || /\p{Cc}/u.test(value)) refuse('maintenance.reason_invalid');
   return value;
 }
 
@@ -37,7 +38,7 @@ export function textLine(text: string, max: number): string {
 export function calendarDay(text: string): string {
   const [year = 0, month = 0, day = 0] = /^\d{4}-\d{2}-\d{2}$/.test(text) ? text.split('-').map(Number) : [];
   const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.toISOString().slice(0, 10) !== text || year < 1900 || year >= 3000) refuse('maintenance.date_invalid');
+  if (date.toISOString().slice(0, 10) !== text || text < earliestDay || text > latestDay) refuse('maintenance.date_invalid');
   return text;
 }
 

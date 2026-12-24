@@ -40,12 +40,12 @@ function Duration({ value }: { value: string }) {
   );
 }
 
-function Usage({ value, meter }: { value: string; meter: IndicatorMeter }) {
+function Usage({ value, meter }: { value: string; meter: IndicatorMeter | null }) {
   const locale = useLocale();
   const t = useTranslations('Indicators.use');
   return (
     <bdi dir="ltr" className="number">
-      {t(meter, { value: decimalText(locale, value) })}
+      {meter === null ? decimalText(locale, value) : t(meter, { value: decimalText(locale, value) })}
     </bdi>
   );
 }
@@ -63,8 +63,8 @@ function IndicatorValue({ unit, value, currency, meter }: Pick<IndicatorSummary,
   if (unit === 'MONEY') return amount;
   return (
     <>
-      {Number(value) > 0 ? amount : t('less', { value: `${decimalText(locale, '0.0001')}\u00a0${currency ?? ''}` })}{' '}
-      {t(`perUse.${meter ?? 'KM'}`)}
+      {Number(value) > 0 ? amount : t('less', { value: `${decimalText(locale, '0.0001')}\u00a0${currency ?? ''}` })}
+      {meter !== null && <> {t(`perUse.${meter}`)}</>}
     </>
   );
 }
@@ -545,7 +545,7 @@ function Method({ data }: { data: IndicatorResponse }) {
             t('panel.denominator'),
             term(
               denominator,
-              computed && computed.denominator !== null && (parts === 'MONEY' ? <Usage value={computed.denominator} meter={meter ?? 'KM'} /> : <Duration value={computed.denominator} />),
+              computed && computed.denominator !== null && (parts === 'MONEY' ? <Usage value={computed.denominator} meter={meter} /> : <Duration value={computed.denominator} />),
             ),
           ],
         ] satisfies [string, ReactNode][])),
@@ -682,7 +682,7 @@ function LineRow({ line, data, active, based }: { line: Line; data: IndicatorRes
       </td>
       {based && (
         <td className="number-cell">
-          {line.base === null ? none : data.unit === 'MONEY_PER_USE' ? <Usage value={line.base} meter={data.meter ?? 'KM'} /> : <Duration value={line.base} />}
+          {line.base === null ? none : data.unit === 'MONEY_PER_USE' ? <Usage value={line.base} meter={data.meter} /> : <Duration value={line.base} />}
         </td>
       )}
     </tr>

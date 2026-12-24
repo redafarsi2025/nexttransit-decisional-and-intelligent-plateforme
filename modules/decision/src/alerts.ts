@@ -2,6 +2,7 @@
 // pour tous les domaines. La base tient les gestes et leur historique ; le module contrôle les droits et traduit les
 // refus. Lire une alerte demande `alert.read` et les droits de ses données, sur le lieu de son sujet.
 import {
+  textLimits,
   alertDataPermissions,
   observationRule,
   type AlertDataPermission,
@@ -230,7 +231,7 @@ export async function observe(
         severity,
         entity_id: target.entityId,
         org_node_id: target.entityId === null ? target.site : null,
-        statement: paragraph(statement, 1000),
+        statement: paragraph(statement, textLimits.observation),
         window_from: observedOn,
         window_to: null,
         owner_id: caller.membershipId,

@@ -2,6 +2,8 @@
 // Les alertes de toute l'entreprise (§14.8, §14.11) : une liste pour tous les domaines, et le constat qu'une personne
 // signale. Sans responsable d'abord, puis la plus grave, puis la plus urgente. Les droits affichés ne sont qu'une aide.
 import {
+  earliestDay,
+  textLimits,
   alertDomains,
   alertSeverities,
   type AlertDomain,
@@ -234,7 +236,7 @@ function Observation({
           <textarea
             id="observe-statement"
             required
-            maxLength={1000}
+            maxLength={textLimits.observation}
             aria-describedby="observe-statement-hint"
             value={statement}
             onChange={(event) => { setStatement(event.target.value); }}
@@ -267,7 +269,7 @@ function Observation({
               type="date"
               required
               dir="ltr"
-              min="1900-01-01"
+              min={earliestDay}
               max={today}
               value={observedOn}
               onChange={(event) => { setObservedOn(event.target.value); }}
