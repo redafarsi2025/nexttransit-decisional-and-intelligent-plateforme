@@ -2,6 +2,7 @@
 // au registre (modules/kpi) sans que l'un importe l'autre ; et celui de l'API, le même pour tous les indicateurs.
 import type { KpiResultId, MembershipId, OrgNodeId } from '@nexttransit/domain';
 import { z } from 'zod';
+import { earliestDay, lastPage } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -81,9 +82,6 @@ export type IndicatorGap = z.infer<typeof gap>;
 
 // ————— Ce qu'un module rend au registre —————
 
-/** Au-delà, l'indicateur ne s'ouvre pas : la personne choisit une période plus courte. Limite technique. */
-export const indicatorLineLimit = 50_000;
-
 export type IndicatorSubject =
   | { kind: 'ALL' }
   /** Le lieu et tout ce qu'il contient. */
@@ -98,8 +96,8 @@ export interface IndicatorQuestion {
   period: { from: Date; to: Date; firstDay: string; lastDay: string };
   /** Aucune somme entre deux devises : l'indicateur se calcule dans une seule. */
   currency: string;
-  /** Pour un coût par unité d'usage. */
-  meter: IndicatorMeter;
+  /** Pour un coût par unité d'usage ; `null` pour les autres indicateurs. */
+  meter: IndicatorMeter | null;
 }
 
 /** Une ligne de la source, comptée ou écartée. Son libellé ne nomme ni une personne, ni un fournisseur (loi 18-07). */
@@ -192,7 +190,7 @@ const question = {
 };
 const linesPart = {
   part: z.enum(['counted', 'excluded']).default('counted'),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  page: z.coerce.number().int().min(1).max(lastPage).default(1),
 };
 /** Un sujet au plus ; aucun : tout ce que la personne lit. Aucun jour : le mois en cours. */
 export const indicatorQuery = z
@@ -205,7 +203,7 @@ export const indicatorQuery = z
   })
   .refine(({ from, to }) => (from === undefined) === (to === undefined), { path: ['to'] })
   .refine(({ from, to }) => from === undefined || to === undefined || from <= to, { path: ['to'] })
-  .refine(({ from }) => from === undefined || from >= '1900-01-01', { path: ['from'] })
+  .refine(({ from }) => from === undefined || from >= earliestDay, { path: ['from'] })
   .refine(({ asset, contract, node }) => [asset, contract, node].filter((one) => one !== undefined).length <= 1, {
     path: ['asset'],
   });
@@ -278,10 +276,10 @@ export const indicatorEvidence = z
     to: day,
     /** `null` : la devise du client. */
     currency: currency.nullable(),
-    /** `null` : les kilomètres. */
+    /** `null` : le compteur que porte l'équipement. */
     meter: z.enum(indicatorMeters).nullable(),
   })
-  .refine(({ from, to }) => from >= '1900-01-01' && from <= to, { path: ['to'] });
+  .refine(({ from, to }) => from >= earliestDay && from <= to, { path: ['to'] });
 /** Ce qu'un dossier montre d'un résultat figé. */
 export const indicatorSummary = z.strictObject(facts);
 export type IndicatorSummary = z.infer<typeof indicatorSummary>;

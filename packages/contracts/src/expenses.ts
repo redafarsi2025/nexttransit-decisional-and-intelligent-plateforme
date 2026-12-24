@@ -11,6 +11,7 @@ import type {
 } from '@nexttransit/domain';
 import { z } from 'zod';
 import { optionalTextLine, textLine } from './fleet.js';
+import { duplicateWindowMaximum, listLimits, textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -42,7 +43,7 @@ const nature = z.enum(expenseNatures);
 // ————— Postes et réglages —————
 
 export const expenseCategoriesRequest = z.strictObject({
-  categories: z.array(z.strictObject({ nature, name: textLine(120) })).min(1).max(expenseNatures.length),
+  categories: z.array(z.strictObject({ nature, name: textLine(textLimits.name) })).min(1).max(expenseNatures.length),
 });
 export const createdCategoriesResponse = z.strictObject({ categoryIds: z.array(id<ExpenseCategoryId>()) });
 export const referencePriceRequest = z.strictObject({
@@ -51,7 +52,7 @@ export const referencePriceRequest = z.strictObject({
   tolerancePercent: decimal,
   validFrom: day,
 });
-export const expenseSettingsRequest = z.strictObject({ duplicateWindowDays: z.number().int().min(0).max(366).nullable() });
+export const expenseSettingsRequest = z.strictObject({ duplicateWindowDays: z.number().int().min(0).max(duplicateWindowMaximum).nullable() });
 export const expenseSettingsResponse = z.strictObject({
   /** `null` : la règle de la dépense saisie deux fois attend son réglage. */
   duplicateWindowDays: z.number().nullable(),
@@ -87,20 +88,20 @@ export const expenseRequest = z.strictObject({
   /** `null` : la devise du client. */
   currency: currency.nullable(),
   /** Identifiant interne de l'actif, s'il est connu. */
-  assetCode: optionalTextLine(64),
+  assetCode: optionalTextLine(textLimits.code),
   /** Site ou entité juridique ; avec un actif, son site suffit. */
   nodeId: id<OrgNodeId>().nullable(),
-  contractCode: optionalTextLine(64),
+  contractCode: optionalTextLine(textLimits.code),
   litres: optionalDecimal,
   fullTank: z.boolean().nullable(),
   quantity: optionalDecimal,
   kmValue: optionalDecimal,
   hoursValue: optionalDecimal,
-  supplier: optionalTextLine(120),
-  invoiceNumber: optionalTextLine(64),
+  supplier: optionalTextLine(textLimits.name),
+  invoiceNumber: optionalTextLine(textLimits.code),
   periodic: z.boolean().nullable(),
   /** Avertissements vus et acceptés ; vide au premier envoi. */
-  acceptedIssues: z.array(z.string().max(64)).max(20),
+  acceptedIssues: z.array(z.string().max(textLimits.code)).max(listLimits.acceptedIssues),
 });
 const issue = z.strictObject({
   code: z.string(),
@@ -113,7 +114,7 @@ export const expenseOutcomeResponse = z.discriminatedUnion('outcome', [
   /** Rien n'est écrit : corriger (rouge), ou renvoyer en acceptant les avertissements (ambre). */
   z.strictObject({ outcome: z.enum(['REFUSED', 'NEEDS_ACCEPTANCE']), issues: z.array(issue) }),
 ]);
-export const expenseCancellationRequest = z.strictObject({ reason: textLine(500) });
+export const expenseCancellationRequest = z.strictObject({ reason: textLine(textLimits.note) });
 
 /** Critères d'une liste, les mêmes que ceux des coûts. */
 export const expensesQuery = z.strictObject({
@@ -124,7 +125,7 @@ export const expensesQuery = z.strictObject({
   node: id<OrgNodeId>().optional(),
   /** `none` : rattachée à aucun actif. */
   asset: z.union([id<AssetId>(), z.literal('none')]).optional(),
-  contract: z.string().max(64).optional(),
+  contract: z.string().max(textLimits.code).optional(),
   /** `1` : sans contrat ni chantier. Un code de contrat, lui, peut s'écrire de n'importe quelle façon. */
   noContract: z.literal('1').optional(),
   /** `1` : seulement celles dont un compteur est écarté du calcul de l'usage. */

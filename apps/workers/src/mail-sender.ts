@@ -1,5 +1,6 @@
 // L'envoi d'un e-mail, derrière une petite interface : SMTP en service, une boîte en mémoire dans les essais.
 import { emailAddress } from '@nexttransit/contracts';
+import { productName } from '@nexttransit/domain';
 import { createTransport } from 'nodemailer';
 
 export interface MailMessage {
@@ -45,7 +46,7 @@ export function smtpSender(env: NodeJS.ProcessEnv): MailSender | null {
     send: async ({ to, subject, text }) => {
       // Des objets, jamais du texte : nodemailer n'analyse alors aucune liste d'adresses.
       await transport.sendMail({
-        from: { name: 'NextTransit', address: from },
+        from: { name: productName, address: from },
         to: { name: '', address: to },
         subject,
         text,

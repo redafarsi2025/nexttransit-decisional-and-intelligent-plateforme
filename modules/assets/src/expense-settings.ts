@@ -1,5 +1,6 @@
 // Ce que le client règle pour ses dépenses : ses postes, le prix au litre attendu, et le délai entre deux dépenses
 // semblables. Rien n'est rempli d'office : sans réglage, la règle concernée reste « en attente de réglage ».
+import { duplicateWindowMaximum } from '@nexttransit/contracts';
 import { activeTenant, sql, type ExpenseNature, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type ExpenseCategoryId } from '@nexttransit/domain';
 import { refuse, translated, type Caller, type Reader } from './caller.js';
@@ -128,7 +129,7 @@ export async function setExpenseSettings(
   { duplicateWindowDays }: ExpenseSettings,
 ): Promise<void> {
   await demandAll(caller);
-  if (duplicateWindowDays !== null && !(Number.isInteger(duplicateWindowDays) && duplicateWindowDays >= 0 && duplicateWindowDays <= 366)) {
+  if (duplicateWindowDays !== null && !(Number.isInteger(duplicateWindowDays) && duplicateWindowDays >= 0 && duplicateWindowDays <= duplicateWindowMaximum)) {
     refuse('assets.expense_window_invalid');
   }
   await transaction

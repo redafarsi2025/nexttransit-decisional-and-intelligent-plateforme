@@ -4,9 +4,9 @@
 import {
   alertDomains,
   alertSeverities,
-  suggestedPolicy,
+  alertPolicyMaximum,
+  waitDaysMaximum,
   type AlertDomain,
-  type AlertPolicy,
   type AlertRulesResponse,
   type AlertSeverity,
   type ExceptionsResponse,
@@ -232,17 +232,16 @@ function useDayName(): (day: number) => string {
 function Policy({ data, active, onChanged }: { data: AlertRulesResponse; active: Active; onChanged: () => Promise<void> }) {
   const t = useTranslations('Alerts.rules');
   const dayName = useDayName();
-  const { policy, canManage } = data;
-  const shown: AlertPolicy = policy ?? suggestedPolicy;
+  const { policy, suggestedPolicy, canManage } = data;
+  const shown = policy ?? suggestedPolicy;
   const [numbers, setNumbers] = useState({
     criticalHours: String(shown.criticalHours),
     highDays: String(shown.highDays),
     mediumDays: String(shown.mediumDays),
     criticalBudget: String(shown.criticalBudget),
   });
-  const [restDays, setRestDays] = useState<number[]>(shown.restDays);
+  const [restDays, setRestDays] = useState<number[]>(shown.restDays ?? []);
   const { busy, refusal, done, send } = useSubmit();
-  const limits = { criticalHours: 720, highDays: 90, mediumDays: 90, criticalBudget: 100 } as const;
   return (
     <section {...card('organization')} aria-labelledby="alert-policy">
       <h2 id="alert-policy">{t('policy')}</h2>
@@ -288,7 +287,7 @@ function Policy({ data, active, onChanged }: { data: AlertRulesResponse; active:
                   required
                   dir="ltr"
                   min={1}
-                  max={limits[name]}
+                  max={alertPolicyMaximum[name]}
                   aria-describedby={`policy-${name}-hint`}
                   value={numbers[name]}
                   onChange={(event) => { setNumbers({ ...numbers, [name]: event.target.value }); }}
@@ -298,6 +297,7 @@ function Policy({ data, active, onChanged }: { data: AlertRulesResponse; active:
           </div>
           <fieldset className="field">
             <legend>{t('restDays')}</legend>
+            {shown.restDays === null && <p className="hint">{t('restDaysUnknown')}</p>}
             <div className="checks">
               {week.map((day) => (
                 <label key={day} className="check">
@@ -325,7 +325,7 @@ function Policy({ data, active, onChanged }: { data: AlertRulesResponse; active:
           ))}
           <div className="facts-row">
             <dt>{t('restDays')}</dt>
-            <dd>{shown.restDays.length === 0 ? t('noRest') : shown.restDays.map(dayName).join(' · ')}</dd>
+            <dd>{shown.restDays === null ? <span className="muted">{t('notSet')}</span> : shown.restDays.length === 0 ? t('noRest') : shown.restDays.map(dayName).join(' · ')}</dd>
           </div>
         </dl>
       )}
@@ -494,7 +494,7 @@ function RuleForm({ one, data, onChanged }: { one: Rule; data: AlertRulesRespons
               required
               dir="ltr"
               min={0}
-              max={90}
+              max={waitDaysMaximum}
               aria-describedby={`${id('wait')}-hint`}
               value={waitDays}
               onChange={(event) => { setWaitDays(event.target.value); }}

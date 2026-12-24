@@ -1,7 +1,7 @@
 'use client';
 // Les dépenses une à une, avec leur origine : la ligne du fichier, ou la personne et la date. Une dépense annulée reste
 // lisible avec son motif. Les critères sont dans l'adresse : c'est ici que s'ouvre chaque montant de la synthèse.
-import type { ExpenseCategoriesResponse, ExpensesResponse, PlacesResponse } from '@nexttransit/contracts';
+import { textLimits, type ExpenseCategoriesResponse, type ExpensesResponse, type PlacesResponse } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
@@ -183,7 +183,7 @@ function Filters({
         </Labeled>
         {!query.noContract && (
           <Labeled id="filter-contract" label={costs('contract')}>
-            <input id="filter-contract" maxLength={64} dir="auto" autoComplete="off" value={chosen.contract ?? ''} onChange={set('contract')} />
+            <input id="filter-contract" maxLength={textLimits.code} dir="auto" autoComplete="off" value={chosen.contract ?? ''} onChange={set('contract')} />
           </Labeled>
         )}
       </div>
@@ -382,7 +382,7 @@ function Cancel({ id, onDone }: { id: string; onDone: () => Promise<void> }) {
         <input
           id={field}
           required
-          maxLength={500}
+          maxLength={textLimits.note}
           dir="auto"
           aria-describedby={`${field}-hint`}
           value={reason}

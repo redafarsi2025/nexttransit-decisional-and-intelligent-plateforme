@@ -4,6 +4,7 @@ import type { AssetClassId, AssetId, DowntimeEventId, WorkOrderId } from '@nextt
 import { z } from 'zod';
 import { optionalTextLine } from './fleet.js';
 import { downtimeCauses } from './maintenance.js';
+import { earliestDay, lastPage, textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -25,12 +26,12 @@ export const downtimeCostsQuery = z
     to: day.optional(),
     /** Seulement les arrêts qui ont du temps dans cette étape, le plus long dans cette étape d'abord. */
     step: step.optional(),
-    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    page: z.coerce.number().int().min(1).max(lastPage).default(1),
   })
   .refine(({ from, to }) => (from === undefined) === (to === undefined), { path: ['to'] })
   .refine(({ from, to }) => from === undefined || to === undefined || from <= to, { path: ['to'] })
   // PostgreSQL ne connaît pas l'an 0, et aucun parc n'a d'arrêt enregistré avant 1900.
-  .refine(({ from }) => from === undefined || from >= '1900-01-01', { path: ['from'] });
+  .refine(({ from }) => from === undefined || from >= earliestDay, { path: ['from'] });
 
 const time = {
   planned: duration,
@@ -88,7 +89,7 @@ export const downtimeRateRequest = z
   .strictObject({
     /** Pour toute une classe, ou pour un seul actif : l'un des deux. */
     classId: id<AssetClassId>().nullable(),
-    assetCode: optionalTextLine(64),
+    assetCode: optionalTextLine(textLimits.code),
     /** Coût de 24 heures d'arrêt non planifié ; `null` : retiré à partir de ce jour. */
     cost: z.strictObject({ amount: z.string().regex(/^\d{1,12}(\.\d{1,6})?$/), currency }).nullable(),
     validFrom: day,

@@ -12,6 +12,7 @@ import {
 } from './checks/disabled-tests.ts';
 import { repositoryFiles } from './checks/files.ts';
 import { repositoryHardcodedTextFaults } from './checks/hardcoded-text.ts';
+import { hardcodedValueFaults } from './checks/hardcoded-values.ts';
 import { ownershipFaults, readOwnershipInputs } from './checks/ownership.ts';
 import {
   currentFingerprints,
@@ -87,6 +88,7 @@ const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
       ...repositoryHardcodedTextFaults(root, repositoryFiles(root)),
     ],
   ],
+  ['Valeurs en dur', () => hardcodedValueFaults(root, repositoryFiles(root))],
   [
     'Migrations',
     () => [

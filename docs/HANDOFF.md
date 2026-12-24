@@ -26,7 +26,8 @@
 | 3.25 Moteur d'alertes et registre des exceptions | Fusionnée dans `main` (demande 39, le 23/12/2026) ; fiche `docs/missions/3.25-moteur-d-alertes.md`. Suite : 3.23, première partie |
 | 3.3 Système touché | Fusionnée dans `main` (demande 40, le 24/12/2026) ; fiche `docs/missions/3.3-systeme-touche.md`. Suite : 3.6 et 3.5 |
 | 3.23 Règles croisées, première partie (règles 1, 3, 4 et 5) | Fusionnée dans `main` (demande 41, le 24/12/2026) ; fiche `docs/missions/3.23-regles-croisees-partie-1.md`. Suite : 3.13, après la 3.35 |
-| 3.35 De la décision au résultat | Écrite, en attente de fusion ; fiche `docs/missions/3.35-de-la-decision-au-resultat.md`. Suite : 3.13 |
+| 3.35 De la décision au résultat | Fusionnée dans `main` (demande 42, le 24/12/2026) ; fiche `docs/missions/3.35-de-la-decision-au-resultat.md`. Suite : 3.13 |
+| Aucune valeur écrite en dur (demande du porteur, 24/12/2026) | Écrite, en attente de fusion ; fiche `docs/missions/valeurs-en-dur.md` |
 
 ## Ce qu'apporte la 1.3b
 
@@ -62,6 +63,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - **Accord du porteur obligatoire** pour fusionner dans `main`, déployer, supprimer, payer, envoyer un vrai message. Un contrôle vert ne le remplace pas.
 - Une seule session écrit dans une branche à la fois.
 - Chaque section d'un écran est une carte colorée, `{...card('ton')}` : couleurs et règle dans `docs/interface-cartes.md`, en partie contrôlées par `tests/section-cards.test.ts`.
+- Aucune valeur en dur : chaque sorte de valeur a sa place, voir `docs/missions/valeurs-en-dur.md`. `pnpm verify` refuse une adresse, un délai, un seuil, une borne ou une unité supposée dans le code.
 - Aucun texte visible en dur dans `apps/web/src` : `pnpm verify` le refuse. Une langue se lit par `GET /me` (`locale`, `defaultLocale`, `personalLocale`) ; un message à une personne part dans `coalesce(m.locale, t.default_locale)`.
 
 ## Pièges
@@ -81,6 +83,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - `checkBatch` et `publishBatch` demandent un registre (`Registry`, contrat `ImportRegistry`) : le module Actifs fournit `assetImportRegistry(caller)` ; les essais de l'import seul passent un registre vide.
 - Unités de compteur en majuscules (`KM`, `H`, `CYCLE`) : les codes des événements l'exigent ; le libellé affiché vient des messages `Assets.unit`.
 - Un dépôt d'import d'actifs (`ASSET_REGISTER`) exige un site (`import.site_required`).
+- L'API demande `API_HOST` et `API_PORT` : après une mise à jour du code, relancer `pnpm db:init`, qui les ajoute à `.env`. `API_ORIGIN` et `WEB_ORIGIN` comptent aussi à la construction du site.
 - L'API demande `IMPORT_MAX_BYTES` et `IMPORT_MAX_ROWS` (entiers positifs) ; `pnpm db:init` les écrit dans `.env`.
 - Écrans du parc : un nom de clé de message ne contient jamais de point (`reading.KM` devient `reading` → `KM`) ; un code calculé se lit par `useDynamic` (`apps/web/src/components/fleet/common.tsx`).
 - Lire « là où la personne a le droit » : `visibleNodes` ne rend que des lieux existants. Pour un catalogue de tout le client (classes, sources), accepter aussi `can(permission, null)`.

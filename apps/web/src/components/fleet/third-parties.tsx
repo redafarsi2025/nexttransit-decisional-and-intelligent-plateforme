@@ -2,6 +2,7 @@
 // Clients et fournisseurs : une fiche par tiers, commune à toute l'entreprise. Aucune coordonnée n'est demandée, et la
 // lecture du nom d'une personne s'inscrit au registre des traitements (loi 18-07).
 import {
+  textLimits,
   legalNatures,
   partySides,
   type CreatedThirdPartyResponse,
@@ -124,7 +125,7 @@ function DetailFields({ form }: { form: ReturnType<typeof useDetails> }) {
         <input
           id="party-name"
           required
-          maxLength={120}
+          maxLength={textLimits.name}
           dir="auto"
           autoComplete="off"
           value={form.name}
@@ -205,7 +206,7 @@ export function ThirdPartyForm() {
           <input
             id="party-code"
             required
-            maxLength={64}
+            maxLength={textLimits.code}
             dir="auto"
             autoComplete="off"
             aria-describedby="party-code-hint"

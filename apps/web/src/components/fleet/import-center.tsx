@@ -1,6 +1,7 @@
 'use client';
 // Centre d'import (§9.8) : les sources, le dépôt d'un fichier CSV et les lots déjà déposés.
 import {
+  textLimits,
   importKinds,
   sourceLevels,
   type BatchesResponse,
@@ -302,7 +303,7 @@ function NewSource({ onCreated }: { onCreated: () => Promise<unknown> }) {
         <p className="hint">{t('sourceLead')}</p>
         <div className="grid-2">
           <Labeled id="source-name" label={t('sourceName')}>
-            <input id="source-name" required maxLength={120} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
+            <input id="source-name" required maxLength={textLimits.name} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
           </Labeled>
           <Labeled id="source-level" label={t('sourceLevel')} hint={t('sourceLevelHint')}>
             <select id="source-level" required value={sourceLevel} aria-describedby="source-level-hint" onChange={(event) => { setLevel(event.target.value); }}>

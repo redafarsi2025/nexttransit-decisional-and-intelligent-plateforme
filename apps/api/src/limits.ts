@@ -41,11 +41,11 @@ export class Limits {
     const spent: string[] = [];
     for (const [key, limit] of counters) {
       if (limit === undefined) continue;
-      if ((await this.#add(key, quota.seconds, 1)) > limit) throw new Refusal(429, 'too_many_requests');
+      if ((await this.#add(key, quota.minutes * 60, 1)) > limit) throw new Refusal(429, 'too_many_requests');
       spent.push(key);
     }
     return async () => {
-      for (const key of spent) await this.#add(key, quota.seconds, -1);
+      for (const key of spent) await this.#add(key, quota.minutes * 60, -1);
     };
   }
 
@@ -57,7 +57,7 @@ export class Limits {
     const quota: Quota = quotas[name];
     if (quota.mailbox === undefined) return true;
     const key = `limit:${name}:mailbox:${this.#fingerprint(email)}`;
-    return (await this.#add(key, quota.seconds, 1)) <= quota.mailbox;
+    return (await this.#add(key, quota.minutes * 60, 1)) <= quota.mailbox;
   }
 
   /** Une adresse e-mail n'est pas écrite dans Valkey, seulement son empreinte. */

@@ -1,10 +1,9 @@
+import { settingsFile } from '@nexttransit/settings';
 import { createApp } from './app.js';
-import { readConfig } from './config.js';
+import { readConfig, readListenAddress } from './config.js';
 
-// 127.0.0.1 et non « localhost », qui peut désigner ::1 sous Windows.
-const host = process.env['API_HOST'] ?? '127.0.0.1';
-const port = Number(process.env['API_PORT'] ?? 3101);
-
+const { host, port } = readListenAddress(process.env);
 const app = await createApp(readConfig(process.env));
 await app.listen(port, host);
+console.log(`Réglages de la plateforme : ${settingsFile}`);
 console.log(`API prête : http://${host}:${String(port)}/health`);

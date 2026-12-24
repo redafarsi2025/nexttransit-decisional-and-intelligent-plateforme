@@ -2,6 +2,7 @@
 import { mailQueueName, type MailJob } from '@nexttransit/contracts';
 import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
 import { mailDelivery, secondFactorKey, type Actor, type SecondFactorKey, type Session } from '@nexttransit/identity';
+import { settings } from '@nexttransit/settings';
 import type { OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -32,7 +33,7 @@ export class Backend implements OnApplicationShutdown {
     this.importLimits = config.importLimits;
     // Lue avant toute connexion : une clé absente ou mal formée arrête le démarrage.
     this.secondFactorKey = secondFactorKey(config.secondFactorKey);
-    const options = { maxConnections: 10, onError: report('Base') };
+    const options = { maxConnections: settings.api.databaseConnections, onError: report('Base') };
     this.api = openDatabase(config.appDatabaseUrl, options);
     this.auth = openDatabase(config.authDatabaseUrl, options);
     this.valkey = new Redis(config.valkeyUrl, {
@@ -40,7 +41,7 @@ export class Backend implements OnApplicationShutdown {
       // Valkey en panne : la requête échoue tout de suite, elle n'attend pas son retour.
       enableOfflineQueue: false,
       maxRetriesPerRequest: 0,
-      commandTimeout: 2000,
+      commandTimeout: settings.api.valkeyTimeoutSeconds * 1000,
     });
     this.valkey.on('error', report('Valkey'));
     this.#mail = new Queue(mailQueueName, { connection: this.valkey });

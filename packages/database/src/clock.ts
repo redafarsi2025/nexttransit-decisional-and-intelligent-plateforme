@@ -22,6 +22,12 @@ export async function tenantCurrency(transaction: TenantTransaction): Promise<st
   return currency;
 }
 
+/** Pays du client de la transaction (« DZ »), choisi à son inscription. */
+export async function tenantCountry(transaction: TenantTransaction): Promise<string> {
+  const { country_code: country } = await transaction.selectFrom('iam.tenant').select('country_code').executeTakeFirstOrThrow();
+  return country;
+}
+
 /**
  * Une heure locale du client (« 2026-12-21T08:30 » ou « …:45 », sans décalage) en instant UTC, par le fuseau du
  * client tenu en base. `null` : la date ou l'heure n'existe pas (31 février, 25 h, heure sautée au printemps) ou désigne deux instants

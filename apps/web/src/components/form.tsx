@@ -1,6 +1,6 @@
 'use client';
 // Éléments communs des formulaires : champ avec son libellé, message d'erreur traduit, bouton.
-import { passwordLength } from '@nexttransit/contracts';
+import { passwordLength, secondFactorCodeLength, textLimits } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { Answer, Failure } from '../lib/api';
@@ -11,9 +11,9 @@ const inputs: Record<FieldName, { type: string; autoComplete: string; length?: {
   password: { type: 'password', autoComplete: 'current-password' },
   currentPassword: { type: 'password', autoComplete: 'current-password' },
   newPassword: { type: 'password', autoComplete: 'new-password', length: passwordLength },
-  displayName: { type: 'text', autoComplete: 'name', length: { min: 1, max: 120 } },
-  companyName: { type: 'text', autoComplete: 'organization', length: { min: 1, max: 120 } },
-  code: { type: 'text', autoComplete: 'one-time-code', length: { min: 6, max: 32 } },
+  displayName: { type: 'text', autoComplete: 'name', length: { min: 1, max: textLimits.name } },
+  companyName: { type: 'text', autoComplete: 'organization', length: { min: 1, max: textLimits.name } },
+  code: { type: 'text', autoComplete: 'one-time-code', length: secondFactorCodeLength },
 };
 
 export function Field({ name, value, onChange }: { name: FieldName; value: string; onChange: (value: string) => void }) {

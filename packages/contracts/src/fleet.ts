@@ -13,6 +13,7 @@ import type {
 } from '@nexttransit/domain';
 import { z } from 'zod';
 import { sourceLevels } from './event-envelope.js';
+import { textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -71,8 +72,8 @@ export const placePurposes = [
   'alert.treat',
 ] as const;
 export const placesQuery = z.strictObject({ for: z.enum(placePurposes) });
-export const legalEntityRequest = z.strictObject({ code: line(40), name: line(120) });
-export const siteRequest = z.strictObject({ parentId: id<OrgNodeId>(), code: line(40), name: line(120) });
+export const legalEntityRequest = z.strictObject({ code: line(textLimits.shortCode), name: line(textLimits.name) });
+export const siteRequest = z.strictObject({ parentId: id<OrgNodeId>(), code: line(textLimits.shortCode), name: line(textLimits.name) });
 export const placesResponse = z.array(
   z.strictObject({
     id: id<OrgNodeId>(),
@@ -90,8 +91,8 @@ export const placesResponse = z.array(
 // ————— Classes d'actifs —————
 
 export const assetClassRequest = z.strictObject({
-  code: line(40),
-  name: line(120),
+  code: line(textLimits.shortCode),
+  name: line(textLimits.name),
   meters: z
     .array(z.strictObject({ kind: meterKind, maxDailyUsage: decimal.nullable() }))
     .max(meterKinds.length),
@@ -114,14 +115,14 @@ export const assetClassesResponse = z.array(
 export const assetRequest = z.strictObject({
   siteNodeId: id<OrgNodeId>(),
   classId: id<AssetClassId>(),
-  internalCode: line(64),
+  internalCode: line(textLimits.code),
   identifiers: z.strictObject({
-    REGISTRATION: optionalLine(64),
-    CHASSIS: optionalLine(64),
-    SERIAL_NUMBER: optionalLine(64),
+    REGISTRATION: optionalLine(textLimits.code),
+    CHASSIS: optionalLine(textLimits.code),
+    SERIAL_NUMBER: optionalLine(textLimits.code),
   }),
-  make: optionalLine(120),
-  model: optionalLine(120),
+  make: optionalLine(textLimits.name),
+  model: optionalLine(textLimits.name),
   modelYear: z.number().int().nullable(),
   commissionedOn: calendarDate.nullable(),
   /** Premiers relevés, facultatifs, en heure locale du client. */
@@ -199,7 +200,7 @@ export const recordedReadingResponse = z.strictObject({
 // ————— Import —————
 
 export const sourceRequest = z.strictObject({
-  name: line(120),
+  name: line(textLimits.name),
   sourceLevel: z.enum(sourceLevels),
 });
 export const sourcesResponse = z.array(
@@ -216,15 +217,15 @@ export const depositRequest = z.strictObject({
   kind: z.enum(importKinds),
   legalEntityId: id<LegalEntityId>(),
   siteNodeId: id<OrgNodeId>().nullable(),
-  fileName: z.string().max(255),
+  fileName: z.string().max(textLimits.fileName),
   content: z.base64(),
 });
 export const mappingRequest = z.strictObject({
-  fields: z.record(z.string().max(64), z.string().max(500)),
+  fields: z.record(z.string().max(textLimits.code), z.string().max(textLimits.note)),
   dateOrder: z.enum(dateOrders),
   decimalSeparator: z.enum(decimalSeparators),
 });
-export const reasonRequest = z.strictObject({ reason: z.string().trim().min(1).max(500) });
+export const reasonRequest = z.strictObject({ reason: z.string().trim().min(1).max(textLimits.note) });
 export const publicationRequest = z.strictObject({ acceptedWarnings: z.number().int().min(0) });
 export const recordsQuery = z.strictObject({
   status: z.enum(recordStatuses).optional(),

@@ -36,6 +36,7 @@ import {
 import type { AssetId, ContractId, DecisionActionId, DecisionCaseId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
 import { freezeReading, readSummaries } from '@nexttransit/kpi';
+import { settings } from '@nexttransit/settings';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
@@ -133,6 +134,7 @@ export class DecisionsController {
       );
       return {
         ...found,
+        suggestedReviewDays: settings.proposals.decisionReviewDays,
         evidence: found.evidence.map((item) =>
           item.kind === 'INDICATOR' ? { ...item, result: results.get(item.resultId) ?? null } : item,
         ),

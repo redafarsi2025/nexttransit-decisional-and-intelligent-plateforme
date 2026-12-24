@@ -1,6 +1,7 @@
 // Disponibilité du parc (FL-01) et immobilisation non planifiée (FL-02), §11.6, §16.3, ARB-38.
 import type { AssetId } from '@nexttransit/domain';
 import { z } from 'zod';
+import { earliestDay, lastPage } from './limits.js';
 
 const instant = z.iso.datetime({ offset: true });
 /** Un jour qui existe au calendrier. */
@@ -10,11 +11,11 @@ const duration = z.number().int().nonnegative();
 
 /** Les deux jours, inclus, au calendrier du client ; aucun des deux : le mois en cours. */
 export const availabilityQuery = z
-  .strictObject({ from: day.optional(), to: day.optional(), page: z.coerce.number().int().min(1).max(10_000).default(1) })
+  .strictObject({ from: day.optional(), to: day.optional(), page: z.coerce.number().int().min(1).max(lastPage).default(1) })
   .refine(({ from, to }) => (from === undefined) === (to === undefined), { path: ['to'] })
   .refine(({ from, to }) => from === undefined || to === undefined || from <= to, { path: ['to'] })
   // PostgreSQL ne connaît pas l'an 0, et aucun parc n'a d'arrêt enregistré avant 1900.
-  .refine(({ from }) => from === undefined || from >= '1900-01-01', { path: ['from'] });
+  .refine(({ from }) => from === undefined || from >= earliestDay, { path: ['from'] });
 
 /** À la fin de la période ; `null` : sorti du parc avant. */
 export const availabilityStates = ['AVAILABLE', 'PLANNED', 'UNPLANNED'] as const;
