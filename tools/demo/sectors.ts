@@ -134,8 +134,8 @@ export interface DemoSector {
     contractActConsequences: string;
     contractStop: string;
   };
-  /** Montants, en dinars, des réparations et des options de l'histoire. `serviceOil` : litres d'huile d'un entretien ; `repeatStop` : coût d'une journée d'arrêt de `repeat`. */
-  amounts: { part: number; labour: number; replacement: number; wear: number; inspection: number; serviceOil: number; repeatStop: number };
+  /** Montants, en dinars, des réparations et des options de l'histoire. `serviceOil` : litres d'huile d'un entretien ; `tradeIn` : reprise de l'ancien ; `repeatStop` : coût d'une journée d'arrêt de `repeat`. */
+  amounts: { part: number; labour: number; replacement: number; tradeIn: number; wear: number; inspection: number; serviceOil: number; repeatStop: number };
 }
 
 /** Aucune marque réelle : un prospect ne doit pas lire un jugement sur un constructeur. */
@@ -243,7 +243,7 @@ export const transport: DemoSector = {
     contractActConsequences: 'Un prix revu avant la fin du contrat. Le client peut demander une autre offre.',
     contractStop: 'Trois tracteurs à replacer sur d’autres contrats.',
   },
-  amounts: { part: 285_000, labour: 48_000, replacement: 13_500_000, wear: 374_000, inspection: 3_600, serviceOil: 32, repeatStop: 34_000 },
+  amounts: { part: 285_000, labour: 48_000, replacement: 13_500_000, tradeIn: 2_700_000, wear: 374_000, inspection: 3_600, serviceOil: 32, repeatStop: 34_000 },
 };
 
 export const logistics: DemoSector = {
@@ -357,7 +357,7 @@ export const logistics: DemoSector = {
     contractActConsequences: 'Un prix revu avant la fin du contrat. Le client peut demander une autre offre.',
     contractStop: 'Trois porteurs frigorifiques à replacer sur d’autres contrats.',
   },
-  amounts: { part: 410_000, labour: 62_000, replacement: 12_500_000, wear: 58_000, inspection: 3_600, serviceOil: 12, repeatStop: 26_000 },
+  amounts: { part: 410_000, labour: 62_000, replacement: 12_500_000, tradeIn: 2_500_000, wear: 58_000, inspection: 3_600, serviceOil: 12, repeatStop: 26_000 },
 };
 
 export const construction: DemoSector = {
@@ -471,7 +471,7 @@ export const construction: DemoSector = {
     contractActConsequences: 'Les travaux en plus sont écrits et payés. La réponse peut prendre plusieurs semaines.',
     contractStop: 'Les engins finissent le lot prévu, sans les travaux en plus.',
   },
-  amounts: { part: 640_000, labour: 95_000, replacement: 22_000_000, wear: 480_000, inspection: 12_000, serviceOil: 25, repeatStop: 42_000 },
+  amounts: { part: 640_000, labour: 95_000, replacement: 22_000_000, tradeIn: 5_500_000, wear: 480_000, inspection: 12_000, serviceOil: 25, repeatStop: 42_000 },
 };
 
 export const sectors: readonly DemoSector[] = [transport, logistics, construction];

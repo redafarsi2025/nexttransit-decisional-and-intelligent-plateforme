@@ -1,6 +1,6 @@
 // Les dossiers de décision : un à trancher devant le prospect, un déjà décidé et suivi, une abstention motivée. Les
 // décisions déjà jugées sont dans `follow-up.ts`.
-import type { ActionProofsResponse, DecisionCaseResponse, DecisionStrengthCode, IndicatorCode } from '@nexttransit/contracts';
+import type { ActionProofsResponse, DecisionCaseResponse, OptionCourseCode, DecisionStrengthCode, IndicatorCode } from '@nexttransit/contracts';
 import { historyDays } from '../calendar.ts';
 import { idOf, type Chapter, type Person, type Stage, type Story } from '../story.ts';
 import { fix, report } from './workshop.ts';
@@ -9,9 +9,17 @@ interface Option {
   kind: 'INSPECT' | 'ACT' | 'DO_NOTHING';
   summary: string;
   consequences: string;
+  /** Réparer, reporter ou remplacer : les choix à comparer. */
+  course?: OptionCourseCode;
+  /** Un coût d'un bloc, ou inconnu ; `null` aussi quand l'option a ses lignes. */
   estimatedCost: number | null;
+  /** Lignes de coût ; les journées d'arrêt se chiffrent au coût donné par les finances. */
+  costs?: Cost[];
   estimatedDelayHours: number | null;
 }
+type Cost = { kind: 'EXPENSE' | 'RECOVERY'; label: string; amount: string | null } | { kind: 'STOP'; days: string | null };
+export const spend = (label: string, amount: number): Cost => ({ kind: 'EXPENSE', label, amount: String(amount) });
+export const stopped = (days: number | null): Cost => ({ kind: 'STOP', days: days === null ? null : String(days) });
 
 interface Case {
   asset: string;
@@ -148,7 +156,7 @@ export async function complete(
   });
 }
 
-/** Trois fois la même panne : réparer encore, remplacer, ou ne rien faire. Le dossier attend la direction. */
+/** Trois fois la même panne : réparer encore, reporter, remplacer ou ne rien faire, chacun à son prix. Le dossier attend la direction. */
 async function* repeated(stage: Stage): Story {
   const { sector, ids, post, get } = stage;
   const { cast, texts, amounts } = sector;
@@ -168,26 +176,47 @@ async function* repeated(stage: Stage): Story {
   await weigh(stage, url, 'Devis reçu pour la pièce. Les deux réparations précédentes ont tenu moins de trois mois chacune.', [
     {
       kind: 'ACT',
+      course: 'REPAIR',
       summary: 'Réparer une troisième fois',
       consequences: 'Remise en service après réception de la pièce. La cause de l’usure n’est pas connue : la panne peut revenir.',
-      estimatedCost: amounts.part + amounts.labour,
+      estimatedCost: null,
+      costs: [spend('Pièce', amounts.part), spend('Main-d’œuvre', amounts.labour), stopped(3)],
       estimatedDelayHours: 72,
     },
     {
       kind: 'ACT',
+      course: 'POSTPONE',
+      summary: 'Réparer dans dix jours, après un second devis',
+      consequences: 'La même réparation, plus tard. L’équipement attend à l’arrêt, et le second devis n’est pas forcément moins cher.',
+      estimatedCost: null,
+      costs: [spend('Pièce, au prix du premier devis', amounts.part), spend('Main-d’œuvre', amounts.labour), stopped(13)],
+      estimatedDelayHours: 312,
+    },
+    {
+      kind: 'ACT',
+      course: 'REPLACE',
       summary: texts.replaceSummary,
       consequences: texts.replaceConsequences,
-      estimatedCost: amounts.replacement,
+      estimatedCost: null,
+      costs: [spend('Équipement neuf', amounts.replacement), { kind: 'RECOVERY', label: 'Reprise de l’ancien', amount: String(amounts.tradeIn) }, stopped(40)],
       estimatedDelayHours: 960,
     },
     {
       kind: 'INSPECT',
       summary: 'Demander une expertise avant de choisir',
       consequences: 'Une journée d’atelier de plus, et la cause des pannes enfin établie.',
-      estimatedCost: Math.round(amounts.labour / 2),
+      estimatedCost: null,
+      costs: [spend('Expertise', Math.round(amounts.labour / 2)), stopped(1)],
       estimatedDelayHours: 24,
     },
-    { kind: 'DO_NOTHING', summary: 'Laisser à l’arrêt', consequences: texts.idleConsequences, estimatedCost: null, estimatedDelayHours: null },
+    {
+      kind: 'DO_NOTHING',
+      summary: 'Laisser à l’arrêt un mois de plus',
+      consequences: texts.idleConsequences,
+      estimatedCost: null,
+      costs: [stopped(30)],
+      estimatedDelayHours: null,
+    },
   ]);
   // Ce que l'équipement a coûté, et le temps qu'il a passé à l'arrêt sans que ce soit prévu.
   await cite(stage, 'parc', url, ['FL-08', 'FL-02']);
@@ -211,7 +240,15 @@ async function* decided(stage: Stage): Story {
   yield [29, '09:30'];
   const url = await open(stage, { asset, defectId, question: texts.wearQuestion, days: 4 });
   await weigh(stage, url, 'Mesure faite à l’atelier et confirmée par le chef d’atelier.', [
-    { kind: 'ACT', summary: texts.wearAct, consequences: 'Une demi-journée d’arrêt, choisie par nous.', estimatedCost: amounts.wear, estimatedDelayHours: 5 },
+    {
+      kind: 'ACT',
+      course: 'REPAIR',
+      summary: texts.wearAct,
+      consequences: 'Une demi-journée d’arrêt, choisie par nous.',
+      estimatedCost: null,
+      costs: [spend('Pièces et pose', amounts.wear), stopped(0.5)],
+      estimatedDelayHours: 5,
+    },
     {
       kind: 'DO_NOTHING',
       summary: 'Attendre le prochain passage à l’atelier',

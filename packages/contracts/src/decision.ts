@@ -27,6 +27,7 @@ import { localDateTime, optionalTextLine, textLine } from './fleet.js';
 import { actionRequest, approvalOf, baselineRequest, decisionBaseline, decisionStrengths, followUp, membersToName, optionalParagraph, paragraph } from './follow-up.js';
 import { indicatorCodes, indicatorEvidence, indicatorSummary } from './indicators.js';
 import { defectSeverities, defectStatuses, downtimeCauses, workOrderStatuses } from './maintenance.js';
+import { optionCostRequest, optionCosts, optionCourses, subjectNow } from './option-costs.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -72,6 +73,12 @@ export const decisionOptionRequest = z.strictObject({
   /** Décimale exacte en texte, dans la devise du client ; `null` : non estimé, jamais zéro. */
   estimatedCost: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).nullable(),
   estimatedDelayHours: z.int().min(0).max(100_000).nullable(),
+  /** Réparer, reporter ou remplacer, pour une option d'agir ; `null` : une autre option. */
+  course: z.enum(optionCourses).nullable().default(null),
+  /** Lignes de coût ; `estimatedCost` est alors `null`, la base fait le total. `null` : un coût d'un bloc, ou inconnu. */
+  costs: optionCostRequest.nullable().default(null),
+  /** L'option que celle-ci corrige : elle reste au dossier, mais ne se choisit plus. */
+  replacesId: id<DecisionOptionId>().nullable().default(null),
 });
 /** « Décider » : un dossier prérempli, relu par la personne avant de l'ouvrir. Il n'autorise aucune action. */
 /** Alertes rapprochées versées à l'ouverture d'un dossier. */
@@ -168,6 +175,8 @@ export const decisionCaseResponse = z.strictObject({
   /** La suite d'un choix ; `null` tant que rien n'est décidé. */
   followUp: followUp.nullable(),
   version: z.int().positive(),
+  /** L'équipement du dossier, maintenant ; `null` : le dossier n'en vise pas. */
+  subjectNow: subjectNow.nullable(),
   /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite ; `null` sans anomalie d'origine. */
   origin: z.strictObject({
     defectId: id<DefectId>(),
@@ -273,9 +282,17 @@ export const decisionCaseResponse = z.strictObject({
       kind: z.enum(decisionOptionKinds),
       summary: z.string(),
       consequences: z.string(),
+      course: z.enum(optionCourses).nullable(),
+      /** L'argent à engager. Avec des lignes : les seules dépenses, sans arrêt ni reprise. C'est lui que le plafond compare. */
       estimatedCost: z.string().nullable(),
       currency: z.string().nullable(),
       estimatedDelayHours: z.int().nullable(),
+      /** `null` : pas de lignes, le coût estimé a été donné d'un bloc, ou reste inconnu. */
+      costs: optionCosts.nullable(),
+      /** L'équipement roule encore et l'option le laisse ainsi : une panne reste possible, et n'est jamais chiffrée. */
+      breakdownRisk: z.boolean(),
+      /** L'option qui la corrige ; elle ne se choisit plus. */
+      replacedBy: id<DecisionOptionId>().nullable(),
     }),
   ),
   missing: z.array(z.enum(caseElements)),

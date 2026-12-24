@@ -20,6 +20,7 @@ import {
   decideCase,
   evidenceTarget,
   listCases,
+  listCostChoices,
   listFollowUp,
   listProofs,
   moveCase,
@@ -242,6 +243,13 @@ export class DecisionsController {
   ): Promise<void> {
     await this.backend.inActiveTenant(session, (transaction, actor) =>
       changeAction(transaction, writers(transaction, actor, session).decisions, id as DecisionActionId, body),
+    );
+  }
+
+  @Get('decision-cases/:id/costs')
+  costs(@CurrentSession() session: Session, @Param('id', uuid) id: string) {
+    return this.backend.inActiveTenant(session, (transaction, actor) =>
+      listCostChoices(transaction, writers(transaction, actor, session).decisions, id as DecisionCaseId, { limit: pageSize }),
     );
   }
 

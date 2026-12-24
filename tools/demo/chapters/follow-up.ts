@@ -2,7 +2,9 @@
 // leçon. L'une porte sur un contrat, sans aucun équipement. Et les plafonds de montant réglés par la direction.
 import { historyDays } from '../calendar.ts';
 import { idOf, type Chapter, type Stage, type Story } from '../story.ts';
-import { choose, cite, complete, open, submit, weigh } from './decisions.ts';
+import type { ActualCostChoicesResponse, ActualCostRequest } from '@nexttransit/contracts';
+import { choose, cite, complete, open, spend, stopped, submit, weigh } from './decisions.ts';
+import { categories } from './expenses.ts';
 
 interface Review {
   result: 'CONFIRMED' | 'NOT_CONFIRMED' | 'NOT_MEASURABLE';
@@ -11,6 +13,20 @@ interface Review {
   period: { from: number; to: number } | null;
   distortions: string | null;
   lesson: string | null;
+  costs?: ActualCostRequest;
+}
+
+/** Ce que l'atelier a coûté depuis la décision : pièces, main-d'œuvre et arrêts finis, pris dans les enregistrements. */
+async function actualCost({ get }: Stage, url: string): Promise<ActualCostRequest> {
+  const { expenses, stops } = await get<ActualCostChoicesResponse>('direction', `${url}/costs`);
+  const repairs: string[] = [categories.PARTS, categories.EXTERNAL_WORKSHOP];
+  return {
+    complete: true,
+    lines: [
+      ...expenses.filter(({ category }) => repairs.includes(category)).map(({ id }) => ({ kind: 'EXPENSE' as const, expenseId: id })),
+      ...stops.filter(({ ongoing }) => !ongoing).map(({ downtimeId }) => ({ kind: 'STOP' as const, downtimeId })),
+    ],
+  };
 }
 
 const review = ({ calendar, post }: Stage, url: string, { period, ...said }: Review) =>
@@ -146,16 +162,19 @@ async function* refuted(stage: Stage): Story {
   await weigh(stage, url, 'Même panne que la première fois, moins de deux mois plus tôt.', [
     {
       kind: 'ACT',
+      course: 'REPAIR',
       summary: act,
       consequences: 'Remise en service dès la pièce reçue. La cause reste inconnue.',
-      estimatedCost: amounts.part + amounts.labour,
+      estimatedCost: null,
+      costs: [spend('Pièce', amounts.part), spend('Main-d’œuvre', amounts.labour), stopped(5)],
       estimatedDelayHours: 120,
     },
     {
       kind: 'INSPECT',
       summary: 'Faire expertiser avant de réparer',
       consequences: 'Une journée d’atelier de plus, et la cause établie.',
-      estimatedCost: Math.round(amounts.labour / 2),
+      estimatedCost: null,
+      costs: [spend('Expertise', Math.round(amounts.labour / 2)), stopped(6)],
       estimatedDelayHours: 144,
     },
     { kind: 'DO_NOTHING', summary: 'Laisser à l’arrêt', consequences: texts.idleConsequences, estimatedCost: null, estimatedDelayHours: null },
@@ -178,7 +197,8 @@ async function* refuted(stage: Stage): Story {
   yield [2, '08:30'];
   await review(stage, url, {
     result: 'NOT_CONFIRMED',
-    observation: 'La même panne est revenue : la pièce neuve n’a pas suffi.',
+    observation: 'La même panne est revenue : la pièce neuve n’a pas suffi. Ce qu’elle coûte maintenant se compte dans le dossier suivant.',
+    costs: await actualCost(stage, url),
     period: { from: 64, to: 3 },
     distortions: 'La période finit le jour de la panne : l’arrêt en cours n’y compte que pour ce jour.',
     lesson: 'À la deuxième panne identique, chercher la cause avant de commander la pièce.',

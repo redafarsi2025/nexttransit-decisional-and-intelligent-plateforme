@@ -256,6 +256,20 @@ describe('Données de démonstration', () => {
         ]),
       ),
     ).toEqual({ CONFIRMED: false, NOT_CONFIRMED: true, NOT_MEASURABLE: null });
+    // Quatre choix chiffrés côte à côte, sans ligne manquante ; attendre dix jours coûte exactement dix journées d'arrêt.
+    const priced = cited.find(({ options }) => options.some(({ course }) => course === 'REPLACE'));
+    const net = (course: string | null) => Number(priced?.options.find((one) => one.course === course && one.kind !== 'INSPECT')?.costs?.net);
+    expect(priced?.subjectNow?.stoppedSince).not.toBeNull();
+    expect(net('POSTPONE') - net('REPAIR')).toBe(10 * sector.amounts.repeatStop);
+    expect(net('REPLACE')).toBe(sector.amounts.replacement - sector.amounts.tradeIn + 40 * sector.amounts.repeatStop);
+    expect(net(null)).toBe(30 * sector.amounts.repeatStop);
+    // Un équipement qui roulait : la panne reste possible si on le laisse, et rien ne la chiffre.
+    expect(cited.flatMap(({ options }) => options.filter(({ breakdownRisk }) => breakdownRisk)).length).toBeGreaterThan(0);
+    // Coût prévu et coût réel de la réparation déjà jugée : pièce et main-d'œuvre enregistrées, et ses jours d'arrêt.
+    expect(followed.costs).toHaveLength(1);
+    expect(Number(followed.costs[0]?.expected)).toBe(sector.amounts.part + sector.amounts.labour + 5 * sector.amounts.repeatStop);
+    const spent = measured.flatMap(({ cost }) => (cost.state === 'READ' ? cost.lines : []));
+    expect(spent.map(({ kind }) => kind).sort()).toEqual(['EXPENSE', 'EXPENSE', 'STOP']);
     // Chaque chiffre mène à ses lignes.
     for (const { measure } of measured) if (measure.state === 'READ') await get(`/indicator-results/${measure.resultId}`);
     const limits = approvalLimitsResponse.parse(await call(product, await product.logIn(emailOf(sector, 'direction'), password), 'GET', '/approval-limits'));

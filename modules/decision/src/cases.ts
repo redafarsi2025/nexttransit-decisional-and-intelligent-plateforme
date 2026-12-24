@@ -2,7 +2,7 @@
 // soumettre, la fiabilité, la séparation des tâches et l'empreinte des données d'entrée sont tenus par la base ; le
 // module contrôle les droits, traduit les refus, écrit les événements et inscrit au carnet la lecture des décisions
 // des autres (donnée personnelle D-08).
-import type { AlertDomain, AlertOutcome, AlertSeverity, AlertStatus, AlertVerdict, RuleCode, RuleFacts } from '@nexttransit/contracts';
+import type { AlertDomain, AlertOutcome, AlertSeverity, AlertStatus, AlertVerdict, OptionCostRequest, OptionCosts, OptionCourseCode, RuleCode, RuleFacts } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -38,6 +38,7 @@ import { readableAlerts } from './alerts.js';
 import { refuse, translated, type Caller, type DecisionPermission, type Reader } from './caller.js';
 import { allowed, forChange, targetFrom } from './case-access.js';
 import { insertAction, ownersFor, readFollowUp, type CaseFollowUp, type NewAction } from './follow-up.js';
+import { costsFor, readSubjectNow, type SubjectState } from './option-costs.js';
 import { recordDecisionEvent } from './outbox.js';
 import { contractTarget, targetOf, type Target } from './places.js';
 import { paragraph, reason, textLine } from './values.js';
@@ -241,6 +242,11 @@ export interface NewOption {
   /** Décimale exacte en texte, dans la devise du client ; `null` : non estimé, jamais zéro. */
   estimatedCost: string | null;
   estimatedDelayHours: number | null;
+  course?: OptionCourseCode | null;
+  /** Lignes de coût : la base les chiffre et fait le total ; `estimatedCost` est alors `null`. */
+  costs?: OptionCostRequest | null;
+  /** L'option que celle-ci corrige. */
+  replacesId?: DecisionOptionId | null;
 }
 
 /** Ajoute une option à un dossier ouvert. */
@@ -262,6 +268,9 @@ export async function addOption(
         consequences: paragraph(option.consequences),
         estimated_cost: option.estimatedCost,
         estimated_delay_hours: option.estimatedDelayHours,
+        course: option.course ?? null,
+        cost_lines: option.costs ? JSON.stringify(option.costs.map((line) => ('label' in line ? { ...line, label: textLine(line.label, 200) } : line))) : null,
+        replaces_id: option.replacesId ?? null,
         added_by: caller.membershipId,
       })
       .execute(),
@@ -535,6 +544,8 @@ export interface CaseDetail extends CaseSummary {
   followUp: CaseFollowUp | null;
   /** À rendre avec la décision : elle porte sur cette version, et sur aucune autre. */
   version: number;
+  /** L'équipement du dossier maintenant ; `null` : le dossier n'en vise pas. */
+  subjectNow: SubjectState | null;
   /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite ; `null` sans anomalie d'origine. */
   origin: {
     defectId: DefectId;
@@ -554,9 +565,15 @@ export interface CaseDetail extends CaseSummary {
     kind: DecisionOptionKind;
     summary: string;
     consequences: string;
+    course: OptionCourseCode | null;
     estimatedCost: string | null;
     currency: string | null;
     estimatedDelayHours: number | null;
+    /** Lignes de coût, avec les droits de la personne qui lit ; `null` : aucune. */
+    costs: OptionCosts | null;
+    /** L'équipement roulait et l'option le laisse ainsi : une panne reste possible, jamais chiffrée. */
+    breakdownRisk: boolean;
+    replacedBy: DecisionOptionId | null;
   }[];
   missing: MissingElement[];
   history: {
@@ -658,6 +675,8 @@ export async function readCase(
       (row.status === 'DECIDED' && (await allowed(reader, 'decision_case.prepare', target))));
   const owners = plans && reader.self !== null ? await ownersFor(transaction, reader, target) : [];
   const follow = row.status === 'DECIDED' ? await readFollowUp(transaction, reader, caseId) : null;
+  // Le coût d'une journée d'arrêt a son propre droit : sans lui, un total qui en dépend reste masqué.
+  const readsStops = await reader.can('downtime_cost.read', target.site);
   const me = (id: string) => id === reader.self;
   const instant = (value: unknown) => (typeof value === 'string' ? new Date(value) : null);
   const lastRecorded = Math.max(0, ...items.flatMap(({ kind, source_version }) => (kind === 'CONTRACT' ? [source_version ?? 0] : [])));
@@ -691,6 +710,7 @@ export async function readCase(
     owners,
     followUp: follow?.followUp ?? null,
     version: row.version,
+    subjectNow: target.assetId === null ? null : await readSubjectNow(transaction, target.assetId, readsStops),
     origin:
       row.defect_id !== null && row.defect_severity !== null && row.defect_status !== null
         ? {
@@ -792,15 +812,22 @@ export async function readCase(
       }
       return { ...common, kind: 'STATEMENT', statement: item.statement ?? '' };
     }),
-    options: options.map((option) => ({
-      id: option.id,
-      kind: option.kind,
-      summary: option.summary,
-      consequences: option.consequences,
-      estimatedCost: option.estimated_cost,
-      currency: option.currency,
-      estimatedDelayHours: option.estimated_delay_hours,
-    })),
+    options: options.map((option) => {
+      const costs = option.cost_lines && costsFor(option.cost_lines, option.net_cost, readsStops);
+      return {
+        id: option.id,
+        kind: option.kind,
+        summary: option.summary,
+        consequences: option.consequences,
+        course: option.course,
+        estimatedCost: option.estimated_cost,
+        currency: option.currency,
+        estimatedDelayHours: option.estimated_delay_hours,
+        costs,
+        breakdownRisk: option.subject_stopped === false && (option.course === 'POSTPONE' || option.kind === 'DO_NOTHING'),
+        replacedBy: options.find(({ replaces_id }) => replaces_id === option.id)?.id ?? null,
+      };
+    }),
     missing: row.missing,
     history: history.map((change) => ({
       fromStatus: change.from_status,

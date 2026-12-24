@@ -27,6 +27,9 @@
     "maintenance.work_order": {
       "decision": "La fiche d'un dossier montre l'ordre de travail qui traite l'anomalie d'origine, et un ordre signé peut prouver qu'une action est faite : lecture seule de son numéro, de son état et de sa date"
     },
+    "maintenance.downtime_event": {
+      "decision": "Un dossier dit si son équipement est à l'arrêt maintenant, et une revue compte les arrêts d'après la décision : modules/decision lit leurs dates, sans les écrire ; leur coût demande le droit downtime_cost.read"
+    },
     "assets.expense": {
       "decision": "Une dépense faite après la décision peut prouver qu'une action est faite : modules/decision lit sa date, son montant et ce qu'elle vise, avec le droit expense.read, sans les écrire"
     },

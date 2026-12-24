@@ -9,7 +9,7 @@ export const fuelPrice = 31;
 /** Dinars par litre d'huile moteur, en bidon de 20 litres. */
 const oilPrice = 830;
 
-const categories = {
+export const categories = {
   FUEL: 'Gasoil',
   TYRES_TRACKS: 'Pneus et trains de roulement',
   PARTS: 'Pièces détachées',
