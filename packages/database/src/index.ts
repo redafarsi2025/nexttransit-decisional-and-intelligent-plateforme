@@ -22,6 +22,9 @@ export type { TenantPeriod } from './clock.js';
 export { createOperationalEntity, moveOperationalEntity } from './entities.js';
 export type { NewOperationalEntity } from './entities.js';
 export {
+  actionEventKinds,
+  actionProofKinds,
+  actionStatuses,
   assetLifecycles,
   batchStatuses,
   causalConfidences,
@@ -29,6 +32,7 @@ export {
   decisionCaseStatuses,
   decisionKinds,
   decisionOptionKinds,
+  decisionStrengths,
   defectSeverities,
   defectStatuses,
   downtimeCauses,
@@ -40,6 +44,7 @@ export {
   legalNatures,
   meterKinds,
   orgNodeTypes,
+  outcomeResults,
   quarantineReasons,
   readingQualities,
   recordStatuses,
@@ -48,6 +53,9 @@ export {
   workOrderStatuses,
 } from './schema.js';
 export type {
+  ActionEventKind,
+  ActionProofKind,
+  ActionStatus,
   AssetLifecycle,
   BatchStatus,
   CausalConfidence,
@@ -55,6 +63,7 @@ export type {
   DecisionCaseStatus,
   DecisionKind,
   DecisionOptionKind,
+  DecisionStrength,
   DefectSeverity,
   DefectStatus,
   DowntimeCause,
@@ -68,6 +77,7 @@ export type {
   MembershipStatus,
   MeterKind,
   OrgNodeType,
+  OutcomeResult,
   QuarantineReason,
   ReadingQuality,
   RecordStatus,

@@ -10,12 +10,12 @@ export async function recordDecisionEvent(
   /** Qui agit ; `null` : le moteur d'alertes. */
   caller: Pick<Caller, 'channel'> & { userId: UserId } | null,
   event: {
-    type: 'DecisionCaseOpened' | 'DecisionApproved' | 'AlertRaised' | 'AlertClosed';
-    aggregateType: 'control_case' | 'decision' | 'alert';
+    type: 'DecisionCaseOpened' | 'DecisionApproved' | 'AlertRaised' | 'AlertClosed' | 'ActionValidated' | 'OutcomeRecorded';
+    aggregateType: 'control_case' | 'decision' | 'alert' | 'action' | 'outcome';
     aggregateId: string;
     /** Le dossier ou l'alerte relie les événements d'une même affaire. */
     affairId: string;
-    /** Un dossier s'ouvre une fois, une décision s'écrit une fois : la première. Une alerte change avant sa fermeture. */
+    /** Un dossier s'ouvre une fois, une décision s'écrit une fois : la première. Une alerte et une action changent avant leur fin. */
     version?: number;
     payload: NewEvent['payload'];
     occurredAt: Date;

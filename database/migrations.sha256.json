@@ -25,5 +25,6 @@
   "database/migrations/socle/20261224100000_registre_des_indicateurs.sql": "b6752a39c52104b94f07edf0935d62647f1387505e836c38ef6acbd0b7f921c9",
   "database/migrations/socle/20261224180000_moteur_d_alertes.sql": "ff7044b7db18970fa274c827c80e479e2b575f54bb20b55267e45931feae415e",
   "database/migrations/socle/20261224200000_systeme_touche.sql": "995c24d0e4a02ea2d9a5602e55cc299b8150247af17290484e4453ff2acb9d84",
-  "database/migrations/socle/20261225140000_regles_qui_se_croisent.sql": "6c285ef41655bd0d8d37723b9152bdb0a3ecffe277d3a2c88b824a1f180da7fa"
+  "database/migrations/socle/20261225140000_regles_qui_se_croisent.sql": "6c285ef41655bd0d8d37723b9152bdb0a3ecffe277d3a2c88b824a1f180da7fa",
+  "database/migrations/socle/20261225150000_de_la_decision_au_resultat.sql": "922e63adffe588c7a92d40b5a7203450099bc56a488f938efa8606f0393e67c5"
 }

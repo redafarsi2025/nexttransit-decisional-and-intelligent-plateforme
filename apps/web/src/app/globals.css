@@ -250,6 +250,10 @@ tr.quarantined td { background: #fffbeb; }
 .badge.case-abstained { background: #fffbeb; border-color: #fde68a; color: #78350f; }
 .badge.case-decided { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
 .badge.case-dropped { text-decoration: line-through; }
+.badge.action-open, .badge.stage-in-action { background: var(--accent-wash); border-color: #b9d6da; color: var(--accent); }
+.badge.action-done, .badge.result-confirmed { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+.badge.action-cancelled { text-decoration: line-through; }
+.badge.stage-to-plan, .badge.stage-to-review, .badge.result-not-confirmed { background: #fffbeb; border-color: #fde68a; color: #78350f; }
 /* État d'une alerte : toujours un mot ; barrée une fois close. */
 .badge.alert-raised, .badge.alert-mine { background: var(--accent-wash); border-color: #b9d6da; color: var(--accent); }
 .badge.alert-snoozed { background: #fffbeb; border-color: #fde68a; color: #78350f; }
@@ -260,7 +264,7 @@ tr.quarantined td { background: #fffbeb; }
 .gesture > form { margin-block-end: 0.75rem; }
 .facts-row { display: contents; }
 .actions + .gesture { margin-block-start: 1rem; }
-.card .grid-3 + .defect-list, .card .grid-3 + .muted, .card .description + .hint, .card .hint + .facts, .defect-list + .hint { margin-block-start: 1rem; }
+.card .grid-3 + .defect-list, .card .grid-3 + .muted, .card .description + .hint, .card .hint + .facts, .defect-list + .hint, .card .defect-list + details { margin-block-start: 1rem; }
 .hash { font-size: 0.75rem; overflow-wrap: anywhere; }
 .closure { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
 .closure .present { color: #14532d; }

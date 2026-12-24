@@ -25,11 +25,20 @@
       "decision": "Un dossier de décision naît d'une anomalie triée et la suit : modules/decision lit son état et l'ordre qui la traite, sans les écrire. À remplacer par un contrat de lecture du module Maintenance si Redha le demande"
     },
     "maintenance.work_order": {
-      "decision": "La fiche d'un dossier montre l'ordre de travail qui traite l'anomalie d'origine : lecture seule de son numéro et de son état"
+      "decision": "La fiche d'un dossier montre l'ordre de travail qui traite l'anomalie d'origine, et un ordre signé peut prouver qu'une action est faite : lecture seule de son numéro, de son état et de sa date"
+    },
+    "assets.expense": {
+      "decision": "Une dépense faite après la décision peut prouver qu'une action est faite : modules/decision lit sa date, son montant et ce qu'elle vise, avec le droit expense.read, sans les écrire"
+    },
+    "assets.expense_category": {
+      "decision": "Le choix d'une dépense comme preuve montre le nom de sa catégorie : lecture seule"
     },
     "assets.asset": {
       "decision": "Un dossier de décision vise un actif : modules/decision lit son code, son cycle de vie et son entité, sans les écrire",
       "maintenance": "Une anomalie, une immobilisation et un ordre de travail visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
+    },
+    "iam.role_permission": {
+      "decision": "Un plafond de montant se fixe pour chaque rôle qui décide : modules/decision lit quels rôles ont ce droit, lecture seule du catalogue commun"
     },
     "assets.match_key": {
       "commercial": "Fonction pure de comparaison des noms (casse, accents, espaces) : la même que pour les fournisseurs des dépenses, sinon une fiche et ses dépenses ne se retrouveraient pas"

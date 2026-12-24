@@ -18,9 +18,11 @@ import type {
   AssetId,
   AssetMeterId,
   ContractId,
+  DecisionActionId,
   DecisionCaseId,
   DecisionId,
   DecisionOptionId,
+  DecisionOutcomeId,
   DefectId,
   DowntimeEventId,
   EventId,
@@ -116,6 +118,16 @@ export const evidenceKinds = ['DEFECT', 'DOWNTIME', 'STATEMENT', 'CONTRACT', 'IN
 export type EvidenceKind = (typeof evidenceKinds)[number];
 export const evidenceReliabilities = ['LOW', 'MEDIUM'] as const;
 export type EvidenceReliability = (typeof evidenceReliabilities)[number];
+export const decisionStrengths = ['WEAK', 'MEDIUM', 'STRONG'] as const;
+export type DecisionStrength = (typeof decisionStrengths)[number];
+export const actionStatuses = ['OPEN', 'DONE', 'CANCELLED'] as const;
+export type ActionStatus = (typeof actionStatuses)[number];
+export const actionProofKinds = ['WORK_ORDER', 'EXPENSE', 'CONTRACT', 'STATEMENT'] as const;
+export type ActionProofKind = (typeof actionProofKinds)[number];
+export const actionEventKinds = ['PLANNED', 'REASSIGNED', 'RESCHEDULED', 'DONE', 'CANCELLED'] as const;
+export type ActionEventKind = (typeof actionEventKinds)[number];
+export const outcomeResults = ['CONFIRMED', 'NOT_CONFIRMED', 'NOT_MEASURABLE'] as const;
+export type OutcomeResult = (typeof outcomeResults)[number];
 export const decisionOptionKinds = ['INSPECT', 'ACT', 'DO_NOTHING'] as const;
 export type DecisionOptionKind = (typeof decisionOptionKinds)[number];
 export const decisionKinds = ['CHOICE', 'ABSTENTION'] as const;
@@ -813,6 +825,17 @@ export interface Schema {
     added_by: Once<MembershipId>;
     added_at: Fixed<Date>;
   };
+  /** Plafonds de montant par rôle qui décide ; la dernière ligne vaut pour les dossiers ouverts ensuite. */
+  'decision.approval_policy': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    /** Montant exact en texte par rôle ; `null` : sans plafond. */
+    limits: ColumnType<Record<string, string | null>, string, never>;
+    /** Devise du client, posée par la base. */
+    currency: Fixed<string>;
+    created_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+  };
   'decision.control_case': {
     id: Fixed<DecisionCaseId>;
     tenant_id: Once<TenantId>;
@@ -828,6 +851,11 @@ export interface Schema {
     due_at: Once<Date>;
     status: ColumnType<DecisionCaseStatus, never, DecisionCaseStatus>;
     reliability: ColumnType<EvidenceReliability | null, never, EvidenceReliability>;
+    /** Solidité de la décision ; `null` : « non renseignée ». */
+    strength: ColumnType<DecisionStrength | null, never, DecisionStrength>;
+    strength_reason: ColumnType<string | null, never, string>;
+    /** Plafonds en vigueur à l'ouverture, posés par la base ; `null` : aucun. */
+    approval_policy_id: ByDatabase<string | null>;
     opened_by: Once<MembershipId>;
     opened_at: Fixed<Date>;
     /** Posé par la base à l'ouverture : celui qui ouvre. */
@@ -845,6 +873,8 @@ export interface Schema {
     from_status: Fixed<DecisionCaseStatus | null>;
     to_status: Fixed<DecisionCaseStatus>;
     reliability: Fixed<EvidenceReliability | null>;
+    strength: Fixed<DecisionStrength | null>;
+    strength_reason: Fixed<string | null>;
     actor_id: Fixed<MembershipId>;
     at: Fixed<Date>;
     reason: Fixed<string | null>;
@@ -897,8 +927,68 @@ export interface Schema {
     decided_by: Once<MembershipId>;
     decided_at: Fixed<Date>;
     case_version: Once<number>;
+    /** Valeur de référence : un indicateur calculé du dossier, ou la situation en mots. */
+    baseline_item_id: Once<string | null>;
+    baseline_statement: Once<string | null>;
+    confounders: Once<string | null>;
     inputs: Fixed<Record<string, unknown>>;
     inputs_hash: Fixed<string>;
+  };
+  'decision.action': {
+    id: Fixed<DecisionActionId>;
+    tenant_id: Once<TenantId>;
+    case_id: Once<DecisionCaseId>;
+    decision_id: Once<DecisionId>;
+    /** Posé par la base : 1, 2, 3… dans son dossier. */
+    position: ByDatabase<number>;
+    summary: Once<string>;
+    owner_id: MembershipId;
+    /** Date calendaire : à lire par `to_char`. */
+    due_on: string;
+    status: ColumnType<ActionStatus, never, 'DONE' | 'CANCELLED'>;
+    planned_by: Once<MembershipId>;
+    planned_at: Fixed<Date>;
+    changed_by: ColumnType<MembershipId, never, MembershipId>;
+    /** Motif du geste en cours : la base le range dans l'historique et la remet à NULL. */
+    note: ColumnType<null, never, string | null>;
+    proof_kind: ColumnType<ActionProofKind | null, never, ActionProofKind>;
+    work_order_id: ColumnType<WorkOrderId | null, never, WorkOrderId | null>;
+    expense_id: ColumnType<ExpenseId | null, never, ExpenseId | null>;
+    contract_id: ColumnType<ContractId | null, never, ContractId | null>;
+    statement: ColumnType<string | null, never, string | null>;
+    /** L'enregistrement tel qu'il était, relevé par la base. */
+    snapshot: ByDatabase<Record<string, unknown> | null>;
+    done_on: ColumnType<string | null, never, string | null>;
+    version: ByDatabase<number>;
+  };
+  'decision.action_event': {
+    id: Fixed<string>;
+    tenant_id: Fixed<TenantId>;
+    action_id: Fixed<DecisionActionId>;
+    kind: Fixed<ActionEventKind>;
+    actor_id: Fixed<MembershipId>;
+    at: Fixed<Date>;
+    note: Fixed<string | null>;
+    owner_id: Fixed<MembershipId>;
+    due_on: Fixed<string>;
+  };
+  'decision.outcome': {
+    id: Fixed<DecisionOutcomeId>;
+    tenant_id: Once<TenantId>;
+    case_id: Once<DecisionCaseId>;
+    decision_id: Once<DecisionId>;
+    position: ByDatabase<number>;
+    result: Once<OutcomeResult>;
+    observation: Once<string>;
+    kpi_result_id: Once<KpiResultId | null>;
+    /** Le chiffre relevé par la base. */
+    snapshot: Fixed<Record<string, unknown> | null>;
+    distortions: Once<string | null>;
+    lesson: Once<string | null>;
+    /** Date calendaire ; `null` : le suivi est clos. */
+    next_review_on: Once<string | null>;
+    reviewed_by: Once<MembershipId>;
+    reviewed_at: Fixed<Date>;
   };
   'privacy.processing_activity_log': {
     id: Fixed<string>;
