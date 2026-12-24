@@ -116,7 +116,7 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `org.entity_relation` | C | `from_id`, `to_id`, `relation_type`, `valid_from`, `valid_to` | Deux entités du même client |
 | `packs.pack`, `packs.pack_version` | V | `code`, `kind`, `version`, `content`, `content_hash`, `published_at` | Version immuable après publication |
 | `packs.pack_activation` | C | `pack_version_id`, `activated_at`, `activated_by` | Plusieurs packs actifs possibles |
-| `packs.taxonomy_item` | V | `taxonomy`, `code`, `label_fr`, `label_ar`, `label_en` | Trois libellés obligatoires |
+| `packs.taxonomy_item` | V | `taxonomy`, `code`, `parent_code`, `position`, `label_fr`, `label_ar`, `label_en`, exemples dans les trois langues, `retired_at` | Trois libellés obligatoires. Première liste : `ASSET_SYSTEM` (3.3). Un code se retire, il ne s'efface pas |
 | `packs.unit_definition` | G | `code`, `dimension`, `factor` | Une seule conversion par mesure |
 | `packs.setting_version` | C | `key`, `value`, `status`, `version`, `effective_from`, `set_by`, `confirmed_by` | Ajout seul : chaque changement est une nouvelle version ; `HYPOTHESIS` ou `CONFIRMED` (annexe P) |
 | `ops.business_calendar`, `ops.calendar_day` | C | `weekend_days`, `working_hours`, `date`, `kind` | Pack `DZ` : vendredi et samedi, HYPOTHÈSE |
@@ -156,14 +156,14 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `maintenance.service_baseline` | C | `plan_id`, `asset_id`, `meter_values`, `done_on`, `source`, `work_order_id` | Dernier entretien connu, déclaré ou issu d'un ordre ; « inconnu » est un état permis |
 | `maintenance.due_item` | C | `plan_id`, `asset_id`, `criterion_id`, `due_value`, `due_on`, `projected`, `status`, `work_order_id`, `completed_at`, `within_tolerance` | L'échéance ouverte se reconstruit ; l'échéance faite est conservée pour FL-03 |
 | `maintenance.inspection`, `maintenance.inspection_result` | C | `asset_id`, `template`, `measure`, `limit_value`, `passed` | Limite fixée par le client, jamais par défaut |
-| `maintenance.defect` | C | `asset_id`, `severity`, `system_code`, `reported_by`, `reported_at`, `status`, `work_order_id` | Le déclarant ne baisse pas la gravité |
+| `maintenance.defect` | C | `asset_id`, `severity`, `system_code`, `reported_by`, `reported_at`, `status`, `work_order_id` | Le déclarant ne baisse pas la gravité. `system_code` se corrige au tri, puis se fige au rattachement (3.3) |
 | `maintenance.work_order` | C | `number`, `asset_id`, `type`, `origin`, `planned`, `status`, `priority`, `assigned_to`, `no_parts_reason`, `previous_work_order_id` | États de l'annexe D ; « aucune pièce nécessaire » est déclaré (M-07) ; lien vers la réparation précédente (M-09) |
 | `maintenance.work_order_transition` | C | `work_order_id`, `from`, `to`, `actor_id`, `at`, `reason` | Ajout seul |
 | `maintenance.work_order_operation` | C | `work_order_id`, `description`, `status` | — |
 | `maintenance.labour_entry` | C | `work_order_id`, `person_id`, `started_at`, `ended_at`, `hours`, `hourly_cost` | Donnée personnelle |
 | `maintenance.part_requirement` | C | `work_order_id`, `designation`, `quantity`, `unit_price`, `supplier`, `supply` | `supply = MANUAL` en V1 ; aucun stock créé |
 | `maintenance.maintenance_cost_detail` | C | `work_order_id`, `category`, `supplier`, `description`, `amount`, `currency`, `document_id` | Réparation en garage extérieur, dépannage, transport. Entre dans FL-08, FL-09 et CAE-02 |
-| `maintenance.repair_finding` | C | `work_order_id`, `cause`, `causal_confidence`, `system_code` | Confiance : inconnue, possible, étayée, confirmée |
+| `maintenance.repair_finding` | C | `work_order_id`, `cause`, `causal_confidence`, `system_code` | Confiance : inconnue, possible, étayée, confirmée. `system_code` : le système réparé, qui peut différer de celui de l'anomalie |
 | `maintenance.technical_release` | C | `work_order_id`, `signed_by`, `signed_at`, `exception_reason` | Signataire différent du technicien, sauf exception motivée |
 | `maintenance.downtime_event` | C | `asset_id`, `started_at`, `planned_end_at`, `ended_at`, `planned`, `cause` | Une seule période ouverte par actif |
 | `decision.rule_registry`, `decision.rule_version` | V | `code`, `version`, `definition`, `effective_from`, `effective_to`, `status` | Immuable après publication |

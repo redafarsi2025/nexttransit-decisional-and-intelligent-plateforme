@@ -333,6 +333,112 @@ async function openDowntime(org: Organization, member: Member, assetId: AssetId)
   return open.id;
 }
 
+describe('système touché et système réparé (mission 3.3)', () => {
+  const retriage = (org: Organization, defectId: DefectId, systemCode: string | null) =>
+    as(org, org.admin, (transaction, caller) => triageDefect(transaction, caller, { defectId, severity: 'HIGH', systemCode }));
+  const findingOf = (org: Organization, member: Member, workOrderId: WorkOrderId, systemCode?: string | null) =>
+    as(org, member, (transaction, caller) =>
+      addFinding(transaction, caller, { workOrderId, cause: 'Flexible fendu', confidence: 'CONFIRMED', systemCode }),
+    );
+  const forceSystem = (org: Organization, defectId: DefectId) =>
+    asApp(org.tenant, 'MEMBER', org.admin.id, "UPDATE maintenance.defect SET system_code = 'BODY' WHERE id = $1", [defectId]);
+
+  it('dès le rattachement, le système de l’anomalie est figé ; une annulation le rend au tri', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const defectId = await triagedDefect(org, assetId);
+    await retriage(org, defectId, 'BRAKES');
+    // Même au moment du rattachement, écrit en SQL.
+    const waiting = await propose(org, org.admin, assetId);
+    expect(
+      await asApp(
+        org.tenant,
+        'MEMBER',
+        org.admin.id,
+        "UPDATE maintenance.defect SET status = 'LINKED', work_order_id = $1, system_code = 'BODY' WHERE id = $2",
+        [waiting.workOrderId, defectId],
+      ),
+    ).toBe('23514 defect_transition');
+    const { workOrderId } = await propose(org, org.admin, assetId, [defectId]);
+    expect(await refusal(() => retriage(org, defectId, 'BODY'))).toBe('maintenance.defect_closed');
+    expect(await forceSystem(org, defectId)).toBe('23514 defect_transition');
+    await move(org, org.admin, workOrderId, 'CANCELLED', 'Mauvais ordre');
+    await retriage(org, defectId, 'BODY');
+    const [defect] = await as(org, org.admin, (transaction, caller) => listDefects(transaction, caller, assetId, { limit: 5 }));
+    expect(defect?.history.map((one) => [one.toStatus, one.fromSystemCode, one.toSystemCode])).toEqual([
+      ['TRIAGED', null, null],
+      ['TRIAGED', null, 'BRAKES'],
+      ['LINKED', 'BRAKES', 'BRAKES'],
+      ['TRIAGED', 'BRAKES', 'BRAKES'],
+      ['TRIAGED', 'BRAKES', 'BODY'],
+    ]);
+  });
+
+  it('le constat nomme le système réparé, même différent, sans réécrire celui de l’anomalie, jusqu’à l’ordre clos', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const technician = await memberWith(org, 'TECHNICIAN', org.site);
+    const defectId = await triagedDefect(org, assetId);
+    await retriage(org, defectId, 'WORK_EQUIPMENT');
+    const { workOrderId } = await propose(org, technician, assetId, [defectId]);
+    await move(org, org.admin, workOrderId, 'APPROVED');
+    await move(org, technician, workOrderId, 'IN_PROGRESS');
+    await findingOf(org, technician, workOrderId, 'HYDRAULICS');
+    // Sans le champ, comme un appel d'avant la mission : non précisé.
+    await findingOf(org, technician, workOrderId);
+    await labour(org, technician, workOrderId);
+    await part(org, technician, workOrderId);
+    await move(org, technician, workOrderId, 'TO_VERIFY');
+    await release(org, org.admin, workOrderId);
+    expect(await read(org, technician, workOrderId)).toMatchObject({
+      status: 'CLOSED',
+      defects: [{ id: defectId, status: 'RESOLVED', systemCode: 'WORK_EQUIPMENT' }],
+      findings: [{ systemCode: 'HYDRAULICS' }, { systemCode: null }],
+    });
+    expect(await forceSystem(org, defectId)).toBe('23514 defect_closed');
+  });
+
+  it('un constat refuse un code inconnu, d’une autre liste ou retiré, par le module et par la base', async () => {
+    const org = await organization();
+    const { workOrderId } = await propose(org, org.admin, await assetOf(org));
+    await move(org, org.admin, workOrderId, 'APPROVED');
+    await move(org, org.admin, workOrderId, 'IN_PROGRESS');
+    await owner.query(
+      `INSERT INTO packs.taxonomy_item (taxonomy, code, position, label_fr, label_ar, label_en, retired_at)
+       VALUES ('ASSET_SYSTEM', 'RETIRE', 100, 'x', 'x', 'x', now() - interval '1 hour'), ('ESSAI_UNITES', 'AUTRE_LISTE', 1, 'x', 'x', 'x', NULL)`,
+    );
+    for (const [code, rule] of [
+      ['INCONNU', '23503 repair_finding_system_fkey'],
+      ['AUTRE_LISTE', '23503 repair_finding_system_fkey'],
+      ['RETIRE', '23514 asset_system_retired'],
+    ] as const) {
+      expect(await refusal(() => findingOf(org, org.admin, workOrderId, code)), code).toBe('maintenance.system_unknown');
+      expect(
+        await asApp(
+          org.tenant,
+          'MEMBER',
+          org.admin.id,
+          `INSERT INTO maintenance.repair_finding (tenant_id, work_order_id, cause, causal_confidence, system_code, recorded_by)
+           VALUES ($1, $2, 'x', 'UNKNOWN', $3, $4)`,
+          [org.tenant, workOrderId, code, org.admin.id],
+        ),
+        code,
+      ).toBe(rule);
+    }
+    const elsewhere = () =>
+      inTenant(owner, org.tenant, () =>
+        owner.query(
+          `INSERT INTO maintenance.repair_finding
+             (tenant_id, work_order_id, cause, causal_confidence, system_taxonomy, system_code, recorded_by)
+           VALUES ($1, $2, 'x', 'UNKNOWN', 'ESSAI_UNITES', 'AUTRE_LISTE', $3)`,
+          [org.tenant, workOrderId, org.admin.id],
+        ),
+      );
+    expect(await refusal(elsewhere)).toBe('23514 repair_finding_system_taxonomy');
+    expect((await read(org, org.admin, workOrderId)).findings).toEqual([]);
+  });
+});
+
 describe('chemin de l’annexe D et éléments de clôture (M-07)', () => {
   it('proposer la fin demande le temps, les pièces ou « aucune pièce », et le constat', async () => {
     const org = await organization();

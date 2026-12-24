@@ -26,6 +26,7 @@ import {
   endDowntime,
   listDefects,
   listDowntimes,
+  listSystems,
   listWorkOrders,
   moveWorkOrder,
   proposeWorkOrder,
@@ -58,6 +59,12 @@ export async function instantOf(transaction: TenantTransaction, local: string, f
 export class MaintenanceController {
   constructor(@Inject(Backend) private readonly backend: Backend) {}
 
+  /** Liste commune à tous les clients : toute personne qui a ouvert un client la lit. */
+  @Get('asset-systems')
+  async systems(@CurrentSession() session: Session) {
+    return { items: await this.backend.inActiveTenant(session, (transaction) => listSystems(transaction)) };
+  }
+
   @Get('assets/:id/defects')
   async defects(@CurrentSession() session: Session, @Param('id', uuid) id: string) {
     const rows = await this.backend.inActiveTenant(session, async (transaction, actor) => {
@@ -79,6 +86,7 @@ export class MaintenanceController {
       reportDefect(transaction, writers(transaction, actor, session).maintenance, {
         assetId: id as AssetId,
         severity: body.severity,
+        systemCode: body.systemCode,
         description: body.description,
         observedAt: await instantOf(transaction, body.observedAt, 'observedAt'),
         immobilize: body.immobilize,
@@ -98,6 +106,7 @@ export class MaintenanceController {
         defectId: id as DefectId,
         severity: body.severity,
         reason: body.reason,
+        systemCode: body.systemCode,
       }),
     );
   }
@@ -270,6 +279,7 @@ export class MaintenanceController {
         workOrderId: id as WorkOrderId,
         cause: body.cause,
         confidence: body.confidence,
+        systemCode: body.systemCode,
       }),
     );
   }

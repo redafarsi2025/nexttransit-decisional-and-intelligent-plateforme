@@ -20,14 +20,18 @@ import {
   endDowntime,
   listDefects,
   listDowntimes,
+  listSystems,
   rejectDefect,
   reportDefect,
   triageDefect,
   type Caller,
   type NewDefect,
 } from '@nexttransit/maintenance';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { root } from '../../tools/database.ts';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
 import { race } from './race.ts';
@@ -327,6 +331,264 @@ describe('tri et rejet', () => {
       history: [{ fromStatus: 'REPORTED', toStatus: 'REJECTED', reason: 'Doublon du signalement de la veille' }],
     });
     expect(await outbox(org.tenant, 'DefectRejected')).toBe(1);
+  });
+});
+
+describe('système touché (mission 3.3)', () => {
+  const codes = [
+    'ENGINE',
+    'COOLING',
+    'FUEL_SYSTEM',
+    'EXHAUST',
+    'TRANSMISSION',
+    'BRAKES',
+    'WHEELS_TYRES',
+    'UNDERCARRIAGE',
+    'STEERING',
+    'SUSPENSION',
+    'ELECTRICAL',
+    'HYDRAULICS',
+    'WORK_EQUIPMENT',
+    'BODY',
+    'CAB_SAFETY',
+  ];
+  const triageWith = (org: Organization, member: Member, defectId: DefectId, systemCode?: string | null) =>
+    as(org, member, (transaction, caller) => triageDefect(transaction, caller, { defectId, severity: 'HIGH', systemCode }));
+  /** Un code propre à un essai, ajouté par le propriétaire comme le ferait une migration, puis retiré à l'heure dite. */
+  let position = 100;
+  const listed = async (code: string, taxonomy = 'ASSET_SYSTEM') => {
+    position += 1;
+    await owner.query(
+      `INSERT INTO packs.taxonomy_item (taxonomy, code, position, label_fr, label_ar, label_en) VALUES ($1, $2, $3, 'x', 'x', 'x')`,
+      [taxonomy, code, position],
+    );
+  };
+  const retire = (code: string, at: Date) =>
+    owner.query("UPDATE packs.taxonomy_item SET retired_at = $2 WHERE taxonomy = 'ASSET_SYSTEM' AND code = $1", [code, at]);
+
+  it('une liste commune de quinze systèmes, chacun nommé et illustré dans les trois langues, dans l’ordre', async () => {
+    const org = await organization();
+    const systems = await as(org, org.admin, (transaction) => listSystems(transaction));
+    const base = systems.filter(({ code }) => codes.includes(code));
+    expect(base.map(({ code }) => code)).toEqual(codes);
+    for (const { code, label, examples, retired } of base) {
+      expect(retired, code).toBe(false);
+      for (const text of [label, examples]) {
+        expect(text?.fr, code).toMatch(/^\p{Script=Latin}/u);
+        expect(text?.en, code).toMatch(/^\p{Script=Latin}/u);
+        expect(text?.ar, code).toMatch(/^\p{Script=Arabic}/u);
+      }
+    }
+    expect(base[5]).toMatchObject({ code: 'BRAKES', label: { fr: 'Freins', ar: 'الفرامل', en: 'Brakes' } });
+  });
+
+  it('l’application et le worker lisent la liste, sans jamais l’écrire', async () => {
+    const worker = await database.connect('nt_worker');
+    for (const client of [app, worker]) {
+      expect((await client.query("SELECT FROM packs.taxonomy_item WHERE code = 'BRAKES'")).rowCount).toBe(1);
+      for (const statement of [
+        "INSERT INTO packs.taxonomy_item (taxonomy, code, position, label_fr, label_ar, label_en) VALUES ('ASSET_SYSTEM', 'X', 99, 'x', 'x', 'x')",
+        "UPDATE packs.taxonomy_item SET label_fr = 'x'",
+        'DELETE FROM packs.taxonomy_item',
+      ]) {
+        expect(await refusal(() => client.query(statement)), statement).toBe('42501');
+      }
+    }
+  });
+
+  it('la liste refuse un code sans ses trois libellés, à moitié illustré, deux fois au même rang, ou né d’une autre liste', async () => {
+    const add = (columns: string, values: string) =>
+      refusal(() => owner.query(`INSERT INTO packs.taxonomy_item (taxonomy, code, ${columns}) VALUES ('ASSET_SYSTEM', 'ESSAI', ${values})`));
+    await listed('AUTRE_PARENT', 'ESSAI_LISTE');
+    const labels = ['label_fr', 'label_ar', 'label_en'];
+    const examples = ['examples_fr', 'examples_ar', 'examples_en'];
+    const all = `position, ${[...labels, ...examples].join(', ')}`;
+    for (const [index, label] of labels.entries()) {
+      const others = labels.filter((one) => one !== label);
+      expect(await add(`position, ${others.join(', ')}`, "90, 'x', 'x'"), label).toBe('23502');
+      const blank = [...labels, ...examples].map((_one, at) => (at === index ? "' '" : "'x'")).join(', ');
+      expect(await add(all, `90, ${blank}`), label).toBe(`23514 taxonomy_item_${label}_check`);
+    }
+    for (const [index, example] of examples.entries()) {
+      const blank = [...labels, ...examples].map((_one, at) => (at === index + 3 ? "' '" : "'x'")).join(', ');
+      expect(await add(all, `90, ${blank}`), example).toBe(`23514 taxonomy_item_${example}_check`);
+    }
+    expect(await add('position, label_fr, label_ar, label_en', "0, 'x', 'x', 'x'")).toBe('23514 taxonomy_item_position_check');
+    // Un code est son propre parent ; un nom de liste ou un code mal formé, ou trop long.
+    expect(await add('position, label_fr, label_ar, label_en, parent_code', "90, 'x', 'x', 'x', 'ESSAI'")).toBe(
+      '23514 taxonomy_item_check',
+    );
+    for (const [taxonomy, code, rule] of [
+      ['essai', 'ESSAI', 'taxonomy_item_taxonomy_check'],
+      ['ASSET_SYSTEM', 'essai', 'taxonomy_item_code_check'],
+      ['ASSET_SYSTEM', 'X'.repeat(41), 'taxonomy_item_code_check'],
+    ] as const) {
+      expect(await refusal(() => listed(code, taxonomy)), code).toBe(`23514 ${rule}`);
+    }
+    expect(await add('position, label_fr, label_ar, label_en, examples_fr', "90, 'x', 'x', 'x', 'x'")).toBe(
+      '23514 taxonomy_item_examples_check',
+    );
+    expect(await add('position, label_fr, label_ar, label_en', "1, 'x', 'x', 'x'")).toBe('23505 taxonomy_item_position_key');
+    expect(await add('position, label_fr, label_ar, label_en, parent_code', "90, 'x', 'x', 'x', 'AUTRE_PARENT'")).toBe(
+      '23503 taxonomy_item_parent_fkey',
+    );
+    // Un système cité par une panne ne s'efface pas : il se retire.
+    const org = await organization();
+    await report(org, org.admin, defectOf(await assetOf(org), { systemCode: 'BRAKES' }));
+    expect(await refusal(() => owner.query("DELETE FROM packs.taxonomy_item WHERE code = 'BRAKES'"))).toBe('23503 defect_system_fkey');
+  });
+
+  it('la migration refuse une anomalie déjà là avec un système hors de la liste, au lieu de la laisser passer', async () => {
+    const org = await organization();
+    const { defectId } = await report(org, org.admin, defectOf(await assetOf(org)));
+    const file = readFileSync(join(root, 'database/migrations/socle/20261224200000_systeme_touche.sql'), 'utf8');
+    const added = /ALTER TABLE maintenance\.defect NO FORCE[^]*?ALTER TABLE maintenance\.defect FORCE ROW LEVEL SECURITY;/.exec(file)?.[0];
+    const superuser = await database.connect();
+    // La table revient à son état d'avant la migration, avec ou sans un code hors liste, puis rejoue l'ajout. Rien ne reste.
+    const replay = async (code: string | null) => {
+      await superuser.query('BEGIN');
+      try {
+        await superuser.query('ALTER TABLE maintenance.defect DROP COLUMN system_taxonomy');
+        await superuser.query('SET LOCAL session_replication_role = replica');
+        await superuser.query('UPDATE maintenance.defect SET system_code = $2 WHERE id = $1', [defectId, code]);
+        await superuser.query('SET LOCAL ROLE nt_owner');
+        return await refusal(() => superuser.query(added ?? ''));
+      } finally {
+        await superuser.query('ROLLBACK');
+      }
+    };
+    expect(await replay('ZZZ')).toBe('23503 defect_system_fkey');
+    expect(await replay('BRAKES')).toBe('accepté');
+    expect(await replay(null)).toBe('accepté');
+  });
+
+  it('se dit au signalement, ou reste « non précisé » ; l’événement le porte', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const operator = await memberWith(org, 'OPERATOR', org.site);
+    await report(org, operator, defectOf(assetId, { systemCode: 'BRAKES' }));
+    await report(org, operator, defectOf(assetId, { systemCode: null }));
+    // Un appel d'avant la mission, sans le champ, fonctionne encore.
+    await report(org, operator, defectOf(assetId));
+    expect((await defects(org, operator, assetId)).map(({ systemCode }) => systemCode)).toEqual([null, null, 'BRAKES']);
+    const sent = await inTenant(owner, org.tenant, async () => {
+      const { rows } = await owner.query<{ code: string | null }>(
+        "SELECT payload ->> 'systemCode' AS code FROM events.outbox_event WHERE event_type = 'DefectReported' ORDER BY id",
+      );
+      return rows.map(({ code }) => code);
+    });
+    expect(sent).toEqual(['BRAKES', null, null]);
+  });
+
+  it('se complète et se corrige au tri ; l’historique garde l’ancien ; sans le champ, il ne change pas', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const operator = await memberWith(org, 'OPERATOR', org.site);
+    const chief = await memberWith(org, 'WORKSHOP_MANAGER', org.site);
+    const { defectId } = await report(org, operator, defectOf(assetId));
+    expect(await refusal(() => triageWith(org, operator, defectId, 'ENGINE'))).toBe('refusé');
+    await triageWith(org, chief, defectId, 'ENGINE');
+    await triageWith(org, chief, defectId, 'EXHAUST');
+    expect(await refusal(() => triageWith(org, chief, defectId, 'EXHAUST'))).toBe('maintenance.nothing_changed');
+    expect(await refusal(() => triageWith(org, chief, defectId))).toBe('maintenance.nothing_changed');
+    await triage(org, chief, defectId, 'CRITICAL');
+    await triage(org, chief, defectId, 'HIGH', 'Vérifié');
+    await triageWith(org, chief, defectId, null);
+    const [defect] = await defects(org, chief, assetId);
+    expect(defect?.systemCode).toBeNull();
+    expect(defect?.history.map(({ fromSystemCode, toSystemCode }) => [fromSystemCode, toSystemCode])).toEqual([
+      [null, 'ENGINE'],
+      ['ENGINE', 'EXHAUST'],
+      ['EXHAUST', 'EXHAUST'],
+      ['EXHAUST', 'EXHAUST'],
+      ['EXHAUST', null],
+    ]);
+  });
+
+  it('un code inconnu, d’une autre liste ou retiré est refusé, au signalement et au tri, par le module et par la base', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    await listed('AUTRE_LISTE', 'ESSAI_UNITES');
+    await listed('RETIRE');
+    await listed('BIENTOT_RETIRE');
+    await retire('RETIRE', hoursAgo(1));
+    await retire('BIENTOT_RETIRE', new Date(Date.now() + 3_600_000));
+    const { defectId } = await report(org, org.admin, defectOf(assetId));
+    const insert = `INSERT INTO maintenance.defect (tenant_id, asset_id, reported_severity, severity, system_code, description, observed_at, reported_by)
+      VALUES ($1, $2, 'LOW', 'LOW', $3, 'x', now() - interval '1 hour', $4)`;
+    for (const [code, rule] of [
+      ['INCONNU', '23503 defect_system_fkey'],
+      ['AUTRE_LISTE', '23503 defect_system_fkey'],
+      ['RETIRE', '23514 asset_system_retired'],
+    ] as const) {
+      expect(await refusal(() => report(org, org.admin, defectOf(assetId, { systemCode: code }))), code).toBe('maintenance.system_unknown');
+      expect(await refusal(() => triageWith(org, org.admin, defectId, code)), code).toBe('maintenance.system_unknown');
+      expect(await asAppMember(org.tenant, org.admin.id, insert, [org.tenant, assetId, code, org.admin.id]), code).toBe(rule);
+    }
+    // La liste visée ne se choisit pas.
+    expect(
+      await asAppMember(
+        org.tenant,
+        org.admin.id,
+        `INSERT INTO maintenance.defect
+           (tenant_id, asset_id, reported_severity, severity, system_taxonomy, system_code, description, observed_at, reported_by)
+         VALUES ($1, $2, 'LOW', 'LOW', 'ESSAI_UNITES', 'AUTRE_LISTE', 'x', now(), $3)`,
+        [org.tenant, assetId, org.admin.id],
+      ),
+    ).toBe('42501');
+    const elsewhere = () =>
+      inTenant(owner, org.tenant, () =>
+        owner.query(
+          `INSERT INTO maintenance.defect
+             (tenant_id, asset_id, reported_severity, severity, system_taxonomy, system_code, description, observed_at, reported_by)
+           VALUES ($1, $2, 'LOW', 'LOW', 'ESSAI_UNITES', 'AUTRE_LISTE', 'x', now(), $3)`,
+          [org.tenant, assetId, org.admin.id],
+        ),
+      );
+    expect(await refusal(elsewhere)).toBe('23514 defect_system_taxonomy');
+    // Le même code retiré d'une autre liste n'empêche rien.
+    await listed('BODY', 'ESSAI_UNITES');
+    await owner.query("UPDATE packs.taxonomy_item SET retired_at = now() - interval '1 hour' WHERE taxonomy = 'ESSAI_UNITES'");
+    await triageWith(org, org.admin, defectId, 'BODY');
+    // Un retrait daté de demain ne retire rien aujourd'hui.
+    await triageWith(org, org.admin, defectId, 'BIENTOT_RETIRE');
+    const systems = await as(org, org.admin, (transaction) => listSystems(transaction));
+    expect(systems.filter(({ code }) => code.endsWith('RETIRE')).map(({ code, retired }) => [code, retired])).toEqual([
+      ['RETIRE', true],
+      ['BIENTOT_RETIRE', false],
+    ]);
+  });
+
+  it('une anomalie qui portait un système retiré depuis garde son tri possible', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    await listed('ANCIEN');
+    const { defectId } = await report(org, org.admin, defectOf(assetId, { systemCode: 'ANCIEN' }));
+    await retire('ANCIEN', hoursAgo(1));
+    await triageWith(org, org.admin, defectId, 'ANCIEN');
+    expect((await defects(org, org.admin, assetId))[0]).toMatchObject({ status: 'TRIAGED', systemCode: 'ANCIEN' });
+    await triageWith(org, org.admin, defectId, 'BRAKES');
+    expect(await refusal(() => triageWith(org, org.admin, defectId, 'ANCIEN'))).toBe('maintenance.system_unknown');
+  });
+
+  it('un rejet garde le système ; une anomalie rejetée n’en change plus', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const { defectId } = await report(org, org.admin, defectOf(assetId, { systemCode: 'BRAKES' }));
+    expect(
+      await asAppMember(
+        org.tenant,
+        org.admin.id,
+        "UPDATE maintenance.defect SET status = 'REJECTED', rejection_reason = 'x', system_code = 'BODY', triaged_by = $1 WHERE id = $2",
+        [org.admin.id, defectId],
+      ),
+    ).toBe('23514 defect_transition');
+    await as(org, org.admin, (transaction, caller) => rejectDefect(transaction, caller, { defectId, reason: 'Doublon' }));
+    expect(await refusal(() => triageWith(org, org.admin, defectId, 'BODY'))).toBe('maintenance.defect_closed');
+    expect((await defects(org, org.admin, assetId))[0]).toMatchObject({
+      systemCode: 'BRAKES',
+      history: [{ toStatus: 'REJECTED', fromSystemCode: 'BRAKES', toSystemCode: 'BRAKES' }],
+    });
   });
 });
 

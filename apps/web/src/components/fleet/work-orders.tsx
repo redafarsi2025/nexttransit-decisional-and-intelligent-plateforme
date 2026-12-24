@@ -5,6 +5,7 @@
 import {
   causalConfidences,
   workOrderKinds,
+  type AssetSystemsResponse,
   type CausalConfidenceCode,
   type DefectsResponse,
   type WorkOrderCreatedResponse,
@@ -19,6 +20,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { Done, SeverityBadge, Submit, TimeField, useSubmit } from './asset-maintenance';
+import { SystemBadge, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
 import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 
 type Defect = DefectsResponse['items'][number];
@@ -37,6 +39,7 @@ export function WorkOrdersPanel({
   retired,
   list,
   defects,
+  systems,
   onChanged,
 }: {
   assetId: string;
@@ -44,6 +47,7 @@ export function WorkOrdersPanel({
   retired: boolean;
   list: WorkOrdersResponse;
   defects: Defect[];
+  systems: Systems;
   onChanged: () => Promise<void>;
 }) {
   const t = useTranslations('Maintenance.workOrders');
@@ -92,6 +96,7 @@ export function WorkOrdersPanel({
         <ProposeForm
           assetId={assetId}
           triaged={defects.filter(({ status }) => status === 'TRIAGED')}
+          systems={systems}
           onChanged={onChanged}
         />
       )}
@@ -99,7 +104,17 @@ export function WorkOrdersPanel({
   );
 }
 
-function ProposeForm({ assetId, triaged, onChanged }: { assetId: string; triaged: Defect[]; onChanged: () => Promise<void> }) {
+function ProposeForm({
+  assetId,
+  triaged,
+  systems,
+  onChanged,
+}: {
+  assetId: string;
+  triaged: Defect[];
+  systems: Systems;
+  onChanged: () => Promise<void>;
+}) {
   const t = useTranslations('Maintenance.workOrders');
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
@@ -158,7 +173,8 @@ function ProposeForm({ assetId, triaged, onChanged }: { assetId: string; triaged
                   setChosen(event.target.checked ? [...chosen, defect.id] : chosen.filter((id) => id !== defect.id));
                 }}
               />
-              <SeverityBadge severity={defect.severity} /> <bdi>{defect.description}</bdi>
+              <SeverityBadge severity={defect.severity} /> <SystemBadge systems={systems} code={defect.systemCode} />{' '}
+              <bdi>{defect.description}</bdi>
             </label>
           ))
         )}
@@ -207,9 +223,12 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
   const t = useTranslations('Maintenance.workOrder');
   const m = useTranslations('Maintenance');
   const order = useLoad<Detail>(`/work-orders/${id}`);
-  if (order.failure) return <Failed failure={order.failure} />;
-  if (!order.data) return <Loading />;
+  const systems = useLoad<AssetSystemsResponse>('/asset-systems');
+  const problem = order.failure ?? systems.failure;
+  if (problem) return <Failed failure={problem} />;
+  if (!order.data || !systems.data) return <Loading />;
   const data = order.data;
+  const systemList = systems.data.items;
   const can = (permission: string) => active.permissions.includes(permission);
   const reload = async () => {
     await order.reload();
@@ -246,6 +265,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
                 <li key={defect.id}>
                   <div className="defect-head">
                     <SeverityBadge severity={defect.severity} />
+                    <SystemBadge systems={systemList} code={defect.systemCode} />
                     <span className="badge">{m(`status.${defect.status}`)}</span>
                   </div>
                   <p className="description">
@@ -297,7 +317,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
         <LabourPanel order={data} active={active} canRecord={working && data.labour !== null && can('work_order.execute')} onChanged={reload} />
         <PartsPanel order={data} canRecord={partsOpen && can('work_order.execute')} canDeclare={data.status === 'IN_PROGRESS' && can('work_order.execute')} onChanged={reload} />
       </div>
-      <FindingsPanel order={data} active={active} canRecord={working && can('work_order.execute')} onChanged={reload} />
+      <FindingsPanel order={data} active={active} systems={systemList} canRecord={working && can('work_order.execute')} onChanged={reload} />
     </div>
   );
 }
@@ -532,12 +552,27 @@ function PartsPanel({
   );
 }
 
-function FindingsPanel({ order, active, canRecord, onChanged }: { order: Detail; active: Active; canRecord: boolean; onChanged: () => Promise<void> }) {
+function FindingsPanel({
+  order,
+  active,
+  systems,
+  canRecord,
+  onChanged,
+}: {
+  order: Detail;
+  active: Active;
+  systems: Systems;
+  canRecord: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const sy = useTranslations('Maintenance.system');
+  const systemName = useSystemName(systems);
   const t = useTranslations('Maintenance.workOrder');
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
   const [cause, setCause] = useState('');
   const [confidence, setConfidence] = useState<CausalConfidenceCode | ''>('');
+  const [system, setSystem] = useState('');
   const { busy, refusal, done, send } = useSubmit();
   return (
     <section {...card('evidence')} aria-labelledby="findings-title">
@@ -552,6 +587,7 @@ function FindingsPanel({ order, active, canRecord, onChanged }: { order: Detail;
                 <bdi>{one.cause}</bdi>
               </p>
               <p className="hint">
+                {sy('repairedIs', { system: systemName(one.systemCode) })} ·{' '}
                 {t('confidenceIs', { confidence: m(`confidence.${one.confidence}`) })} ·{' '}
                 <Instant value={one.at} timeZone={active.timeZone} />
               </p>
@@ -564,8 +600,9 @@ function FindingsPanel({ order, active, canRecord, onChanged }: { order: Detail;
           aria-labelledby="finding-form-title"
           onSubmit={(event) => {
             event.preventDefault();
-            send(`/work-orders/${order.id}/findings`, { cause, confidence }, async () => {
+            send(`/work-orders/${order.id}/findings`, { cause, confidence, systemCode: systemCodeOf(system) }, async () => {
               setCause('');
+              setSystem('');
               setConfidence('');
               await onChanged();
               return t('findingDone');
@@ -583,6 +620,14 @@ function FindingsPanel({ order, active, canRecord, onChanged }: { order: Detail;
               onChange={(event) => { setCause(event.target.value); }}
             />
           </Labeled>
+          <SystemField
+            id="finding-system"
+            label={sy('repaired')}
+            hint={sy('repairedHint')}
+            systems={systems}
+            value={system}
+            onChange={setSystem}
+          />
           <Labeled id="finding-confidence" label={t('confidence')}>
             <select
               id="finding-confidence"
