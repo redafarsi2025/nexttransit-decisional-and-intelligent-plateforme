@@ -1,7 +1,7 @@
 'use client';
 // Le coût d'une journée d'arrêt, donné par le client pour une classe ou pour un actif. Rien n'est proposé d'office :
 // sans coût, un arrêt se compte en jours et reste « en attente de réglage ».
-import type { DowntimeRatesResponse } from '@nexttransit/contracts';
+import { earliestDay, textLimits, type DowntimeRatesResponse } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
@@ -265,7 +265,7 @@ function RateForm({
       <div className="grid-2">
         {asked && (
           <Labeled id={id('asset')} label={t('assetCode')}>
-            <input id={id('asset')} required maxLength={64} dir="ltr" autoComplete="off" value={code} onChange={(event) => { setCode(event.target.value); }} />
+            <input id={id('asset')} required maxLength={textLimits.code} dir="ltr" autoComplete="off" value={code} onChange={(event) => { setCode(event.target.value); }} />
           </Labeled>
         )}
         {!remove && (
@@ -274,12 +274,12 @@ function RateForm({
               <input id={id('amount')} required inputMode="decimal" pattern="\d{1,12}(\.\d{1,6})?" dir="ltr" autoComplete="off" aria-describedby={`${id('amount')}-hint`} value={amount} onChange={(event) => { setAmount(event.target.value); }} />
             </Labeled>
             <Labeled id={id('currency')} label={t('currency')}>
-              <input id={id('currency')} required pattern="[A-Z]{3}" maxLength={3} dir="ltr" autoComplete="off" value={currency} onChange={(event) => { setCurrency(event.target.value.toUpperCase()); }} />
+              <input id={id('currency')} required pattern="[A-Z]{3}" maxLength={textLimits.currency} dir="ltr" autoComplete="off" value={currency} onChange={(event) => { setCurrency(event.target.value.toUpperCase()); }} />
             </Labeled>
           </>
         )}
         <Labeled id={id('from')} label={t('from')} hint={t('fromHint')}>
-          <input id={id('from')} type="date" required dir="ltr" min="1900-01-01" aria-describedby={`${id('from')}-hint`} value={validFrom} onChange={(event) => { setValidFrom(event.target.value); }} />
+          <input id={id('from')} type="date" required dir="ltr" min={earliestDay} aria-describedby={`${id('from')}-hint`} value={validFrom} onChange={(event) => { setValidFrom(event.target.value); }} />
         </Labeled>
       </div>
       <RefusalText answer={refusal} />

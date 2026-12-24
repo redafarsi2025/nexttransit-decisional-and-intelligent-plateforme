@@ -1,7 +1,7 @@
 'use client';
 // Ce que partagent les écrans du parc : la session et ses droits, les refus traduits, les dates dans le fuseau du
 // client, les valeurs de compteur telles qu'elles sont rangées (décimales exactes, jamais arrondies).
-import type { MeResponse } from '@nexttransit/contracts';
+import { duplicateWindowMaximum, labourEntryMaximumHours, textLimits, type MeResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from '../../i18n/navigation';
@@ -84,6 +84,16 @@ export function useDynamic(
   return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
 }
 
+/** Les bornes citées par les textes de refus : celles des contrats, jamais recopiées dans une traduction. */
+const refusalBounds = {
+  codeMax: textLimits.code,
+  titleMax: textLimits.title,
+  noteMax: textLimits.note,
+  textMax: textLimits.text,
+  windowMax: duplicateWindowMaximum,
+  labourMax: labourEntryMaximumHours,
+};
+
 /** Le texte d'un refus de l'API : la règle du module si elle a un texte, sinon le message du code d'erreur. */
 export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | null; tooLarge?: boolean }) {
   const errors = useTranslations('Auth.errors');
@@ -99,7 +109,7 @@ export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | nu
   const [module, name] = (answer.rule ?? '').split('.', 2);
   if (answer.error === 'rule_violated' && name) {
     const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions, commercial: contracts, kpi: indicators }[module ?? ''];
-    text = catalog?.(name) ?? text;
+    text = catalog?.(name, refusalBounds) ?? text;
   }
   // Un corps trop long est coupé par l'API avant tout contrôle : pour un fichier, c'est sa taille.
   if (tooLarge && answer.status === 413) text = imports('file_too_large') ?? text;

@@ -1,4 +1,5 @@
 // Contrôle d'isolation sur une base neuve, puis preuve que chaque règle refuse une faute.
+import { alertPolicyMaximum, duplicateWindowMaximum, labourEntryMaximumHours, modelYearRange, textLimits, waitDaysMaximum } from '@nexttransit/contracts';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -935,5 +936,44 @@ describe("titres des essais d'isolation", () => {
     expect(titles).toContain('trouve cet essai, et pas un essai en commentaire');
     // it('essai en commentaire', () => {});
     expect(titles).not.toContain('essai en commentaire');
+  });
+});
+
+describe('bornes de saisie', () => {
+  /** Les contraintes de la base, telles qu'elle les réécrit. */
+  const constraints = async () => {
+    const { rows } = await admin.query<{ on: string; rule: string }>(
+      `SELECT conrelid::regclass::text AS on, pg_get_constraintdef(oid) AS rule FROM pg_constraint
+        WHERE contype = 'c' AND conrelid <> 0 ORDER BY 1, conname`,
+    );
+    return rows;
+  };
+
+  it('une longueur admise par la base est l’une de celles que les écrans et l’API connaissent', async () => {
+    const known = new Set<number>(Object.values(textLimits));
+    const unknown = (await constraints()).flatMap(({ on, rule }) =>
+      [...rule.matchAll(/length\(\(*(\w+)\)*(?:::text\))?\) <= (\d+)/g)]
+        .filter(([, , size]) => !known.has(Number(size)))
+        .map(([, column, size]) => `${on}.${column ?? ''} ${size ?? ''}`),
+    );
+    // Écrits par le produit, jamais saisis : un secret chiffré, et un libellé qui réunit plusieurs champs.
+    expect(unknown).toEqual(['iam.mfa_factor.secret_encrypted 128', 'kpi.kpi_input_link.label 300']);
+  });
+
+  it('les bornes en nombre sont les mêmes dans la base et dans les contrats', async () => {
+    const rules = (await constraints()).map(({ on, rule }) => `${on} ${rule}`).join('\n');
+    for (const [column, maximum] of [
+      ['critical_hours', alertPolicyMaximum.criticalHours],
+      ['high_days', alertPolicyMaximum.highDays],
+      ['medium_days', alertPolicyMaximum.mediumDays],
+      ['critical_budget', alertPolicyMaximum.criticalBudget],
+      ['wait_days', waitDaysMaximum],
+      ['duplicate_window_days', duplicateWindowMaximum],
+      ['model_year', modelYearRange.max],
+    ] as const) {
+      expect(rules, column).toContain(`(${column} <= ${String(maximum)})`);
+    }
+    expect(rules).toContain(`(model_year >= ${String(modelYearRange.min)})`);
+    expect(rules).toContain(`<= '${String(labourEntryMaximumHours)}:00:00'::interval`);
   });
 });

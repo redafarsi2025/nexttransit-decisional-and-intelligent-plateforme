@@ -2,6 +2,8 @@
 // Réglages des dépenses : les postes du client, le prix au litre qu'il attend et le délai entre deux dépenses semblables.
 // Rien n'est réglé d'office : sans réglage, un contrôle se dit « en attente ».
 import {
+  duplicateWindowMaximum,
+  textLimits,
   expenseNatures,
   type ExpenseCategoriesResponse,
   type ExpenseNatureCode,
@@ -120,12 +122,12 @@ function DuplicateWindow({ value, onChange }: { value: number | null; onChange: 
         },
       )}
     >
-      <Labeled id="duplicate-window" label={t('window')} hint={t('windowHint')}>
+      <Labeled id="duplicate-window" label={t('window')} hint={t('windowHint', { windowMax: duplicateWindowMaximum })}>
         <input
           id="duplicate-window"
           type="number"
           min={0}
-          max={366}
+          max={duplicateWindowMaximum}
           step={1}
           dir="ltr"
           aria-describedby="duplicate-window-hint"
@@ -275,7 +277,7 @@ function NewCategory({ onDone }: { onDone: () => Promise<unknown> }) {
       <h3>{t('newCategory')}</h3>
       <div className="grid-2">
         <Labeled id="category-name" label={t('name')}>
-          <input id="category-name" required maxLength={120} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
+          <input id="category-name" required maxLength={textLimits.name} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
         </Labeled>
         <Labeled id="category-nature" label={t('nature')}>
           <select id="category-nature" required value={nature} onChange={(event) => { setNature(event.target.value); }}>
@@ -410,7 +412,7 @@ function Currency({ id, value, onChange }: { id: string; value: string; onChange
         required
         dir="ltr"
         pattern="[A-Z]{3}"
-        maxLength={3}
+        maxLength={textLimits.currency}
         autoComplete="off"
         value={value}
         onChange={(event) => { onChange(event.target.value.toUpperCase()); }}

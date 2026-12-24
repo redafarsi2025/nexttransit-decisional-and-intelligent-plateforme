@@ -1,9 +1,8 @@
 // Les messages, en texte simple, dans les trois langues (apps/workers/messages).
 import { readFileSync } from 'node:fs';
-import { locales, type MailJob } from '@nexttransit/contracts';
-import { durations } from '@nexttransit/identity';
+import { locales, type Locale, type MailJob } from '@nexttransit/contracts';
+import { settings } from '@nexttransit/settings';
 
-type Locale = (typeof locales)[number];
 type Kind = MailJob['kind'] | 'known_account';
 type Catalog = Record<Kind, { subject: string; body: string }>;
 
@@ -14,11 +13,8 @@ const catalogs = Object.fromEntries(
   ]),
 ) as Record<Locale, Catalog>;
 
-const periods = {
-  hours: durations.signupToken / 3600,
-  minutes: durations.recoveryToken / 60,
-  days: durations.invitation / 86_400,
-};
+const { signupTokenHours, recoveryTokenMinutes, invitationDays } = settings.accounts;
+const periods = { hours: signupTokenHours, minutes: recoveryTokenMinutes, days: invitationDays };
 
 /**
  * L'objet est un texte fixe : aucune valeur saisie n'entre dans un en-tête. Dans le corps, une valeur saisie

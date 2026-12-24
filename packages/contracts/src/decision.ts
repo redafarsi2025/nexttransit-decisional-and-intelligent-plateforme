@@ -26,6 +26,7 @@ import { contractKinds, partySides } from './commercial.js';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
 import { indicatorCodes, indicatorEvidence, indicatorSummary } from './indicators.js';
 import { defectSeverities, defectStatuses, downtimeCauses, workOrderStatuses } from './maintenance.js';
+import { estimatedDelayMaximum, listLimits, textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -49,18 +50,18 @@ const paragraph = z
   .string()
   .trim()
   .min(1)
-  .max(2000)
+  .max(textLimits.text)
   .regex(/^(?:[^\p{Cc}\p{Zl}\p{Zp}]|\n)+$/u);
 
 export const decisionCaseRequest = z.strictObject({
   /** L'anomalie triée qui pose la question. */
   defectId: id<DefectId>(),
-  question: textLine(500),
+  question: textLine(textLimits.note),
   /** Heure locale du client avant laquelle il faut décider. */
   dueAt: localDateTime,
 });
 /** Un dossier ouvert depuis un contrat ou un chantier : sa fiche pose la question et devient la première preuve. */
-export const contractCaseRequest = z.strictObject({ question: textLine(500), dueAt: localDateTime });
+export const contractCaseRequest = z.strictObject({ question: textLine(textLimits.note), dueAt: localDateTime });
 export const evidenceRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('DEFECT'), defectId: id<DefectId>() }),
   z.strictObject({ kind: z.literal('DOWNTIME'), downtimeId: id<DowntimeEventId>() }),
@@ -73,23 +74,21 @@ export const evidenceRequest = z.discriminatedUnion('kind', [
 ]);
 export const decisionOptionRequest = z.strictObject({
   kind: z.enum(decisionOptionKinds),
-  summary: textLine(200),
+  summary: textLine(textLimits.title),
   consequences: paragraph,
   /** Décimale exacte en texte, dans la devise du client ; `null` : non estimé, jamais zéro. */
   estimatedCost: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).nullable(),
-  estimatedDelayHours: z.int().min(0).max(100_000).nullable(),
+  estimatedDelayHours: z.int().min(0).max(estimatedDelayMaximum).nullable(),
 });
 /** « Décider » : un dossier prérempli, relu par la personne avant de l'ouvrir. Il n'autorise aucune action. */
-/** Alertes rapprochées versées à l'ouverture d'un dossier. */
-export const relatedPerCase = 20;
 export const alertCaseRequest = z.strictObject({
-  question: textLine(500),
+  question: textLine(textLimits.note),
   dueAt: localDateTime,
   /** Alertes rapprochées à verser au dossier. */
-  related: z.array(id<AlertId>()).max(relatedPerCase),
+  related: z.array(id<AlertId>()).max(listLimits.relatedAlerts),
   /** Causes possibles : des hypothèses, jamais des preuves. */
-  causes: z.array(textLine(500)).max(10),
-  options: z.array(decisionOptionRequest).max(10),
+  causes: z.array(textLine(textLimits.note)).max(listLimits.causes),
+  options: z.array(decisionOptionRequest).max(listLimits.options),
 });
 /** Les indicateurs cherchés : versés au dossier (`NO_DATA` : la preuve dit que la donnée manque), ou absents et pourquoi. */
 export const alertCaseResponse = z.strictObject({
@@ -99,12 +98,12 @@ export const alertCaseResponse = z.strictObject({
     z.strictObject({ code: z.enum(indicatorCodes), state: z.enum(['CITED', 'NO_DATA', 'NOT_READABLE', 'TOO_LONG']) }),
   ),
 });
-export const hypothesisRequest = z.strictObject({ statement: textLine(500) });
+export const hypothesisRequest = z.strictObject({ statement: textLine(textLimits.note) });
 
 export const decisionCaseMoveRequest = z.strictObject({
   to: z.enum(decisionCaseMoves),
   /** Obligatoire pour renvoyer, reprendre ou classer sans suite. */
-  reason: optionalTextLine(500),
+  reason: optionalTextLine(textLimits.note),
   /** Jugée à la soumission seulement. */
   reliability: z.enum(evidenceReliabilities).nullable(),
 });
@@ -114,7 +113,7 @@ const decisionBase = {
   reason: paragraph,
   reviewOn: z.iso.date(),
   /** Obligatoire seulement si la personne a instruit le dossier (§15.4). */
-  exceptionReason: optionalTextLine(500),
+  exceptionReason: optionalTextLine(textLimits.note),
 };
 export const decisionRequest = z.discriminatedUnion('kind', [
   z.strictObject({

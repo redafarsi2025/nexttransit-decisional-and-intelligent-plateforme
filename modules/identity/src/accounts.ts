@@ -1,6 +1,6 @@
 // Inscription, connexion, sessions et mots de passe. Connexion de nt_auth, par les fonctions étroites seulement.
 import { callAuthFunction, type Database, type Locale, type TokenPurpose } from '@nexttransit/database';
-import type { TenantId, UserId } from '@nexttransit/domain';
+import { defaultLocale, type TenantId, type UserId } from '@nexttransit/domain';
 import type { Actor } from './authorization.js';
 import { durations } from './assumptions.js';
 import { hashPassword, hashToken, newToken, verifyPassword } from './secrets.js';
@@ -52,7 +52,7 @@ export interface Session {
 export async function readSession(auth: Database, token: string): Promise<Session | null> {
   const [row] = await callAuthFunction(auth, 'iam.read_session', hashToken(token), durations.sessionIdle);
   if (!row) return null;
-  const locale = row.locale ?? 'fr';
+  const locale = row.locale ?? defaultLocale;
   const person = {
     token,
     userId: row.user_id,

@@ -1,6 +1,6 @@
 // Où chaque indicateur du registre se calcule. L'application réunit : le sujet demandé et le droit de le lire, le module
 // qui calcule, et le registre qui vérifie. Aucun module n'en connaît un autre.
-import { listTracking, readAsset, spendingIndicators } from '@nexttransit/assets';
+import { listTracking, readAsset, spendingIndicators, usageMeterOf } from '@nexttransit/assets';
 import { readContract } from '@nexttransit/commercial';
 import type {
   IndicatorCode,
@@ -52,7 +52,7 @@ export interface IndicatorChoice {
   days: { from: string; to: string } | null;
   /** `null` : la devise du client. */
   currency: string | null;
-  /** `null` : les kilomètres. */
+  /** `null` : le compteur que porte l'équipement. */
   meter: IndicatorMeter | null;
 }
 
@@ -96,7 +96,10 @@ export async function computeIndicator(
     subject,
     period,
     currency: choice.currency ?? (await tenantCurrency(transaction)),
-    meter: choice.meter ?? 'KM',
+    meter:
+      definition.unit === 'MONEY_PER_USE' && subject.kind === 'ASSET'
+        ? (choice.meter ?? (await usageMeterOf(transaction, subject.id as AssetId)))
+        : null,
   };
   return { checked: checkReading(definition, question, await sources[code](transaction, reader, question)), label };
 }

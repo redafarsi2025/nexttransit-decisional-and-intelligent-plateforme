@@ -2,6 +2,8 @@
 // Ajouter un actif à la main, sans télématique : site, classe, identifiants et, s'ils sont connus, les premiers
 // relevés. Rien n'est rempli d'office : un champ laissé vide est montré ensuite comme manquant.
 import {
+  modelYearRange,
+  textLimits,
   identifierKinds,
   type AssetClassesResponse,
   type IdentifierKindCode,
@@ -131,7 +133,7 @@ export function AssetForm() {
             <input
               id="asset-code"
               required
-              maxLength={64}
+              maxLength={textLimits.code}
               dir="ltr"
               autoComplete="off"
               aria-describedby="asset-code-hint"
@@ -152,7 +154,7 @@ export function AssetForm() {
               >
                 <input
                   id={`asset-${kind}`}
-                  maxLength={64}
+                  maxLength={textLimits.code}
                   dir="ltr"
                   autoComplete="off"
                   value={identifiers[kind]}
@@ -168,18 +170,18 @@ export function AssetForm() {
           <legend>{t('description')}</legend>
           <div className="grid-2">
             <Labeled id="asset-make" label={assets('missing.make')}>
-              <input id="asset-make" maxLength={120} dir="auto" value={make} onChange={(event) => { setMake(event.target.value); }} />
+              <input id="asset-make" maxLength={textLimits.name} dir="auto" value={make} onChange={(event) => { setMake(event.target.value); }} />
             </Labeled>
             <Labeled id="asset-model" label={assets('missing.model')}>
-              <input id="asset-model" maxLength={120} dir="auto" value={model} onChange={(event) => { setModel(event.target.value); }} />
+              <input id="asset-model" maxLength={textLimits.name} dir="auto" value={model} onChange={(event) => { setModel(event.target.value); }} />
             </Labeled>
             <Labeled id="asset-year" label={assets('missing.modelYear')}>
               <input
                 id="asset-year"
                 type="number"
                 inputMode="numeric"
-                min={1900}
-                max={2200}
+                min={modelYearRange.min}
+                max={modelYearRange.max}
                 step={1}
                 dir="ltr"
                 value={modelYear}

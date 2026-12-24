@@ -38,7 +38,7 @@ export async function readRuleParameters(transaction: TenantTransaction, code: E
 }
 
 /** Les règles et leurs réglages, avec les exceptions et les issues que la personne peut lire ; `null` : elles sont masquées. */
-export async function listRules(transaction: TenantTransaction, reader: Reader): Promise<AlertRulesResponse> {
+export async function listRules(transaction: TenantTransaction, reader: Reader): Promise<Omit<AlertRulesResponse, 'suggestedPolicy'>> {
   if (!(await reader.can('alert.read', null))) throw new AccessDenied();
   const canManage = await reader.can('alert_rule.manage', null);
   const { rows: policies } = await sql<NonNullable<AlertRulesResponse['policy']>>`

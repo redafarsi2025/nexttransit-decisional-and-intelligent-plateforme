@@ -1,5 +1,6 @@
 'use client';
 // Connexion en deux temps : le mot de passe, puis le code du second facteur s'il est actif.
+import { secondFactorCodeLength } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { post } from '../lib/api';
@@ -32,7 +33,7 @@ export function LoginForm({ onDone }: { onDone: () => void }) {
         )}
       >
         <h2>{t('codeTitle')}</h2>
-        <p>{t('codeHelp')}</p>
+        <p>{t('codeHelp', { digits: secondFactorCodeLength.min })}</p>
         <Field name="code" value={code} onChange={setCode} />
         <Problem error={error} />
         <Submit busy={busy}>{t('codeSubmit')}</Submit>

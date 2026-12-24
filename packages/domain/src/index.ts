@@ -39,6 +39,14 @@ export type RuleExceptionId = Id<'RuleExceptionId'>;
  */
 export const normalizeCode = (text: string): string => text.trim().replace(/\s+/g, ' ').toLocaleUpperCase('und');
 
+/** Nom du produit montré à une personne : expéditeur des e-mails, application d'authentification. */
+export const productName = 'NextTransit';
+
+/** Langues du produit, et celle qui sert tant qu'aucune n'est choisie (§31.3). Les textes sont dans messages/. */
+export const locales = ['fr', 'ar', 'en'] as const;
+export type Locale = (typeof locales)[number];
+export const defaultLocale: Locale = 'fr';
+
 /** Rôles qu'un client peut donner (§31.5). SUPPORT n'en est pas : il passe par un accès temporaire. */
 export const assignableRoles = [
   'TENANT_ADMIN',

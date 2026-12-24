@@ -4,8 +4,10 @@
 import { recordedSpending, unitCost } from '@nexttransit/calculation-engine';
 import {
   indicatorLineLimit,
+  indicatorMeters,
   type IndicatorGap,
   type IndicatorLine,
+  type IndicatorMeter,
   type IndicatorQuestion,
   type IndicatorReading,
 } from '@nexttransit/contracts';
@@ -130,6 +132,16 @@ async function spending(
     gaps: await gapsOf(reader, question, rows),
     currencies: currenciesOf(rows),
   };
+}
+
+/**
+ * Le compteur d'un équipement qui sert de base à son coût d'usage quand la personne n'en choisit pas : le seul qu'il
+ * porte, et le premier de la liste des indicateurs s'il en porte plusieurs. `null` : aucun compteur d'usage.
+ */
+export async function usageMeterOf(transaction: TenantTransaction, assetId: AssetId): Promise<IndicatorMeter | null> {
+  const { rows } = await sql<{ kind: string }>`
+    SELECT k.kind FROM assets.asset_meter k WHERE k.asset_id = ${assetId}`.execute(transaction);
+  return indicatorMeters.find((meter) => rows.some(({ kind }) => kind === meter)) ?? null;
 }
 
 interface Place {

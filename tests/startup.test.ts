@@ -27,6 +27,8 @@ const settings = {
   DATABASE_URL_AUTH: 'postgresql://127.0.0.1:1/absente',
   DATABASE_URL_WORKER: 'postgresql://127.0.0.1:1/absente',
   VALKEY_URL: 'redis://127.0.0.1:1',
+  API_HOST: '127.0.0.1',
+  API_PORT: '1',
   WEB_ORIGIN: 'http://127.0.0.1:3100',
   SECOND_FACTOR_KEY: randomBytes(32).toString('base64url'),
   IMPORT_MAX_BYTES: '1048576',
@@ -81,6 +83,8 @@ describe('réglages', () => {
     ['apps/api', 'DATABASE_URL_AUTH'],
     ['apps/api', 'VALKEY_URL'],
     ['apps/api', 'WEB_ORIGIN'],
+    ['apps/api', 'API_HOST'],
+    ['apps/api', 'API_PORT'],
     ['apps/api', 'SECOND_FACTOR_KEY'],
     ['apps/api', 'IMPORT_MAX_BYTES'],
     ['apps/api', 'IMPORT_MAX_ROWS'],
@@ -102,6 +106,15 @@ it("l'API refuse de démarrer avec une clé du second facteur mal formée", asyn
 it.each(['0', '-5', '1.5', 'beaucoup'])("l'API refuse de démarrer avec une limite d'import « %s »", async (value) => {
   const env = { ...settings, API_PORT: String(await freePort()), IMPORT_MAX_ROWS: value };
   await expect(start('apps/api', ['dist/main.js'], env, 'prêt')).rejects.toThrow('IMPORT_MAX_ROWS doit être un entier positif');
+});
+
+it.each(['0', 'trois', '3101.5'])("l'API refuse de démarrer sur le port « %s »", async (value) => {
+  await expect(start('apps/api', ['dist/main.js'], { ...settings, API_PORT: value }, 'prêt')).rejects.toThrow('API_PORT doit être un entier positif');
+});
+
+it.each(['apps/api', 'apps/workers'])('%s refuse de démarrer sans ses réglages de la plateforme', async (folder) => {
+  const env = { ...settings, API_PORT: String(await freePort()), PLATFORM_SETTINGS_FILE: join(root, 'absent.json') };
+  await expect(start(folder, ['dist/main.js'], env, 'prêt')).rejects.toThrow('Réglages de la plateforme illisibles');
 });
 
 describe('site', () => {

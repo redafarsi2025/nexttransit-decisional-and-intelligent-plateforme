@@ -1,5 +1,6 @@
 // Clients et fournisseurs : une fiche commune à tout le client du SaaS. Un tiers peut être une personne physique
 // (loi 18-07) : sa fiche ne garde que son code et son nom, et chaque lecture s'inscrit au carnet, sauf pour une société.
+import { textLimits } from '@nexttransit/contracts';
 import { activeTenant, recordProcessing, sql, type LegalNature, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type SourceRecordId, type ThirdPartyId } from '@nexttransit/domain';
 import { demandSomewhere, refuse, translated, type Caller, type Reader } from './caller.js';
@@ -42,7 +43,7 @@ export async function recordPeople(
 
 const checked = ({ name, customer, supplier, legalNature }: ThirdPartyDetails) => {
   if (!customer && !supplier) refuse('commercial.role_required');
-  return { name: textLine(name, 120), is_customer: customer, is_supplier: supplier, legal_nature: legalNature };
+  return { name: textLine(name, textLimits.name), is_customer: customer, is_supplier: supplier, legal_nature: legalNature };
 };
 
 /** Écrit une fiche. Le droit est vérifié par l'appelant : une saisie, ou la publication d'un fichier. */

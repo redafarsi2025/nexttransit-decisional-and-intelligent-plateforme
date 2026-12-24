@@ -1,11 +1,12 @@
 // Contrôle des valeurs reçues d'une saisie ou d'un fichier. Les mêmes règles que la base, pour refuser avec un code clair.
+import { earliestDay, textLimits } from '@nexttransit/contracts';
 import { normalizeCode } from '@nexttransit/domain';
 import { refuse, type CommercialRefusal } from './caller.js';
 
 /** Code d'un tiers ou d'un contrat : la forme canonique que les dépenses et les fichiers citent. */
 export function recordCode(text: string): string {
   const code = normalizeCode(text);
-  if (code === '' || code.length > 64 || /\p{Cc}/u.test(code)) refuse('commercial.code_invalid');
+  if (code === '' || code.length > textLimits.code || /\p{Cc}/u.test(code)) refuse('commercial.code_invalid');
   return code;
 }
 
@@ -25,7 +26,7 @@ export function optional<T>(text: string | null | undefined, check: (text: strin
 export function calendarDay(text: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
-  if (!date || date.toISOString().slice(0, 10) !== text || text < '1900-01-01') refuse('commercial.date_invalid');
+  if (!date || date.toISOString().slice(0, 10) !== text || text < earliestDay) refuse('commercial.date_invalid');
   return text;
 }
 

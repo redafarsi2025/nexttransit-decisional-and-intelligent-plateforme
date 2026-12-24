@@ -13,10 +13,11 @@ import {
   ruleSettingRequest,
   type AlertCaseResponse,
   type AlertResponse,
+  type AlertRulesResponse,
   type EngineRuleCode,
   type IndicatorCode,
 } from '@nexttransit/contracts';
-import { tenantToday, type TenantTransaction } from '@nexttransit/database';
+import { tenantCountry, tenantToday, type TenantTransaction } from '@nexttransit/database';
 import {
   addEvidence,
   addHypothesis,
@@ -42,6 +43,7 @@ import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
 import { computeIndicator } from './indicator-sources.js';
 import { instantOf } from './maintenance.controller.js';
+import { suggestedPolicyFor } from './proposals.js';
 import { Valid } from './valid.pipe.js';
 
 const uuid = new Valid(z.uuid());
@@ -161,10 +163,11 @@ export class AlertsController {
   }
 
   @Get('alert-rules')
-  rules(@CurrentSession() session: Session) {
-    return this.backend.inActiveTenant(session, (transaction, actor) =>
-      listRules(transaction, readers(transaction, actor).decisions),
-    );
+  rules(@CurrentSession() session: Session): Promise<AlertRulesResponse> {
+    return this.backend.inActiveTenant(session, async (transaction, actor) => ({
+      ...(await listRules(transaction, readers(transaction, actor).decisions)),
+      suggestedPolicy: suggestedPolicyFor(await tenantCountry(transaction)),
+    }));
   }
 
   @Post('alert-policy')

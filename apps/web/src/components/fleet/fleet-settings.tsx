@@ -2,6 +2,7 @@
 // Réglages du parc : les lieux (entités juridiques et sites) et les classes d'actifs, avec leurs compteurs et
 // l'usage quotidien maximal donné par le client. Aucune classe ni limite n'est proposée d'office.
 import {
+  textLimits,
   identifierKinds,
   meterKinds,
   type AssetClassesResponse,
@@ -130,10 +131,10 @@ function Places({
           >
             <h3>{t('newEntity')}</h3>
             <Labeled id="entity-name" label={t('placeName')}>
-              <input id="entity-name" required maxLength={120} dir="auto" value={entityName} onChange={(event) => { setEntityName(event.target.value); }} />
+              <input id="entity-name" required maxLength={textLimits.name} dir="auto" value={entityName} onChange={(event) => { setEntityName(event.target.value); }} />
             </Labeled>
             <Labeled id="entity-code" label={t('placeCode')} hint={t('codeHint')}>
-              <input id="entity-code" required maxLength={40} dir="ltr" autoComplete="off" value={entityCode} onChange={(event) => { setEntityCode(event.target.value); }} />
+              <input id="entity-code" required maxLength={textLimits.shortCode} dir="ltr" autoComplete="off" value={entityCode} onChange={(event) => { setEntityCode(event.target.value); }} />
             </Labeled>
             <RefusalText answer={entity.refusal} />
             <div className="actions">
@@ -166,10 +167,10 @@ function Places({
                   </select>
                 </Labeled>
                 <Labeled id="site-name" label={t('placeName')}>
-                  <input id="site-name" required maxLength={120} dir="auto" value={siteName} onChange={(event) => { setSiteName(event.target.value); }} />
+                  <input id="site-name" required maxLength={textLimits.name} dir="auto" value={siteName} onChange={(event) => { setSiteName(event.target.value); }} />
                 </Labeled>
                 <Labeled id="site-code" label={t('placeCode')} hint={t('codeHint')}>
-                  <input id="site-code" required maxLength={40} dir="ltr" autoComplete="off" value={siteCode} onChange={(event) => { setSiteCode(event.target.value); }} />
+                  <input id="site-code" required maxLength={textLimits.shortCode} dir="ltr" autoComplete="off" value={siteCode} onChange={(event) => { setSiteCode(event.target.value); }} />
                 </Labeled>
                 <RefusalText answer={site.refusal} />
                 <div className="actions">
@@ -266,10 +267,10 @@ function Classes({
           <h3>{t('newClass')}</h3>
           <div className="grid-2">
             <Labeled id="class-name" label={t('className')}>
-              <input id="class-name" required maxLength={120} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
+              <input id="class-name" required maxLength={textLimits.name} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
             </Labeled>
             <Labeled id="class-code" label={t('classCode')} hint={t('classCodeHint')}>
-              <input id="class-code" required maxLength={40} dir="ltr" autoComplete="off" value={code} onChange={(event) => { setCode(event.target.value); }} />
+              <input id="class-code" required maxLength={textLimits.shortCode} dir="ltr" autoComplete="off" value={code} onChange={(event) => { setCode(event.target.value); }} />
             </Labeled>
           </div>
           <fieldset>

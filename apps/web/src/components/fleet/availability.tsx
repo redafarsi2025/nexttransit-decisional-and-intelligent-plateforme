@@ -1,7 +1,7 @@
 'use client';
 // Disponibilité du parc (FL-01) et immobilisation non planifiée (FL-02) sur une période choisie. Un actif sans aucun
 // fait dans la période est « inconnu », jamais « disponible ». Aucune couleur de jugement : aucune cible n'est fixée.
-import type { AvailabilityResponse } from '@nexttransit/contracts';
+import { earliestDay, type AvailabilityResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Link } from '../../i18n/navigation';
@@ -99,7 +99,7 @@ export function PeriodChoice({ active, days, onChange }: { active: Active; days:
               type="date"
               required
               dir="ltr"
-              min="1900-01-01"
+              min={earliestDay}
               max={today}
               value={from}
               onChange={(event) => { setFrom(event.target.value); }}
@@ -111,7 +111,7 @@ export function PeriodChoice({ active, days, onChange }: { active: Active; days:
               type="date"
               required
               dir="ltr"
-              min={from || '1900-01-01'}
+              min={from || earliestDay}
               max={today}
               value={to}
               onChange={(event) => { setTo(event.target.value); }}

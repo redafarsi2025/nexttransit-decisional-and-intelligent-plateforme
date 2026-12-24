@@ -1,0 +1,37 @@
+{
+  "accounts": {
+    "signupTokenHours": 24,
+    "recoveryTokenMinutes": 30,
+    "invitationDays": 7,
+    "sessionIdleHours": 12,
+    "sessionLifetimeDays": 7,
+    "secondFactorPendingMinutes": 5,
+    "recoveryCodes": 10,
+    "quotas": {
+      "login": { "minutes": 15, "pair": 10, "network": 300 },
+      "signup": { "minutes": 60, "pair": 3, "network": 100, "mailbox": 10 },
+      "recovery": { "minutes": 60, "pair": 3, "network": 100, "mailbox": 10 },
+      "token": { "minutes": 15, "network": 60 },
+      "password": { "minutes": 15, "subject": 10 },
+      "invitation": { "minutes": 60, "subject": 100 },
+      "secondFactor": { "minutes": 15, "network": 60, "subject": 10 }
+    }
+  },
+  "mail": { "attempts": 5, "firstRetrySeconds": 5, "concurrency": 5 },
+  "events": {
+    "batchSize": 100,
+    "relayEverySeconds": 1,
+    "attempts": 5,
+    "firstRetrySeconds": 1,
+    "keepDoneDays": 1,
+    "keepFailedDays": 7,
+    "concurrency": 5
+  },
+  "alerts": { "watchEveryMinutes": 5, "concurrency": 2 },
+  "api": { "databaseConnections": 10, "valkeyTimeoutSeconds": 2, "pageSize": 200, "formMaxKibibytes": 16 },
+  "worker": { "databaseConnections": 5 },
+  "proposals": {
+    "alertPolicy": { "criticalHours": 4, "highDays": 2, "mediumDays": 5, "criticalBudget": 5 },
+    "restDaysByCountry": { "DZ": [5, 6] }
+  }
+}

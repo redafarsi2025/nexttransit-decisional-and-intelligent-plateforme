@@ -1,4 +1,5 @@
 import { openDatabase } from '@nexttransit/database';
+import { settings } from '@nexttransit/settings';
 import { smtpSender } from './mail-sender.js';
 import { startWorker } from './worker.js';
 
@@ -9,7 +10,7 @@ const required = (name: string): string => {
 };
 const open = (name: string) =>
   openDatabase(required(name), {
-    maxConnections: 5,
+    maxConnections: settings.worker.databaseConnections,
     onError: (error) => {
       console.error(`Base : ${error.message}`);
     },

@@ -195,7 +195,7 @@
       }
     },
     "refusal": {
-      "code_invalid": "Unreadable code: letters, digits and underscores, 64 characters at most.",
+      "code_invalid": "Unreadable code: letters, digits and underscores, {codeMax} characters at most.",
       "name_invalid": "Name is empty or too long.",
       "value_invalid": "Unreadable value: a positive number, with a decimal point.",
       "year_invalid": "Invalid model year.",
@@ -217,7 +217,7 @@
       "expense_price_nature": "Only fuel and lubricants have an expected price per litre.",
       "expense_percent_invalid": "Unreadable difference: a percentage from 0 to 100, with a decimal point.",
       "expense_currency_invalid": "Unreadable currency: three letters, for example DZD.",
-      "expense_window_invalid": "Unreadable period: a whole number of days, from 0 to 366.",
+      "expense_window_invalid": "Unreadable period: a whole number of days, from 0 to {windowMax}.",
       "expense_place_required": "Give the equipment, or the site or entity the expense concerns.",
       "expense_cancelled": "This expense is already cancelled.",
       "expense_reason_required": "Give the reason for the cancellation."
@@ -243,8 +243,8 @@
       "LEGAL_INSPECTION": "Statutory inspection"
     },
     "refusal": {
-      "description_invalid": "Description empty or too long (2,000 characters at most).",
-      "reason_invalid": "Reason too long or unreadable (500 characters at most, on one line).",
+      "description_invalid": "Description empty or too long ({textMax} characters at most).",
+      "reason_invalid": "Reason too long or unreadable ({noteMax} characters at most, on one line).",
       "reason_required": "A reason is required for this change.",
       "date_invalid": "Invalid date.",
       "date_future": "This time is in the future.",
@@ -261,7 +261,7 @@
       "planned_end_before_start": "The planned end must come after the start.",
       "end_before_start": "The return to service cannot come before the start of the downtime.",
       "downtime_work_order_open": "A work order is open on this asset: sign it off or cancel it before ending the downtime.",
-      "text_invalid": "Text is empty or too long (200 characters at most, on one line).",
+      "text_invalid": "Text is empty or too long ({titleMax} characters at most, on one line).",
       "quantity_invalid": "Invalid quantity: a positive number with at most three decimals.",
       "defect_not_triaged": "Only triaged defects of this asset that are not yet linked can be handled by the order.",
       "work_order_closed": "This order is closed or cancelled: it no longer changes.",
@@ -269,7 +269,7 @@
       "work_order_incomplete": "Elements are missing: labour, parts or “no parts needed”, and a finding.",
       "work_order_not_open": "This order does not accept this entry in its current status.",
       "labour_end_before_start": "The end of the work must come after its start.",
-      "labour_too_long": "One entry covers a single work period of at most 24 hours.",
+      "labour_too_long": "One entry covers a single work period of at most {labourMax} hours.",
       "labour_overlap": "You already recorded time on this order for this period.",
       "parts_exist": "Parts are already recorded: “no parts needed” can no longer be declared.",
       "no_parts_declared": "“No parts needed” has already been declared for this order.",
@@ -298,7 +298,7 @@
       "severity": "Severity",
       "severityHint": "Critical: safety, law or stopped operations, to handle today.",
       "description": "What you found",
-      "descriptionHint": "What you saw, heard or measured. 2,000 characters at most.",
+      "descriptionHint": "What you saw, heard or measured. {textMax} characters at most.",
       "observedAt": "Found on",
       "timeHint": "Client local time ({timeZone}).",
       "immobilize": "Take the asset out of service now",
@@ -1127,7 +1127,7 @@
       "forgot": "Forgot your password?",
       "noAccount": "No account yet? Create one",
       "codeTitle": "Two-factor authentication",
-      "codeHelp": "Enter the 6-digit code from your authenticator app, or a recovery code.",
+      "codeHelp": "Enter the {digits}-digit code from your authenticator app, or a recovery code.",
       "codeSubmit": "Verify code",
       "restart": "Start signing in again"
     },
@@ -1485,7 +1485,7 @@
       "litrePending": "Without an expected price: {names}.",
       "litreNone": "Create a fuel or lubricant category, then give its expected price.",
       "window": "Period between two similar expenses, in days",
-      "windowHint": "From 0 to 366. Empty: the check stays waiting.",
+      "windowHint": "From 0 to {windowMax}. Empty: the check stays waiting.",
       "saveWindow": "Save the period",
       "saved": "Setting saved. It applies to later checks.",
       "change": "Change these settings"
@@ -2375,6 +2375,7 @@
       "criticalBudget": "Open critical alerts per place",
       "criticalBudgetHint": "Beyond this, the screen asks for triage. No alert is hidden.",
       "restDays": "Rest days",
+      "restDaysUnknown": "No rest days are suggested for your country: tick yours, or leave them blank if the company works every day.",
       "noRest": "None",
       "policyConfirm": "Confirm these deadlines",
       "policySave": "Save",

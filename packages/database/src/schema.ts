@@ -37,6 +37,7 @@ import type {
   SourceRecordId,
   SourceSystemId,
   TenantId,
+  Locale,
   ThirdPartyId,
   UserId,
   WorkOrderId,
@@ -47,7 +48,7 @@ export const orgNodeTypes = ['LEGAL_ENTITY', 'BUSINESS_UNIT', 'SITE', 'TEAM'] as
 export type OrgNodeType = (typeof orgNodeTypes)[number];
 export type TenantStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
 export type MembershipStatus = 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
-export type Locale = 'fr' | 'ar' | 'en';
+export type { Locale };
 export const importKinds = ['ASSET_REGISTER', 'METER_READING', 'EXPENSE', 'THIRD_PARTY', 'CONTRACT'] as const;
 export type ImportKind = (typeof importKinds)[number];
 export const sourceLevels = ['N0', 'N1', 'N2', 'N3'] as const;

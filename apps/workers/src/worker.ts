@@ -1,5 +1,6 @@
 import { alertQueueName, alertWatchQueueName, eventQueueName, eventRelayQueueName, mailQueueName } from '@nexttransit/contracts';
 import type { EventConsumer } from '@nexttransit/database';
+import { settings } from '@nexttransit/settings';
 import { Queue, Worker as QueueWorker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { alertWatch, runAlertEngine, watchTenants } from './alerts.js';
@@ -36,7 +37,7 @@ export async function startWorker(valkeyUrl: string, services: WorkerServices): 
   }
   const mail = new QueueWorker(mailQueueName, (job) => runMailJob(services, job.data), {
     connection,
-    concurrency: 5,
+    concurrency: settings.mail.concurrency,
   });
   mail.on('error', (error) => {
     console.error(`File des e-mails : ${error.message}`);
@@ -55,7 +56,7 @@ export async function startWorker(valkeyUrl: string, services: WorkerServices): 
         attemptsMade: job.attemptsMade,
         attempts: job.opts.attempts ?? 1,
       }),
-    { connection, concurrency: 5 },
+    { connection, concurrency: settings.events.concurrency },
   );
   const relay = new Queue(eventRelayQueueName, { connection });
   await relay.upsertJobScheduler('relay', { every: eventDelivery.relayEveryMs });
@@ -64,7 +65,7 @@ export async function startWorker(valkeyUrl: string, services: WorkerServices): 
     concurrency: 1,
   });
   const alerts = new Queue(alertQueueName, { connection });
-  const alertWorker = new QueueWorker(alertQueueName, (job) => runAlertEngine(services.jobs, job.data), { connection, concurrency: 2 });
+  const alertWorker = new QueueWorker(alertQueueName, (job) => runAlertEngine(services.jobs, job.data), { connection, concurrency: settings.alerts.concurrency });
   const watch = new Queue(alertWatchQueueName, { connection });
   await watch.upsertJobScheduler('watch', { every: alertWatch.everyMs });
   const watchWorker = new QueueWorker(alertWatchQueueName, () => watchTenants(services.jobs, alerts), { connection, concurrency: 1 });

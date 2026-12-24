@@ -4,11 +4,9 @@
 import { createContract, createThirdParty, setContractClosed, updateContract } from '@nexttransit/commercial';
 import {
   alertResponse,
-  alertRulesResponse,
   alertsResponse,
   decisionCaseResponse,
   exceptionsResponse,
-  suggestedPolicy,
   type AlertPolicy,
   type AlertsResponse,
   type EngineRuleCode,
@@ -58,6 +56,7 @@ import { readers, writers } from '../../apps/api/dist/callers.js';
 import { runAlertEngine, watchTenants } from '../../apps/workers/dist/alerts.js';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
+import { rulesOnly, testPolicy } from './policy.ts';
 import { inTenant } from './two-tenants.ts';
 
 let database: ProductDatabase;
@@ -187,7 +186,7 @@ const stop = (org: Company, asset: AssetId, from: Date, to: Date) =>
   );
 
 const policy = (org: Company, more: Partial<AlertPolicy> = {}, member = org.admin) =>
-  as(org, member, (t, _, write) => setAlertPolicy(t, write.decisions, { ...suggestedPolicy, ...more }));
+  as(org, member, (t, _, write) => setAlertPolicy(t, write.decisions, { ...testPolicy, ...more }));
 const rule = (org: Company, code: EngineRuleCode, more: Partial<RuleChoice> = {}, member = org.admin) =>
   as(org, member, (t, _, write) =>
     setRule(t, write.decisions, code, { mode: 'ACTIVE', severity: 'MEDIUM', waitDays: 0, responsibleId: org.admin.id, escalationId: null, parameters: {}, ...more }),
@@ -577,7 +576,7 @@ describe('le suivi d’une alerte', () => {
     expect(closed.history.map(({ kind }) => kind)).toEqual(['RAISED', 'ACKNOWLEDGED', 'ASSIGNED', 'SNOOZED', 'RESUMED', 'VERIFIED', 'VERIFIED', 'CLOSED']);
     expect(await refusal(() => act(org, id, { action: 'ACKNOWLEDGE' }))).toBe('decision.alert_closed');
     expect((await list(org, { state: 'closed' })).items).toHaveLength(1);
-    const rules = await as(org, org.admin, async (t, read) => alertRulesResponse.parse(sent(await listRules(t, read.decisions))));
+    const rules = await as(org, org.admin, async (t, read) => rulesOnly.parse(sent(await listRules(t, read.decisions))));
     expect(rules.rules.find(({ code }) => code === 'HU-OBS-01')?.verdicts).toEqual({ confirmed: 1, notConfirmed: 0, unknown: 0, open: 0 });
   });
 
@@ -896,7 +895,7 @@ describe('les droits', () => {
     expect(everything.responsibles).toHaveLength(1);
     expect(await register(org, 'open', partial)).toMatchObject({ items: [], places: [], responsibles: [] });
     const counted = async (member: Member) =>
-      (await as(org, member, async (t, read) => alertRulesResponse.parse(sent(await listRules(t, read.decisions))))).rules.find(({ code }) => code === 'CN-END-01');
+      (await as(org, member, async (t, read) => rulesOnly.parse(sent(await listRules(t, read.decisions))))).rules.find(({ code }) => code === 'CN-END-01');
     expect(await counted(org.admin)).toMatchObject({ openExceptions: 2, verdicts: { open: 2 } });
     expect(await counted(partial)).toMatchObject({ openExceptions: null, verdicts: null });
     const away = await memberWith(org, 'FLEET_MANAGER', org.otherSite);

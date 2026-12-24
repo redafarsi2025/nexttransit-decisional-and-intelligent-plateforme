@@ -1,0 +1,74 @@
+// Bornes de saisie communes à l'écran, au contrat de l'API et aux modules. La base porte les mêmes dans ses contraintes,
+// et un essai compare les deux. Ce sont des garde-fous techniques, pas des seuils métier : ceux-là sont chez le client.
+
+/** Longueur maximale d'un texte, en caractères. */
+export const textLimits = {
+  /** Code ISO d'une devise. */
+  currency: 3,
+  /** Code d'une classe, d'un lieu ou d'un système. */
+  shortCode: 40,
+  /** Code d'un équipement, d'un contrat ou d'un tiers ; numéro de série, d'immatriculation ou de facture. */
+  code: 64,
+  /** Nom d'une personne, d'une entreprise, d'une catégorie ; marque, modèle, référence. */
+  name: 120,
+  /** Titre, désignation ou résumé, sur une ligne. */
+  title: 200,
+  /** Adresse e-mail (RFC 5321). */
+  email: 254,
+  fileName: 255,
+  /** Motif, note, question ou cause, sur une ligne. */
+  note: 500,
+  /** Constat d'une personne. */
+  observation: 1000,
+  /** Description ou raison détaillée, sur plusieurs lignes. */
+  text: 2000,
+} as const;
+
+/** Longueur d'un mot de passe, sans règle de composition. */
+export const passwordLength = { min: 12, max: 128 } as const;
+/** Code du second facteur : à six chiffres, ou code de secours avec ses séparateurs. */
+export const secondFactorCodeLength = { min: 6, max: 32 } as const;
+
+/** Année d'un modèle : écarte une faute de frappe, sans juger l'âge d'un équipement. */
+export const modelYearRange = { min: 1900, max: 2200 } as const;
+
+/** Plus grand écart, en jours, entre deux dépenses qui se ressemblent. */
+export const duplicateWindowMaximum = 366;
+
+/** Une saisie de main-d'œuvre couvre une seule période de travail. */
+export const labourEntryMaximumHours = 24;
+
+/** Première date qu'une saisie accepte : écarte une faute de frappe sur l'année. */
+export const earliestDay = '1900-01-01';
+/** Dernière date qu'une saisie accepte, pour la même raison. */
+export const latestDay = '2999-12-31';
+
+/** Dernière page qu'une liste accepte de rendre. */
+export const lastPage = 10_000;
+
+/** Politique d'alerte : bornes de `decision.alert_policy` et `decision.rule_setting`. Les valeurs sont celles du client. */
+export const alertPolicyMaximum = { criticalHours: 720, highDays: 90, mediumDays: 90, criticalBudget: 100 } as const;
+export const waitDaysMaximum = 90;
+
+/** Délai estimé d'une option, en heures. */
+export const estimatedDelayMaximum = 100_000;
+
+/** Jours de la semaine ISO 8601 : 1 pour lundi, 7 pour dimanche. */
+export const lastWeekday = 7;
+
+/** Nombre d'éléments qu'une seule demande accepte. */
+export const listLimits = {
+  /** Alertes rapprochées versées à l'ouverture d'un dossier. */
+  relatedAlerts: 20,
+  /** Causes possibles notées à l'ouverture d'un dossier. */
+  causes: 10,
+  /** Options comparées à l'ouverture d'un dossier. */
+  options: 10,
+  /** Avertissements acceptés sur une dépense. */
+  acceptedIssues: 20,
+  /** Anomalies traitées par un ordre de travail. */
+  workOrderDefects: 50,
+} as const;
+
+/** Au-delà, l'indicateur ne s'ouvre pas : la personne choisit une période plus courte. */
+export const indicatorLineLimit = 50_000;

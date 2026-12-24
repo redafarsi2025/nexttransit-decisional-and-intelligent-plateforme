@@ -33,13 +33,14 @@ import { membersWith } from '@nexttransit/identity';
 import { findBlockedBatches } from '@nexttransit/ingestion';
 import { listTargets, targetReached, verifyReading, type IndicatorTarget } from '@nexttransit/kpi';
 import { downtimeIndicators } from '@nexttransit/maintenance';
+import { settings } from '@nexttransit/settings';
 import type { JobsOptions } from 'bullmq';
 import { repairedWithoutOrder, usedWhileStopped, usedWithoutFuel } from './crossed-rules.js';
 import { runTenantJob } from './tenant-job.js';
 
 /** Réglages techniques du passage, pas des seuils métier : ceux-là sont choisis par chaque client. */
 export const alertWatch = {
-  everyMs: 5 * 60_000,
+  everyMs: settings.alerts.watchEveryMinutes * 60_000,
   // Une seule tâche en attente par client : un passage plus long que l'intervalle n'en empile pas d'autres.
   jobOptions: { removeOnComplete: true, removeOnFail: true } satisfies JobsOptions,
 } as const;
@@ -145,7 +146,7 @@ async function judgeMonth(
   const tracked = await listTracking(transaction, everything, { until: period.to });
   const currency = await tenantCurrency(transaction);
   for (const [siteId, label] of new Map(tracked.map((asset) => [asset.siteId, asset.siteName]))) {
-    const question: IndicatorQuestion = { subject: { kind: 'NODE', id: siteId, nodes: [siteId] }, period, currency, meter: 'KM' };
+    const question: IndicatorQuestion = { subject: { kind: 'NODE', id: siteId, nodes: [siteId] }, period, currency, meter: null };
     const reading = await downtimeIndicators[source](transaction, everything, question, tracked);
     if (reading.outcome.status !== 'COMPUTED' || !verified(target, question, reading)) {
       report.insufficient.push({ recordId: siteId, periodKey });

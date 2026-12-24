@@ -1,7 +1,7 @@
 // Centre d'import (§9.8) : dépôt → correspondance des colonnes → contrôle → exclusion → publication.
 // Tout passe par la transaction du client reçue de withTenant ; les droits viennent du module identity.
 import { createHash } from 'node:crypto';
-import type { ImportRegistry, RegistryBatch, RegistryRow } from '@nexttransit/contracts';
+import { textLimits, type ImportRegistry, type RegistryBatch, type RegistryRow } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -315,7 +315,7 @@ export async function depositFile(
     .executeTakeFirst();
   if (!source) throw new AccessDenied();
   const fileName = file.fileName.trim();
-  if (fileName === '' || fileName.length > 255 || fileName.includes('\0')) refuse('import.file_name_invalid');
+  if (fileName === '' || fileName.length > textLimits.fileName || fileName.includes('\0')) refuse('import.file_name_invalid');
 
   const csv = readCsv(file.bytes, limits);
   const original = Buffer.from(file.bytes);
