@@ -494,13 +494,29 @@ export interface Schema {
     base: Once<string | null>;
     origin: Once<string | null>;
   };
+  /** Listes communes à tous les clients, écrites par les migrations seulement. Un code se retire, il ne s'efface pas. */
+  'packs.taxonomy_item': {
+    taxonomy: Fixed<string>;
+    code: Fixed<string>;
+    parent_code: Fixed<string | null>;
+    position: Fixed<number>;
+    label_fr: Fixed<string>;
+    label_ar: Fixed<string>;
+    label_en: Fixed<string>;
+    examples_fr: Fixed<string | null>;
+    examples_ar: Fixed<string | null>;
+    examples_en: Fixed<string | null>;
+    retired_at: Fixed<Date | null>;
+  };
   'maintenance.defect': {
     id: Fixed<DefectId>;
     tenant_id: Once<TenantId>;
     asset_id: Once<AssetId>;
     reported_severity: Once<DefectSeverity>;
     severity: ColumnType<DefectSeverity, DefectSeverity, DefectSeverity>;
-    system_code: Once<string | null>;
+    /** Système touché, de la liste ASSET_SYSTEM ; NULL : non précisé. Change au tri seulement. */
+    system_code: ColumnType<string | null, string | null, string | null>;
+    system_taxonomy: Fixed<'ASSET_SYSTEM'>;
     description: Once<string>;
     observed_at: Once<Date>;
     reported_by: Once<MembershipId>;
@@ -525,6 +541,8 @@ export interface Schema {
     to_status: Fixed<DefectStatus>;
     from_severity: Fixed<DefectSeverity>;
     to_severity: Fixed<DefectSeverity>;
+    from_system_code: Fixed<string | null>;
+    to_system_code: Fixed<string | null>;
     actor_id: Fixed<MembershipId>;
     at: Fixed<Date>;
     reason: Fixed<string | null>;
@@ -618,6 +636,9 @@ export interface Schema {
     work_order_id: Once<WorkOrderId>;
     cause: Once<string>;
     causal_confidence: Once<CausalConfidence>;
+    /** Système réparé, de la liste ASSET_SYSTEM ; NULL : non précisé. */
+    system_code: Once<string | null>;
+    system_taxonomy: Fixed<'ASSET_SYSTEM'>;
     recorded_by: Once<MembershipId>;
     created_at: Fixed<Date>;
   };

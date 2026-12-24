@@ -436,6 +436,8 @@ describe('toutes les routes', () => {
       'GET /places': () => own('/places?for=asset.read'),
       'GET /asset-classes': () => own('/asset-classes'),
       'GET /assets': () => own('/assets'),
+      // Commune à tous les clients : elle ne contient rien de la victime.
+      'GET /asset-systems': () => own('/asset-systems'),
       'GET /availability': () => own('/availability?from=2026-01-01&to=2099-12-31'),
       'GET /downtime-costs': () => own('/downtime-costs?from=2026-01-01&to=2099-12-31'),
       'GET /downtime-rates': () => own('/downtime-rates'),

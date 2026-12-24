@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { refuse, translated, type Caller, type MaintenancePermission, type Reader } from './caller.js';
 import { recordMaintenanceEvent, type MaintenanceEvent } from './outbox.js';
 import { targetOf, type Target } from './places.js';
+import { systemRefusals } from './systems.js';
 import { description, pastInstant, reason, textLine } from './values.js';
 
 export type WorkOrderMove = 'APPROVED' | 'WAITING_PARTS' | 'IN_PROGRESS' | 'TO_VERIFY' | 'CANCELLED';
@@ -47,6 +48,7 @@ const moveEvents: Record<WorkOrderMove, MaintenanceEvent['type']> = {
 };
 
 const refusals = {
+  ...systemRefusals,
   work_order_closed: 'maintenance.work_order_closed',
   work_order_transition: 'maintenance.work_order_transition',
   work_order_incomplete: 'maintenance.work_order_incomplete',
@@ -310,11 +312,11 @@ export async function declareNoParts(
   );
 }
 
-/** Constat de réparation : la cause et la confiance qu'on lui donne (ARB-53). */
+/** Constat de réparation : la cause, la confiance qu'on lui donne (ARB-53) et le système réparé. */
 export async function addFinding(
   transaction: TenantTransaction,
   caller: Caller,
-  finding: { workOrderId: WorkOrderId; cause: string; confidence: CausalConfidence },
+  finding: { workOrderId: WorkOrderId; cause: string; confidence: CausalConfidence; systemCode?: string | null | undefined },
 ): Promise<void> {
   const order = await forChange(transaction, caller, finding.workOrderId, () => 'work_order.execute');
   if (order.status !== 'IN_PROGRESS' && order.status !== 'WAITING_PARTS') refuse('maintenance.work_order_not_open');
@@ -327,6 +329,7 @@ export async function addFinding(
           work_order_id: order.id,
           cause: description(finding.cause),
           causal_confidence: finding.confidence,
+          system_code: finding.systemCode ?? null,
           recorded_by: caller.membershipId,
         })
         .execute(),
@@ -509,12 +512,18 @@ export interface WorkOrderDetail extends WorkOrderSummary {
   assetCode: string;
   proposedByMe: boolean;
   noPartsReason: string | null;
-  defects: { id: DefectId; severity: DefectSeverity; status: DefectStatus; description: string }[];
+  defects: {
+    id: DefectId;
+    severity: DefectSeverity;
+    status: DefectStatus;
+    systemCode: string | null;
+    description: string;
+  }[];
   history: { fromStatus: WorkOrderStatus | null; toStatus: WorkOrderStatus; at: Date; reason: string | null; byMe: boolean }[];
   /** `null` : réservé à l'atelier, et la personne qui lit n'en est pas. */
   labour: { startedAt: Date; endedAt: Date; byMe: boolean }[] | null;
   parts: { designation: string; quantity: string; supplier: string | null; at: Date }[];
-  findings: { cause: string; confidence: CausalConfidence; at: Date }[];
+  findings: { cause: string; confidence: CausalConfidence; systemCode: string | null; at: Date }[];
   missing: ClosureElement[];
   workedByMe: boolean;
   release: { signedAt: Date; byMe: boolean; exceptionReason: string | null; note: string | null } | null;
@@ -540,7 +549,7 @@ export async function readWorkOrder(
   const [defects, history, labour, parts, findings, release] = await Promise.all([
     transaction
       .selectFrom('maintenance.defect')
-      .select(['id', 'severity', 'status', 'description'])
+      .select(['id', 'severity', 'status', 'system_code', 'description'])
       .where('work_order_id', '=', workOrderId)
       .orderBy('reported_at')
       .orderBy('id')
@@ -570,7 +579,7 @@ export async function readWorkOrder(
       .execute(),
     transaction
       .selectFrom('maintenance.repair_finding')
-      .select(['cause', 'causal_confidence', 'created_at'])
+      .select(['cause', 'causal_confidence', 'system_code', 'created_at'])
       .where('work_order_id', '=', workOrderId)
       .orderBy('created_at')
       .orderBy('id')
@@ -594,7 +603,13 @@ export async function readWorkOrder(
     assetCode: row.internal_code,
     proposedByMe: me(row.proposed_by),
     noPartsReason: row.no_parts_reason,
-    defects: defects.map((one) => ({ id: one.id, severity: one.severity, status: one.status, description: one.description })),
+    defects: defects.map((one) => ({
+      id: one.id,
+      severity: one.severity,
+      status: one.status,
+      systemCode: one.system_code,
+      description: one.description,
+    })),
     history: history.map((one) => ({
       fromStatus: one.from_status,
       toStatus: one.to_status,
@@ -611,7 +626,12 @@ export async function readWorkOrder(
       supplier: one.supplier,
       at: one.created_at,
     })),
-    findings: findings.map((one) => ({ cause: one.cause, confidence: one.causal_confidence, at: one.created_at })),
+    findings: findings.map((one) => ({
+      cause: one.cause,
+      confidence: one.causal_confidence,
+      systemCode: one.system_code,
+      at: one.created_at,
+    })),
     missing: row.missing,
     workedByMe: labour.some(({ recorded_by }) => me(recorded_by)),
     release: release

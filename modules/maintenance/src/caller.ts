@@ -41,6 +41,7 @@ export const maintenanceRefusals = [
   'maintenance.asset_retired',
   'maintenance.defect_closed',
   'maintenance.nothing_changed',
+  'maintenance.system_unknown',
   'maintenance.reporter_lowers',
   'maintenance.downtime_open',
   'maintenance.downtime_overlap',
