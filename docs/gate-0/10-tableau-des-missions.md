@@ -53,7 +53,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.10** Pneus et chenilles, un par un | À faire | *3.2*, 3.6, calcul 3.20 | Un pneu garde son histoire en changeant de position ou de véhicule ; la période annoncée est gardée et porte sa mention (dossier 12) | Akram, Redha | G | Avant, transport et logistique |
 | **3.9** Pièce remplacée et garantie | À faire | *3.2*, 3.6 | Une pièce rachetée sous garantie est signalée ; un remplacement ouvre une nouvelle série de mesures | Akram, Redha | M | Pendant |
 | **3.20** Tendance d'usure | **Calcul fait, fusionné ; écrans absents** | 3.6, 3.9, 3.10 | Écran des pneus livré avec la 3.10 ; ici, plaquettes et batterie, avec le même calcul | Akram, Redha | P | Pendant |
-| **3.11** La réparation qui n'a pas tenu | À faire | 3.3, 3.9 | Même système en panne dans le délai réglé : reliée à la précédente, sans fusion des dossiers | Akram | P | Pendant |
+| **3.11** La réparation qui n'a pas tenu | À faire | *3.3*, 3.9 | Même système en panne dans le délai réglé : reliée à la précédente, sans fusion des dossiers | Akram | P | Pendant |
 | **3.21** Appoints anormaux | À faire | *3.2*, 3.5 | Comparé à l'équipement lui-même ; aucun nom de personne | Akram | P | Pendant |
 | **3.22** Onze règles du catalogue | À faire | *2.5*, *3.2*, 3.4, 3.6, 3.12 | Cinq cas de référence par règle ; un fait vu par deux règles ne fait qu'une alerte | Akram | M | Pendant |
 | **3.23** Règles croisées, seconde partie | À faire | 3.5, 3.7, 3.12, 3.22 | Utilisé avec un document expiré ; deux entretiens proposés en un seul arrêt | Akram | P | Pendant |
