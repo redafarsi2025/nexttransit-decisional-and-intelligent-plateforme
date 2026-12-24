@@ -64,6 +64,8 @@ export const listLimits = {
   causes: 10,
   /** Options comparées à l'ouverture d'un dossier. */
   options: 10,
+  /** Leçons les plus récentes montrées avec le suivi des décisions. */
+  lessons: 10,
   /** Avertissements acceptés sur une dépense. */
   acceptedIssues: 20,
   /** Anomalies traitées par un ordre de travail. */

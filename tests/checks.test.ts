@@ -332,6 +332,8 @@ describe('valeurs en dur', () => {
     ['un nombre supposé', 'const days = policy.days ?? 30;', 'valeur supposée'],
     ['un réglage du serveur supposé', "const host = process.env['API_HOST'] ?? 'api';", 'valeur supposée'],
     ['une borne de contrat', 'const name = z.string().max(200);', 'borne'],
+    ['une longueur passée à un contrôle', 'const title = textLine(details.title, 200);', 'borne'],
+    ['un nombre de lignes', 'sql`SELECT id FROM decision.outcome LIMIT 10`;', 'borne'],
     ['un minuteur', 'setTimeout(retry, 5000);', 'délai'],
   ])('refuse %s', (_case, source, kind) => {
     expect(found(source)).toEqual([kind]);

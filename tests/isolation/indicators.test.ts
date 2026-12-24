@@ -844,7 +844,7 @@ describe('résultat figé, cité par un dossier ouvert sur un contrat', () => {
     expect(rows[0]).toMatchObject({
       same: true,
       snapshot: { code: 'DP-01', version: 1, until: '2026-10-31T23:00:00.000Z', orgNodeId: null, entityId: expect.any(String) as string, value: '150.5', unit: 'MONEY', currency: 'DZD', lineCount: 2, linesHash: expect.stringMatching(/^[0-9a-f]{64}$/) as string },
-      inputs: { format: 'case_inputs/4', versions: { rules: [], models: [], calculations: [{ id: 'DP-01', version: 1 }] } },
+      inputs: { format: 'case_inputs/5', versions: { rules: [], models: [], calculations: [{ id: 'DP-01', version: 1 }] } },
     });
   });
 

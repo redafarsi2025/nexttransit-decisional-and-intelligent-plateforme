@@ -66,6 +66,7 @@ import {
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
+import { baseline, firstAction, strength } from './decision-inputs.ts';
 import { fixture, insert } from './fixture.ts';
 import { race } from './race.ts';
 import { inTenant } from './two-tenants.ts';
@@ -240,7 +241,7 @@ const options = (org: Company, caseId: DecisionCaseId) =>
     await addOption(t, decisions, caseId, { ...common, kind: 'DO_NOTHING', summary: 'Laisser courir' });
   });
 const submit = (org: Company, caseId: DecisionCaseId, reliability: 'LOW' | 'MEDIUM') =>
-  as(org, org.admin, (t, { decisions }) => moveCase(t, decisions, caseId, { to: 'PREPARED', reliability }));
+  as(org, org.admin, (t, { decisions }) => moveCase(t, decisions, caseId, { to: 'PREPARED', reliability, ...strength }));
 const caseNow = (org: Company, caseId: DecisionCaseId, member = org.admin) =>
   as(org, member, (t, { decisions }) => readCase(t, decisions, caseId));
 const choose = async (org: Company, caseId: DecisionCaseId, kind: 'ACT' | 'DO_NOTHING', member: Member) => {
@@ -255,6 +256,8 @@ const choose = async (org: Company, caseId: DecisionCaseId, kind: 'ACT' | 'DO_NO
       reason: 'Motif fictif',
       expectedEffect: 'Effet fictif',
       reviewOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+      baseline,
+      action: kind === 'DO_NOTHING' ? null : firstAction(org.admin.id),
     }),
   );
 };
@@ -861,7 +864,7 @@ describe('dossier de décision ouvert depuis un contrat', () => {
       owner.query<{ inputs: Record<string, unknown> }>('SELECT inputs FROM decision.decision WHERE case_id = $1', [caseId]),
     );
     expect(rows[0]?.inputs).toMatchObject({
-      format: 'case_inputs/4',
+      format: 'case_inputs/5',
       contractId: id,
       originDefectId: null,
       contractNow: { code: 'CT-1', partyCode: 'CL-1', confirmed: true, version: 2 },

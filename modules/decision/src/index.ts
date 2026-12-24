@@ -13,6 +13,9 @@ export {
   openContractCase,
   readCase,
 } from './cases.js';
+export { readApprovalLimits, setApprovalLimits } from './approval-limits.js';
+export { changeAction, findOverdueActions, findOverdueReviews, listFollowUp, listProofs, planAction, recordOutcome, reviewTarget } from './follow-up.js';
+export type { ActionChange, ActionProof, CaseFollowUp, NewAction, NewOutcome } from './follow-up.js';
 export { findCasesWithoutDecider } from './deciders.js';
 export { listAlerts, observe, readAlert, treatAlert } from './alerts.js';
 export { applyReport, followAlerts, followedPeriods, recordFailure } from './engine.js';

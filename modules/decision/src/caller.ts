@@ -3,7 +3,12 @@ import type { AlertDataPermission } from '@nexttransit/contracts';
 import type { Expression } from '@nexttransit/database';
 import { RuleViolation, type MembershipId, type OrgNodeId, type UserId } from '@nexttransit/domain';
 
-export type DecisionPermission = 'decision_case.read' | 'decision_case.prepare' | 'decision_case.decide';
+export type DecisionPermission =
+  | 'decision_case.read'
+  | 'decision_case.prepare'
+  | 'decision_case.decide'
+  | 'decision_action.execute'
+  | 'approval_limit.manage';
 export type AlertPermission = 'alert.read' | 'alert.treat' | 'alert_rule.manage';
 /** Un dossier de contrat montre sa fiche, une alerte montre ses faits : il faut aussi le droit de les lire. */
 export type NodePermission = DecisionPermission | AlertPermission | AlertDataPermission;
@@ -70,6 +75,34 @@ export const decisionRefusals = [
   'decision.rule_raises',
   'decision.rule_responsible',
   'decision.rule_escalation',
+  'decision.strength_required',
+  'decision.strength_above',
+  'decision.baseline_required',
+  'decision.baseline_indicator',
+  'decision.over_limit',
+  'decision.cost_unknown',
+  'decision.not_decided',
+  'decision.action_required',
+  'decision.action_needless',
+  'decision.action_owner',
+  'decision.action_due_past',
+  'decision.action_changed',
+  'decision.action_same',
+  'decision.action_finished',
+  'decision.action_proof',
+  'decision.action_done_date',
+  'decision.follow_up_closed',
+  'decision.review_early',
+  'decision.review_action_open',
+  'decision.review_no_action',
+  'decision.review_no_baseline',
+  'decision.review_indicator',
+  'decision.review_period',
+  'decision.review_not_measured',
+  'decision.review_next_past',
+  'decision.lesson_required',
+  'decision.limits_invalid',
+  'decision.limits_unlimited',
   'decision.rule_parameter',
   'decision.rule_awaiting',
 ] as const;
@@ -127,6 +160,35 @@ const refusals: Record<string, DecisionRefusal> = {
   rule_setting_policy: 'decision.rule_policy',
   rule_setting_raises: 'decision.rule_raises',
   rule_setting_responsible: 'decision.rule_responsible',
+  control_case_strength_required: 'decision.strength_required',
+  control_case_strength_above: 'decision.strength_above',
+  decision_baseline_required: 'decision.baseline_required',
+  decision_baseline_indicator: 'decision.baseline_indicator',
+  // La preuve citée n'est pas dans ce dossier.
+  decision_baseline_fkey: 'decision.baseline_indicator',
+  decision_over_limit: 'decision.over_limit',
+  decision_cost_unknown: 'decision.cost_unknown',
+  action_decision: 'decision.action_needless',
+  action_owner: 'decision.action_owner',
+  action_due_past: 'decision.action_due_past',
+  action_change: 'decision.action_same',
+  action_finished: 'decision.action_finished',
+  action_proof: 'decision.action_proof',
+  action_done_date: 'decision.action_done_date',
+  action_event_justified: 'decision.reason_required',
+  action_closed: 'decision.follow_up_closed',
+  outcome_closed: 'decision.follow_up_closed',
+  outcome_early: 'decision.review_early',
+  outcome_action_open: 'decision.review_action_open',
+  outcome_no_action: 'decision.review_no_action',
+  outcome_no_baseline: 'decision.review_no_baseline',
+  outcome_indicator: 'decision.review_indicator',
+  outcome_period: 'decision.review_period',
+  outcome_not_measured: 'decision.review_not_measured',
+  outcome_next_past: 'decision.review_next_past',
+  outcome_lesson_required: 'decision.lesson_required',
+  approval_policy_limits: 'decision.limits_invalid',
+  approval_policy_unlimited: 'decision.limits_unlimited',
   rule_setting_parameter: 'decision.rule_parameter',
   rule_setting_awaiting: 'decision.rule_awaiting',
 };

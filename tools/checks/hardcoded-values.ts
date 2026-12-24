@@ -25,7 +25,6 @@ export const exceptions: readonly Exception[] = [
   },
   { file: 'apps/web/next.config.ts', found: "'127.0.0.1'", reason: 'nom fixe du poste lui-même, pas une adresse à régler' },
   { file: 'apps/web/next.config.ts', found: '`localhost:${', reason: 'nom fixe du poste lui-même, pas une adresse à régler' },
-  { file: 'apps/web/src/components/fleet/downtime-costs.tsx', found: 'visibleDelay = 0.05 * 86_400_000', reason: 'arrondi de l’affichage au dixième de jour' },
   { file: 'apps/workers/src/mail-sender.ts', found: "'127.0.0.1'", reason: 'seul hôte sans TLS : le poste lui-même' },
   { file: 'apps/workers/src/mail-sender.ts', found: "'localhost'", reason: 'seul hôte sans TLS : le poste lui-même' },
   {
@@ -59,9 +58,12 @@ function forbiddenText(text: string): string | null {
   if (/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(text)) return 'adresse e-mail';
   if (currencies.has(text)) return 'devise';
   if (timeZones.has(text) && text !== 'UTC') return 'fuseau horaire';
+  if (/\bLIMIT (?!1\b)\d/.test(text)) return 'borne';
   if (/\binterval '(?!1 )\d+ [a-z]+'/i.test(text)) return 'durée';
   return null;
 }
+/** Les fonctions qui reçoivent la longueur admise d'un texte. */
+const textReaders = /^(?:line|textLine|optionalTextLine|paragraph|optionalParagraph|text)$/;
 
 /** Un nom qui annonce un réglage : durée, délai, seuil, plafond, essais, montant… */
 const settingName =
@@ -141,6 +143,8 @@ export function hardcodedValues(file: string, source: string): { line: number; k
       if (['max', 'min', 'length', 'gte', 'lte'].includes(name) && node.arguments.length === 1 && isValue(literalNumber(node.arguments[0]))) {
         report(node.arguments[0] ?? node, 'borne');
       }
+      const last = node.arguments.at(-1);
+      if (last && textReaders.test(name) && isValue(literalNumber(last))) report(last, 'borne');
       if (['setTimeout', 'setInterval'].includes(name) && isValue(literalNumber(node.arguments[1]))) report(node, 'délai');
     }
     if (ts.isJsxAttribute(node) && ['max', 'min', 'maxLength', 'minLength'].includes(node.name.getText(tree))) {

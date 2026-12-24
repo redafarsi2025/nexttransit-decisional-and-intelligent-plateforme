@@ -604,13 +604,48 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "decision.approval_policy": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, limits, created_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.action": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, case_id, decision_id, summary, owner_id, due_on, planned_by)",
+          "UPDATE (status, owner_id, due_on, changed_by, note, proof_kind, work_order_id, expense_id, contract_id, statement, done_on)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.action_event": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, action_id, kind, actor_id, note, owner_id, due_on)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "decision.outcome": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, case_id, decision_id, result, observation, kpi_result_id, distortions, lesson, next_review_on, reviewed_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "decision.control_case": {
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": [
           "SELECT",
           "INSERT (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by, contract_id, origin_alert_id)",
-          "UPDATE (status, status_by, status_reason, reliability)"
+          "UPDATE (status, status_by, status_reason, reliability, strength, strength_reason)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -620,7 +655,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, case_id, from_status, to_status, reliability, actor_id, reason)"
+          "INSERT (tenant_id, case_id, from_status, to_status, reliability, actor_id, reason, strength, strength_reason)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -650,7 +685,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, case_id, kind, option_id, reason, expected_effect, review_on, exception_reason, decided_by, case_version)"
+          "INSERT (tenant_id, case_id, kind, option_id, reason, expected_effect, review_on, exception_reason, decided_by, case_version, baseline_item_id, baseline_statement, confounders)"
         ],
         "nt_worker": ["SELECT"]
       }

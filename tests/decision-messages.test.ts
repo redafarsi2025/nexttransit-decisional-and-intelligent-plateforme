@@ -1,13 +1,20 @@
 // Chaque code que les dossiers et décisions peuvent rendre ou montrer a son texte dans les trois langues.
 import {
+  actionEventKinds,
+  actionProofKinds,
+  actionStatuses,
   caseElements,
   decisionCaseStatuses,
   decisionKinds,
   decisionOptionKinds,
+  decisionStrengths,
   evidenceKinds,
   evidenceReliabilities,
+  followUpStages,
+  outcomeResults,
 } from '@nexttransit/contracts';
 import { decisionRefusals } from '@nexttransit/decision';
+import { assignableRoles } from '@nexttransit/domain';
 import { describe, expect, it } from 'vitest';
 import { readMessages } from '../tools/checks/translations.ts';
 import { root } from '../tools/database.ts';
@@ -22,6 +29,13 @@ describe('textes des dossiers et décisions', () => {
     evidenceKind: [...evidenceKinds],
     optionKind: [...decisionOptionKinds],
     reliability: [...evidenceReliabilities],
+    strength: [...decisionStrengths],
+    stage: [...followUpStages],
+    actionStatus: [...actionStatuses],
+    actionEvent: [...actionEventKinds],
+    proof: [...actionProofKinds],
+    result: [...outcomeResults],
+    role: [...assignableRoles],
     element: [...caseElements],
     refusal: decisionRefusals.map((code) => code.replace(/^decision\./, '')),
   };

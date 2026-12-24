@@ -698,7 +698,35 @@
       "alert_refuted": "The original alert’s fact is no longer confirmed: send the case back, abstain or drop it.",
       "rule_escalation": "This person cannot read these alerts across the whole company: choose someone else.",
       "rule_parameter": "A value is badly written or outside the allowed bounds: correct it.",
-      "rule_awaiting": "First set the values this rule asks for."
+      "rule_awaiting": "First set the values this rule asks for.",
+      "strength_required": "State the strength of the decision and why before submitting.",
+      "strength_above": "Strength cannot exceed the reliability of the evidence.",
+      "baseline_required": "Give the starting point: without it, no result can be judged.",
+      "baseline_indicator": "The starting figure must be a calculated indicator from this case.",
+      "over_limit": "The estimated cost exceeds your limit: this step falls to a person with a higher limit.",
+      "cost_unknown": "The cost of this option is not estimated: this step falls to a person without a limit.",
+      "not_decided": "No option has been chosen in this case yet.",
+      "action_required": "Plan a first action, with a responsible person and a date.",
+      "action_needless": "“Do nothing” needs no action.",
+      "action_owner": "This person cannot be responsible for an action in this case.",
+      "action_due_past": "The action’s date cannot be in the past.",
+      "action_changed": "The action changed since you read it: read it again.",
+      "action_same": "Nothing changes: choose another date or another person.",
+      "action_finished": "This action is done or dropped: it no longer changes.",
+      "action_proof": "This record does not prove the action: it must come after the decision and concern the subject of the case.",
+      "action_done_date": "The action is carried out between the decision and today.",
+      "follow_up_closed": "The follow-up of this decision is closed.",
+      "review_early": "The review date has not come yet.",
+      "review_action_open": "An action is still open: finish it or drop it first.",
+      "review_no_action": "No action was carried out: only “not measurable” is possible.",
+      "review_no_baseline": "Without a starting point, only “not measurable” is possible.",
+      "review_indicator": "The review figure must be the same indicator as the starting one.",
+      "review_period": "The review period starts on the day the last action was done, or after.",
+      "review_not_measured": "The figure cannot be calculated over this period: change the period, or choose “not measurable”.",
+      "review_next_past": "The next review must come after today.",
+      "lesson_required": "The effect is not confirmed: write the lesson to draw from it.",
+      "limits_invalid": "Give a limit, or “no limit”, for each role that decides.",
+      "limits_unlimited": "At least one role must stay without a limit."
     },
     "case": {
       "originRejected": "The original defect has since been rejected: you can only abstain or drop the case.",
@@ -761,7 +789,7 @@
       "expectedEffect": "Expected effect",
       "expectedEffectHint": "What should be visible on the review date.",
       "reviewOn": "Review date",
-      "reviewHint": "Reference points: 30 and 90 days (HYPOTHESIS SD-06). Nothing is filled in for you.",
+      "reviewHint": "Reference points: {days} days (HYPOTHESIS SD-06). Nothing is filled in for you.",
       "preparedByMe": "You prepared this case: your decision requires an exception reason, kept and visible.",
       "exceptionReason": "Exception reason",
       "finalHint": "A decision cannot be edited. Deciding carries nothing out: what follows, such as a work order, is started separately.",
@@ -806,7 +834,25 @@
       "reliabilityHintAlert": "Low: only “inspect” or abstain. Medium: the original alert’s fact was checked.",
       "reliabilityLowAlert": "No one has confirmed the original alert’s fact yet, or no one other than the person who reported it: only “low” is possible. Once the fact is confirmed in the alert, add it again as evidence.",
       "alertCorroborated": "✓ Fact confirmed by a person",
-      "alertNotCorroborated": "Fact not confirmed yet, or only by the person who reported it"
+      "alertNotCorroborated": "Fact not confirmed yet, or only by the person who reported it",
+      "strength": "Strength of the decision",
+      "strengthUnsaid": "Not recorded",
+      "strengthHint": "Never above the reliability of the evidence. “Strong” is not possible yet: it needs high-reliability evidence.",
+      "strengthReason": "Why this strength",
+      "strengthReasonHint": "What is missing or what reassures: measurements, hindsight, opinions.",
+      "baseline": "Starting point",
+      "baselineHint": "The result will be compared with this starting point. A figure from the case will be recalculated at the review.",
+      "baselineHintNone": "The result will be compared with this starting point. This case has no calculated indicator: describe the situation, or send the case back to add one.",
+      "baselineWords": "The situation, described in words",
+      "baselineStatement": "Where do things stand today?",
+      "baselineStatementHint": "A fact that can be checked at the review, for example “two stoppages last month”.",
+      "confounders": "What could distort the comparison",
+      "confoundersHint": "Optional: season, change in activity, another decision at the same time.",
+      "firstAction": "First action",
+      "yourLimit": "Your limit for this case: <amount></amount>.",
+      "noLimitForYou": "With this case’s limits, your role cannot commit any amount: only do nothing or abstain.",
+      "overLimit": "Above your limit: a person with a higher limit can decide.",
+      "costUnknown": "Cost not estimated: a person without a limit can decide."
     },
     "cases": {
       "title": "Decision cases",
@@ -835,6 +881,166 @@
       "noneContract": "No case for this record.",
       "contractHint": "The record, as it is now, becomes the first evidence.",
       "contractUnconfirmed": "This record is not confirmed: the case will stay at low reliability, so only inspect or abstain."
+    },
+    "nav": {
+      "cases": "Cases",
+      "followUp": "Decision follow-up",
+      "limits": "Limits"
+    },
+    "strength": {
+      "WEAK": "Weak",
+      "MEDIUM": "Medium",
+      "STRONG": "Strong"
+    },
+    "stage": {
+      "TO_PLAN": "Action to plan",
+      "IN_ACTION": "In action",
+      "TO_REVIEW": "To review",
+      "CLOSED": "Follow-up closed"
+    },
+    "actionStatus": {
+      "OPEN": "To do",
+      "DONE": "Done",
+      "CANCELLED": "Dropped"
+    },
+    "actionEvent": {
+      "PLANNED": "Planned",
+      "REASSIGNED": "Given to another person",
+      "RESCHEDULED": "Rescheduled",
+      "DONE": "Recorded as done",
+      "CANCELLED": "Dropped"
+    },
+    "proof": {
+      "WORK_ORDER": "Signed work order",
+      "EXPENSE": "Recorded expense",
+      "CONTRACT": "Contract record, changed since the decision",
+      "STATEMENT": "Statement, without a record"
+    },
+    "result": {
+      "CONFIRMED": "Confirmed",
+      "NOT_CONFIRMED": "Not confirmed",
+      "NOT_MEASURABLE": "Not measurable"
+    },
+    "role": {
+      "TENANT_ADMIN": "Administrator",
+      "EXECUTIVE": "Executive management",
+      "FINANCE_EXECUTIVE": "Finance management",
+      "FLEET_MANAGER": "Fleet manager",
+      "WORKSHOP_MANAGER": "Workshop manager",
+      "TECHNICIAN": "Technician",
+      "OPERATOR": "Driver or operator",
+      "CONTROLLER": "Management control",
+      "AUDITOR": "Auditor"
+    },
+    "follow": {
+      "title": "Decision follow-up",
+      "lead": "What was decided, who must do it, and what it really achieved.",
+      "you": "you",
+      "formerMember": "Former member",
+      "number": "#{number}",
+      "actions": "Actions",
+      "actionsHint": "A completed action does not yet prove the expected effect: the result is judged on the review date.",
+      "nothingToDo": "The chosen option is to do nothing: no action to carry out. The result is still reviewed.",
+      "noAction": "No action planned.",
+      "plan": "Plan another action",
+      "planSubmit": "Add the action",
+      "planned": "Action added.",
+      "summary": "Action",
+      "summaryHint": "One thing to do. It no longer changes afterwards.",
+      "owner": "Responsible person",
+      "ownerHint": "A person who can read this case and record the action as done.",
+      "dueOn": "Due by",
+      "dueHint": "Last day included.",
+      "overdue": "Overdue",
+      "done": "Record the action as done",
+      "doneOn": "Done on",
+      "proof": "Proof",
+      "proofHint": "A record made since the decision, about the subject of the case. Files and photos are not possible yet.",
+      "declared": "Stated, without a record",
+      "expenseHidden": "You cannot read this expense.",
+      "statement": "What was done",
+      "statementHint": "A fact, in your own words. It will be shown as a statement.",
+      "doneHint": "An action recorded as done can no longer be changed.",
+      "doneSubmit": "Record as done",
+      "change": "Reschedule, reassign or drop",
+      "changeKind": "Change",
+      "newDueOn": "New date",
+      "newOwner": "New responsible person",
+      "note": "Reason",
+      "noteRequired": "Required. It stays in the history.",
+      "noteOptional": "Optional. It stays in the history.",
+      "changeSubmit": "Save the change",
+      "history": "Action history",
+      "results": "Result",
+      "expected": "Expected effect",
+      "baseline": "Starting point",
+      "noBaseline": "None: this decision predates result follow-up.",
+      "reviewComing": "Review on <date></date>.",
+      "reviewDue": "Review due since <date></date>.",
+      "reviewLater": "The result is recorded on the review date, not before: the date was chosen without knowing the result.",
+      "finishFirst": "The review date has come, but an action is still open: record it as done, reschedule it or drop it first.",
+      "waitingReview": "The review awaits a person who may take this decision.",
+      "onlyNotDone": "No action was carried out: the effect of the decision cannot be measured.",
+      "onlyNoBaseline": "No starting point was recorded: the effect of the decision cannot be measured.",
+      "reviewTitle": "Record the result",
+      "reviewLead": "Compare what you observe with the starting point and the expected effect.",
+      "verdict": "Is the expected effect there?",
+      "measureHint": "NextTransit recalculates the starting figure over this period, once all the actions are done, and freezes it. A length close to the starting one compares better.",
+      "observation": "What you observe",
+      "observationHint": "Facts, in your own words.",
+      "distortions": "What may have distorted the comparison",
+      "distortionsHint": "Optional: what changed at the same time as the action.",
+      "lesson": "Lesson",
+      "lessonHint": "Optional: what you will do differently next time.",
+      "lessonRequired": "Required when the effect is not confirmed: what you will do differently.",
+      "nextReview": "Next review",
+      "nextHint": "Optional. Empty: the follow-up is closed.",
+      "finalHint": "A result can no longer be changed.",
+      "reviewSubmit": "Record the result",
+      "review": "Review {position}",
+      "reviewedBy": "Reviewed by",
+      "byDecider": "The same person decided and reviewed.",
+      "otherFormula": "The formula changed between the two figures (version {before}, then {after}): the comparison is fragile.",
+      "otherLength": "The two periods differ in length: {before, plural, one {# day} other {# days}} at the start, {after, plural, one {# day} other {# days}} here.",
+      "allResults": "What the decisions achieved",
+      "allResultsHint": "The latest result of each decision you can read.",
+      "noResult": "No result yet: the first will come on a review date.",
+      "openActions": "Actions to do",
+      "noOpenAction": "No action to do.",
+      "reviews": "Decisions being followed",
+      "noReview": "No decision to follow.",
+      "reviewOn": "Review on",
+      "lessons": "Lessons written",
+      "noLesson": "No lesson yet.",
+      "truncated": "Only the first {count} rows are shown.",
+      "gesture": {
+        "RESCHEDULED": "Move the date",
+        "REASSIGNED": "Give it to another person",
+        "CANCELLED": "Drop the action"
+      },
+      "meaning": {
+        "CONFIRMED": "the expected effect is there",
+        "NOT_CONFIRMED": "the expected effect is not there",
+        "NOT_MEASURABLE": "it cannot be told"
+      },
+      "expenseCancelled": "Cancelled since: it no longer proves the action.",
+      "declaredDay": "Declared day: the record does not say when it changed.",
+      "capped": "This decision is above your limit: a person with a higher limit changes its actions and records its result."
+    },
+    "limits": {
+      "title": "Decision limits",
+      "lead": "Up to what estimated cost each role can choose an option.",
+      "now": "Current limits",
+      "none": "No limit set: any role that decides can choose an option of any cost.",
+      "unlimited": "No limit",
+      "setBy": "Set on <date></date> by <name></name>.",
+      "someone": "a former member",
+      "rules": "A case keeps the limits in force when it was opened. An unestimated cost needs a role without a limit. “Do nothing” and abstaining do not depend on them.",
+      "set": "Set the limits",
+      "amount": "Limit ({currency})",
+      "amountHint": "Decimal point, two decimals at most.",
+      "formHint": "At least one role stays without a limit. The new limits apply to cases opened afterwards.",
+      "save": "Save the limits"
     }
   },
   "Fleet": {
@@ -1852,6 +2058,7 @@
       "place": "Place, with everything in it",
       "currency": "Currency",
       "meter": "Meter",
+      "assetMeter": "The equipment's own",
       "km": "Kilometres",
       "hours": "Hours",
       "method": "How this figure is calculated",
@@ -2033,7 +2240,8 @@
       "DECISION_CASE": "Case #",
       "IMPORT_BATCH": "Imported batch",
       "ASSET": "Equipment",
-      "EXPENSE": "Expense of the equipment"
+      "EXPENSE": "Expense of the equipment",
+      "DECISION_ACTION": "Case action"
     },
     "rule": {
       "KP-TGT-01": {
@@ -2075,6 +2283,14 @@
       "HU-OBS-01": {
         "name": "Observation by a person",
         "meaning": "A person wrote what they saw. Another can confirm it."
+      },
+      "DC-ACT-01": {
+        "name": "Decided action overdue",
+        "meaning": "A decided action is neither done nor rescheduled, and its date has passed."
+      },
+      "DC-OUT-01": {
+        "name": "Decision result not reviewed",
+        "meaning": "The review date of a decision has passed and no one has recorded its result."
       }
     },
     "facts": {
@@ -2086,7 +2302,9 @@
       "USED_WHILE_STOPPED": "Declared stopped since {date}.{fuel, plural, =0 {} one { One fuel entry is recorded during the stop, on {last}.} other { # fuel entries are recorded during the stop, the latest on {last}.}}{meter, select, KM { The meter moved by {km} km during the stop, against a margin of {marginKm} km.} HOURS { The meter moved by {hours} h during the stop, against a margin of {marginHours} h.} BOTH { The meters moved by {km} km and {hours} h during the stop, against a margin of {marginKm} km and {marginHours} h.} other {}}",
       "USED_WITHOUT_FUEL": "Last fuel entry recorded on {date}. Since then the meter has moved by {meter, select, KM {{km} km (limit set: {limitKm} km)} HOURS {{hours} h (limit set: {limitHours} h)} other {{km} km and {hours} h (limits set: {limitKm} km and {limitHours} h)}}, seen on {seen}.",
       "REPAIR_WITHOUT_ORDER": "{nature, select, PARTS {Parts} other {External workshop}}: {amount}, on {date}. No work order for this equipment {days, plural, =0 {on that day} one {within # day} other {within # days}}.",
-      "CASE_WITHOUT_DECIDER": "Case #{number}, to be decided by {date}: apart from those who prepared it, no active account is allowed to decide it."
+      "CASE_WITHOUT_DECIDER": "Case #{number}, to be decided by {date}: apart from those who prepared it, no active account is allowed to decide it.",
+      "ACTION_OVERDUE": "Action {position} of case #{number}: due by {date}, still not done.",
+      "REVIEW_OVERDUE": "Case #{number}: result due for review on {date}, still not recorded."
     },
     "nav": {
       "alerts": "Alerts",
@@ -2438,6 +2656,7 @@
     },
     "noPolicy": "Deadlines not confirmed: no due date yet",
     "unchecked": "Fact no longer checked",
-    "masked": "Hidden: you cannot read all of this data"
+    "masked": "Hidden: you cannot read all of this data",
+    "openCase": "Open the case"
   }
 }

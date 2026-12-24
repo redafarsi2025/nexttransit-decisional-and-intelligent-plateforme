@@ -276,7 +276,7 @@ export const indicatorEvidence = z
     to: day,
     /** `null` : la devise du client. */
     currency: currency.nullable(),
-    /** `null` : les kilomètres. */
+    /** `null` : le compteur que porte l'équipement. */
     meter: z.enum(indicatorMeters).nullable(),
   })
   .refine(({ from, to }) => from >= earliestDay && from <= to, { path: ['to'] });

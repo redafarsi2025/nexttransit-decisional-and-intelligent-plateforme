@@ -32,6 +32,7 @@
   "worker": { "databaseConnections": 5 },
   "proposals": {
     "alertPolicy": { "criticalHours": 4, "highDays": 2, "mediumDays": 5, "criticalBudget": 5 },
-    "restDaysByCountry": { "DZ": [5, 6] }
+    "restDaysByCountry": { "DZ": [5, 6] },
+    "decisionReviewDays": [30, 90]
   }
 }

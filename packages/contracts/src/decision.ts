@@ -24,6 +24,7 @@ import {
 } from './alerts.js';
 import { contractKinds, partySides } from './commercial.js';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
+import { actionRequest, approvalOf, baselineRequest, decisionBaseline, decisionStrengths, followUp, membersToName, optionalParagraph, paragraph } from './follow-up.js';
 import { indicatorCodes, indicatorEvidence, indicatorSummary } from './indicators.js';
 import { defectSeverities, defectStatuses, downtimeCauses, workOrderStatuses } from './maintenance.js';
 import { estimatedDelayMaximum, listLimits, textLimits } from './limits.js';
@@ -32,8 +33,8 @@ const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
 
 /**
- * Annexe D : Ouvert → Instruit → Décidé, ou Abstention, ou Sans suite avec motif. « En action », « À revoir » et
- * « Clos » viennent à l'étape 3 avec les actions et le résultat mesuré.
+ * Annexe D : Ouvert → Instruit → Décidé, ou Abstention, ou Sans suite avec motif. Un dossier décidé reste figé : « En
+ * action », « À revoir » et « Clos » se lisent de ses actions et de ses résultats (`followUp`).
  */
 export const decisionCaseStatuses = ['OPEN', 'PREPARED', 'DECIDED', 'ABSTAINED', 'DROPPED'] as const;
 /** États qu'une personne demande ; « Décidé » et « Abstention » viennent de la décision elle-même. */
@@ -45,13 +46,6 @@ export const decisionOptionKinds = ['INSPECT', 'ACT', 'DO_NOTHING'] as const;
 export const decisionKinds = ['CHOICE', 'ABSTENTION'] as const;
 /** Ce qui manque pour soumettre : une preuve, une option d'agir ou d'inspecter, et « ne rien faire » (§14.9). */
 export const caseElements = ['EVIDENCE', 'OPTION', 'DO_NOTHING'] as const;
-
-const paragraph = z
-  .string()
-  .trim()
-  .min(1)
-  .max(textLimits.text)
-  .regex(/^(?:[^\p{Cc}\p{Zl}\p{Zp}]|\n)+$/u);
 
 export const decisionCaseRequest = z.strictObject({
   /** L'anomalie triée qui pose la question. */
@@ -65,7 +59,7 @@ export const contractCaseRequest = z.strictObject({ question: textLine(textLimit
 export const evidenceRequest = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('DEFECT'), defectId: id<DefectId>() }),
   z.strictObject({ kind: z.literal('DOWNTIME'), downtimeId: id<DowntimeEventId>() }),
-  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph }),
+  z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph(textLimits.text) }),
   /** La fiche du contrat du dossier, telle qu'elle est maintenant. */
   z.strictObject({ kind: z.literal('CONTRACT') }),
   /** Une alerte du même sujet, ou rapprochée de l'alerte d'origine. */
@@ -75,7 +69,7 @@ export const evidenceRequest = z.discriminatedUnion('kind', [
 export const decisionOptionRequest = z.strictObject({
   kind: z.enum(decisionOptionKinds),
   summary: textLine(textLimits.title),
-  consequences: paragraph,
+  consequences: paragraph(textLimits.text),
   /** Décimale exacte en texte, dans la devise du client ; `null` : non estimé, jamais zéro. */
   estimatedCost: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).nullable(),
   estimatedDelayHours: z.int().min(0).max(estimatedDelayMaximum).nullable(),
@@ -106,11 +100,14 @@ export const decisionCaseMoveRequest = z.strictObject({
   reason: optionalTextLine(textLimits.note),
   /** Jugée à la soumission seulement. */
   reliability: z.enum(evidenceReliabilities).nullable(),
+  /** Solidité de la décision et son motif, dits à la soumission seulement (§7.5, ARB-61). */
+  strength: z.enum(decisionStrengths).nullable(),
+  strengthReason: optionalTextLine(textLimits.note),
 });
 const decisionBase = {
   /** La version du dossier que la personne a lue. */
   caseVersion: z.int().positive(),
-  reason: paragraph,
+  reason: paragraph(textLimits.text),
   reviewOn: z.iso.date(),
   /** Obligatoire seulement si la personne a instruit le dossier (§15.4). */
   exceptionReason: optionalTextLine(textLimits.note),
@@ -120,7 +117,13 @@ export const decisionRequest = z.discriminatedUnion('kind', [
     kind: z.literal('CHOICE'),
     ...decisionBase,
     optionId: id<DecisionOptionId>(),
-    expectedEffect: paragraph,
+    expectedEffect: paragraph(textLimits.text),
+    /** Le point de départ auquel le résultat sera comparé (§13.5). */
+    baseline: baselineRequest,
+    /** Ce qui peut fausser la comparaison, dit maintenant. */
+    confounders: optionalParagraph(textLimits.text),
+    /** La première action ; `null` seulement pour « ne rien faire ». */
+    action: actionRequest.nullable(),
   }),
   z.strictObject({ kind: z.literal('ABSTENTION'), ...decisionBase }),
 ]);
@@ -152,8 +155,19 @@ const evidenceBase = {
   corroborated: z.boolean(),
 };
 export const decisionCaseResponse = z.strictObject({
+  /** Repères de revue des réglages de la plateforme (SD-06, hypothèse), en jours : montrés, jamais appliqués. */
+  suggestedReviewDays: z.array(z.int().positive()),
   ...summary.shape,
   reliability: z.enum(evidenceReliabilities).nullable(),
+  /** `null` sur un dossier soumis : « non renseignée » (soumis avant qu'elle se dise). */
+  strength: z.enum(decisionStrengths).nullable(),
+  strengthReason: z.string().nullable(),
+  /** Les plafonds du dossier, figés à son ouverture ; `null` : aucun. */
+  approval: approvalOf.nullable(),
+  /** À qui confier une action ici ; vide si la personne ne peut pas en prévoir. */
+  owners: membersToName,
+  /** La suite d'un choix ; `null` tant que rien n'est décidé. */
+  followUp: followUp.nullable(),
   version: z.int().positive(),
   /** L'anomalie d'origine telle qu'elle est maintenant, et l'ordre qui la traite ; `null` sans anomalie d'origine. */
   origin: z.strictObject({
@@ -283,6 +297,9 @@ export const decisionCaseResponse = z.strictObject({
       optionId: id<DecisionOptionId>().nullable(),
       reason: z.string(),
       expectedEffect: z.string().nullable(),
+      /** `null` : une abstention, ou une décision d'avant la mission 3.35. */
+      baseline: decisionBaseline.nullable(),
+      confounders: z.string().nullable(),
       reviewOn: z.iso.date(),
       exceptionReason: z.string().nullable(),
       decidedAt: instant,

@@ -9,6 +9,7 @@ import { card } from '../card';
 import { Hypothesis, PeriodChoice, Tile, useDays, type Days } from './availability';
 import { CalendarDate, Failed, Instant, Loading, Money, PageHead, useActive, useLoad, type Active } from './common';
 import { DefinitionLink } from './indicator-links';
+import { dayLength } from '../../lib/days';
 
 type Time = Pick<DowntimeCostsResponse['total'], 'planned' | 'unplanned' | 'costs' | 'uncosted' | 'hidden'>;
 type Stop = DowntimeCostsResponse['items'][number];
@@ -266,7 +267,7 @@ function Stops({ data, active, money, onStep, onPage }: ReportProps & { money: b
 }
 
 /** Un délai que l'affichage en dixièmes de jour montrerait à zéro n'apprend rien. */
-const visibleDelay = 0.05 * 86_400_000;
+const visibleDelay = 0.05 * dayLength;
 
 function StopRow({ stop, chosen, active, money }: { stop: Stop; chosen: DowntimeStepCode | null; active: Active; money: boolean }) {
   const t = useTranslations('Downtime');

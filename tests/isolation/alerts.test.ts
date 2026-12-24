@@ -55,6 +55,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readers, writers } from '../../apps/api/dist/callers.js';
 import { runAlertEngine, watchTenants } from '../../apps/workers/dist/alerts.js';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
+import { baseline, firstAction, strength } from './decision-inputs.ts';
 import { fixture } from './fixture.ts';
 import { rulesOnly, testPolicy } from './policy.ts';
 import { inTenant } from './two-tenants.ts';
@@ -407,7 +408,7 @@ describe('un contrat dont la fin est passée', () => {
       ],
     });
     const found = await dossier(org, caseId);
-    expect(decisionCaseResponse.parse(sent(found))).toMatchObject({
+    expect(decisionCaseResponse.omit({ suggestedReviewDays: true }).parse(sent(found))).toMatchObject({
       status: 'OPEN',
       contract: { code: 'CT-1' },
       originAlert: { id: alert.id, number: alert.number, status: 'RAISED' },
@@ -421,7 +422,7 @@ describe('un contrat dont la fin est passée', () => {
     expect((await detail(org, alert.id)).canDecide).toBe(false);
     expect(await refusal(() => decide(org, alert.id))).toBe('decision.case_already_open');
     // Les données figées de la décision gardent l'alerte et disent que la cause était une hypothèse.
-    await as(org, org.admin, (t, _, write) => moveCase(t, write.decisions, caseId, { to: 'PREPARED', reliability: 'LOW' }));
+    await as(org, org.admin, (t, _, write) => moveCase(t, write.decisions, caseId, { to: 'PREPARED', reliability: 'LOW', ...strength }));
     const { version, options } = await dossier(org, caseId);
     const boss = await memberWith(org, 'EXECUTIVE');
     const [option] = options;
@@ -434,6 +435,8 @@ describe('un contrat dont la fin est passée', () => {
         caseVersion: version,
         reason: 'Le contrat est important',
         reviewOn: daysAgo(-7),
+        baseline,
+        action: firstAction(org.admin.id),
       }),
     );
     const { rows } = await admin.query<{ inputs: { originAlertId: string; hypotheses: unknown[]; versions: unknown } }>(
@@ -442,6 +445,25 @@ describe('un contrat dont la fin est passée', () => {
     );
     expect(rows[0]?.inputs).toMatchObject({ originAlertId: alert.id, alertNow: { ruleCode: 'CN-END-01' }, versions: { rules: [{ id: 'CN-END-01', version: 1 }, { id: 'HU-OBS-01', version: 1 }] } });
     expect(rows[0]?.inputs.hypotheses).toHaveLength(1);
+
+    // La date de l'action passe, puis celle de la revue : les deux règles du suivi (3.35) préviennent chacun pour sa part.
+    await rule(org, 'DC-ACT-01');
+    await rule(org, 'DC-OUT-01');
+    await pass(org);
+    expect((await register(org)).items.map(({ ruleCode }) => ruleCode)).not.toContain('DC-ACT-01');
+    await history(`UPDATE decision.action SET due_on = $2 WHERE case_id = $1`, [caseId, daysAgo(2)]);
+    await history(`UPDATE decision.decision SET review_on = $2 WHERE case_id = $1`, [caseId, daysAgo(2)]);
+    await pass(org);
+    const late = (await list(org, { domain: 'DECISION' })).items;
+    expect(late.map(({ ruleCode, owner: responsible }) => [ruleCode, responsible?.membershipId]).sort()).toEqual([
+      ['DC-ACT-01', org.admin.id],
+      ['DC-OUT-01', boss.id],
+    ]);
+    const facts = Object.fromEntries(await Promise.all(late.map(async (one) => [one.ruleCode, (await detail(org, one.id)).facts] as const)));
+    expect(facts).toMatchObject({
+      'DC-ACT-01': { kind: 'ACTION_OVERDUE', caseId, position: 1, dueOn: daysAgo(2) },
+      'DC-OUT-01': { kind: 'REVIEW_OVERDUE', reviewOn: daysAgo(2) },
+    });
   });
 });
 
@@ -747,7 +769,7 @@ describe('« Décider »', () => {
       const { alertId } = await say(org, { subject });
       const { caseId } = await decide(org, alertId, { options });
       const prepare = (reliability: 'LOW' | 'MEDIUM') =>
-        refusal(() => as(org, org.admin, (t, _, write) => moveCase(t, write.decisions, caseId, { to: 'PREPARED', reliability })));
+        refusal(() => as(org, org.admin, (t, _, write) => moveCase(t, write.decisions, caseId, { to: 'PREPARED', reliability, ...strength })));
       expect(await prepare('MEDIUM')).toBe('decision.not_corroborated');
       await act(org, alertId, { action: 'VERIFY', verdict: 'CONFIRMED', note: null }, checker);
       await as(org, org.admin, (t, _, write) => addEvidence(t, write.decisions, caseId, { kind: 'ALERT', alertId }));
@@ -762,13 +784,13 @@ describe('« Décider »', () => {
       const { alertId } = await say(org);
       await act(org, alertId, { action: 'VERIFY', verdict: 'CONFIRMED', note: null }, checker);
       const { caseId } = await decide(org, alertId, { options: choices });
-      if (reliability !== null) expect(await move(org, caseId, { to: 'PREPARED', reliability })).toBe('accepté');
+      if (reliability !== null) expect(await move(org, caseId, { to: 'PREPARED', reliability, ...strength })).toBe('accepté');
       return { alertId, caseId };
     };
     const choose = async (caseId: DecisionCaseId, kind: 'ACT' | 'INSPECT') => {
       const { version, options } = await dossier(org, caseId, boss);
       const optionId = options.find((one) => one.kind === kind)?.id ?? '';
-      const choice = { kind: 'CHOICE' as const, optionId: optionId as never, expectedEffect: 'Effet', caseVersion: version, reason: 'Motif', reviewOn: daysAgo(-7) };
+      const choice = { kind: 'CHOICE' as const, optionId: optionId as never, expectedEffect: 'Effet', caseVersion: version, reason: 'Motif', reviewOn: daysAgo(-7), baseline, action: firstAction(org.admin.id) };
       return refusal(() => as(org, boss, (t, _, write) => decideCase(t, write.decisions, caseId, choice)));
     };
     const falsify = (alertId: AlertId) => act(org, alertId, { action: 'CLOSE', outcome: 'FALSE_ALARM', verdict: 'NOT_CONFIRMED', note: 'Bon retrouvé' }, checker);
@@ -776,7 +798,7 @@ describe('« Décider »', () => {
     const early = await opened(null);
     await falsify(early.alertId);
     for (const reliability of ['LOW', 'MEDIUM'] as const) {
-      expect(await move(org, early.caseId, { to: 'PREPARED', reliability })).toBe('decision.alert_refuted');
+      expect(await move(org, early.caseId, { to: 'PREPARED', reliability, ...strength })).toBe('decision.alert_refuted');
     }
     const low = await opened('LOW');
     await falsify(low.alertId);
@@ -788,7 +810,7 @@ describe('« Décider »', () => {
     expect(await choose(doubtful.caseId, 'INSPECT')).toBe('accepté');
     const again = await opened(null);
     await act(org, again.alertId, { action: 'VERIFY', verdict: 'UNKNOWN', note: null }, checker);
-    expect(await move(org, again.caseId, { to: 'PREPARED', reliability: 'MEDIUM' })).toBe('decision.not_corroborated');
+    expect(await move(org, again.caseId, { to: 'PREPARED', reliability: 'MEDIUM', ...strength })).toBe('decision.not_corroborated');
     expect(await choose((await opened('MEDIUM')).caseId, 'ACT')).toBe('accepté');
   });
 
@@ -812,7 +834,7 @@ describe('« Décider »', () => {
         addOption(t, write.decisions, caseId, { kind, summary: 'Option', consequences: 'Effet', estimatedCost: null, estimatedDelayHours: null }),
       );
     }
-    await as(org, author, (t, _, write) => moveCase(t, write.decisions, caseId, { to: 'PREPARED', reliability: 'LOW' }));
+    await as(org, author, (t, _, write) => moveCase(t, write.decisions, caseId, { to: 'PREPARED', reliability: 'LOW', ...strength }));
     const found = await dossier(org, caseId, boss);
     expect(found.preparedByMe).toBe(true);
     const abstain = { kind: 'ABSTENTION' as const, caseVersion: found.version, reason: 'Attendre', reviewOn: daysAgo(-3) };

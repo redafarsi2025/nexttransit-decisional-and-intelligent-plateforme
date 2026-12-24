@@ -35,6 +35,9 @@ export const ruleCodes = [
   'CX-WKO-01',
   'CX-DEC-01',
   'HU-OBS-01',
+  // La suite d'une décision (annexe J).
+  'DC-ACT-01',
+  'DC-OUT-01',
 ] as const;
 export type RuleCode = (typeof ruleCodes)[number];
 /** Celle des constats écrits par une personne. */
@@ -102,7 +105,7 @@ export const alertEventKinds = [
 export type AlertEventKind = (typeof alertEventKinds)[number];
 export const alertLinkReasons = ['SAME_SUBJECT', 'SAME_PLACE'] as const;
 export type AlertLinkReason = (typeof alertLinkReasons)[number];
-export const alertRecords = ['ORG_NODE', 'CONTRACT', 'DECISION_CASE', 'IMPORT_BATCH', 'ASSET', 'EXPENSE'] as const;
+export const alertRecords = ['ORG_NODE', 'CONTRACT', 'DECISION_CASE', 'IMPORT_BATCH', 'ASSET', 'EXPENSE', 'DECISION_ACTION'] as const;
 export type AlertRecord = (typeof alertRecords)[number];
 /** Droits que peut demander la lecture d'une alerte ou d'une exception, en plus de `alert.read` : ceux de ses données. */
 export const alertDataPermissions = ['asset.read', 'contract.read', 'expense.read', 'import.read', 'decision_case.read'] as const;
@@ -123,6 +126,9 @@ export const ruleFacts = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('CONTRACT_PAST_END'), endsOn: day }),
   z.strictObject({ kind: z.literal('CASE_OVERDUE'), number: z.int().positive(), dueAt: instant }),
+  /** `caseId` : le dossier où l'action se suit. */
+  z.strictObject({ kind: z.literal('ACTION_OVERDUE'), caseId: id<DecisionCaseId>(), number: z.int().positive(), position: z.int().positive(), dueOn: day }),
+  z.strictObject({ kind: z.literal('REVIEW_OVERDUE'), number: z.int().positive(), reviewOn: day }),
   z.strictObject({ kind: z.literal('IMPORT_BLOCKED'), invalid: z.int().positive() }),
   z.strictObject({ kind: z.literal('READINGS_QUARANTINED'), readings: z.int().positive(), lastAt: instant }),
   /** À l'arrêt, avec des pleins ou un compteur qui avance ; `null` : rien vu, ou compteur que l'équipement n'a pas. */

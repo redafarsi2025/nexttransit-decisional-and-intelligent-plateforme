@@ -95,6 +95,8 @@ const settingsSchema = z.strictObject({
     alertPolicy: z.strictObject({ criticalHours: whole, highDays: whole, mediumDays: whole, criticalBudget: whole }),
     /** SD-11 : jours de repos par pays, 1 pour lundi et 7 pour dimanche. Un pays absent n'a aucune proposition. */
     restDaysByCountry: z.record(z.string().regex(/^[A-Z]{2}$/), z.array(z.int().min(1).max(7)).min(1)),
+    /** SD-06 : repères pour la date de revue d'une décision, en jours. */
+    decisionReviewDays: z.array(whole).min(1),
   }),
 });
 export type PlatformSettings = z.infer<typeof settingsSchema>;

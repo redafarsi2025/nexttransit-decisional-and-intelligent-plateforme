@@ -3,6 +3,7 @@ import {
   alertResponse,
   alertRulesResponse,
   alertsResponse,
+  approvalLimitsResponse,
   availabilityResponse,
   decisionCaseResponse,
   decisionCasesResponse,
@@ -17,6 +18,7 @@ import {
   downtimeRatesResponse,
   downtimeSteps,
   exceptionsResponse,
+  followUpResponse,
   expenseSummaryResponse,
   thirdPartiesResponse,
   unregisteredContractsResponse,
@@ -83,6 +85,16 @@ async function misplaced(): Promise<unknown[]> {
      UNION ALL SELECT 'alerte ' || a.number FROM decision.alert a
        JOIN decision.alert_event h ON h.tenant_id = a.tenant_id AND h.alert_id = a.id
        WHERE h.at < a.raised_at OR (h.kind <> 'RAISED' AND h.at = a.raised_at) OR a.due_at <= a.raised_at OR a.window_from > a.raised_at
+     UNION ALL SELECT 'décision du dossier ' || c.number FROM decision.control_case c
+       JOIN decision.decision d ON d.tenant_id = c.tenant_id AND d.case_id = c.id
+       WHERE d.decided_at < c.opened_at OR d.review_on <= d.decided_at::date
+     UNION ALL SELECT 'action ' || a.summary FROM decision.action a JOIN decision.decision d ON d.tenant_id = a.tenant_id AND d.id = a.decision_id
+       WHERE a.planned_at < d.decided_at OR a.due_on < a.planned_at::date OR a.done_on < d.decided_at::date
+         OR a.done_on > (SELECT max(e.at)::date FROM decision.action_event e WHERE e.tenant_id = a.tenant_id AND e.action_id = a.id)
+         OR a.done_on > a.due_on
+         OR EXISTS (SELECT FROM decision.action_event e WHERE e.tenant_id = a.tenant_id AND e.action_id = a.id AND e.due_on <> a.due_on)
+     UNION ALL SELECT 'résultat ' || r.observation FROM decision.outcome r JOIN decision.decision d ON d.tenant_id = r.tenant_id AND d.id = r.decision_id
+       WHERE r.reviewed_at::date < d.review_on OR r.reviewed_at > now() - interval '6 hours'
      UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
   return rows;
@@ -213,7 +225,7 @@ describe('Données de démonstration', () => {
     expect(signed.flatMap(({ findings }) => findings.map(({ systemCode }) => systemCode))).toContain(toSign.repaired);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
-    expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'PREPARED', 'PREPARED']);
+    expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'DECIDED', 'DECIDED', 'DECIDED', 'PREPARED', 'PREPARED']);
 
     // Un registre réglé par la direction, et des chiffres figés dans le dossier d'un équipement et dans celui d'un contrat.
     const { indicators } = indicatorsResponse.parse(await get('/indicators'));
@@ -224,20 +236,43 @@ describe('Données de démonstration', () => {
     expect(stopCost).toMatchObject({ currency: 'DZD', outcome: { status: 'COMPUTED', value: stops.total.costs[0]?.amount } });
     const cited = await Promise.all(cases.map(async ({ id }) => decisionCaseResponse.parse(await get(`/decision-cases/${id}`))));
     const figures = cited.flatMap(({ evidence }) => evidence.flatMap((one) => (one.kind === 'INDICATOR' ? [one.result] : [])));
-    expect(figures.map((result) => result?.code).sort()).toEqual(['DP-01', 'FL-02', 'FL-08']);
+    expect(figures.map((result) => result?.code).sort()).toEqual(['DP-01', 'FL-02', 'FL-02', 'FL-02', 'FL-08']);
     for (const result of figures) expect(result?.outcome).toMatchObject({ status: 'COMPUTED' });
-    expect(figures.map((result) => result?.outcome.status === 'COMPUTED' && Number(result.outcome.value) > 0)).toEqual([true, true, true]);
+    expect(figures.map((result) => result?.outcome.status === 'COMPUTED' && Number(result.outcome.value) > 0)).not.toContain(false);
+
+    // De la décision au résultat : les trois verdicts, une leçon chacun, une action oubliée, et des plafonds.
+    const followed = followUpResponse.parse(await get('/decision-follow-up'));
+    expect(followed.results).toEqual({ confirmed: 1, notConfirmed: 1, notMeasurable: 1 });
+    expect(followed.lessons).toHaveLength(3);
+    expect(followed.actions).toMatchObject([{ overdue: true, mine: true }]);
+    expect(followed.reviews).toMatchObject([{ stage: 'IN_ACTION', overdue: false }]);
+    // Une fuite de moins se lit dans le chiffre ; la panne revenue aussi.
+    const measured = cited.flatMap(({ followUp }) => followUp?.outcomes ?? []);
+    expect(
+      Object.fromEntries(
+        measured.map(({ result, measure }) => [
+          result,
+          measure.state === 'READ' && measure.result.outcome.status === 'COMPUTED' ? Number(measure.result.outcome.value) > 0 : null,
+        ]),
+      ),
+    ).toEqual({ CONFIRMED: false, NOT_CONFIRMED: true, NOT_MEASURABLE: null });
+    // Chaque chiffre mène à ses lignes.
+    for (const { measure } of measured) if (measure.state === 'READ') await get(`/indicator-results/${measure.resultId}`);
+    const limits = approvalLimitsResponse.parse(await call(product, await product.logIn(emailOf(sector, 'direction'), password), 'GET', '/approval-limits'));
+    expect(limits.policy?.limits).toContainEqual({ role: 'FLEET_MANAGER', amount: '200000' });
 
     // Des alertes de plusieurs domaines, rapprochées, avec un responsable ; un registre vérifié, un verdict déjà noté.
     const alerts = alertsResponse.parse(await get('/alerts'));
-    expect(alerts.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['HU-OBS-01', 'CN-END-01']));
+    expect(alerts.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['HU-OBS-01', 'CN-END-01', 'DC-ACT-01']));
     expect(alerts.open).toMatchObject({ unowned: 0, overdue: 0 });
     const complaint = alerts.items.find(({ ruleCode }) => ruleCode === 'HU-OBS-01');
     const { related } = alertResponse.parse(await get(`/alerts/${complaint?.id ?? ''}`));
+    // Au chantier, l'action en retard touche le même lieu.
+    const codes = related.map(({ alert }) => alert.ruleCode).filter((code) => code !== 'DC-ACT-01');
     // Le véhicule à l'arrêt mais utilisé s'y rapproche aussi quand il est du même site que le contrat contesté.
     const vehicle = sector.vehicles.find(({ code }) => code === sector.cast.toSign);
     const sameSite = sector.contracts.find(({ endsIn }) => endsIn < 0)?.site === vehicle?.site;
-    expect(related.map(({ alert }) => alert.ruleCode).sort()).toEqual(['CN-END-01', ...(sameSite ? ['CX-STP-01'] : [])]);
+    expect(codes.sort()).toEqual(['CN-END-01', ...(sameSite ? ['CX-STP-01'] : [])]);
     const exceptions = exceptionsResponse.parse(await get('/exceptions'));
     // Un site sous la cible s'y ajoute selon le mois écoulé.
     expect(exceptions.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['CN-END-01', 'DQ-IMP-01']));

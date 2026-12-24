@@ -8,8 +8,8 @@ import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { CalendarDate, Failed, Instant, Labeled, Loading, nowIn, PageHead, useActive, useLoad, type Active } from './common';
 import { DefinitionLink } from './indicator-links';
+import { dayLength } from '../../lib/days';
 
-const dayLength = 86_400_000;
 const parts = ['available', 'planned', 'unplanned'] as const;
 export interface Days {
   from: string;
