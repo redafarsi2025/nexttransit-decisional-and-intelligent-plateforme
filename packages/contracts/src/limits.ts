@@ -1,5 +1,5 @@
-// Bornes de saisie communes à l'écran, au contrat de l'API et aux modules. La base porte les mêmes dans ses contraintes,
-// et un essai compare les deux. Ce sont des garde-fous techniques, pas des seuils métier : ceux-là sont chez le client.
+// Bornes de saisie communes à l'écran, au contrat de l'API et aux modules. Quand la base
+// porte aussi la borne, un essai compare les deux : longueurs, politique d'alerte, main-d'œuvre, année d'un modèle. Ce sont des garde-fous techniques, pas des seuils métier : ceux-là sont chez le client.
 
 /** Longueur maximale d'un texte, en caractères. */
 export const textLimits = {

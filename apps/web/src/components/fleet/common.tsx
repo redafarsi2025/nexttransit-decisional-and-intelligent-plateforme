@@ -84,8 +84,8 @@ export function useDynamic(
   return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
 }
 
-/** Les bornes citées par les textes de refus : celles des contrats, jamais recopiées dans une traduction. */
-const refusalBounds = {
+/** Les bornes citées par les textes : celles des contrats, jamais recopiées dans une traduction. */
+const citedBounds = {
   codeMax: textLimits.code,
   titleMax: textLimits.title,
   noteMax: textLimits.note,
@@ -93,6 +93,11 @@ const refusalBounds = {
   windowMax: duplicateWindowMaximum,
   labourMax: labourEntryMaximumHours,
 };
+/** Ces bornes, écrites comme la langue de la page écrit un nombre (« 2 000 »). */
+export function useCitedBounds(): Record<keyof typeof citedBounds, string> {
+  const format = new Intl.NumberFormat(useLocale(), { numberingSystem: 'latn' });
+  return Object.fromEntries(Object.entries(citedBounds).map(([name, bound]) => [name, format.format(bound)])) as Record<keyof typeof citedBounds, string>;
+}
 
 /** Le texte d'un refus de l'API : la règle du module si elle a un texte, sinon le message du code d'erreur. */
 export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | null; tooLarge?: boolean }) {
@@ -104,12 +109,13 @@ export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | nu
   const decisions = useDynamic('Decision.refusal');
   const contracts = useDynamic('Contracts.refusal');
   const indicators = useDynamic('Indicators.refusal');
+  const bounds = useCitedBounds();
   if (!answer || answer.ok) return null;
   let text = errors(answer.error);
   const [module, name] = (answer.rule ?? '').split('.', 2);
   if (answer.error === 'rule_violated' && name) {
     const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions, commercial: contracts, kpi: indicators }[module ?? ''];
-    text = catalog?.(name, refusalBounds) ?? text;
+    text = catalog?.(name, bounds) ?? text;
   }
   // Un corps trop long est coupé par l'API avant tout contrôle : pour un fichier, c'est sa taille.
   if (tooLarge && answer.status === 413) text = imports('file_too_large') ?? text;

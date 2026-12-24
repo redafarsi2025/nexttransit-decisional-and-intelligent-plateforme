@@ -26,7 +26,7 @@
 | 3.25 Moteur d'alertes et registre des exceptions | Fusionnée dans `main` (demande 39, le 23/12/2026) ; fiche `docs/missions/3.25-moteur-d-alertes.md`. Suite : 3.23, première partie |
 | 3.3 Système touché | Fusionnée dans `main` (demande 40, le 24/12/2026) ; fiche `docs/missions/3.3-systeme-touche.md`. Suite : 3.6 et 3.5 |
 | 3.23 Règles croisées, première partie (règles 1, 3, 4 et 5) | Fusionnée dans `main` (demande 41, le 24/12/2026) ; fiche `docs/missions/3.23-regles-croisees-partie-1.md`. Suite : 3.13, après la 3.35 |
-| 3.35 De la décision au résultat | Écrite, en attente de fusion ; fiche `docs/missions/3.35-de-la-decision-au-resultat.md`. Suite : 3.13 |
+| 3.35 De la décision au résultat | Fusionnée dans `main` (demande 42, le 24/12/2026) ; fiche `docs/missions/3.35-de-la-decision-au-resultat.md`. Suite : 3.13 |
 | Aucune valeur écrite en dur (demande du porteur, 24/12/2026) | Écrite, en attente de fusion ; fiche `docs/missions/valeurs-en-dur.md` |
 
 ## Ce qu'apporte la 1.3b

@@ -19,7 +19,7 @@ import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
 import { SystemBadge, systemAnswer, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
-import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useLoad, type Active } from './common';
+import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useCitedBounds, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
 import { WorkOrdersPanel } from './work-orders';
 
@@ -466,6 +466,7 @@ function ReportForm({
   const sy = useTranslations('Maintenance.system');
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
+  const bounds = useCitedBounds();
   // Gravité obligatoire, jamais choisie d'office (§21, S-FL-07). Le système aussi se répond, « Je ne sais pas » compris.
   const [severity, setSeverity] = useState<DefectSeverityCode | ''>('');
   const [system, setSystem] = useState('');
@@ -507,7 +508,7 @@ function ReportForm({
         </select>
       </Labeled>
       <SystemField id="defect-system" label={sy('label')} hint={sy('reportHint')} systems={systems} value={system} onChange={setSystem} />
-      <Labeled id="defect-description" label={t('description')} hint={t('descriptionHint', { textMax: textLimits.text })}>
+      <Labeled id="defect-description" label={t('description')} hint={t('descriptionHint', bounds)}>
         <textarea
           id="defect-description"
           required

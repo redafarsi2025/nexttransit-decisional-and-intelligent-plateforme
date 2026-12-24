@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const whole = z.int().positive();
+/** Jours de la semaine ISO 8601 : 1 pour lundi, 7 pour dimanche. */
+const sunday = 7;
 const quota = {
   /** Durée de la fenêtre, posée à la première tentative et jamais repoussée. */
   minutes: whole,
@@ -94,12 +96,38 @@ const settingsSchema = z.strictObject({
     /** SD-07 (délais) et SD-08 (alertes critiques ouvertes). */
     alertPolicy: z.strictObject({ criticalHours: whole, highDays: whole, mediumDays: whole, criticalBudget: whole }),
     /** SD-11 : jours de repos par pays, 1 pour lundi et 7 pour dimanche. Un pays absent n'a aucune proposition. */
-    restDaysByCountry: z.record(z.string().regex(/^[A-Z]{2}$/), z.array(z.int().min(1).max(7)).min(1)),
+    restDaysByCountry: z.record(z.string().regex(/^[A-Z]{2}$/), z.array(z.int().positive().max(sunday)).min(1).max(sunday - 1).refine((days) => new Set(days).size === days.length)),
     /** SD-06 : repères pour la date de revue d'une décision, en jours. */
     decisionReviewDays: z.array(whole).min(1),
   }),
 });
 export type PlatformSettings = z.infer<typeof settingsSchema>;
+
+/** La plus petite et la plus grande valeur admises d'un réglage, rangées comme les réglages. */
+interface Bounds {
+  [setting: string]: Bounds | [least: number, most: number];
+}
+const besidePackage = (file: string) => fileURLToPath(new URL(`../${file}`, import.meta.url));
+/**
+ * Livrées avec le produit et jamais remplacées par un autre fichier : un réglage ne peut pas annuler une limite de
+ * tentatives ni rendre une session presque éternelle. Les changer passe par une demande de fusion.
+ */
+const bounds = JSON.parse(readFileSync(besidePackage('bounds.json'), 'utf8')) as Bounds;
+
+/** Les nombres hors de leurs bornes, et ceux qui n'en ont pas. */
+function outOfBounds(value: unknown, allowed: Bounds[string] | undefined, path: string): string[] {
+  if (typeof value === 'number') {
+    if (!Array.isArray(allowed)) return [`${path} : aucune borne connue`];
+    const [least, most] = allowed;
+    return value >= least && value <= most ? [] : [`${path} : ${String(value)} n'est pas entre ${String(least)} et ${String(most)}`];
+  }
+  if (Array.isArray(value)) return value.flatMap((one) => outOfBounds(one, allowed, path));
+  if (typeof value !== 'object' || value === null || Array.isArray(allowed)) return [];
+  return Object.entries(value).flatMap(([name, one]) =>
+    // Ses jours sont déjà ceux d'une semaine.
+    name === 'restDaysByCountry' ? [] : outOfBounds(one, allowed?.[name], path === '' ? name : `${path}.${name}`),
+  );
+}
 
 /** Lit et vérifie un fichier de réglages. Une valeur absente, inconnue ou mal formée est nommée dans l'erreur. */
 export function readSettings(file: string): PlatformSettings {
@@ -110,11 +138,13 @@ export function readSettings(file: string): PlatformSettings {
     throw new Error(`Réglages de la plateforme illisibles : ${file}`, { cause });
   }
   const read = settingsSchema.safeParse(content);
-  if (read.success) return read.data;
-  const faults = read.error.issues.map(({ path, message }) => `${path.join('.')} : ${message}`);
+  const faults = read.success
+    ? outOfBounds(read.data, bounds, '')
+    : read.error.issues.map(({ path, message }) => `${path.join('.')} : ${message}`);
+  if (read.success && faults.length === 0) return read.data;
   throw new Error(`Réglages de la plateforme refusés (${file}) : ${faults.join(' ; ')}`);
 }
 
 /** Le fichier livré avec le produit ; PLATFORM_SETTINGS_FILE en désigne un autre, sans toucher au code. */
-const shipped = fileURLToPath(new URL('../platform.json', import.meta.url));
-export const settings: PlatformSettings = readSettings(process.env['PLATFORM_SETTINGS_FILE'] || shipped);
+export const settingsFile = process.env['PLATFORM_SETTINGS_FILE'] || besidePackage('platform.json');
+export const settings: PlatformSettings = readSettings(settingsFile);

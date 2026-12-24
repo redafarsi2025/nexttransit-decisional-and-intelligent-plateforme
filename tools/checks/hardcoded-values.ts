@@ -39,7 +39,6 @@ export const exceptions: readonly Exception[] = [
   { file: 'modules/ingestion/src/values.ts', found: 'hours > 14', reason: 'plus grand décalage horaire réel, ISO 8601' },
   { file: 'modules/ingestion/src/values.ts', found: 'minutes > 59', reason: 'minutes d’un décalage horaire, ISO 8601' },
   { file: 'modules/ingestion/src/values.ts', found: 'size = 2', reason: 'chiffres d’un jour ou d’un mois, ISO 8601' },
-  { file: 'packages/settings/src/index.ts', found: '7', reason: 'jours de la semaine, ISO 8601' },
 ];
 
 /** Le seul fichier de code qui porte des bornes. */
@@ -59,6 +58,8 @@ function forbiddenText(text: string): string | null {
   if (currencies.has(text)) return 'devise';
   if (timeZones.has(text) && text !== 'UTC') return 'fuseau horaire';
   if (/\bLIMIT (?!1\b)\d/.test(text)) return 'borne';
+  if (/\b\w*(?:amount|cost|price|days|hours|count|total|value)\s*[<>]=?\s*(?:[2-9]|\d{2,})/i.test(text)) return 'seuil';
+  if (/\bmake_interval\(\w+ => (?!1\b)\d/i.test(text)) return 'durée';
   if (/\binterval '(?!1 )\d+ [a-z]+'/i.test(text)) return 'durée';
   return null;
 }
@@ -67,7 +68,7 @@ const textReaders = /^(?:line|textLine|optionalTextLine|paragraph|optionalParagr
 
 /** Un nom qui annonce un réglage : durée, délai, seuil, plafond, essais, montant… */
 const settingName =
-  /(?:seconds|minutes|hours|days|weeks|months|millis|ms|ttl|timeout|delay|deadline|expiry|lifetime|interval|duration|attempts|retry|retries|backoff|limit|threshold|budget|quota|ceiling|tolerance|margin|notice|max|maximum|min|minimum|size|count|rate|ratio|percent|price|cost|amount|port)$/i;
+  /(?:seconds|minutes|hours|days|weeks|months|millis|ms|ttl|timeout|delay|deadline|expiry|lifetime|interval|duration|attempts|retry|retries|backoff|limit|threshold|budget|quota|ceiling|tolerance|margin|notice|max|maximum|min|minimum|size|count|rate|ratio|percent|price|cost|amount|port|connections|concurrency|codes|age|token|idle|pair|network|mailbox|subject|horizon)$/i;
 /** Une conversion (`daySeconds = 86_400`) n'est pas un réglage. */
 const conversionName = /^(?:second|minute|hour|day|week)(?:Seconds|Minutes|Hours|Length|Ms)?$/;
 const announcesSetting = (name: string) => settingName.test(name) && !conversionName.test(name);
@@ -88,6 +89,8 @@ function literalNumber(node: ts.Node | undefined): number | null {
   if (ts.isNumericLiteral(node)) return Number(node.text);
   if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) return literalNumber(node.expression);
   if (ts.isPrefixUnaryExpression(node)) return literalNumber(node.operand);
+  // Un montant exact s'écrit en texte : compareExact(amount, '50000').
+  if (ts.isStringLiteral(node)) return /^-?\d+(?:\.\d+)?$/.test(node.text) ? Number(node.text) : null;
   if (ts.isBinaryExpression(node)) {
     const [left, right] = [literalNumber(node.left), literalNumber(node.right)];
     return left === null || right === null ? null : Math.max(left, right);
@@ -99,6 +102,8 @@ const isValue = (number: number | null) => number !== null && Math.abs(number) >
 
 function lastName(node: ts.Node): string {
   if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  // Number(amount) > 50_000
+  if (ts.isCallExpression(node) && node.arguments[0]) return lastName(node.arguments[0]);
   return ts.isIdentifier(node) || ts.isStringLiteral(node) ? node.text : '';
 }
 
@@ -121,9 +126,18 @@ export function hardcodedValues(file: string, source: string): { line: number; k
       const kind = forbiddenText(node.text);
       if (kind) report(node, kind);
     }
-    // const retryDelay = 5 ; { attempts: 5 } ; (max = 500) => …
-    if ((ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node) || ts.isParameter(node) || ts.isPropertyDeclaration(node)) && announcesSetting(lastName(node.name)) && isValue(literalNumber(node.initializer))) {
-      report(node, 'réglage');
+    // const retryDelay = 5 ; { attempts: 5 } ; (max = 500) => … ; { limit = 200 } = query ; restDays: [5, 6]
+    if (ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node) || ts.isParameter(node) || ts.isPropertyDeclaration(node) || ts.isBindingElement(node)) {
+      const written = node.initializer && ts.isArrayLiteralExpression(node.initializer) ? [...node.initializer.elements] : [node.initializer];
+      if (announcesSetting(lastName(node.name)) && written.some((one) => isValue(literalNumber(one)))) report(node, 'réglage');
+      // (meter = 'KM') => …
+      const supposed = (ts.isParameter(node) || ts.isBindingElement(node)) && node.initializer && ts.isStringLiteral(node.initializer);
+      if (supposed && units.has(node.initializer.text)) report(node, 'valeur supposée');
+    }
+    // meter ? meter : 'KM' ; un choix entre deux unités écrites, lui, ne suppose rien
+    if (ts.isConditionalExpression(node)) {
+      const [yes, no] = [node.whenTrue, node.whenFalse].map((one) => (ts.isStringLiteral(one) ? one.text : null));
+      if (!ts.isConditionalExpression(node.whenFalse) && (yes === null) !== (no === null) && units.has(yes ?? no ?? '')) report(node, 'valeur supposée');
     }
     if (ts.isBinaryExpression(node)) {
       // text.length > 200 ; age.days >= 30
@@ -132,7 +146,7 @@ export function hardcodedValues(file: string, source: string): { line: number; k
       if (compared && isThreshold(node.right, node.left)) report(node, 'seuil');
       // meter ?? 'KM' ; process.env['PORT'] || 3000 : une valeur supposée à la place de celle qui manque
       if (fallbacks.has(node.operatorToken.kind)) {
-        const fromEnvironment = node.left.getText(tree).startsWith('process.env');
+        const fromEnvironment = /\benv\b/.test(node.left.getText(tree));
         const text = ts.isStringLiteral(node.right) ? node.right.text : '';
         if (isValue(literalNumber(node.right)) || units.has(text) || (fromEnvironment && text !== '')) report(node, 'valeur supposée');
       }
@@ -140,9 +154,11 @@ export function hardcodedValues(file: string, source: string): { line: number; k
     if (ts.isCallExpression(node)) {
       const name = lastName(node.expression);
       // z.string().max(200) ; setTimeout(f, 5000)
-      if (['max', 'min', 'length', 'gte', 'lte'].includes(name) && node.arguments.length === 1 && isValue(literalNumber(node.arguments[0]))) {
+      if (['max', 'min', 'length', 'gte', 'lte'].includes(name) && node.arguments.length > 0 && lastName((node.expression as ts.PropertyAccessExpression).expression) !== 'Math' && isValue(literalNumber(node.arguments[0]))) {
         report(node.arguments[0] ?? node, 'borne');
       }
+      // compareExact(amount, '50000')
+      if (/^compare/.test(name) && node.arguments.some((one) => isValue(literalNumber(one)))) report(node, 'seuil');
       const last = node.arguments.at(-1);
       if (last && textReaders.test(name) && isValue(literalNumber(last))) report(last, 'borne');
       if (['setTimeout', 'setInterval'].includes(name) && isValue(literalNumber(node.arguments[1]))) report(node, 'délai');

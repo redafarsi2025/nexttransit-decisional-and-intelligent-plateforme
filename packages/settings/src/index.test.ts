@@ -44,9 +44,24 @@ describe('réglages de la plateforme', () => {
     ['une limite par personne sur une route publique', (one) => { Object.assign(one.accounts.quotas.login, { subject: 5 }); }, 'accounts.quotas.login'],
     ['un pays mal écrit', (one) => { one.proposals.restDaysByCountry['Algérie'] = [5]; }, 'proposals.restDaysByCountry'],
     ['un huitième jour', (one) => { one.proposals.restDaysByCountry['DZ'] = [8]; }, 'proposals.restDaysByCountry.DZ'],
+    ['le même jour de repos deux fois', (one) => { one.proposals.restDaysByCountry['DZ'] = [5, 5]; }, 'proposals.restDaysByCountry.DZ'],
+    ['des tentatives presque sans limite', (one) => { one.accounts.quotas.secondFactor.subject = 1_000_000; }, 'accounts.quotas.secondFactor.subject'],
+    ['une fenêtre de tentatives trop courte', (one) => { one.accounts.quotas.login.minutes = 1; }, 'accounts.quotas.login.minutes'],
+    ['une session presque éternelle', (one) => { one.accounts.sessionLifetimeDays = 36_500; }, 'accounts.sessionLifetimeDays'],
+    ['un lien de récupération valable un an', (one) => { one.accounts.recoveryTokenMinutes = 525_600; }, 'accounts.recoveryTokenMinutes'],
+    ['un délai que Node ne sait pas attendre', (one) => { one.api.valkeyTimeoutSeconds = 3_000_000; }, 'api.valkeyTimeoutSeconds'],
     ['une inactivité plus longue que la session', (one) => { one.accounts.sessionIdleHours = one.accounts.sessionLifetimeDays * 24 + 1; }, 'accounts.sessionIdleHours'],
   ])('refuse %s', (_case, change, where) => {
     expect(() => readSettings(fileWith(change))).toThrow(where);
+  });
+
+  it('chaque réglage en nombre a ses bornes, et aucune borne ne vise un réglage disparu', () => {
+    const names = (value: unknown, path = ''): string[] =>
+      typeof value !== 'object' || value === null || Array.isArray(value)
+        ? [path]
+        : Object.entries(value).flatMap(([name, one]) => (name === 'restDaysByCountry' ? [] : names(one, `${path}.${name}`)));
+    const bounds: unknown = JSON.parse(readFileSync(join(import.meta.dirname, '../bounds.json'), 'utf8'));
+    expect(names(bounds)).toEqual(names(JSON.parse(shipped)));
   });
 
   it('un fichier absent ou illisible se dit', () => {
