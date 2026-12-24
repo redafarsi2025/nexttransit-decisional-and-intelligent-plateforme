@@ -55,6 +55,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 
 - Référence du produit : `docs/reference/`, édition 8 du 23/12/2026. Un écart apparu ensuite s'écrit dans `docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md`, partie 5 ; une nouvelle édition ne se fait qu'à la demande du porteur.
 - Une mission : une fiche courte dans `docs/missions/`, une branche, un agent qui écrit, un contrôle séparé, une demande de fusion. Méthode et consignes communes aux agents : `docs/agents.md`.
+- Version pilote, tableau des 42 missions, contrat du dossier de décision, seuils et liste avant données réelles : `docs/gate-0/09-` à `13-`. Après une fusion, mettre à jour l'état de la mission dans `10-tableau-des-missions.md`.
 - Lire la fiche et les sections citées, pas tout le document maître.
 - Essai d'abord pour une règle de sécurité ; retirer ensuite la règle et voir l'essai échouer.
 - Aucune donnée, valeur par défaut ou témoignage inventé. Textes en français, arabe et anglais, français par défaut.
