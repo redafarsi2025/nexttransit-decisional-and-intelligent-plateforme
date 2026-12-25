@@ -116,3 +116,8 @@ export const inspectionMeasurementsListResponse = z.strictObject({
   ),
   truncated: z.boolean(),
 });
+
+export type InspectionLimitResponse = z.infer<typeof inspectionLimitResponse>;
+export type InspectionLimitsListResponse = z.infer<typeof inspectionLimitsListResponse>;
+export type InspectionMeasurementResponse = z.infer<typeof inspectionMeasurementResponse>;
+export type InspectionMeasurementsListResponse = z.infer<typeof inspectionMeasurementsListResponse>;
