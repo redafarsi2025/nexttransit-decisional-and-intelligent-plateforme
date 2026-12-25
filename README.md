@@ -2,7 +2,7 @@
 
 Plateforme d'intelligence opérationnelle et décisionnelle, multi-tenant et multi-activité, avec ou sans télématique.
 
-**État : étape 1, structure du dépôt. Aucun écran métier n'existe encore.**
+**État : étapes 0, 1 et 2 terminées ; étape 3 en cours (10/42 missions fusionnées : `3.1`, `3.2`, `3.3`, `3.5`, `3.13`, `3.20` calcul, `3.23 p.1`, `3.24`, `3.25`, `3.35`, `3.37`). Voir [Passation](docs/HANDOFF.md) et [Plan multi-agents](docs/PLAN_MULTI_AGENTS.md).**
 
 ## Démarrer sous Windows
 
