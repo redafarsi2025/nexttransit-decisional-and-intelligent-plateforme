@@ -565,6 +565,27 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "maintenance.inspection_limit": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, class_id, asset_id, system_code, metric_code, unit, direction, valid_from, warning_limit, critical_limit, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.inspection_measurement": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, system_code, metric_code, position_code, value, unit, measured_at, recorded_by, note, limit_id, verdict)",
+          "UPDATE (discarded_at, discarded_by, discard_reason)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "maintenance.technical_release": {
       "scope": "TENANT_SCOPED",
       "rights": {
