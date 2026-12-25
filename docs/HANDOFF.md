@@ -29,7 +29,7 @@
 | 3.35 De la décision au résultat | Fusionnée dans `main` (demande 42, le 24/12/2026) ; fiche `docs/missions/3.35-de-la-decision-au-resultat.md`. Suite : 3.13 |
 | Aucune valeur écrite en dur (demande du porteur, 24/12/2026) | Fusionnée dans `main` (demande 45, le 24/12/2026) ; fiche `docs/missions/valeurs-en-dur.md` |
 | 3.5 Entretiens préventifs | Fusionnée dans `main` (demande 44, le 24/12/2026) ; fiche `docs/missions/3.5-entretiens-preventifs.md`. Débloque la 3.15 (avec 3.6 et 3.9), la 3.21 et l'alerte d'échéance de la 3.12 |
-| 3.13 Le prix de l'attente | Écrite, en attente de fusion ; fiche `docs/missions/3.13-le-prix-de-l-attente.md` |
+| 3.13 Le prix de l'attente | Fusionnée dans `main` (demande 46, le 25/12/2026) ; fiche `docs/missions/3.13-le-prix-de-l-attente.md` |
 
 ## Ce qu'apporte la 1.3b
 
