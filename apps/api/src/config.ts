@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 export interface ApiConfig {
   /** Connexion de nt_app. */
   appDatabaseUrl: string;
@@ -10,6 +12,8 @@ export interface ApiConfig {
   secondFactorKey: string;
   /** Limites techniques d'un fichier importé, sans valeur par défaut dans le code : `.env` les donne. */
   importLimits: { maxBytes: number; maxRows: number };
+  /** Liste explicite des relais de confiance autorisés à transmettre `X-Forwarded-For`. `false` par défaut. */
+  trustProxy: string[] | false;
 }
 
 type Env = NodeJS.ProcessEnv;
@@ -26,6 +30,38 @@ function positive(env: Env, name: string): number {
   return value;
 }
 
+function isValidProxyEntry(entry: string): boolean {
+  const slash = entry.indexOf('/');
+  if (slash === -1) return isIP(entry) !== 0;
+  const address = entry.slice(0, slash);
+  const rawPrefix = entry.slice(slash + 1);
+  if (!/^\d+$/.test(rawPrefix)) return false;
+  const family = isIP(address);
+  if (family === 0) return false;
+  const prefix = Number(rawPrefix);
+  const maxPrefix = family === 4 ? 32 : 128;
+  // Un masque /0 ferait confiance à tout Internet : refusé explicitement.
+  return prefix >= 1 && prefix <= maxPrefix;
+}
+
+/**
+ * Lit `TRUST_PROXY` (adresses IP ou blocs CIDR séparés par des virgules).
+ * Refuse `true`, `*` et tout masque `/0` pour empêcher la falsification de `X-Forwarded-For`.
+ */
+export function parseTrustProxy(value: string | undefined): string[] | false {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed === '') return false;
+  const entries = trimmed.split(',').map((item) => item.trim());
+  for (const entry of entries) {
+    if (!entry || !isValidProxyEntry(entry)) {
+      throw new Error(
+        `TRUST_PROXY invalide (« ${entry} ») : donner des adresses IP ou CIDR valides séparés par des virgules (ni true, ni *, ni /0)`,
+      );
+    }
+  }
+  return entries;
+}
+
 export function readConfig(env: Env): ApiConfig {
   return {
     appDatabaseUrl: required(env, 'DATABASE_URL_APP'),
@@ -34,6 +70,7 @@ export function readConfig(env: Env): ApiConfig {
     webOrigin: new URL(required(env, 'WEB_ORIGIN')).origin,
     secondFactorKey: required(env, 'SECOND_FACTOR_KEY'),
     importLimits: { maxBytes: positive(env, 'IMPORT_MAX_BYTES'), maxRows: positive(env, 'IMPORT_MAX_ROWS') },
+    trustProxy: parseTrustProxy(env['TRUST_PROXY']),
   };
 }
 
