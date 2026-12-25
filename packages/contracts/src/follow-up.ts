@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { optionalTextLine, textLine } from './fleet.js';
 import { indicatorSummary } from './indicators.js';
 import { textLimits } from './limits.js';
+import { actualCost, actualCostRequest, comparedCost } from './option-costs.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
@@ -80,6 +81,8 @@ export const reviewRequest = z.strictObject({
   lesson: optionalParagraph(textLimits.observation),
   /** Une autre revue, à 90 jours par exemple ; `null` : le suivi se clôt. */
   nextReviewOn: day.nullable(),
+  /** Ce que la décision a coûté jusqu'ici ; `null` : pas relevé. */
+  costs: actualCostRequest.nullable().default(null),
 });
 const amount = z.string().regex(/^\d{1,16}(\.\d{1,2})?$/);
 const role = z.enum(assignableRoles);
@@ -167,6 +170,8 @@ export const followUp = z.strictObject({
         z.strictObject({ state: z.literal('HIDDEN') }),
         z.strictObject({ state: z.literal('READ'), resultId: id<KpiResultId>(), result: indicatorSummary }),
       ]),
+      /** Le coût réel depuis la décision, comparé au coût prévu de l'option choisie. */
+      cost: actualCost,
       distortions: z.string().nullable(),
       lesson: z.string().nullable(),
       nextReviewOn: day.nullable(),
@@ -210,7 +215,9 @@ export const followUpResponse = z.strictObject({
   lessons: z.array(
     z.strictObject({ case: followedCase, result: z.enum(outcomeResults), lesson: z.string(), reviewedAt: instant }),
   ),
-  truncated: z.strictObject({ actions: z.boolean(), reviews: z.boolean() }),
+  /** Coût prévu et coût réel des dernières décisions revues dont le relevé est complet. */
+  costs: z.array(z.strictObject({ case: followedCase, ...comparedCost.shape })),
+  truncated: z.strictObject({ actions: z.boolean(), reviews: z.boolean(), costs: z.boolean() }),
 });
 
 export const approvalLimitsResponse = z.strictObject({

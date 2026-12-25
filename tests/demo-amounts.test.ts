@@ -89,6 +89,7 @@ describe.each(sectors.map((sector) => [sector.slug, sector] as const))('Montants
     between('loyers du mois', monthly.premises, range.premises);
     between('coût d’un salarié par mois', monthly.payroll / range.staff, [60_000, 100_000]);
     between('équipement neuf', amounts.replacement, range.replacement);
+    between('reprise rapportée au neuf', amounts.tradeIn / amounts.replacement, [0.1, 0.35]);
     between('réparation rapportée au neuf', (amounts.part + amounts.labour) / amounts.replacement, [0.01, 0.06]);
     for (const { name, insurance } of classes) between(`assurance : ${name}`, insurance, [12_000, 120_000]);
     for (const { name, dailyStop } of classes) if (dailyStop !== null) between(`journée d’arrêt : ${name}`, dailyStop, [5_000, 35_000]);

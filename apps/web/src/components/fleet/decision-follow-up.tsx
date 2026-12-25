@@ -36,6 +36,7 @@ import {
   type Active,
 } from './common';
 import { Tile } from './availability';
+import { ActualCostFacts, ActualCostFields, actualCostOf, actualDraftOf, ComparedCosts } from './option-costs';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
 import { dayLength } from '../../lib/days';
 
@@ -638,6 +639,7 @@ function OutcomeItem({ one, before, active }: { one: Outcome; before: IndicatorS
           {before !== null && <Comparability before={before} after={one.measure.result} />}
         </>
       )}
+      <ActualCostFacts cost={one.cost} active={active} />
       <dl className="facts">
         {one.distortions !== null && (
           <>
@@ -714,6 +716,7 @@ function ReviewForm({
   onChanged: () => Promise<void>;
 }) {
   const t = useTranslations('Decision.follow');
+  const cost = useTranslations('Decision.costs');
   const r = useTranslations('Decision.result');
   const c = useTranslations('Decision.case');
   const [result, setResult] = useState<OutcomeResultCode | ''>(reason === null ? '' : 'NOT_MEASURABLE');
@@ -723,6 +726,8 @@ function ReviewForm({
   const [distortions, setDistortions] = useState('');
   const [lesson, setLesson] = useState('');
   const [nextReviewOn, setNextReviewOn] = useState('');
+  const [counting, setCounting] = useState(false);
+  const [costs, setCosts] = useState(() => actualDraftOf(suite.outcomes));
   const { busy, refusal, send } = useSubmit();
   const judged = result === 'CONFIRMED' || result === 'NOT_CONFIRMED';
   const body = {
@@ -732,6 +737,7 @@ function ReviewForm({
     distortions,
     lesson,
     nextReviewOn: nextReviewOn === '' ? null : nextReviewOn,
+    costs: counting ? actualCostOf(costs) : null,
   };
   return (
     <form
@@ -788,6 +794,15 @@ function ReviewForm({
           onChange={(event) => { setObservation(event.target.value); }}
         />
       </Labeled>
+      <fieldset className="field">
+        <legend>{cost('actualTitle')}</legend>
+        <label className="check">
+          <input type="checkbox" checked={counting} onChange={(event) => { setCounting(event.target.checked); }} />
+          <span>{cost('count')}</span>
+        </label>
+        <p className="hint">{cost('countHint')}</p>
+        {counting && <ActualCostFields caseId={data.id} active={active} value={costs} onChange={setCosts} />}
+      </fieldset>
       <Labeled id="review-distortions" label={t('distortions')} hint={t('distortionsHint')}>
         <textarea
           id="review-distortions"
@@ -841,6 +856,7 @@ function CaseLink({ one }: { one: FollowUpResponse['reviews'][number]['case'] })
 
 export function FollowUpRegister() {
   const t = useTranslations('Decision.follow');
+  const cost = useTranslations('Decision.costs');
   const c = useTranslations('Decision.cases');
   const r = useTranslations('Decision.result');
   const { active, failure } = useActive();
@@ -946,6 +962,11 @@ export function FollowUpRegister() {
           </div>
         )}
         {data.truncated.reviews && <p className="hint">{t('truncated', { count: data.reviews.length })}</p>}
+      </section>
+      <section {...card('money')} aria-labelledby="follow-costs">
+        <h2 id="follow-costs">{cost('comparedTitle')}</h2>
+        <p className="hint">{cost('comparedHint')}</p>
+        <ComparedCosts costs={data.costs} truncated={data.truncated.costs} subject={(one) => <CaseLink one={one} />} />
       </section>
       <section {...card('organization')} aria-labelledby="follow-lessons">
         <h2 id="follow-lessons">{t('lessons')}</h2>

@@ -40,9 +40,9 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.25** Moteur d'alertes | Fusionnée | *2.5*, *2.6*, *3.37* | Un fait, une alerte, un responsable, un délai ; pas de fermeture sans verdict | Akram, Redha | G | Avant |
 | **3.23** Règles croisées, première partie | Fusionnée (41) | *2.3* à *2.5*, *3.2*, *3.25* | Un camion à l'arrêt qui prend du gasoil est signalé avec ses deux preuves ; sans réglage du client, rien n'est jugé | Akram, Redha | P | Avant |
 | **3.35** De la décision au résultat | Fusionnée (42) | *2.5*, *3.25* | Chaque choix d'agir a une action, une personne, une date ; résultat confirmé, non confirmé ou non mesurable | Akram, Redha | G | Avant |
-| **3.13** Le prix de l'attente | À faire | *2.5*, *3.1*, *3.2*, 3.35 | Quatre choix côte à côte, chacun avec ses lignes de coût ; risque de panne « non chiffré » ; coût prévu et coût réel comparés à la revue | Akram | M | Avant |
+| **3.13** Le prix de l'attente | À fusionner | *2.5*, *3.1*, *3.2*, *3.35* | Quatre choix côte à côte, chacun avec ses lignes de coût ; risque de panne « non chiffré » ; coût prévu et coût réel comparés à la revue | Akram | M | Avant |
 | **3.3** Système touché | Fusionnée | *2.5*, *2.6* | Chaque panne nomme un système ou « je ne sais pas » ; le système réparé peut différer | Akram, Redha | P | Avant |
-| **3.5** Plans préventifs et échéances | À fusionner (44) | *3.3* | Le premier seuil atteint, en km, heures ou jours, fixe l'échéance ; relevé absent : « inconnue » ; entretien fait, l'échéance suivante repart | Akram, Redha | G | Avant |
+| **3.5** Plans préventifs et échéances | Fusionnée (44) | *3.3* | Le premier seuil atteint, en km, heures ou jours, fixe l'échéance ; relevé absent : « inconnue » ; entretien fait, l'échéance suivante repart | Akram, Redha | G | Avant |
 | **3.6** Inspections mesurées | À faire | *3.3* | Une mesure se compare à la limite du client ; sans limite, elle se garde sans jugement ; une mesure fausse s'écarte avec son motif | Akram, Redha | M | Avant |
 | **3.36** Pièces jointes et photos | À faire, attend O-44 | ADR-009, antivirus | Un fichier piégé est refusé ; position et appareil retirés des photos ; un autre client ne l'ouvre pas, même avec son adresse | Redha | M | Avant |
 | **3.7** Documents, transferts, affectations | À faire | 3.36 pour les fichiers | « Expiré », « bientôt » et « absent » sont trois états ; un transfert demande une arrivée confirmée ; on sait qui avait l'équipement à une date | Akram, Redha | G | Avant |
@@ -78,7 +78,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.18** Console de la plateforme | À faire | Socle | L'équipe NextTransit ne voit aucune donnée d'un client sans accès accordé et visible ; second facteur obligatoire | Redha | G | Après, avant le deuxième client |
 | **3.19** Rapport mensuel, Excel et PDF | À faire, attend O-44 | *3.25*, 3.29, 3.35, *3.37* | Chiffres égaux à l'écran ; relu avant envoi ; formules dangereuses neutralisées dans l'export | Akram, Redha | G | Après |
 
-**Missions prêtes à partir**, sans changer l'ordre du plan : 3.13 (la 3.35 est fusionnée) ; 3.6, 3.4, 3.30 et 3.18 dès maintenant ; 3.27 une fois son module nommé (O-45) ; 3.36 dès le choix du stockage et de l'antivirus (O-44).
+**Missions prêtes à partir**, sans changer l'ordre du plan : 3.6, 3.4, 3.30 et 3.18 dès maintenant ; 3.27 une fois son module nommé (O-45) ; 3.36 dès le choix du stockage et de l'antivirus (O-44).
 
 ## 3. Les chemins qui décident de la date
 

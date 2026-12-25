@@ -2,7 +2,7 @@
 // en est vraiment. « Action faite » et « résultat confirmé » sont deux faits à part. Les dates, les preuves admises, la
 // comparaison au même indicateur et l'ordre des étapes sont tenus par la base ; le module contrôle les droits, traduit
 // les refus, écrit les événements et inscrit au carnet la lecture des noms.
-import { listLimits, textLimits, ongoing, type ActionProofsResponse, type FollowUp, type FollowUpResponse, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
+import { listLimits, textLimits, ongoing, type ActionProofsResponse, type ActualCostChoicesResponse, type ActualCostRequest, type FollowUp, type FollowUpResponse, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -10,7 +10,6 @@ import {
   tenantTimeZone,
   type ActionProofKind,
   type OutcomeResult,
-  type RawBuilder,
   type TenantTransaction,
 } from '@nexttransit/database';
 import {
@@ -24,14 +23,13 @@ import {
   type MembershipId,
   type WorkOrderId,
 } from '@nexttransit/domain';
+import { actualCosts, comparable, costChoices, costsReadable, dayOf, demandCosts, provingExpenses, type ActualCosts } from './actual-costs.js';
 import { memberJson } from './alerts.js';
 import { refuse, translated, type Caller, type Reader } from './caller.js';
 import { allowed, forChange, lockCase, ownerPermissions, readableCase } from './case-access.js';
 import { recordDecisionEvent } from './outbox.js';
 import type { Target } from './places.js';
 import { paragraph, reason, textLine } from './values.js';
-
-const dayOf = (column: RawBuilder<unknown>) => sql`to_char(${column}, 'YYYY-MM-DD')`;
 
 /**
  * Chaque choix et sa suite : prochaine revue (NULL : suivi clos), dernier résultat, actions ouvertes et faites. L'étape se
@@ -208,25 +206,13 @@ export async function changeAction(
   }
 }
 
-/** Les ordres signés et les dépenses faites depuis la décision, pour ce que vise le dossier, que la personne peut lire. */
+/** Les ordres signés depuis la décision, pour ce que vise le dossier, que la personne peut lire ; `provingExpenses` pour les dépenses. */
 function provingOrders(reader: Reader, target: Target, decisionId: DecisionId) {
   return sql`maintenance.work_order w JOIN decision.decision d ON d.tenant_id = w.tenant_id AND d.id = ${decisionId}
     JOIN assets.asset s ON s.tenant_id = w.tenant_id AND s.id = w.asset_id
     JOIN org.operational_entity e ON e.tenant_id = s.tenant_id AND e.id = s.entity_id
     WHERE w.status = 'CLOSED' AND w.closed_at >= d.decided_at AND e.org_node_id IN ${reader.visibleNodes('asset.read')}
       AND ${target.assetId !== null ? sql`w.asset_id = ${target.assetId}` : target.contractId !== null ? sql`false` : sql`e.org_node_id IN (SELECT decision.places_under(w.tenant_id, ${target.site}))`}`;
-}
-function provingExpenses(reader: Reader, target: Target, decisionId: DecisionId) {
-  return sql`assets.expense e JOIN decision.decision d ON d.tenant_id = e.tenant_id AND d.id = ${decisionId}
-    WHERE e.cancelled_at IS NULL AND e.spent_on >= decision.local_day(d.tenant_id, d.decided_at)
-      AND e.org_node_id IN ${reader.visibleNodes('expense.read')}
-      AND ${
-        target.assetId !== null
-          ? sql`e.asset_id = ${target.assetId}`
-          : target.contractId !== null
-            ? sql`e.contract_code = (SELECT k.code FROM commercial.contract k WHERE k.tenant_id = e.tenant_id AND k.id = ${target.contractId})`
-            : sql`e.org_node_id IN (SELECT decision.places_under(e.tenant_id, ${target.site}))`
-      }`;
 }
 
 /** Une preuve se cite seulement si la personne la lit ; la base vérifie ensuite qu'elle prouve bien l'action. */
@@ -303,12 +289,26 @@ export interface NewOutcome {
   lesson?: string | null;
   /** Une autre revue ; `null` : le suivi se clôt. */
   nextReviewOn: string | null;
+  /** Le coût réel depuis la décision ; absent ou `null` : pas relevé. */
+  costs?: ActualCostRequest | null;
+}
+
+/** Ce que la personne qui revoit peut compter dans le coût réel : dépenses et arrêts depuis la décision (`decision_case.decide`). */
+export async function listCostChoices(
+  transaction: TenantTransaction,
+  caller: Caller,
+  caseId: DecisionCaseId,
+  { limit }: { limit: number },
+): Promise<Omit<ActualCostChoicesResponse, 'stops'> & { stops: (Omit<ActualCostChoicesResponse['stops'][number], 'since'> & { since: Date })[] }> {
+  const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.decide');
+  return costChoices(transaction, caller, target, (await choiceOf(transaction, caseId)).id, limit);
 }
 
 /** Dit le résultat d'une décision à sa date de revue (`decision_case.decide`). Il ne se réécrit pas. */
 export async function recordOutcome(transaction: TenantTransaction, caller: Caller, caseId: DecisionCaseId, outcome: NewOutcome): Promise<void> {
   const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.decide');
   const { id: decisionId } = await choiceOf(transaction, caseId);
+  const costs = outcome.costs ? await demandCosts(transaction, caller, target, decisionId, outcome.costs) : null;
   const text = (value: string | null | undefined, max: number) => (value === null || value === undefined ? null : paragraph(value, max));
   const row = await translated(() =>
     transaction
@@ -324,6 +324,8 @@ export async function recordOutcome(transaction: TenantTransaction, caller: Call
         lesson: text(outcome.lesson, textLimits.observation),
         next_review_on: outcome.nextReviewOn,
         reviewed_by: caller.membershipId,
+        cost_lines: costs,
+        cost_state: outcome.costs ? (outcome.costs.complete ? 'COMPLETE' : 'PARTIAL') : null,
       })
       .returning(['id', 'reviewed_at'])
       .executeTakeFirstOrThrow(),
@@ -342,7 +344,8 @@ export async function recordOutcome(transaction: TenantTransaction, caller: Call
 
 // ————— Lecture —————
 
-type ReadOutcome = Omit<FollowUp['outcomes'][number], 'measure' | 'reviewedAt'> & {
+type ReadOutcome = Omit<FollowUp['outcomes'][number], 'measure' | 'reviewedAt' | 'cost'> & {
+  cost: ActualCosts;
   /** Le registre le lit avec les droits de ses données : la valeur n'est pas rendue ici. */
   resultId: KpiResultId | null;
   reviewedAt: Date;
@@ -386,12 +389,13 @@ export async function readFollowUp(
           'owner', ${memberJson(sql`h.owner_id`)}, 'dueOn', ${dayOf(sql`h.due_on`)}) ORDER BY h.id)
         FROM decision.action_event h WHERE h.tenant_id = a.tenant_id AND h.action_id = a.id) AS history
     FROM decision.action a WHERE a.case_id = ${caseId} ORDER BY a.position`.execute(transaction);
-  const { rows: outcomes } = await sql<ReadOutcome>`
+  const { rows: outcomes } = await sql<Omit<ReadOutcome, 'cost'>>`
     SELECT r.position, r.result, r.observation, r.kpi_result_id AS "resultId", r.distortions, r.lesson,
       ${dayOf(sql`r.next_review_on`)} AS "nextReviewOn", ${memberJson(sql`r.reviewed_by`)} AS reviewer, r.reviewed_by = d.decided_by AS "byDecider",
       r.reviewed_at AS "reviewedAt"
     FROM decision.outcome r JOIN decision.decision d ON d.tenant_id = r.tenant_id AND d.id = r.decision_id
     WHERE r.case_id = ${caseId} ORDER BY r.position`.execute(transaction);
+  const costs = await actualCosts(transaction, reader, caseId);
   const named = [
     ...actions.flatMap(({ owner, history }) => [owner, ...history.flatMap((event) => [event.actor, event.owner])]),
     ...outcomes.map(({ reviewer }) => reviewer),
@@ -403,7 +407,7 @@ export async function readFollowUp(
         ...action,
         proof: proofOf({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_cancelled }),
       })),
-      outcomes,
+      outcomes: outcomes.map((outcome) => ({ ...outcome, cost: costs.get(outcome.position) ?? { state: 'UNSAID' } })),
     },
     members: named.map(({ membershipId }) => membershipId),
   };
@@ -465,6 +469,14 @@ export async function listFollowUp(transaction: TenantTransaction, reader: Reade
     SELECT ${caseJson} AS case, r.result, r.lesson, r.reviewed_at AS "reviewedAt"
     FROM decision.outcome r JOIN decision.control_case c ON c.tenant_id = r.tenant_id AND c.id = r.case_id
     WHERE r.lesson IS NOT NULL AND ${readable} ORDER BY r.reviewed_at DESC, r.id DESC LIMIT ${listLimits.lessons}`.execute(transaction);
+  // Le dernier relevé complet de chaque décision, quand l'option choisie avait un coût prévu dans la même devise.
+  const { rows: costs } = await sql<FollowUpResponse['costs'][number]>`
+    SELECT ${caseJson} AS case, last.actual, last.currency, last.expected, last.gap, last."gapPercent"
+    FROM decision.control_case c CROSS JOIN LATERAL (
+      SELECT r.reviewed_at, ${costsReadable(reader)} AS readable, m.* FROM decision.outcome r ${comparable}
+      WHERE r.tenant_id = c.tenant_id AND r.case_id = c.id AND r.cost_state = 'COMPLETE'
+      ORDER BY r.position DESC LIMIT 1) last
+    WHERE last.gap IS NOT NULL AND last.readable AND ${readable} ORDER BY last.reviewed_at DESC, c.number DESC LIMIT ${listLimits.comparedCosts + 1}`.execute(transaction);
   // Des noms affichés : la consultation s'inscrit au carnet (loi 18-07), sauf celle de son propre nom.
   await recordProcessing(transaction, {
     operation: 'READ',
@@ -477,7 +489,8 @@ export async function listFollowUp(transaction: TenantTransaction, reader: Reade
     reviews: reviews.slice(0, limit),
     results: results[0] ?? { confirmed: 0, notConfirmed: 0, notMeasurable: 0 },
     lessons,
-    truncated: { actions: actions.length > limit, reviews: reviews.length > limit },
+    costs: costs.slice(0, listLimits.comparedCosts),
+    truncated: { actions: actions.length > limit, reviews: reviews.length > limit, costs: costs.length > listLimits.comparedCosts },
   };
 }
 /** Les instants sortent en objets Date ; l'API les écrit en ISO. */

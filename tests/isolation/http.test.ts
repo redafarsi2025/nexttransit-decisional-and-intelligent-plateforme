@@ -629,6 +629,7 @@ describe('toutes les routes', () => {
       'GET /decision-cases': () => own('/decision-cases'),
       'GET /assets/:id/decision-cases': () => peek(`/assets/${fleet.assetId}/decision-cases`),
       'GET /decision-cases/:id': () => peek(`/decision-cases/${caseId}`),
+      'GET /decision-cases/:id/costs': () => peek(`/decision-cases/${decidedCase}/costs`),
       'POST /assets/:id/decision-cases': () =>
         attempt(`/assets/${fleet.assetId}/decision-cases`, { defectId, question: 'Intrus', dueAt: '2099-12-31T08:00' }),
       'POST /decision-cases/:id/evidence': () =>

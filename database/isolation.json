@@ -686,7 +686,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, case_id, decision_id, result, observation, kpi_result_id, distortions, lesson, next_review_on, reviewed_by)"
+          "INSERT (tenant_id, case_id, decision_id, result, observation, kpi_result_id, distortions, lesson, next_review_on, reviewed_by, cost_lines, cost_state)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -727,7 +727,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, case_id, kind, summary, consequences, estimated_cost, estimated_delay_hours, added_by)"
+          "INSERT (tenant_id, case_id, kind, summary, consequences, estimated_cost, estimated_delay_hours, added_by, course, cost_lines, replaces_id)"
         ],
         "nt_worker": ["SELECT"]
       }

@@ -143,6 +143,16 @@ type Fixed<T> = ColumnType<T, never, never>;
 type Once<T> = ColumnType<T, T, never>;
 /** jsonb : lu comme un objet, écrit en texte JSON (sinon pg enverrait un tableau PostgreSQL). */
 type Json<T> = ColumnType<T, string, string>;
+/** Une ligne de coût d'une option, telle que la base l'écrit ; montant `null` : non estimé. */
+export type OptionCostLine =
+  | { kind: 'EXPENSE' | 'RECOVERY'; label: string; amount: string | null; currency: string }
+  | {
+      kind: 'STOP';
+      days: string | null;
+      /** Le coût d'une journée d'arrêt ce jour-là ; `null` : aucun n'est réglé. */
+      daily: { amount: string; currency: string; validFrom: string; scope: 'ASSET' | 'CLASS' } | null;
+      amount: string | null;
+    };
 /** Posée par la base, jamais par l'application. */
 type ByDatabase<T> = ColumnType<T, never, never>;
 type Scope = 'TENANT' | 'NODE';
@@ -1006,6 +1016,14 @@ export interface Schema {
     /** Devise du client, posée par la base avec le montant. */
     currency: Fixed<string | null>;
     estimated_delay_hours: Once<number | null>;
+    /** Réparer, reporter ou remplacer ; `null` : une autre option. */
+    course: Once<'REPAIR' | 'POSTPONE' | 'REPLACE' | null>;
+    /** Lignes de coût, réécrites par la base avec leurs montants. */
+    cost_lines: ColumnType<OptionCostLine[] | null, string | null, never>;
+    /** Coût estimé moins ce qui se reprend, posé par la base. */
+    net_cost: Fixed<string | null>;
+    subject_stopped: Fixed<boolean | null>;
+    replaces_id: Once<DecisionOptionId | null>;
     added_by: Once<MembershipId>;
     added_at: Fixed<Date>;
   };
@@ -1081,6 +1099,11 @@ export interface Schema {
     snapshot: Fixed<Record<string, unknown> | null>;
     distortions: Once<string | null>;
     lesson: Once<string | null>;
+    /** Coût réel relevé à la revue ; chaque ligne est réécrite par la base. */
+    cost_lines: ColumnType<Record<string, unknown>[] | null, string | null, never>;
+    cost_state: Once<'PARTIAL' | 'COMPLETE' | null>;
+    actual_cost: Fixed<string | null>;
+    currency: Fixed<string | null>;
     /** Date calendaire ; `null` : le suivi est clos. */
     next_review_on: Once<string | null>;
     reviewed_by: Once<MembershipId>;

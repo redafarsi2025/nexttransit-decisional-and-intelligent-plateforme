@@ -56,6 +56,10 @@ export const usageDaysMaximum = 3650;
 /** Délai estimé d'une option, en heures. */
 export const estimatedDelayMaximum = 100_000;
 
+/** Un montant exact écrit en texte, et un nombre de journées d'arrêt : les formes que la base accepte. */
+export const amountPattern = String.raw`\d{1,12}(\.\d{1,2})?`;
+export const stopDaysPattern = String.raw`\d{1,4}(\.\d)?`;
+
 /** Jours de la semaine ISO 8601 : 1 pour lundi, 7 pour dimanche. */
 export const lastWeekday = 7;
 
@@ -75,6 +79,12 @@ export const listLimits = {
   workOrderDefects: 50,
   /** Entretiens traités par un ordre préventif. */
   workOrderServices: 50,
+  /** Lignes de coût d'une option. */
+  optionCosts: 20,
+  /** Lignes du coût réel relevé à une revue. */
+  reviewCosts: 200,
+  /** Coûts prévus et réels les plus récents montrés avec le suivi des décisions. */
+  comparedCosts: 10,
 } as const;
 
 /** Au-delà, l'indicateur ne s'ouvre pas : la personne choisit une période plus courte. */

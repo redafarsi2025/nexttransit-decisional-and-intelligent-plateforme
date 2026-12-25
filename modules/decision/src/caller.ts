@@ -11,7 +11,7 @@ export type DecisionPermission =
   | 'approval_limit.manage';
 export type AlertPermission = 'alert.read' | 'alert.treat' | 'alert_rule.manage';
 /** Un dossier de contrat montre sa fiche, une alerte montre ses faits : il faut aussi le droit de les lire. */
-export type NodePermission = DecisionPermission | AlertPermission | AlertDataPermission;
+export type NodePermission = DecisionPermission | AlertPermission | AlertDataPermission | 'downtime_cost.read';
 /** Les membres actifs qui ont toutes ces permissions sur ce lieu (`membersWith` du module identity). */
 export type MembersWith = (permissions: readonly NodePermission[], node: OrgNodeId) => Promise<MembershipId[]>;
 
@@ -105,6 +105,10 @@ export const decisionRefusals = [
   'decision.limits_unlimited',
   'decision.rule_parameter',
   'decision.rule_awaiting',
+  'decision.cost_lines',
+  'decision.cost_stop',
+  'decision.option_replaced',
+  'decision.cost_record',
 ] as const;
 export type DecisionRefusal = (typeof decisionRefusals)[number];
 
@@ -191,6 +195,15 @@ const refusals: Record<string, DecisionRefusal> = {
   approval_policy_unlimited: 'decision.limits_unlimited',
   rule_setting_parameter: 'decision.rule_parameter',
   rule_setting_awaiting: 'decision.rule_awaiting',
+  decision_option_lines: 'decision.cost_lines',
+  decision_option_stop: 'decision.cost_stop',
+  decision_option_course: 'decision.cost_lines',
+  // L'option corrigée est d'un autre dossier, ou l'a déjà été.
+  decision_option_replaces_fkey: 'decision.option_replaced',
+  decision_option_replaces_key: 'decision.option_replaced',
+  decision_option_replaced: 'decision.option_replaced',
+  outcome_cost_lines: 'decision.cost_lines',
+  outcome_cost_record: 'decision.cost_record',
 };
 
 /** Une autre erreur passe telle quelle. Après un refus, la transaction entière est annulée. */

@@ -5,7 +5,6 @@
 import {
   earliestDay,
   textLimits,
-  decisionOptionKinds,
   decisionStrengths,
   type AlertResponse,
   type ContractResponse,
@@ -21,6 +20,7 @@ import {
   type EvidenceReliabilityCode,
   type IndicatorMeter,
   type IndicatorsResponse,
+  type OptionCourseCode,
 } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
@@ -46,6 +46,7 @@ import {
 } from './common';
 import { Hypothesis } from './availability';
 import { ActionFields, BaselineText, CaseFollowUp, DecisionLinks, emptyAction, limitOn, tomorrowIn } from './decision-follow-up';
+import { CostFields, costsOf, draftOf, emptyCosts, OptionsCompared, useOptionName } from './option-costs';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
 
 type Detail = DecisionCaseResponse;
@@ -353,6 +354,7 @@ function CasePage({ id, active }: { id: string; active: Active }) {
     await loaded.reload();
   };
   const canPrepare = data.status === 'OPEN' && can('decision_case.prepare');
+  const options = <OptionsPanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />;
   return (
     <div className="stack">
       <p>
@@ -424,11 +426,13 @@ function CasePage({ id, active }: { id: string; active: Active }) {
       </section>
 
       <CaseFollowUp data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
+      {/* Les preuves d'abord tant qu'on instruit ; ensuite, ce que coûte chaque choix. */}
+      {data.status !== 'OPEN' && options}
       <div className="grid-2 align-start">
         <EvidencePanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />
-        <OptionsPanel data={data} canAdd={canPrepare} onChanged={reload} />
+        <Hypotheses data={data} active={active} canAdd={canPrepare} onChanged={reload} />
       </div>
-      <Hypotheses data={data} active={active} canAdd={canPrepare} onChanged={reload} />
+      {data.status === 'OPEN' && options}
       <div className="grid-2 align-start">
         <DecisionPanel data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
         <section {...card('time')} aria-labelledby="case-history">
@@ -847,110 +851,92 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
 
 // ————— Options —————
 
-function OptionItem({ option, chosen }: { option: Option; chosen: boolean }) {
-  const t = useTranslations('Decision.case');
-  const d = useTranslations('Decision');
-  return (
-    <li>
-      <div className="defect-head">
-        <span className="badge">{d(`optionKind.${option.kind}`)}</span>
-        {chosen && <span className="badge case-decided">{t('chosen')}</span>}
-      </div>
-      <p className="description">
-        <strong>
-          <bdi>{option.summary}</bdi>
-        </strong>
-      </p>
-      <p className="description">
-        <bdi>{option.consequences}</bdi>
-      </p>
-      <dl className="facts">
-        <dt>{t('cost')}</dt>
-        <dd>
-          {option.estimatedCost === null ? (
-            <span className="muted">{t('notEstimated')}</span>
-          ) : (
-            <bdi dir="ltr" className="number">
-              {option.estimatedCost}
-              {'\u00a0'}
-              {option.currency}
-            </bdi>
-          )}
-        </dd>
-        <dt>{t('delay')}</dt>
-        <dd>
-          {option.estimatedDelayHours === null ? (
-            <span className="muted">{t('notEstimated')}</span>
-          ) : (
-            t('hours', { hours: option.estimatedDelayHours })
-          )}
-        </dd>
-      </dl>
-    </li>
-  );
-}
+/** Ce qu'on peut ajouter : pour un équipement, les choix à comparer par leur nom ; ailleurs, agir en général. */
+const natures = {
+  INSPECT: { kind: 'INSPECT', course: null },
+  REPAIR: { kind: 'ACT', course: 'REPAIR' },
+  POSTPONE: { kind: 'ACT', course: 'POSTPONE' },
+  REPLACE: { kind: 'ACT', course: 'REPLACE' },
+  ACT: { kind: 'ACT', course: null },
+  DO_NOTHING: { kind: 'DO_NOTHING', course: null },
+} as const satisfies Record<string, { kind: DecisionOptionKindCode; course: OptionCourseCode | null }>;
+type Nature = keyof typeof natures;
+const emptyOption = { nature: '' as Nature | '', summary: '', consequences: '', costs: emptyCosts, delay: '', replaces: null as Option | null };
 
-function OptionsPanel({ data, canAdd, onChanged }: { data: Detail; canAdd: boolean; onChanged: () => Promise<void> }) {
+function OptionsPanel({ data, active, canAdd, onChanged }: { data: Detail; active: Active; canAdd: boolean; onChanged: () => Promise<void> }) {
   const t = useTranslations('Decision.case');
-  const d = useTranslations('Decision');
+  const costs = useTranslations('Decision.costs');
   const fleet = useTranslations('Fleet');
-  const [kind, setKind] = useState<DecisionOptionKindCode | ''>('');
-  const [summary, setSummary] = useState('');
-  const [consequences, setConsequences] = useState('');
-  const [cost, setCost] = useState('');
-  const [delay, setDelay] = useState('');
+  const name = useOptionName();
+  const [draft, setDraft] = useState(emptyOption);
   const { busy, refusal, done, send } = useSubmit();
   const chosen = data.decisions.find((one) => one.kind === 'CHOICE')?.optionId;
+  const onAsset = data.subjectNow !== null;
+  const change = (part: Partial<typeof draft>) => { setDraft({ ...draft, ...part }); };
+  const correct = (option: Option) => {
+    setDraft({
+      nature: option.course ?? option.kind,
+      summary: option.summary,
+      consequences: option.consequences,
+      costs: draftOf(option),
+      delay: option.estimatedDelayHours === null ? '' : String(option.estimatedDelayHours),
+      replaces: option,
+    });
+    document.getElementById('option-form')?.scrollIntoView();
+    document.getElementById('option-kind')?.focus();
+  };
   return (
     <section {...card('money')} aria-labelledby="options-title">
-      <h2 id="options-title">{t('options')}</h2>
+      <h2 id="options-title">{costs('title')}</h2>
       <p className="hint">{t('optionsHint')}</p>
-      {data.options.length === 0 ? (
-        <p className="muted">{t('noOptions')}</p>
-      ) : (
-        <ul className="defect-list">
-          {data.options.map((option) => (
-            <OptionItem key={option.id} option={option} chosen={option.id === chosen} />
-          ))}
-        </ul>
-      )}
+      <OptionsCompared data={data} active={active} chosen={chosen} onCorrect={canAdd ? correct : null} />
       {canAdd && (
         <form
+          id="option-form"
           aria-labelledby="option-form-title"
           onSubmit={(event) => {
             event.preventDefault();
+            if (draft.nature === '') return;
             const body = {
-              kind,
-              summary,
-              consequences,
+              ...natures[draft.nature],
+              summary: draft.summary,
+              consequences: draft.consequences,
+              estimatedCost: null,
+              costs: costsOf(draft.costs, onAsset),
               // Vide : non estimé. Jamais zéro à la place de la personne.
-              estimatedCost: cost === '' ? null : cost,
-              estimatedDelayHours: delay === '' ? null : Number(delay),
+              estimatedDelayHours: draft.delay === '' ? null : Number(draft.delay),
+              replacesId: draft.replaces?.id ?? null,
             };
             send(`/decision-cases/${data.id}/options`, body, async () => {
-              setKind('');
-              setSummary('');
-              setConsequences('');
-              setCost('');
-              setDelay('');
+              setDraft(emptyOption);
               await onChanged();
               return t('optionDone');
             });
           }}
         >
-          <h3 id="option-form-title">{t('optionAdd')}</h3>
+          <h3 id="option-form-title">{draft.replaces === null ? t('optionAdd') : costs('correcting')}</h3>
+          {draft.replaces !== null && (
+            <p className="hint">
+              <bdi>{draft.replaces.summary}</bdi> · {costs('correctingHint')}{' '}
+              <button type="button" className="link" onClick={() => { setDraft(emptyOption); }}>
+                {costs('correctCancel')}
+              </button>
+            </p>
+          )}
           <Labeled id="option-kind" label={t('optionKind')}>
-            <select id="option-kind" required value={kind} onChange={(event) => { setKind(event.target.value as DecisionOptionKindCode); }}>
+            <select id="option-kind" required value={draft.nature} onChange={(event) => { change({ nature: event.target.value as Nature }); }}>
               <option value="">{fleet('choose')}</option>
-              {decisionOptionKinds.map((one) => (
-                <option key={one} value={one}>
-                  {d(`optionKind.${one}`)}
-                </option>
-              ))}
+              {(Object.keys(natures) as Nature[])
+                .filter((one) => onAsset || natures[one].course === null || one === draft.nature)
+                .map((one) => (
+                  <option key={one} value={one}>
+                    {onAsset && one === 'ACT' ? costs('otherAct') : name(natures[one])}
+                  </option>
+                ))}
             </select>
           </Labeled>
           <Labeled id="option-summary" label={t('summary')}>
-            <input id="option-summary" required maxLength={textLimits.title} value={summary} onChange={(event) => { setSummary(event.target.value); }} />
+            <input id="option-summary" required maxLength={textLimits.title} value={draft.summary} onChange={(event) => { change({ summary: event.target.value }); }} />
           </Labeled>
           <Labeled id="option-consequences" label={t('consequences')} hint={t('consequencesHint')}>
             <textarea
@@ -958,21 +944,11 @@ function OptionsPanel({ data, canAdd, onChanged }: { data: Detail; canAdd: boole
               required
               maxLength={textLimits.text}
               aria-describedby="option-consequences-hint"
-              value={consequences}
-              onChange={(event) => { setConsequences(event.target.value); }}
+              value={draft.consequences}
+              onChange={(event) => { change({ consequences: event.target.value }); }}
             />
           </Labeled>
-          <Labeled id="option-cost" label={t('cost')} hint={t('costHint')}>
-            <input
-              id="option-cost"
-              dir="ltr"
-              inputMode="decimal"
-              pattern="\d{1,16}(\.\d{1,2})?"
-              aria-describedby="option-cost-hint"
-              value={cost}
-              onChange={(event) => { setCost(event.target.value); }}
-            />
-          </Labeled>
+          <CostFields value={draft.costs} onAsset={onAsset} onChange={(value) => { change({ costs: value }); }} />
           <Labeled id="option-delay" label={t('delay')} hint={t('delayHint')}>
             <input
               id="option-delay"
@@ -980,13 +956,13 @@ function OptionsPanel({ data, canAdd, onChanged }: { data: Detail; canAdd: boole
               inputMode="numeric"
               pattern="\d{1,5}"
               aria-describedby="option-delay-hint"
-              value={delay}
-              onChange={(event) => { setDelay(event.target.value); }}
+              value={draft.delay}
+              onChange={(event) => { change({ delay: event.target.value }); }}
             />
           </Labeled>
           <RefusalText answer={refusal} />
           <Done text={done} />
-          <Submit busy={busy}>{t('optionSubmit')}</Submit>
+          <Submit busy={busy}>{draft.replaces === null ? t('optionSubmit') : costs('correctSubmit')}</Submit>
         </form>
       )}
     </section>
@@ -1201,7 +1177,7 @@ const inWords = 'STATEMENT';
 /** Monté de nouveau quand le dossier change de version : on décide sur ce qu'on vient de lire. */
 function DecideForm({ data, active, onChanged }: { data: Detail; active: Active; onChanged: () => Promise<void> }) {
   const t = useTranslations('Decision.case');
-  const d = useTranslations('Decision');
+  const name = useOptionName();
   const i = useTranslations('Indicators');
   const fleet = useTranslations('Fleet');
   const locale = useLocale();
@@ -1264,7 +1240,8 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
       )}
       <fieldset className="field">
         <legend>{t('choice')}</legend>
-        {data.options.map((option) => {
+        {data.options.filter(({ replacedBy }) => replacedBy === null).map((option) => {
+          const cost = option.costs === null ? option.estimatedCost : option.costs.net;
           const limit = limitOn(data, option);
           const blocked = rejected || stale || (low && option.kind !== 'INSPECT') || limit !== null;
           return (
@@ -1278,7 +1255,8 @@ function DecideForm({ data, active, onChanged }: { data: Detail; active: Active;
                 onChange={() => { setChoice(option.id); }}
               />
               <span>
-                {d(`optionKind.${option.kind}`)} · <bdi>{option.summary}</bdi>
+                {name(option)} · <bdi>{option.summary}</bdi>
+                {cost !== null && option.currency !== null && <> · <Money amount={cost} currency={option.currency} /></>}
                 {limit !== null && <span className="reason">{t(limit)}</span>}
               </span>
             </label>

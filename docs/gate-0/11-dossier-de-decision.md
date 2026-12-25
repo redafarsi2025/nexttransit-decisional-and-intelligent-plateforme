@@ -11,7 +11,7 @@
 
 ## 1. Les dix éléments
 
-Les lignes marquées ◇ viennent de la mission 3.35 (demande 42, fusionnée le 24/12/2026).
+Les lignes marquées ◇ viennent de la mission 3.35 (demande 42, fusionnée le 24/12/2026), celles marquées ◆ de la 3.13.
 
 | Élément | Ce qu'il contient | Où il vit (`decision.*`) | Règle |
 |---|---|---|---|
@@ -21,16 +21,16 @@ Les lignes marquées ◇ viennent de la mission 3.35 (demande 42, fusionnée le 
 | **4. Signal** | Règle, version, valeurs, gravité, délai, responsable | `alert`, `alert_event` | Un signal n'est pas une faute. Le verdict (vrai, faux, inconnu) se dit à la fermeture |
 | **5. Contexte** | Un équipement, un lieu **ou** un contrat, avec son origine | `control_case` : `asset_id`, `org_node_id`, `contract_id`, `origin_defect_id`, `origin_alert_id` | Aucun équipement obligatoire |
 | **6. Options** | Au moins deux quand elles existent, dont « ne rien faire » ; causes possibles à part | `decision_option` ; `case_hypothesis` | Une cause est une hypothèse, jamais une preuve |
-| **7. Évaluation** | Coût, délai, conséquences et risques de chaque option ; solidité motivée ◇ | `decision_option` ; `control_case.strength` ◇ | Un coût inconnu s'affiche « non estimé ». La solidité ne dépasse pas la fiabilité |
+| **7. Évaluation** | Coût ligne par ligne ◆, délai, conséquences et risques de chaque option ; solidité motivée ◇ | `decision_option` ; `control_case.strength` ◇ | Un coût inconnu s'affiche « non estimé » ; le risque de panne s'affiche « non chiffré » ◆. La solidité ne dépasse pas la fiabilité |
 | **8. Autorisation** | Qui décide, son motif, son plafond ◇ | `decision` ; `approval_policy` ◇ | Qui a préparé ne décide pas, sauf motif écrit et visible. Les plafonds du jour d'ouverture valent pour le dossier |
 | **9. Action** ◇ | Une personne, une date, une preuve d'exécution | `action`, `action_event` | « Action faite » n'est pas « résultat confirmé » |
-| **10. Résultat** ◇ | Situation de départ, effet attendu, effet constaté : confirmé, non confirmé ou non mesurable ; leçon | `decision` ; `outcome` | Pas avant la date dite. Un résultat ne se réécrit pas |
+| **10. Résultat** ◇ | Situation de départ, effet attendu, effet constaté : confirmé, non confirmé ou non mesurable ; coût réel ◆ ; leçon | `decision` ; `outcome` | Pas avant la date dite. Un résultat ne se réécrit pas |
 
-Au moment de décider, les éléments 2 à 7 sont copiés dans une forme versionnée (`case_inputs/4`, puis `/5` ◇, qui ajoute les plafonds) avec leur empreinte. Le décideur et son motif sont dans la ligne `decision`, en ajout seul. La décision ne se rouvre pas : un autre choix est un autre dossier.
+Au moment de décider, les éléments 2 à 7 sont copiés dans une forme versionnée (`case_inputs/4`, puis `/5` ◇, qui ajoute les plafonds, puis `/6` ◆, qui ajoute les lignes de coût) avec leur empreinte. Le décideur et son motif sont dans la ligne `decision`, en ajout seul. La décision ne se rouvre pas : un autre choix est un autre dossier.
 
 ## 2. Deux domaines, une même structure
 
-Exemples fictifs. Le premier vient avec la 3.23 (demande 41, fusionnée) ; le second viendra avec la 3.31.
+Exemples fictifs. Le premier existe depuis la 3.23 (demande 41, fusionnée) ; le second viendra avec la 3.31.
 
 | Élément | Consommation de gasoil | Rupture de stock |
 |---|---|---|
@@ -61,7 +61,6 @@ Le contrôleur refuse une livraison qui crée une seconde table d'alertes, de d�
 | Manque | Où il est traité |
 |---|---|
 | Un fichier comme preuve (facture, photo) | 3.36 |
-| Coût prévu comparé au coût réel ; « réparer, reporter, remplacer » côte à côte | 3.13 |
-| Le risque d'une option s'écrit en mots, dans ses conséquences. Aucun champ séparé, aucun score | Choix gardé : une probabilité sans données serait inventée. À revoir avec la 3.13 |
+| Le risque d'une option s'écrit en mots, dans ses conséquences. Aucun champ séparé, aucun score | Choix gardé en 3.13 : une probabilité sans données serait inventée. L'écran dit seulement qu'une panne reste possible |
 | La fraîcheur d'une donnée se lit sur chaque preuve, sans mention commune à tout le dossier | À proposer à Redha avec la 3.12 |
 | Apprendre des résultats | 3.38 |

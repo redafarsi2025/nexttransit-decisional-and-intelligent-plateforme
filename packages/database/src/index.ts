@@ -77,6 +77,7 @@ export type {
   Locale,
   MembershipStatus,
   MeterKind,
+  OptionCostLine,
   OrgNodeType,
   OutcomeResult,
   QuarantineReason,
