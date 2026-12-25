@@ -125,6 +125,7 @@ beforeAll(async () => {
       webOrigin,
       secondFactorKey: newSecondFactorKey(),
       importLimits: { maxBytes: 1024 * 1024, maxRows: 1000 },
+      trustProxy: false,
     },
     workerDatabaseUrl: database.urlOf('nt_worker'),
     adminDatabaseUrl: database.urlOf('postgres'),

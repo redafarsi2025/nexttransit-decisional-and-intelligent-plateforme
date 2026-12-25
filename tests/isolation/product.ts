@@ -99,6 +99,7 @@ export async function startProduct(sender?: MailSender) {
     webOrigin,
     secondFactorKey: newSecondFactorKey(),
     importLimits,
+    trustProxy: false,
   });
   const routes: { method: string; url: string }[] = [];
   app

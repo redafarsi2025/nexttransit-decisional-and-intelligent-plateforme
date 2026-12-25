@@ -64,7 +64,7 @@ export async function createApp(config: ApiConfig): Promise<NestFastifyApplicati
   const backend = new Backend(config);
   // Aucun formulaire n'envoie plus que quelques champs.
   const formLimit = settings.api.formMaxKibibytes * 1024;
-  const adapter = new FastifyAdapter({ bodyLimit: formLimit });
+  const adapter = new FastifyAdapter({ bodyLimit: formLimit, trustProxy: config.trustProxy });
   // Sauf le dépôt d'un fichier, en base64 dans du JSON : un tiers de plus que le fichier, et ses autres champs.
   // Le module refuse ensuite un fichier plus long que la limite (`import.file_too_large`).
   const depositLimit = Math.ceil(config.importLimits.maxBytes / 3) * 4 + formLimit;
