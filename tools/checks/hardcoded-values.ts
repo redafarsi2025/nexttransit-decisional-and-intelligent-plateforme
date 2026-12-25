@@ -32,6 +32,11 @@ export const exceptions: readonly Exception[] = [
     found: "'SMTP_URL doit avoir la forme smtps://hôte:port, sans autre réglage'",
     reason: 'forme attendue, citée dans l’erreur de démarrage',
   },
+  {
+    file: 'packages/calculation-engine/src/service-due.ts',
+    found: 'farthestDays = 36_500',
+    reason: 'un siècle : garde le calcul d’une date projetée dans le calendrier, sans décider d’aucune échéance',
+  },
   { file: 'modules/identity/src/assumptions.ts', found: 'memoryCost: 19_456', reason: 'Argon2id : imposé par la contrainte de la base' },
   { file: 'modules/identity/src/assumptions.ts', found: 'timeCost: 2', reason: 'Argon2id : imposé par la contrainte de la base' },
   { file: 'modules/identity/src/second-factor.ts', found: 'sealed.length < 30', reason: 'forme du secret chiffré : version, vecteur et sceau AES-GCM' },

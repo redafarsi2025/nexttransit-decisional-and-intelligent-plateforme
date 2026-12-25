@@ -5,6 +5,7 @@ import {
   textLimits,
   defectSeverities,
   downtimeCauses,
+  type AssetServiceDuesResponse,
   type AssetSystemsResponse,
   type DecisionCasesResponse,
   type DefectSeverityCode,
@@ -18,6 +19,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
+import { AssetServices } from './asset-services';
 import { SystemBadge, systemAnswer, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useCitedBounds, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
@@ -94,11 +96,11 @@ export function TimeField({
   );
 }
 
-export function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
+export function Submit({ busy, disabled = false, children }: { busy: boolean; disabled?: boolean; children: ReactNode }) {
   const fleet = useTranslations('Fleet');
   return (
     <div className="actions">
-      <button type="submit" disabled={busy} aria-busy={busy}>
+      <button type="submit" disabled={busy || disabled} aria-busy={busy}>
         {busy ? fleet('working') : children}
       </button>
     </div>
@@ -117,12 +119,14 @@ export function AssetMaintenance({
   assetId,
   active,
   retired,
+  services,
   onChanged,
 }: {
   assetId: string;
   active: Active;
   retired: boolean;
-  onChanged?: () => Promise<void>;
+  services: AssetServiceDuesResponse;
+  onChanged: () => Promise<void>;
 }) {
   const defects = useLoad<DefectsResponse>(`/assets/${assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(`/assets/${assetId}/downtimes`);
@@ -138,7 +142,7 @@ export function AssetMaintenance({
   const can = (permission: string) => active.permissions.includes(permission);
   const open = downtimes.data.items.find(({ endedAt }) => endedAt === null) ?? null;
   const reload = async () => {
-    await Promise.all([defects.reload(), downtimes.reload(), orders.reload(), cases.reload(), onChanged?.()]);
+    await Promise.all([defects.reload(), downtimes.reload(), orders.reload(), cases.reload(), onChanged()]);
   };
   return (
     <>
@@ -164,6 +168,7 @@ export function AssetMaintenance({
         onChanged={reload}
       />
     </div>
+    <AssetServices assetId={assetId} active={active} data={services} systems={systems.data.items} onChanged={reload} />
     <WorkOrdersPanel
       active={active}
       retired={retired}

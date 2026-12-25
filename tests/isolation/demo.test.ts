@@ -11,6 +11,7 @@ import {
   indicatorResponse,
   indicatorsResponse,
   assetsResponse,
+  assetServiceDuesResponse,
   assetSystemsResponse,
   batchesResponse,
   contractsResponse,
@@ -20,6 +21,9 @@ import {
   exceptionsResponse,
   followUpResponse,
   expenseSummaryResponse,
+  serviceDuesResponse,
+  servicePlansResponse,
+  serviceStates,
   thirdPartiesResponse,
   unregisteredContractsResponse,
   workOrderResponse,
@@ -95,6 +99,10 @@ async function misplaced(): Promise<unknown[]> {
          OR EXISTS (SELECT FROM decision.action_event e WHERE e.tenant_id = a.tenant_id AND e.action_id = a.id AND e.due_on <> a.due_on)
      UNION ALL SELECT 'résultat ' || r.observation FROM decision.outcome r JOIN decision.decision d ON d.tenant_id = r.tenant_id AND d.id = r.decision_id
        WHERE r.reviewed_at::date < d.review_on OR r.reviewed_at > now() - interval '6 hours'
+     UNION ALL SELECT 'entretien ' || b.asset_id FROM maintenance.service_baseline b
+       WHERE b.done_on > (b.created_at AT TIME ZONE 'Africa/Algiers')::date OR b.created_at > now() - interval '3 days'
+     UNION ALL SELECT 'échéance traitée ' || d.kind FROM maintenance.due_item d
+       WHERE d.done_on <> (d.completed_at AT TIME ZONE 'Africa/Algiers')::date OR d.completed_at > now() - interval '30 days'
      UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
   return rows;
@@ -223,6 +231,19 @@ describe('Données de démonstration', () => {
     const orders = workOrdersResponse.parse(await get(`/assets/${idOf(sector.cast.toSign)}/work-orders`)).items;
     const signed = await Promise.all(orders.map(async ({ id }) => workOrderResponse.parse(await get(`/work-orders/${id}`))));
     expect(signed.flatMap(({ findings }) => findings.map(({ systemCode }) => systemCode))).toContain(toSign.repaired);
+
+    // Les cinq états d'un entretien le même jour, en km et en heures moteur, sans rien supposer du dernier inconnu.
+    const plans = servicePlansResponse.parse(await get('/service-plans'));
+    expect(plans.items).toHaveLength(sector.services.length + 1);
+    expect(plans.setting?.usageDays).toBe(sector.usageDays);
+    const dues = serviceDuesResponse.parse(await get('/service-dues'));
+    for (const state of serviceStates) expect(dues.counts[state], state).toBeGreaterThan(0);
+    expect(dues.likelyReached).toBeGreaterThan(0);
+    expect(dues.assetsWithoutPlan).toBe(sector.slug === 'btph' ? 1 : 0);
+    expect(dues.items.filter(({ workOrder }) => workOrder !== null).length).toBeGreaterThan(0);
+    const planned = assetServiceDuesResponse.parse(await get(`/assets/${idOf(sector.cast.slot)}/service-dues`));
+    expect(planned.history).toMatchObject([{ planName: sector.services[0]?.name, withinTolerance: true }]);
+    expect(planned.history[0]?.meters.length).toBeGreaterThan(0);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'DECIDED', 'DECIDED', 'DECIDED', 'PREPARED', 'PREPARED']);

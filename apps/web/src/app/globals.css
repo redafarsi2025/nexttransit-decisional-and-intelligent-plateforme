@@ -258,6 +258,12 @@ tr.quarantined td { background: #fffbeb; }
 .badge.alert-raised, .badge.alert-mine { background: var(--accent-wash); border-color: #b9d6da; color: var(--accent); }
 .badge.alert-snoozed { background: #fffbeb; border-color: #fde68a; color: #78350f; }
 .badge.alert-closed { text-decoration: line-through; }
+/* État d'un entretien : toujours une icône et un mot. */
+.badge.service-overdue { background: var(--danger-wash); border-color: #fecaca; color: var(--danger); }
+.badge.service-due { background: #fff7ed; border-color: #fed7aa; color: #7c2d12; }
+.badge.service-soon { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.badge.service-upcoming { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
+.badge.service-unknown { border-style: dashed; border-color: var(--line-strong); }
 /* Un geste à la fois : les autres restent repliés. */
 .gesture { border-block-start: 1px solid var(--edge, var(--line)); padding-block: 0.25rem; }
 .gesture > summary { cursor: pointer; font-weight: 600; padding-block: 0.625rem; }
@@ -365,7 +371,13 @@ button.today { justify-self: start; align-self: flex-start; font-size: 0.875rem;
 table.expenses td:first-child { white-space: nowrap; }
 table.expenses td:nth-child(5) { min-inline-size: 13rem; }
 table button.link { text-align: start; }
-.table-wrap + .actions { margin-block-start: 1rem; }
+.table-wrap + .actions, .defect-list + .actions, .defect-list + .success, .success + .actions, .defect-list + .warning { margin-block-start: 1rem; }
+.table-wrap + .hint { margin-block-start: 0.5rem; }
+.actions > a { align-self: center; }
+/* L'échéance et le détail de son calcul restent lisibles au téléphone : le tableau défile, la colonne ne se tasse pas. */
+table.dues td:nth-child(4) { min-inline-size: 16rem; }
+table.dues td:nth-child(5) { white-space: nowrap; }
+table.dues th[scope="row"] > a { white-space: nowrap; }
 table.expenses .amount + .badge { margin-inline-start: 0.5rem; }
 tr.cancelled .amount { text-decoration: line-through; }
 tr.cancelled { color: var(--muted); }

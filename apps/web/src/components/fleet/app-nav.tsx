@@ -3,11 +3,12 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '../../i18n/navigation';
 
-export type Section = 'alerts' | 'assets' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'contracts' | 'decisions' | 'settings' | 'imports';
+export type Section = 'alerts' | 'assets' | 'services' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'contracts' | 'decisions' | 'settings' | 'imports';
 
 const links: { section: Section | 'account'; href: string }[] = [
   { section: 'alerts', href: '/alerts' },
   { section: 'assets', href: '/assets' },
+  { section: 'services', href: '/preventive' },
   { section: 'availability', href: '/availability' },
   { section: 'indicators', href: '/indicators' },
   { section: 'downtime', href: '/downtime' },

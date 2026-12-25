@@ -112,6 +112,17 @@ async function backdate(admin: pg.Client, tenantId: TenantId, since: string, mom
         values,
       );
     }
+    // Un entretien clos par un ordre a eu lieu le jour de la signature : la base a écrit celui du chargement.
+    await admin.query(
+      `UPDATE maintenance.service_baseline SET done_on = ($4::timestamp)::date
+       WHERE tenant_id = $1 AND source = 'WORK_ORDER' AND created_at BETWEEN $2::timestamptz AND $3::timestamptz AND $5::text IS NOT NULL`,
+      values,
+    );
+    await admin.query(
+      `UPDATE maintenance.due_item SET done_on = ($4::timestamp)::date
+       WHERE tenant_id = $1 AND completed_at BETWEEN $2::timestamptz AND $3::timestamptz AND $5::text IS NOT NULL`,
+      values,
+    );
     for (const { name, columns } of tables) {
       const isRecent = (column: string) => `${column} BETWEEN $2::timestamptz AND $3::timestamptz`;
       await admin.query(

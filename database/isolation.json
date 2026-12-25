@@ -503,6 +503,58 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "maintenance.service_plan": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, class_id, asset_id, replaces_id, name, work, system_code, created_by, changed_by)",
+          "UPDATE (name, work, system_code, changed_by, retired_at)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.service_plan_criterion": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, plan_id, kind, interval_value, notice, tolerance)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.service_baseline": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, plan_id, asset_id, done_on, km_value, km_on, hours_value, hours_on, cycles_value, cycles_on, source, work_order_id, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.work_order_service": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, asset_id, plan_id)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.due_item": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, plan_id, plan_version, asset_id, work_order_id, kind, interval_value, tolerance, reference_value, reference_on, done_value, done_on, done_exact)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.service_setting": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, usage_days, created_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "maintenance.downtime_rate": {
       "scope": "TENANT_SCOPED",
       "rights": {

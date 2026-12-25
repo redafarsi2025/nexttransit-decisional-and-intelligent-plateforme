@@ -11,7 +11,7 @@
 
 ## 1. Les dix éléments
 
-Les lignes marquées ◇ viennent de la mission 3.35, celles marquées ◆ de la 3.13.
+Les lignes marquées ◇ viennent de la mission 3.35 (demande 42, fusionnée le 24/12/2026), celles marquées ◆ de la 3.13.
 
 | Élément | Ce qu'il contient | Où il vit (`decision.*`) | Règle |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Au moment de décider, les éléments 2 à 7 sont copiés dans une forme version
 
 ## 2. Deux domaines, une même structure
 
-Exemples fictifs. Le premier existe depuis la 3.23 ; le second viendra avec la 3.31.
+Exemples fictifs. Le premier existe depuis la 3.23 (demande 41, fusionnée) ; le second viendra avec la 3.31.
 
 | Élément | Consommation de gasoil | Rupture de stock |
 |---|---|---|

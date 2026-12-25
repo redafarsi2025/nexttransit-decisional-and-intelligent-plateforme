@@ -15,7 +15,8 @@ export type MaintenancePermission =
   | 'work_order.release'
   | 'work_order_labour.read'
   | 'downtime_cost.read'
-  | 'downtime_cost.manage';
+  | 'downtime_cost.manage'
+  | 'service_plan.manage';
 
 export interface Reader {
   /** Sous-requête des nœuds permis : `authorize(…).visibleNodes(permission)`. */
@@ -68,6 +69,20 @@ export const maintenanceRefusals = [
   'maintenance.rate_target',
   'maintenance.asset_unknown',
   'maintenance.amount_invalid',
+  'maintenance.plan_target',
+  'maintenance.plan_name_used',
+  'maintenance.plan_retired',
+  'maintenance.plan_changed',
+  'maintenance.plan_replaces',
+  'maintenance.plan_not_applied',
+  'maintenance.plan_criteria',
+  'maintenance.plan_margins',
+  'maintenance.plan_meter',
+  'maintenance.meter_value_invalid',
+  'maintenance.baseline_before_order',
+  'maintenance.baseline_proven',
+  'maintenance.service_ordered',
+  'maintenance.service_order_kind',
 ] as const;
 export type MaintenanceRefusal = (typeof maintenanceRefusals)[number];
 

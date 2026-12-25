@@ -54,7 +54,7 @@
       "assets": "Les dépenses d'un fournisseur se retrouvent par son nom, dans la même forme de comparaison : lecture seule"
     },
     "assets.asset_class": {
-      "maintenance": "Un coût de journée d'arrêt vaut pour une classe d'actifs : modules/maintenance vérifie qu'elle existe chez le client, lecture seule"
+      "maintenance": "Un coût de journée d'arrêt et un plan d'entretien valent pour une classe d'actifs : modules/maintenance vérifie qu'elle existe chez le client et montre son nom, lecture seule"
     },
     "org.operational_entity": {
       "kpi": "Un résultat figé porte sur une entité opérationnelle (équipement, contrat, chantier) : modules/kpi lit son nom et son nœud, pour la portée, sans l'écrire",
@@ -92,7 +92,7 @@
       "decision": "Une alerte montre qui en répond et qui a agi, une règle qui en est responsable : lecture seule du nom affiché des membres du client",
       "kpi": "Le responsable d'un indicateur et l'auteur d'un résultat figé se montrent par leur nom : lecture seule du nom affiché des membres du client",
       "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client",
-      "maintenance": "Un coût de journée d'arrêt montre qui l'a saisi : lecture seule du nom affiché des membres du client"
+      "maintenance": "Un coût de journée d'arrêt et un plan d'entretien montrent qui les a écrits : lecture seule du nom affiché des membres du client"
     },
     "iam.tenant": {
       "maintenance": "Un coût de journée d'arrêt vaut à partir de minuit chez le client : lecture seule de timezone",

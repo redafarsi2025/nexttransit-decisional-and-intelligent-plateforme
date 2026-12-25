@@ -50,6 +50,9 @@ export const lastPage = 10_000;
 export const alertPolicyMaximum = { criticalHours: 720, highDays: 90, mediumDays: 90, criticalBudget: 100 } as const;
 export const waitDaysMaximum = 90;
 
+/** Plus longue période de relevés pour mesurer l'usage moyen, en jours. La durée elle-même est celle du client. */
+export const usageDaysMaximum = 3650;
+
 /** Délai estimé d'une option, en heures. */
 export const estimatedDelayMaximum = 100_000;
 
@@ -74,6 +77,8 @@ export const listLimits = {
   acceptedIssues: 20,
   /** Anomalies traitées par un ordre de travail. */
   workOrderDefects: 50,
+  /** Entretiens traités par un ordre préventif. */
+  workOrderServices: 50,
   /** Lignes de coût d'une option. */
   optionCosts: 20,
   /** Lignes du coût réel relevé à une revue. */

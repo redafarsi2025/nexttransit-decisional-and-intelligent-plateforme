@@ -192,6 +192,7 @@ export class MaintenanceController {
         kind: body.kind,
         description: body.description,
         defectIds: body.defectIds,
+        servicePlanIds: body.servicePlanIds,
       }),
     );
   }
