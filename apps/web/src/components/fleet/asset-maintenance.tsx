@@ -175,7 +175,10 @@ export function AssetMaintenance({
         inspection('asset.reportText', { point: position === null ? name : inspection('record.pointAt', { name, position }), value: measure(unitCode, latest.value) }),
         // Les limites d'aujourd'hui ne sont pas celles du jour de la mesure : elles ne se citent pas alors.
         ...(latest.limitsChanged ? [] : [...near(limits?.lowLimit, 'low'), ...near(limits?.highLimit, 'high')]),
-      ].join('\n'),
+      ]
+        .join('\n')
+        // Les marques de sens de lecture servent à l'écran, pas à un texte enregistré.
+        .replace(/[\u2068\u2069]/g, ''),
       observedAt: nowIn(active.timeZone, new Date(latest.measuredAt)),
     }));
   };

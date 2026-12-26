@@ -229,8 +229,8 @@ function History({ active, data, units, onChanged }: Pick<Props, 'active' | 'dat
   const fleet = useTranslations('Fleet');
   const assets = useTranslations('Assets');
   return (
-    <>
-      <h3>{t('history.title')}</h3>
+    <details className="gesture">
+      <summary>{t('history.title')}</summary>
       {data.inspections.length === 0 ? (
         <p className="muted">{t('history.none')}</p>
       ) : (
@@ -276,21 +276,24 @@ function History({ active, data, units, onChanged }: Pick<Props, 'active' | 'dat
         </div>
       )}
       {data.truncated && <p className="hint">{fleet('truncated', { count: data.inspections.length })}</p>}
-    </>
+    </details>
   );
 }
 
 function MeasurementLine({ measurement, units, onChanged }: { measurement: Measurement; units: Units; onChanged: () => Promise<void> }) {
   const t = useTranslations('Inspections.history');
+  const record = useTranslations('Inspections.record');
   const fleet = useTranslations('Fleet');
   const measure = useMeasure(units);
   const [open, setOpen] = useState(false);
   const { point, value, verdict, correction, discarded, canDiscard } = measurement;
   return (
     <li>
-      <PointName point={point} />{' '}
       <strong className={discarded ? 'number struck' : 'number'}>{measure(point.unitCode, value)}</strong>{' '}
       {discarded ? <span className="badge">{t('discarded')}</span> : <VerdictBadge verdict={verdict} />}
+      <span className="sub">
+        <bdi>{point.position === null ? point.name : record('pointAt', { name: point.name, position: point.position })}</bdi>
+      </span>
       {correction && <span className="sub">{t('correction')}</span>}
       {discarded && (
         <span className="reason">
