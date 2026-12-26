@@ -291,7 +291,16 @@
       "baseline_before_order": "Un ordre de travail clos a déjà fait cet entretien à une date plus récente.",
       "baseline_proven": "Un ordre de travail signé prouve cet entretien : ce qu'il a enregistré ne se retire pas et ne se remplace pas.",
       "service_ordered": "Un ordre ouvert traite déjà l'un de ces entretiens. Rechargez la page.",
-      "service_order_kind": "Seul un ordre préventif peut traiter un entretien prévu."
+      "service_order_kind": "Seul un ordre préventif peut traiter un entretien prévu.",
+      "point_name_used": "Un point de mesure porte déjà ce nom à cet endroit, pour cette classe.",
+      "point_retired": "Ce point de mesure est retiré : il ne se mesure plus et ne se règle plus.",
+      "point_other_class": "Ce point de mesure ne concerne pas la classe de cet actif. Rechargez la page.",
+      "unit_unknown": "Choisissez une unité de la liste.",
+      "limits_invalid": "Limites invalides : la limite basse est sous la limite haute, une alerte se place entre les deux et ne va pas sans sa limite. Trois décimales au plus.",
+      "limits_changed": "Quelqu'un a changé ces limites depuis que vous les avez ouvertes. Rechargez la page, puis recommencez.",
+      "value_invalid": "Mesure invalide : un nombre, avec trois décimales au plus.",
+      "inspection_empty": "Donnez au moins une mesure.",
+      "measurement_discarded": "Cette mesure est déjà écartée."
     },
     "system": {
       "label": "Système touché",
@@ -1179,7 +1188,8 @@
       "expenses": "Dépenses",
       "contracts": "Contrats",
       "alerts": "Alertes",
-      "services": "Entretiens"
+      "services": "Entretiens",
+      "inspections": "Inspections"
     },
     "refusal": {
       "code_in_use": "Ce code est déjà utilisé par un autre lieu."
@@ -2940,6 +2950,146 @@
     "order": {
       "title": "Entretiens traités",
       "reminder": "Avant de signer, relevez le compteur sur la <link>fiche de l'actif</link> : la prochaine échéance partira du relevé du jour de la signature, ou du dernier relevé connu."
+    }
+  },
+  "Inspections": {
+    "title": "Inspections mesurées",
+    "lead": "Les mesures prises à la main, comparées aux limites que votre entreprise a fixées. Sans limite, une mesure se garde sans jugement.",
+    "pointsLink": "Points de mesure et limites",
+    "back": "Retour aux mesures à regarder",
+    "never": "Jamais mesuré",
+    "validUntil": "Valable jusqu'au <date></date>",
+    "expiredOn": "Valable jusqu'au <date></date> seulement",
+    "limitsChanged": "Les limites ont changé depuis cette mesure : son jugement est celui du jour où elle a été prise.",
+    "verdict": {
+      "CRITICAL": "▲ Limite atteinte",
+      "WARNING": "◆ Proche de la limite",
+      "OK": "○ Dans les limites",
+      "NO_LIMIT": "◇ Sans jugement"
+    },
+    "redo": {
+      "EXPIRED": "● À refaire",
+      "NEVER": "● Jamais mesuré"
+    },
+    "watch": {
+      "CRITICAL": "▲ Limite atteinte",
+      "WARNING": "◆ Proche de la limite",
+      "REDO": "● À mesurer"
+    },
+    "limits": {
+      "none": "Aucune limite fixée",
+      "low": "Limite basse : {value}",
+      "high": "Limite haute : {value}",
+      "lowWarning": "Alerte dès {value} en descendant",
+      "highWarning": "Alerte dès {value} en montant",
+      "error": "Erreur de l'instrument : {value} au plus",
+      "validity": "{days, plural, one {Une mesure vaut # jour} other {Une mesure vaut # jours}}",
+      "own": "Limites propres à cet actif"
+    },
+    "list": {
+      "title": "Mesures à regarder",
+      "filters": "Choisir ce qui s'affiche",
+      "all": "Tout",
+      "count": "{state} : {count}",
+      "caption": "Mesures à regarder, la limite atteinte d'abord",
+      "asset": "Actif",
+      "point": "Point de mesure",
+      "latest": "Dernière mesure",
+      "limits": "Limites",
+      "nothing": "Aucune mesure n'atteint une limite et aucune n'est à refaire.",
+      "none": "Rien dans cette liste.",
+      "noPoints": "Aucun point de mesure pour l'instant",
+      "noPointsHint": "Dites d'abord ce que vous mesurez : une épaisseur de garniture, une profondeur de pneu, une pression. Aucun point ni aucune limite n'est proposé d'office : c'est votre entreprise qui les donne.",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "pages": "Page {page} sur {pages}"
+    },
+    "points": {
+      "title": "Points de mesure et limites",
+      "lead": "Ce qui se mesure sur chaque classe d'actifs, comment, et vos limites. Une limite peut aussi être propre à un seul actif, depuis sa fiche.",
+      "method": "Comment mesurer",
+      "unit": "Unité : {unit}",
+      "change": "Changer les limites",
+      "retire": "Retirer",
+      "add": "Ajouter un point de mesure",
+      "saved": "Point de mesure enregistré.",
+      "changed": "Limites enregistrées. Les mesures déjà prises gardent leur jugement.",
+      "retired": "Point retiré. Ses mesures restent lisibles sur la fiche des actifs.",
+      "retireHint": "Le point ne se mesurera plus. Ses mesures restent lisibles. Un retrait est définitif ; un autre point peut reprendre le même nom.",
+      "confirmRetire": "Retirer ce point",
+      "changedBy": "Réglé par <name></name>, <date></date>",
+      "withOwn": "{count, plural, one {# actif a ses propres limites} other {# actifs ont leurs propres limites}}"
+    },
+    "form": {
+      "lead": "Un point est un seul endroit, mesuré d'une seule façon et dans une seule unité : ses mesures se comparent dans le temps. Pour changer l'un des trois, retirez le point et créez-en un autre.",
+      "class": "Classe d'actifs",
+      "name": "Ce qui se mesure",
+      "nameHint": "Exemple : épaisseur de garniture.",
+      "position": "Où",
+      "positionHint": "Exemple : avant gauche. Vide si l'endroit est unique.",
+      "method": "Comment",
+      "methodHint": "L'instrument et la façon de faire.",
+      "conditions": "Dans quelles conditions",
+      "conditionsHint": "Exemple : à froid, à vide. Vide si rien n'est exigé.",
+      "system": "Système mesuré",
+      "systemHint": "Il relie la mesure aux pannes du même système.",
+      "unit": "Unité",
+      "unitHint": "L'unité ne se change plus ensuite.",
+      "unitOption": "{unit} ({examples})",
+      "limits": "Limites de votre entreprise",
+      "limitsHint": "Tout est facultatif. Une valeur égale à la limite l'atteint. Un champ vide veut dire « pas de limite », jamais zéro.",
+      "inUnit": "{label} ({unit})",
+      "lowLimit": "Limite basse",
+      "lowWarning": "Alerte avant la limite basse",
+      "highWarning": "Alerte avant la limite haute",
+      "highLimit": "Limite haute",
+      "readingError": "Erreur de l'instrument",
+      "validityDays": "Durée de validité (jours)",
+      "validityHint": "Au-delà, la mesure est à refaire. Vide : aucune durée.",
+      "changeHint": "Ces valeurs remplacent les précédentes pour les prochaines mesures. Les mesures déjà prises gardent leur jugement.",
+      "saveLimits": "Enregistrer les limites",
+      "save": "Enregistrer le point"
+    },
+    "asset": {
+      "title": "Inspections mesurées",
+      "none": "Aucun point de mesure pour la classe de cet actif.",
+      "report": "Signaler une anomalie",
+      "reportText": "{point} : {value}",
+      "giveOwn": "Fixer des limites propres à cet actif",
+      "changeOwn": "Changer les limites de cet actif",
+      "backToClass": "Reprendre les limites de la classe",
+      "ownHint": "Ces limites remplacent celles de la classe, pour cet actif seulement."
+    },
+    "record": {
+      "title": "Enregistrer une inspection",
+      "hint": "Remplissez seulement ce que vous avez mesuré. L'inspection s'enregistre en une fois.",
+      "inspectedAt": "Mesuré le",
+      "pointAt": "{name}, {position}",
+      "value": "{point} ({unit})",
+      "meters": "Compteurs relevés en même temps",
+      "metersHint": "Facultatif. Le relevé rejoint l'historique des compteurs de l'actif.",
+      "meter": "{kind} ({unit})",
+      "note": "Remarque",
+      "submit": "Enregistrer l'inspection",
+      "saved": "{count, plural, one {# mesure enregistrée.} other {# mesures enregistrées.}}",
+      "reached": "{count, plural, one {# mesure atteint une limite.} other {# mesures atteignent une limite.}}",
+      "doubtful": "Un relevé de compteur est douteux : il est gardé, mais ne compte pas tant qu'il n'est pas revu."
+    },
+    "history": {
+      "title": "Inspections enregistrées",
+      "none": "Aucune inspection enregistrée.",
+      "inspection": "Inspection",
+      "measurements": "Mesures",
+      "by": "Par <name></name>",
+      "discarded": "✕ Écartée",
+      "discardedBy": "Écartée par <name></name> : <reason></reason>",
+      "correction": "Valeur corrigée",
+      "discard": "Écarter cette mesure",
+      "reason": "Pourquoi cette mesure est fausse",
+      "reasonHint": "La mesure ne comptera plus ; elle reste lisible avec ce motif.",
+      "rightValue": "Valeur juste ({unit})",
+      "rightValueHint": "Si vous la connaissez. Vide : le point est à mesurer de nouveau.",
+      "confirmDiscard": "Écarter la mesure"
     }
   }
 }
