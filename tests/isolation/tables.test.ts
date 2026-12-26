@@ -138,6 +138,25 @@ describe('aucune fuite entre deux clients', () => {
     );
     return { id, asset, author };
   };
+  /** Un point de mesure pour la classe d'un actif neuf ; `on` : pour la classe de cet actif. */
+  const measurementPointIn = async (tenant: string) => {
+    const asset = await make.asset(tenant as TenantId);
+    const author = await newMember(tenant);
+    const id = await inTenant(maker, tenant, () =>
+      insert(maker, 'maintenance.measurement_point', {
+        tenant_id: tenant,
+        class_id: asset.classId,
+        name: `Point ${randomUUID()}`,
+        method: 'Cale fictive',
+        unit_code: 'MILLIMETRE',
+        created_by: author,
+      }),
+    );
+    return { id, asset: asset.id, author };
+  };
+  const inspectionIn = (client: pg.Client, tenant: string, asset: string, author: string) =>
+    insert(client, 'maintenance.inspection', { tenant_id: tenant, asset_id: asset, inspected_at: new Date(Date.now() - 3_600_000), recorded_by: author });
+
   /** Un ordre préventif proposé, pour cet actif. */
   const preventiveOrder = async (tenant: string, asset: string) => {
     const author = await newMember(tenant);
@@ -651,6 +670,40 @@ describe('aucune fuite entre deux clients', () => {
       foreign: { column: 'created_by', target: (tenant) => newMember(tenant) },
     },
     {
+      table: 'maintenance.measurement_point',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'retired_at',
+      row: async (tenant) => ({
+        class_id: await make.assetClass(tenant as TenantId),
+        name: `Point ${randomUUID()}`,
+        method: 'Cale fictive',
+        unit_code: 'MILLIMETRE',
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'class_id', target: (tenant) => make.assetClass(tenant as TenantId) },
+    },
+    {
+      table: 'maintenance.inspection_limit',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'low_limit',
+      row: async (tenant) => {
+        const { id, author } = await measurementPointIn(tenant);
+        return { point_id: id, low_limit: '3', created_by: author };
+      },
+      foreign: { column: 'point_id', target: (tenant) => measurementPointIn(tenant).then(({ id }) => id) },
+    },
+    {
+      table: 'maintenance.inspection',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'note',
+      row: async (tenant) => ({
+        asset_id: (await make.asset(tenant as TenantId)).id,
+        inspected_at: new Date(Date.now() - 3_600_000),
+        recorded_by: await newMember(tenant),
+      }),
+      foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
+    },
+    {
       table: 'maintenance.work_order_service',
       operations: ['SELECT', 'INSERT'],
       updatable: 'plan_id',
@@ -1071,6 +1124,9 @@ describe('aucune fuite entre deux clients', () => {
     ['maintenance.service_plan', 'changed_by'],
     ['maintenance.service_baseline', 'created_by'],
     ['maintenance.service_setting', 'created_by'],
+    ['maintenance.measurement_point', 'created_by'],
+    ['maintenance.inspection_limit', 'created_by'],
+    ['maintenance.inspection', 'recorded_by'],
     ['maintenance.work_order', 'proposed_by'],
     ['maintenance.labour_entry', 'recorded_by'],
     ['maintenance.part_requirement', 'recorded_by'],
@@ -1215,6 +1271,50 @@ describe('aucune fuite entre deux clients', () => {
       });
       expect(found).toEqual([]);
     });
+  });
+
+  // Une mesure s'écrit avec son inspection, dans la même transaction.
+  describe.each(['nt_app', 'nt_worker'] as const)('maintenance.inspection_measurement, %s', (role) => {
+    it('aucune fuite', async () => {
+      const tenants = [await make.tenant(), await make.tenant()] as const;
+      const client = await database.connect(role);
+      const found = await tenantLeaks(owner, client, tenants, {
+        table: 'maintenance.inspection_measurement',
+        operations: role === 'nt_app' ? ['SELECT', 'INSERT', 'UPDATE'] : ['SELECT'],
+        updatable: 'discard_reason',
+        insert: async (writer, tenant) => {
+          const { id: point, asset, author } = await measurementPointIn(tenant);
+          const inspection = await inspectionIn(writer, tenant, asset, author);
+          const row = { tenant_id: tenant, inspection_id: inspection, asset_id: asset, point_id: point, value: '3', recorded_by: author };
+          return insert(writer, 'maintenance.inspection_measurement', row);
+        },
+      });
+      expect(found).toEqual([]);
+    });
+  });
+
+  it("une mesure vient du même client que son inspection, son point et son actif", async () => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const [mine, theirs] = [await measurementPointIn(a), await measurementPointIn(b)];
+    const foreign = await inTenant(maker, b, () => inspectionIn(maker, b, theirs.asset, theirs.author));
+    const add = (more: Row) =>
+      verdict(() =>
+        inTenant(owner, a, async () =>
+          insert(owner, 'maintenance.inspection_measurement', {
+            tenant_id: a,
+            inspection_id: await inspectionIn(owner, a, mine.asset, mine.author),
+            asset_id: mine.asset,
+            point_id: mine.id,
+            value: '3',
+            recorded_by: mine.author,
+            ...more,
+          }),
+        ),
+      );
+    for (const more of [{ inspection_id: foreign }, { point_id: theirs.id }, { asset_id: theirs.asset }, { recorded_by: theirs.author }]) {
+      expect(await add(more), Object.keys(more)[0]).toMatch(/^23(503|514)/);
+    }
+    expect(await add({})).toBe('accepté');
   });
 
   // De même pour l'historique d'un dossier.

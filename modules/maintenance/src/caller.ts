@@ -17,7 +17,6 @@ export type MaintenancePermission =
   | 'downtime_cost.read'
   | 'downtime_cost.manage'
   | 'service_plan.manage'
-  | 'inspection.read'
   | 'inspection.record'
   | 'inspection_limit.manage';
 
@@ -86,10 +85,15 @@ export const maintenanceRefusals = [
   'maintenance.baseline_proven',
   'maintenance.service_ordered',
   'maintenance.service_order_kind',
-  'maintenance.inspection_target',
-  'maintenance.inspection_thresholds',
-  'maintenance.inspection_not_found',
-  'maintenance.inspection_already_discarded',
+  'maintenance.point_name_used',
+  'maintenance.point_retired',
+  'maintenance.point_other_class',
+  'maintenance.unit_unknown',
+  'maintenance.limits_invalid',
+  'maintenance.limits_changed',
+  'maintenance.value_invalid',
+  'maintenance.inspection_empty',
+  'maintenance.measurement_discarded',
 ] as const;
 export type MaintenanceRefusal = (typeof maintenanceRefusals)[number];
 

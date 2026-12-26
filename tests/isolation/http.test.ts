@@ -373,7 +373,25 @@ describe('toutes les routes', () => {
     await call(product, victim.cookie, 'POST', '/service-settings', { usageDays: 45 });
     const lastService = { planId, doneOn: '2026-12-01', meters: [] };
     await call(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/service-baselines`, lastService);
+    // Un point de mesure de la victime, sa limite, et une mesure prise sur son actif.
+    const pointText = { name: 'POINT-VICTIME', position: 'Avant', method: 'Pied à coulisse de la victime', conditions: null };
+    const noLimits = { lowLimit: null, lowWarning: null, highWarning: null, highLimit: null, readingError: null, validityDays: null };
+    const measurementPoint = { ...pointText, systemCode: null, unitCode: 'MILLIMETRE', ...noLimits };
+    const { pointId } = await call<{ pointId: string }>(product, victim.cookie, 'POST', '/measurement-points', {
+      classId: fleet.classId,
+      ...measurementPoint,
+      lowLimit: '3',
+    });
+    const inspection = { inspectedAt: '2026-12-02T08:00', note: 'NOTE-INSPECTION-VICTIME', readings: [] };
+    const inspected = await call<{ measurements: { id: string }[] }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/inspections`, {
+      ...inspection,
+      measurements: [{ pointId, value: '2.5' }],
+    });
+    const measurementId = inspected.measurements[0]?.id ?? '';
     const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', '/measurement-points'),
+      await call(product, victim.cookie, 'GET', '/measurements-to-watch'),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/inspections`),
       await call(product, victim.cookie, 'GET', `/decision-cases/${decidedCase}`),
       await call(product, victim.cookie, 'GET', '/decision-follow-up'),
       await call(product, victim.cookie, 'GET', '/approval-limits'),
@@ -437,6 +455,10 @@ describe('toutes les routes', () => {
       alertId,
       alertCaseId,
       planId,
+      pointId,
+      measurementId,
+      'POINT-VICTIME',
+      'NOTE-INSPECTION-VICTIME',
       'PLAN-VICTIME',
       'CONSTAT-VICTIME',
       '96.5',
@@ -615,6 +637,22 @@ describe('toutes les routes', () => {
         attempt(`/work-orders/${workOrderId}/findings`, { cause: 'Intrus', confidence: 'UNKNOWN' }),
       'POST /work-orders/:id/release': () =>
         attempt(`/work-orders/${workOrderId}/release`, { exceptionReason: null, note: 'Intrus' }),
+      'GET /measurement-units': () => own('/measurement-units'),
+      'GET /measurement-points': () => own('/measurement-points'),
+      'GET /measurements-to-watch': () => own('/measurements-to-watch'),
+      'GET /assets/:id/inspections': () => peek(`/assets/${fleet.assetId}/inspections`),
+      'POST /assets/:id/inspections': () =>
+        attempt(`/assets/${fleet.assetId}/inspections`, { ...inspection, measurements: [{ pointId, value: '9' }] }),
+      'POST /measurement-points': () => attempt('/measurement-points', { classId: fleet.classId, ...measurementPoint }),
+      'POST /measurement-points/:id/limits': async () => {
+        await attempt(`/measurement-points/${pointId}/limits`, { assetId: null, seenId: null, ...noLimits });
+        await attempt(`/measurement-points/${pointId}/limits`, { assetId: fleet.assetId, seenId: null, ...noLimits });
+      },
+      'POST /measurement-points/:id/limits/return': () =>
+        attempt(`/measurement-points/${pointId}/limits/return`, { assetId: fleet.assetId, seenId: pointId }),
+      'POST /measurement-points/:id/retire': () => attempt(`/measurement-points/${pointId}/retire`),
+      'POST /inspection-measurements/:id/discard': () =>
+        attempt(`/inspection-measurements/${measurementId}/discard`, { reason: 'Essai', value: null }),
       'GET /service-plans': () => own('/service-plans'),
       'GET /service-dues': () => own('/service-dues'),
       'GET /assets/:id/service-dues': () => peek(`/assets/${fleet.assetId}/service-dues`),
@@ -764,7 +802,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(84);
+    expect(writes).toHaveLength(90);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

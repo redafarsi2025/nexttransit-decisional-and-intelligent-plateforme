@@ -34,7 +34,6 @@ export const permissions = [
   'downtime_cost.read',
   'downtime_cost.manage',
   'service_plan.manage',
-  'inspection.read',
   'inspection.record',
   'inspection_limit.manage',
   'indicator.manage',

@@ -67,6 +67,7 @@ export type {
   DefectSeverity,
   DefectStatus,
   DowntimeCause,
+  InspectionVerdict,
   ServiceCriterionKind,
   EvidenceKind,
   EvidenceReliability,

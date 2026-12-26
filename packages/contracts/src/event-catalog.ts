@@ -124,6 +124,26 @@ export const eventPayloads = {
   DefectRejected: {
     1: z.strictObject({ assetId: uuid, severity: code }),
   },
+  // Mission 3.6 : contenu PROPOSÉ, à accepter par Redha. Une mesure écartée ensuite ne part dans aucun événement : qui
+  // garde ces valeurs relit la mesure avant de s'en servir.
+  InspectionCompleted: {
+    1: z.strictObject({
+      assetId: uuid,
+      inspectedAt: utc,
+      measurements: z
+        .array(
+          z.strictObject({
+            measurementId: uuid,
+            pointId: uuid,
+            systemCode: code.nullable(),
+            unitCode: code,
+            value: decimal,
+            verdict: code,
+          }),
+        )
+        .min(1),
+    }),
+  },
   DowntimeStarted: {
     1: z.strictObject({
       assetId: uuid,

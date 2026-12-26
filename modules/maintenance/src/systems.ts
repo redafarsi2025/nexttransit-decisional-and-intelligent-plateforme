@@ -1,15 +1,20 @@
-// Systèmes d'un équipement (mission 3.3) : freins, moteur, hydraulique… Une liste commune à tous les clients et aux
-// trois secteurs, écrite par les migrations. Un code retiré nomme encore les anciennes pannes, il ne se choisit plus.
+// Listes communes à tous les clients et aux trois secteurs, écrites par les migrations : systèmes d'un équipement (mission
+// 3.3 : freins, moteur, hydraulique…) et unités de mesure (mission 3.6). Un code retiré nomme encore ce qui l'a cité, il
+// ne se choisit plus.
 import { sql, type TenantTransaction } from '@nexttransit/database';
 
 type ThreeLanguages = Record<'fr' | 'ar' | 'en', string>;
 
-export interface AssetSystem {
+export interface ListedCode {
   code: string;
   label: ThreeLanguages;
   examples: ThreeLanguages | null;
   retired: boolean;
 }
+
+export type AssetSystem = ListedCode;
+/** Le libellé d'une unité est son symbole. */
+export type MeasurementUnit = ListedCode;
 
 /** Refus de la base pour un code absent de la liste, d'une autre liste, ou retiré. */
 export const systemRefusals = {
@@ -19,12 +24,12 @@ export const systemRefusals = {
 } as const;
 
 /** La liste, retirés compris, dans l'ordre d'affichage. Elle ne contient aucune donnée d'un client. */
-export async function listSystems(transaction: TenantTransaction): Promise<AssetSystem[]> {
+async function listed(transaction: TenantTransaction, taxonomy: 'ASSET_SYSTEM' | 'MEASUREMENT_UNIT'): Promise<ListedCode[]> {
   const rows = await transaction
     .selectFrom('packs.taxonomy_item')
     .select(['code', 'label_fr', 'label_ar', 'label_en', 'examples_fr', 'examples_ar', 'examples_en'])
     .select(sql<boolean>`coalesce(retired_at <= statement_timestamp(), false)`.as('retired'))
-    .where('taxonomy', '=', 'ASSET_SYSTEM')
+    .where('taxonomy', '=', taxonomy)
     .orderBy('position')
     .execute();
   return rows.map((row) => ({
@@ -37,3 +42,6 @@ export async function listSystems(transaction: TenantTransaction): Promise<Asset
     retired: row.retired,
   }));
 }
+
+export const listSystems = (transaction: TenantTransaction): Promise<AssetSystem[]> => listed(transaction, 'ASSET_SYSTEM');
+export const listMeasurementUnits = (transaction: TenantTransaction): Promise<MeasurementUnit[]> => listed(transaction, 'MEASUREMENT_UNIT');
