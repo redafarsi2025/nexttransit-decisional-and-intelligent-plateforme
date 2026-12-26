@@ -43,3 +43,21 @@ export type { NewServiceBaseline, NewServicePlan, PlanContent, PlanCriterion, Se
 export { listCompletedServices, serviceDuesOf } from './service-dues.js';
 export type { AssetServiceDue, CompletedService, ServicedAsset } from './service-dues.js';
 export { serviceDueFormula } from '@nexttransit/calculation-engine';
+export {
+  discardInspectionMeasurement,
+  evaluateInspectionVerdict,
+  listInspectionLimits,
+  listInspectionMeasurements,
+  parseScaledDecimal,
+  recordInspectionMeasurement,
+  setInspectionLimit,
+} from './inspections.js';
+export type {
+  InspectionDirection,
+  InspectionLimitSummary,
+  InspectionMeasurementSummary,
+  InspectionVerdict,
+  NewInspectionLimit,
+  NewInspectionMeasurement,
+  RecordedInspection,
+} from './inspections.js';

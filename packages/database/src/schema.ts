@@ -29,6 +29,8 @@ import type {
   ExpenseCategoryId,
   ExpenseId,
   IngestionBatchId,
+  InspectionLimitId,
+  InspectionMeasurementId,
   KpiResultId,
   LegalEntityId,
   MembershipId,
@@ -603,6 +605,42 @@ export interface Schema {
     currency: Once<string | null>;
     created_at: Fixed<Date>;
     created_by: Once<MembershipId>;
+  };
+  'maintenance.inspection_limit': {
+    id: Fixed<InspectionLimitId>;
+    tenant_id: Once<TenantId>;
+    class_id: Once<AssetClassId | null>;
+    asset_id: Once<AssetId | null>;
+    system_code: Once<string | null>;
+    system_taxonomy: Fixed<string>;
+    metric_code: Once<string>;
+    unit: Once<string>;
+    direction: Once<'MIN_OK' | 'MAX_OK'>;
+    valid_from: ColumnType<Date, string, never>;
+    warning_limit: Once<string | null>;
+    critical_limit: Once<string | null>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+  };
+  'maintenance.inspection_measurement': {
+    id: Fixed<InspectionMeasurementId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    system_code: Once<string | null>;
+    system_taxonomy: Fixed<string>;
+    metric_code: Once<string>;
+    position_code: Once<string | null>;
+    value: Once<string>;
+    unit: Once<string>;
+    measured_at: Once<Date>;
+    recorded_at: Fixed<Date>;
+    recorded_by: Once<MembershipId>;
+    note: Once<string | null>;
+    limit_id: Once<InspectionLimitId | null>;
+    verdict: Once<'OK' | 'WARNING' | 'CRITICAL' | 'NO_LIMIT'>;
+    discarded_at: ColumnType<Date | null, never, Date>;
+    discarded_by: ColumnType<MembershipId | null, never, MembershipId>;
+    discard_reason: ColumnType<string | null, never, string>;
   };
   'maintenance.work_order': {
     id: Fixed<WorkOrderId>;

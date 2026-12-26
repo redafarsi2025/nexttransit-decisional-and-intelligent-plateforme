@@ -15,5 +15,6 @@ export * from './expenses.js';
 export * from './commercial.js';
 export * from './downtime-costs.js';
 export * from './service-plans.js';
+export * from './inspections.js';
 export * from './indicators.js';
 export * from './alerts.js';
