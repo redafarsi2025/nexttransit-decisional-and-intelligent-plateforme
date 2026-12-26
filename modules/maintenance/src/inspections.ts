@@ -6,7 +6,6 @@ import {
   AccessDenied,
   type AssetId,
   type InspectionId,
-  type InspectionLimitId,
   type InspectionMeasurementId,
   type MeasurementPointId,
   type MembershipId,
@@ -156,8 +155,11 @@ export async function discardMeasurement(
 export type RedoReason = 'EXPIRED' | 'NEVER';
 export interface Followed {
   limits: Limits | null;
-  /** Dernière mesure valable. `limitsChanged` : le réglage a changé depuis, le jugement reste celui de son jour. */
-  latest: { id: InspectionMeasurementId; value: string; measuredAt: Date; verdict: InspectionVerdict; limitsChanged: boolean } | null;
+  /**
+   * Dernière mesure valable. `verdict` la compare aux limites d'aujourd'hui, pour qu'une limite fixée ou durcie après elle se
+   * voie ; `recordedVerdict` est le jugement figé à sa saisie.
+   */
+  latest: { id: InspectionMeasurementId; value: string; measuredAt: Date; verdict: InspectionVerdict; recordedVerdict: InspectionVerdict } | null;
   /** À refaire, selon la durée de validité donnée par le client ; sans durée, rien n'est dit. */
   redo: RedoReason | null;
   /** « AAAA-MM-JJ », au calendrier du client. */
@@ -170,13 +172,13 @@ interface FollowedRow {
   value: string;
   measuredAt: Date;
   verdict: InspectionVerdict;
-  latestLimit: InspectionLimitId | null;
+  recordedVerdict: InspectionVerdict;
   redo: RedoReason | null;
   validUntil: string | null;
 }
-const followedOf = ({ limits, latestId, value, measuredAt, verdict, latestLimit, redo, validUntil }: FollowedRow): Followed => ({
+const followedOf = ({ limits, latestId, value, measuredAt, verdict, recordedVerdict, redo, validUntil }: FollowedRow): Followed => ({
   limits,
-  latest: latestId === null ? null : { id: latestId, value, measuredAt, verdict, limitsChanged: latestLimit !== (limits?.id ?? null) },
+  latest: latestId === null ? null : { id: latestId, value, measuredAt, verdict, recordedVerdict },
   redo,
   validUntil,
 });
@@ -198,7 +200,8 @@ const followedPoints = (today: string) => sql`
   JOIN maintenance.measurement_point p ON p.tenant_id = a.tenant_id AND p.class_id = a.class_id AND p.retired_at IS NULL
   LEFT JOIN LATERAL maintenance.limit_in_force(p.tenant_id, p.id, a.id) l ON true
   LEFT JOIN LATERAL (
-    SELECT x.id, x.value, x.measured_at, x.verdict, x.limit_id,
+    SELECT x.id, x.value, x.measured_at, x.verdict AS recorded_verdict,
+      maintenance.judge_measurement(x.value, l.low_limit, l.low_warning, l.high_warning, l.high_limit) AS verdict,
       (x.measured_at AT TIME ZONE (SELECT t.timezone FROM iam.tenant t WHERE t.tenant_id = x.tenant_id))::date + l.validity_days AS valid_until
     FROM maintenance.inspection_measurement x
     WHERE x.tenant_id = a.tenant_id AND x.asset_id = a.id AND x.point_id = p.id AND x.discarded_at IS NULL
@@ -209,7 +212,7 @@ const followedPoints = (today: string) => sql`
       WHEN ${today}::date > m.valid_until THEN 'EXPIRED' END AS redo
   ) r`;
 const followedColumns = sql`${limitsOf('l')} AS limits, m.id AS "latestId", trim_scale(m.value)::text AS value,
-  m.measured_at AS "measuredAt", m.verdict, m.limit_id AS "latestLimit", r.redo, to_char(m.valid_until, 'YYYY-MM-DD') AS "validUntil"`;
+  m.measured_at AS "measuredAt", m.verdict, m.recorded_verdict AS "recordedVerdict", r.redo, to_char(m.valid_until, 'YYYY-MM-DD') AS "validUntil"`;
 
 /** Les points de la classe d'un actif que la personne peut lire, avec leur dernière mesure valable. */
 export async function followedPointsOf(
@@ -233,7 +236,7 @@ export interface WatchedMeasurement extends Followed {
   point: MeasurementPoint;
 }
 
-/** Ce qui demande un regard sur les équipements en service visibles : limite atteinte, seuil d'alerte, mesure à refaire. */
+/** Ce qui demande un regard, face aux limites d'aujourd'hui, sur les équipements en service visibles : limite atteinte, seuil d'alerte, mesure à refaire. */
 export async function measurementsToWatch(
   transaction: TenantTransaction,
   reader: Reader,

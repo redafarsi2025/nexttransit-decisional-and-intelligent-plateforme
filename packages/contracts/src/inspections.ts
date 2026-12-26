@@ -26,6 +26,9 @@ export const redoReasons = ['EXPIRED', 'NEVER'] as const;
 export const measurementWatches = ['CRITICAL', 'WARNING', 'REDO'] as const;
 const verdict = z.enum(inspectionVerdicts);
 
+/** Unités dont une valeur courante passe sous zéro : le pavé décimal de certains téléphones n'a pas de signe moins. */
+export const signedMeasurementUnits: readonly string[] = ['CELSIUS', 'AMPERE'];
+
 /** Le réglage d'un point. `null` : pas encore donné, et rien n'est supposé à la place. */
 const settings = {
   lowLimit: measure.nullable(),
@@ -146,10 +149,10 @@ const latest = z.strictObject({
   id: id<InspectionMeasurementId>(),
   value: z.string(),
   measuredAt: instant,
-  /** Le jugement du jour de la mesure : il ne change jamais. */
+  /** Face aux limites en vigueur aujourd'hui. */
   verdict,
-  /** Le réglage a changé depuis cette mesure. */
-  limitsChanged: z.boolean(),
+  /** Le jugement figé à la saisie : il ne change jamais. Différent de `verdict` : les limites ont changé depuis. */
+  recordedVerdict: verdict,
 });
 const followed = {
   limits: limits.nullable(),

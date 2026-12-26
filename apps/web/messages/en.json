@@ -2960,7 +2960,7 @@
     "never": "Never measured",
     "validUntil": "Valid until <date></date>",
     "expiredOn": "Was valid until <date></date> only",
-    "limitsChanged": "The limits have changed since this measurement: its verdict is the one of the day it was taken.",
+    "limitsChanged": "The limits have changed since this measurement. Verdict on the day it was recorded: {verdict}.",
     "verdict": {
       "CRITICAL": "▲ Limit reached",
       "WARNING": "◆ Close to the limit",

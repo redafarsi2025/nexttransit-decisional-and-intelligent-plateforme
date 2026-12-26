@@ -229,7 +229,7 @@ describe('la mesure se compare à la limite du client', () => {
     expect(await points(org)).toMatchObject([{ id, limits: null, changedAt: null, changedBy: null, assetsWithOwn: 0 }]);
     expect(await followed(org, truck)).toEqual([{ id, ...pad, limits: null, latest: null, redo: null, validUntil: null }]);
     await measured(org, truck, id, '2', past(900 * day));
-    expect(await followed(org, truck)).toMatchObject([{ limits: null, latest: { value: '2', verdict: 'NO_LIMIT', limitsChanged: false }, redo: null, validUntil: null }]);
+    expect(await followed(org, truck)).toMatchObject([{ limits: null, latest: { value: '2', verdict: 'NO_LIMIT', recordedVerdict: 'NO_LIMIT' }, redo: null, validUntil: null }]);
     expect((await watch(org)).items).toEqual([]);
   });
 
@@ -239,7 +239,7 @@ describe('la mesure se compare à la limite du client', () => {
     const id = await point(org, truck, { lowLimit: '3' });
     const before = await measured(org, truck, id, '4', past(3 * hour));
     await change(org, truck, id, false, { lowLimit: '5' });
-    expect(await followed(org, truck)).toMatchObject([{ limits: { lowLimit: '5', own: false }, latest: { id: before.id, verdict: 'OK', limitsChanged: true } }]);
+    expect(await followed(org, truck)).toMatchObject([{ limits: { lowLimit: '5', own: false }, latest: { id: before.id, verdict: 'CRITICAL', recordedVerdict: 'OK' } }]);
     expect((await measured(org, truck, id, '4', past(2 * hour))).verdict).toBe('CRITICAL');
     // Ligne vide : la limite est retirée, et la mesure suivante se garde sans jugement.
     await change(org, truck, id, false, {});
@@ -249,6 +249,27 @@ describe('la mesure se compare à la limite du client', () => {
       [['CRITICAL', '5']],
       [['OK', '3']],
     ]);
+  });
+
+  it('une limite fixée, durcie ou retirée après la mesure se voit tout de suite dans la liste', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    const id = await point(org, truck);
+    await measured(org, truck, id, '2');
+    expect((await watch(org)).counts).toEqual({ CRITICAL: 0, WARNING: 0, REDO: 0 });
+    const seen = async () => {
+      const { counts, items } = await watch(org);
+      return [counts.CRITICAL, counts.WARNING, items.map(({ latest }) => [latest?.verdict, latest?.recordedVerdict])];
+    };
+    await change(org, truck, id, false, { lowLimit: '3' });
+    expect(await seen()).toEqual([1, 0, [['CRITICAL', 'NO_LIMIT']]]);
+    expect(await watch(org, 'CRITICAL')).toMatchObject({ total: 1, items: [{ asset: { id: truck.id } }] });
+    await change(org, truck, id, true, { lowLimit: '1', lowWarning: '2.5' });
+    expect(await seen()).toEqual([0, 1, [['WARNING', 'NO_LIMIT']]]);
+    await change(org, truck, id, true, {});
+    expect(await seen()).toEqual([0, 0, []]);
+    // L'historique garde le jugement de la saisie.
+    expect((await history(org, truck))[0]?.measurements).toMatchObject([{ verdict: 'NO_LIMIT', limits: null }]);
   });
 
   it('une limite propre à un actif l’emporte, jusqu’à ce qu’elle soit rendue à la classe', async () => {
@@ -267,6 +288,13 @@ describe('la mesure se compare à la limite du client', () => {
     const seenId = (await seenBy(org, truck, id)) as InspectionLimitId;
     await as(org, (t, caller) => returnToClassLimits(t, caller, { pointId: id, assetId: truck.id, seenId }));
     expect(await followed(org, truck)).toMatchObject([{ limits: { lowLimit: '4', own: false } }]);
+    expect(await points(org)).toMatchObject([{ assetsWithOwn: 0 }]);
+    // Une limite de classe ne se « rend » pas ; un actif sorti ne se compte plus.
+    const common = (await seenBy(org, twin, id)) as InspectionLimitId;
+    expect(await refusal(() => as(org, (t, caller) => returnToClassLimits(t, caller, { pointId: id, assetId: twin.id, seenId: common })))).toBe('maintenance.limits_changed');
+    await change(org, twin, id, true, { lowLimit: '6' });
+    expect(await points(org)).toMatchObject([{ assetsWithOwn: 1 }]);
+    await raw(org, "UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = now() WHERE id = $1", [twin.id]);
     expect(await points(org)).toMatchObject([{ assetsWithOwn: 0 }]);
     // Déjà rendue : la personne regardait une page ancienne.
     expect(await refusal(() => as(org, (t, caller) => returnToClassLimits(t, caller, { pointId: id, assetId: truck.id, seenId })))).toBe('maintenance.limits_changed');
@@ -386,7 +414,7 @@ describe('une mesure fausse s’écarte avec son motif', () => {
     expect(await refusal(() => discard(org, wrong.id, { value: '6,0' }))).toBe('maintenance.value_invalid');
     const right = await discard(org, wrong.id, { value: '6' });
     expect(right?.verdict).toBe('OK');
-    expect(await followed(org, truck)).toMatchObject([{ latest: { id: right?.id, measuredAt: at, limitsChanged: true } }]);
+    expect(await followed(org, truck)).toMatchObject([{ latest: { id: right?.id, measuredAt: at, verdict: 'CRITICAL', recordedVerdict: 'OK' } }]);
     const [only, ...others] = await history(org, truck);
     expect(others).toEqual([]);
     expect(only?.measurements.map((one) => [one.value, one.correction, one.discarded !== null])).toEqual([['0.6', false, true], ['6', true, false]]);
@@ -405,6 +433,11 @@ describe('une mesure fausse s’écarte avec son motif', () => {
     expect([await can(author), await can(other), await can(chief)]).toEqual([[true, true], [false, false], [true, true]]);
     expect(await refusal(() => discard(org, first.id, {}, other))).toBe('refusé');
     expect(await refusal(() => discard(org, first.id, {}, author))).toBe('accepté');
+    // L'auteur qui ne mesure plus n'écarte plus.
+    await raw(org, "DELETE FROM iam.role_assignment WHERE membership_id = $1", [author.id]);
+    await make.role(org.tenant, author.id, 'AUDITOR', null);
+    expect(await can(author)).toEqual([false, false]);
+    expect(await refusal(() => discard(org, next.id, {}, author))).toBe('refusé');
     expect(await refusal(() => discard(org, next.id, {}, chief))).toBe('accepté');
   });
 });
@@ -435,8 +468,20 @@ describe('ce qui demande un regard', () => {
     ]);
     expect(await watch(org, 'REDO')).toMatchObject({ counts: { CRITICAL: 1, WARNING: 1, REDO: 2 }, points: 1, total: 2 });
     expect((await watch(org, 'CRITICAL')).items).toMatchObject([{ asset: { id: gone.id }, point: { id, unitCode: 'MILLIMETRE' }, limits: { lowLimit: '3' } }]);
+    // Un équipement en transfert roule encore : il reste dans la liste.
+    await raw(org, "UPDATE assets.asset SET lifecycle = 'IN_TRANSFER' WHERE id = $1", [gone.id]);
+    expect((await watch(org)).counts.CRITICAL).toBe(1);
     await raw(org, "UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = now() WHERE id = $1", [gone.id]);
     expect((await watch(org)).counts.CRITICAL).toBe(0);
+  });
+
+  it('les jours de validité se comptent dans le calendrier du client', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    const id = await point(org, truck, { validityDays: 30 });
+    // 23 h 30 UTC, c'est déjà le lendemain à Alger.
+    await measured(org, truck, id, '8', new Date('2026-03-10T23:30:00Z'));
+    expect(await followed(org, truck)).toMatchObject([{ redo: 'EXPIRED', validUntil: '2026-04-10' }]);
   });
 
   it('reste rapide avec un grand parc et des mesures anciennes', async () => {
@@ -566,6 +611,26 @@ describe('événement, droits et isolation', () => {
   });
 });
 
+/** Chaque renvoi, client compris : `colonnes → table (colonnes)`. Un déclencheur refuse parfois avant la clé, qui doit rester. */
+const keys = (columns: Record<string, string>) => ['tenant_id → iam.tenant(tenant_id)', ...Object.entries(columns).map(([column, table]) => `tenant_id, ${column} → ${table}(tenant_id, id)`)];
+const member = 'iam.tenant_membership';
+const listed = (kind: string) => `${kind}_taxonomy, ${kind}_code → packs.taxonomy_item(taxonomy, code)`;
+const expectedKeys: Record<string, string[]> = {
+  measurement_point: [...keys({ class_id: 'assets.asset_class', created_by: member, retired_by: member }), listed('system'), listed('unit')],
+  inspection_limit: keys({ point_id: 'maintenance.measurement_point', asset_id: 'assets.asset', created_by: member }),
+  inspection: keys({ asset_id: 'assets.asset', recorded_by: member }),
+  inspection_measurement: [
+    ...keys({
+      point_id: 'maintenance.measurement_point',
+      limit_id: 'maintenance.inspection_limit',
+      replaces_id: 'maintenance.inspection_measurement',
+      recorded_by: member,
+      discarded_by: member,
+    }),
+    'tenant_id, inspection_id, asset_id → maintenance.inspection(tenant_id, id, asset_id)',
+  ],
+};
+
 describe('règles tenues par la base, en SQL direct', () => {
   const direct = (org: Client, text: string, values: unknown[], settings: Record<string, string> = {}) =>
     refusal(() =>
@@ -666,6 +731,133 @@ describe('règles tenues par la base, en SQL direct', () => {
       expect(await direct(org, `DELETE FROM maintenance.${table}`, []), table).toBe('42501');
     }
     for (const table of ['inspection_limit', 'inspection']) expect(await direct(org, `UPDATE maintenance.${table} SET tenant_id = tenant_id`, []), table).toBe('42501');
+  });
+
+  it('un point retiré, un actif sorti et une correction déjà faite sont définitifs', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    const [id, closed] = [await point(org, truck, { lowLimit: '3' }), await point(org, truck, { name: 'Autre' })];
+    const me = org.member.id;
+    const retire = (set: string, values: unknown[] = []) => direct(org, `UPDATE maintenance.measurement_point SET ${set} WHERE id = $1`, [closed, ...values]);
+    expect(await retire("retired_by = $2, retired_at = '2020-01-01'", [me])).toBe('accepté');
+    expect(await retire("retired_by = $2, retired_at = '2021-01-01'", [me])).toBe('23514 measurement_point_retired');
+    expect(await retire('retired_by = NULL, retired_at = NULL')).toBe('23514 measurement_point_retired');
+    expect(await put(org, 'inspection_limit', { point_id: closed, low_limit: '2', created_by: me })).toBe('23514 measurement_point_retired');
+
+    const [first, next] = [await inspect(org, truck, [[id, '2']], past(3 * hour)), await inspect(org, truck, [[id, '2']], past(2 * hour))];
+    const [wrong, elsewhere] = [first.measurements[0]?.id, next.measurements[0]?.id] as InspectionMeasurementId[];
+    const aside = (measurement: unknown) =>
+      direct(org, "UPDATE maintenance.inspection_measurement SET discarded_by = $2, discarded_at = '2020-01-01', discard_reason = 'Faux' WHERE id = $1", [measurement, me]);
+    expect([await aside(wrong), await aside(elsewhere)]).toEqual(['accepté', 'accepté']);
+    const right = { inspection_id: first.inspectionId, asset_id: truck.id, point_id: id, value: '9', recorded_by: me, replaces_id: wrong };
+    expect(await put(org, 'inspection_measurement', { ...right, replaces_id: elsewhere })).toBe('23514 inspection_measurement_replaces_other');
+    expect(await put(org, 'inspection_measurement', right)).toBe('accepté');
+    const { rows } = await admin.query<{ id: string }>('SELECT id FROM maintenance.inspection_measurement WHERE replaces_id = $1', [wrong]);
+    expect(await aside(rows[0]?.id)).toBe('accepté');
+    expect(await put(org, 'inspection_measurement', right)).toBe('23505 inspection_measurement_replaces_key');
+    // L'heure du retrait et celle de l'écart viennent de la base.
+    const old = await admin.query(
+      `SELECT FROM maintenance.measurement_point WHERE tenant_id = $1 AND retired_at < '2022-01-01'
+       UNION ALL SELECT FROM maintenance.inspection_measurement WHERE tenant_id = $1 AND discarded_at < '2022-01-01'`,
+      [org.tenant],
+    );
+    expect(old.rowCount).toBe(0);
+
+    await raw(org, "UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = now() WHERE id = $1", [truck.id]);
+    expect(await put(org, 'inspection', { asset_id: truck.id, inspected_at: past(hour), recorded_by: me })).toBe('23514 inspection_asset_retired');
+    expect(await put(org, 'inspection_limit', { point_id: id, asset_id: truck.id, low_limit: '2', created_by: me })).toBe('23514 inspection_asset_retired');
+  });
+
+  it('chaque renvoi vise une ligne du même client', async () => {
+    const [org, other] = [await client(), await client()];
+    const [mine, foreign] = [await machine(org), await machine(other)];
+    const [id, theirs] = [await point(org, mine, { lowLimit: '3' }), await point(other, foreign, { lowLimit: '3' })];
+    const kept = await inspect(org, mine, [[id, '2']]);
+    const wrong = await measured(other, foreign, theirs, '2');
+    const stranger = other.member.id;
+    const me = org.member.id;
+    expect(await put(org, 'inspection_limit', { point_id: id, asset_id: foreign.id, low_limit: '2', created_by: me })).toMatch(/inspection_limit_asset_fkey|measurement_point_other_class/);
+    expect(await direct(org, 'UPDATE maintenance.measurement_point SET retired_by = $2, retired_at = now() WHERE id = $1', [id, stranger])).toMatch(/^23503 /);
+    const measurement = kept.measurements[0]?.id;
+    expect(
+      await direct(org, "UPDATE maintenance.inspection_measurement SET discarded_by = $2, discarded_at = now(), discard_reason = 'Faux' WHERE id = $1", [measurement, stranger]),
+    ).toMatch(/^23503 /);
+    const row = { inspection_id: kept.inspectionId, asset_id: mine.id, point_id: id, value: '9', recorded_by: me };
+    expect(await put(org, 'inspection_measurement', { ...row, replaces_id: wrong.id })).toMatch(/^23503 inspection_measurement_replaces_fkey$|kept_key/);
+    for (const [table, expected] of Object.entries(expectedKeys)) {
+      const { rows } = await admin.query<{ text: string }>(
+        `SELECT regexp_replace(pg_get_constraintdef(oid), '^FOREIGN KEY \\((.*?)\\) REFERENCES ', '\\1 → ') AS text
+         FROM pg_constraint WHERE contype = 'f' AND conrelid = $1::regclass`,
+        [`maintenance.${table}`],
+      );
+      expect(rows.map(({ text }) => text).sort(), table).toEqual([...expected].sort());
+    }
+  });
+
+  it('un nombre impossible, un texte vide ou trop long est refusé par la base', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    const me = org.member.id;
+    const id = await point(org, truck);
+    for (const value of ['NaN', 'Infinity', '-Infinity', '1000000000', '0.0001']) {
+      for (const [side, limit] of [['low', '1'], ['high', '999999999']] as const) {
+        const given = { point_id: id, [`${side}_limit`]: limit, [`${side}_warning`]: value, created_by: me };
+        expect(await put(org, 'inspection_limit', given), `${side} ${value}`).toContain(`inspection_limit_${side}_warning_check`);
+      }
+      const written = refusal(() =>
+        inTenant(app, org.tenant, async () => {
+          const [text, values] = insertion(org, 'inspection', { asset_id: truck.id, inspected_at: past(hour), recorded_by: me });
+          const { rows } = await app.query<{ id: string }>(`${text} RETURNING id`, values);
+          await app.query(...insertion(org, 'inspection_measurement', { inspection_id: rows[0]?.id, asset_id: truck.id, point_id: id, value, recorded_by: me }));
+        }),
+      );
+      expect(await written, value).toBe('23514 inspection_measurement_value_check');
+    }
+    const row = { class_id: truck.classId, name: 'Jeu', method: 'Cale', unit_code: 'MILLIMETRE', created_by: me };
+    for (const [column, most] of [['name', textLimits.name], ['position', textLimits.name], ['method', textLimits.note], ['conditions', textLimits.note]] as const) {
+      for (const text of [' ', 'x'.repeat(most + 1)]) {
+        expect(await put(org, 'measurement_point', { ...row, [column]: text }), column).toBe(`23514 measurement_point_${column}_check`);
+      }
+    }
+    for (const note of [' ', 'x'.repeat(textLimits.note + 1)]) {
+      expect(await put(org, 'inspection', { asset_id: truck.id, inspected_at: past(hour), recorded_by: me, note })).toBe('23514 inspection_note_check');
+    }
+    expect(await direct(org, 'UPDATE maintenance.measurement_point SET retired_at = now() WHERE id = $1', [id])).toBe('23514 measurement_point_retired_check');
+  });
+
+  it('une transaction plus ancienne n’ajoute rien à une inspection écrite depuis', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    const [id, other] = [await point(org, truck), await point(org, truck, { name: 'Autre' })];
+    const late = await refusal(() =>
+      inTenant(app, org.tenant, async () => {
+        await app.query('SELECT now()');
+        const { inspectionId } = await inspect(org, truck, [[id, '2']]);
+        await app.query(...insertion(org, 'inspection_measurement', { inspection_id: inspectionId, asset_id: truck.id, point_id: other, value: '2', recorded_by: org.member.id }));
+      }),
+    );
+    expect(late).toBe('23514 inspection_measurement_late');
+  });
+
+  it('un actif qui sort attend l’inspection ou la limite en cours', async () => {
+    const org = await client();
+    const truck = await machine(org);
+    const id = await point(org, truck);
+    for (const row of [
+      insertion(org, 'inspection', { asset_id: truck.id, inspected_at: past(hour), recorded_by: org.member.id }),
+      insertion(org, 'inspection_limit', { point_id: id, asset_id: truck.id, low_limit: '2', created_by: org.member.id }),
+    ]) {
+      await inTenant(app, org.tenant, async () => {
+        await app.query(...row);
+        const leaving = await refusal(() =>
+          inTenant(admin, org.tenant, async () => {
+            await admin.query("SET LOCAL session_replication_role = replica; SET LOCAL lock_timeout = '300ms'");
+            await admin.query("UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = now() WHERE id = $1", [truck.id]);
+          }),
+        );
+        expect(leaving, row[0]).toBe('55P03');
+      });
+    }
   });
 
   it('une unité ou un système retiré de la liste ne se choisit plus ; l’ancien point continue', async () => {

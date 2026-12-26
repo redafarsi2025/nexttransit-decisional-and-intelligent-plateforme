@@ -173,7 +173,7 @@ export interface LimitChange extends LimitSettings {
   seenId: InspectionLimitId | null;
 }
 
-/** Une ligne de plus : elle vaut pour les prochaines mesures. Celles d'avant gardent leur limite et leur jugement. */
+/** Une ligne de plus. Les mesures d'avant gardent leur jugement ; la dernière se lit face à la nouvelle limite. */
 export async function setInspectionLimit(
   transaction: TenantTransaction,
   caller: Caller,

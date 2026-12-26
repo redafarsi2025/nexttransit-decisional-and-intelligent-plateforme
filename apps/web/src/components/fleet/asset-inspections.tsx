@@ -16,7 +16,7 @@ import { Done, Submit, TimeField, useSubmit } from './asset-maintenance';
 import { SystemBadge, type Systems } from './asset-systems';
 import { Instant, Labeled, MeterValue, RefusalText, type Active } from './common';
 import { useSend } from './fleet-settings';
-import { LatestText, LimitsText, measureOf, measurePattern, PointName, useMeasure, useUnitName, VerdictBadge, type FollowedPoint, type Units } from './inspection-parts';
+import { keyboardOf, LatestText, LimitsText, measureOf, measurePattern, PointName, useMeasure, useUnitName, VerdictBadge, type FollowedPoint, type Units } from './inspection-parts';
 import { LimitForm } from './measurement-points';
 
 const unitOf = { KM: 'KM', HOURS: 'H', CYCLES: 'CYCLE' } as const;
@@ -158,7 +158,7 @@ function RecordForm({ assetId, active, data, units, onChanged }: Pick<Props, 'as
         <p className="hint">{t('hint')}</p>
         <TimeField id="inspection-at" label={t('inspectedAt')} active={active} value={inspectedAt} onChange={setInspectedAt} />
         <div className="grid-2 align-start">
-          {data.points.map(({ id, name, position, method, conditions, unitCode }) => (
+          {data.points.map(({ id, name, position, method, conditions, unitCode, limits, latest }) => (
             <Labeled
               key={id}
               id={`measure-${id}`}
@@ -178,7 +178,7 @@ function RecordForm({ assetId, active, data, units, onChanged }: Pick<Props, 'as
                 id={`measure-${id}`}
                 // Au moins une mesure ; un point non mesuré reste vide.
                 required={measurements.length === 0}
-                inputMode="decimal"
+                inputMode={keyboardOf(unitCode, limits?.lowLimit, limits?.lowWarning, latest?.value)}
                 pattern={measurePattern}
                 dir="ltr"
                 autoComplete="off"
@@ -313,7 +313,7 @@ function MeasurementLine({ measurement, units, onChanged }: { measurement: Measu
 }
 
 /** Écarter ne supprime rien : la mesure reste lisible, avec qui l'a écartée et pourquoi. */
-function DiscardForm({ measurement: { id, point }, units, onChanged, onClose }: { measurement: Measurement; units: Units; onChanged: () => Promise<void>; onClose: () => void }) {
+function DiscardForm({ measurement: { id, point, value: wrong, limits }, units, onChanged, onClose }: { measurement: Measurement; units: Units; onChanged: () => Promise<void>; onClose: () => void }) {
   const t = useTranslations('Inspections.history');
   const fleet = useTranslations('Fleet');
   const unit = useUnitName(units);
@@ -335,7 +335,7 @@ function DiscardForm({ measurement: { id, point }, units, onChanged, onClose }: 
         <input id={`discard-reason-${id}`} required maxLength={textLimits.note} autoComplete="off" aria-describedby={`discard-reason-${id}-hint`} value={reason} onChange={(event) => { setReason(event.target.value); }} />
       </Labeled>
       <Labeled id={`discard-value-${id}`} label={t('rightValue', { unit: unit(point.unitCode) })} hint={t('rightValueHint')}>
-        <input id={`discard-value-${id}`} inputMode="decimal" pattern={measurePattern} dir="ltr" autoComplete="off" aria-describedby={`discard-value-${id}-hint`} value={value} onChange={(event) => { setValue(event.target.value); }} />
+        <input id={`discard-value-${id}`} inputMode={keyboardOf(point.unitCode, limits?.lowLimit, limits?.lowWarning, wrong)} pattern={measurePattern} dir="ltr" autoComplete="off" aria-describedby={`discard-value-${id}-hint`} value={value} onChange={(event) => { setValue(event.target.value); }} />
       </Labeled>
       <RefusalText answer={refusal} />
       <div className="actions">

@@ -18,7 +18,7 @@ import {
   type WorkOrdersResponse,
 } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
 import { AssetInspections } from './asset-inspections';
@@ -34,7 +34,6 @@ type Downtime = DowntimesResponse['items'][number];
 
 /** Un signalement préparé depuis une mesure : la personne le relit, choisit la gravité, puis l'envoie. */
 interface Draft {
-  id: number;
   system: string;
   description: string;
   observedAt: string;
@@ -168,19 +167,18 @@ export function AssetMaintenance({
   const report = ({ name, position, systemCode, unitCode, latest, limits }: FollowedPoint) => {
     if (!latest) return;
     const near = (value: string | null | undefined, text: 'low' | 'high') => (value == null ? [] : [inspection(`limits.${text}`, { value: measure(unitCode, value) })]);
-    setDraft((before) => ({
-      id: (before?.id ?? 0) + 1,
+    setDraft({
       system: systemAnswer(systemCode),
       description: [
         inspection('asset.reportText', { point: position === null ? name : inspection('record.pointAt', { name, position }), value: measure(unitCode, latest.value) }),
-        // Les limites d'aujourd'hui ne sont pas celles du jour de la mesure : elles ne se citent pas alors.
-        ...(latest.limitsChanged ? [] : [...near(limits?.lowLimit, 'low'), ...near(limits?.highLimit, 'high')]),
+        ...near(limits?.lowLimit, 'low'),
+        ...near(limits?.highLimit, 'high'),
       ]
         .join('\n')
         // Les marques de sens de lecture servent à l'écran, pas à un texte enregistré.
         .replace(/[\u2068\u2069]/g, ''),
       observedAt: nowIn(active.timeZone, new Date(latest.measuredAt)),
-    }));
+    });
   };
   const canReport = !retired && can('defect.report');
   return (
@@ -482,7 +480,7 @@ function DefectsPanel({
     <section {...card('workshop')} aria-labelledby="defects-title">
       <h2 id="defects-title">{t('title')}</h2>
       {canReport && (
-        <ReportForm key={draft?.id ?? 0} draft={draft} assetId={assetId} active={active} systems={systems} canImmobilize={canImmobilize} onChanged={onChanged} />
+        <ReportForm draft={draft} assetId={assetId} active={active} systems={systems} canImmobilize={canImmobilize} onChanged={onChanged} />
       )}
       {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
@@ -527,11 +525,26 @@ function ReportForm({
   const bounds = useCitedBounds();
   // Gravité obligatoire, jamais choisie d'office (§21, S-FL-07). Le système aussi se répond, « Je ne sais pas » compris.
   const [severity, setSeverity] = useState<DefectSeverityCode | ''>('');
-  const [system, setSystem] = useState(draft?.system ?? '');
-  const [description, setDescription] = useState(draft?.description ?? '');
-  const [observedAt, setObservedAt] = useState(draft?.observedAt ?? '');
+  const [system, setSystem] = useState('');
+  const [description, setDescription] = useState('');
+  const [observedAt, setObservedAt] = useState('');
   const [immobilize, setImmobilize] = useState(false);
   const { busy, refusal, done, send } = useSubmit();
+  const severityField = useRef<HTMLSelectElement>(null);
+  const [prepared, setPrepared] = useState<Draft | null>(null);
+  if (draft !== prepared) {
+    setPrepared(draft);
+    if (draft) {
+      // Un signalement déjà commencé reste : la mesure s'ajoute à la suite, sans remplacer aucune réponse.
+      if (!description.includes(draft.description)) setDescription(description.trim() === '' ? draft.description : `${description.trimEnd()}\n${draft.description}`);
+      if (system === '') setSystem(draft.system);
+      if (observedAt === '') setObservedAt(draft.observedAt);
+    }
+  }
+  // Venu d'une mesure : la gravité est la seule réponse qui manque.
+  useEffect(() => {
+    if (draft) severityField.current?.focus();
+  }, [draft]);
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     const body = { severity, systemCode: systemCodeOf(system), description, observedAt, immobilize: canImmobilize && immobilize };
@@ -553,8 +566,7 @@ function ReportForm({
         <select
           id="defect-severity"
           required
-          // Venu d'une mesure : la gravité est la seule réponse qui manque.
-          autoFocus={draft !== null}
+          ref={severityField}
           aria-describedby="defect-severity-hint"
           value={severity}
           onChange={(event) => { setSeverity(event.target.value as DefectSeverityCode); }}

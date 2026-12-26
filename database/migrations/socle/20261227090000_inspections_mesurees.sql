@@ -227,6 +227,20 @@ LANGUAGE sql STABLE SET search_path = '' AS $$
 $$;
 GRANT EXECUTE ON FUNCTION maintenance.limit_in_force(uuid, uuid, uuid) TO nt_app, nt_worker;
 
+-- La seule comparaison du produit : le jugement figé à la saisie et la lecture face aux limites d'aujourd'hui s'en servent.
+-- Une valeur égale à la limite l'atteint, comme dans le calcul d'usure (3.20).
+CREATE FUNCTION maintenance.judge_measurement(p_value numeric, p_low_limit numeric, p_low_warning numeric, p_high_warning numeric,
+  p_high_limit numeric) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT CASE
+    WHEN num_nonnulls(p_low_limit, p_high_limit) = 0 THEN 'NO_LIMIT'
+    WHEN p_value <= p_low_limit OR p_value >= p_high_limit THEN 'CRITICAL'
+    WHEN p_value <= p_low_warning OR p_value >= p_high_warning THEN 'WARNING'
+    ELSE 'OK'
+  END
+$$;
+GRANT EXECUTE ON FUNCTION maintenance.judge_measurement(numeric, numeric, numeric, numeric, numeric) TO nt_app, nt_worker;
+
 CREATE FUNCTION maintenance.guard_measurement_point() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
@@ -334,7 +348,7 @@ $$;
 CREATE TRIGGER inspection_guard BEFORE INSERT ON maintenance.inspection FOR EACH ROW
   EXECUTE FUNCTION maintenance.guard_inspection();
 
--- La comparaison est faite ici, jamais reçue. Une valeur égale à la limite l'atteint, comme dans le calcul d'usure (3.20).
+-- Le jugement est posé ici, jamais reçu.
 CREATE FUNCTION maintenance.guard_inspection_measurement() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
@@ -367,7 +381,7 @@ BEGIN
   END IF;
   NEW.recorded_at := clock_timestamp();
   NEW.verdict := 'NO_LIMIT';
-  SELECT i.inspected_at, i.recorded_at, a.class_id INTO visit FROM maintenance.inspection i
+  SELECT i.inspected_at, i.xmin AS written_by, a.class_id INTO visit FROM maintenance.inspection i
   JOIN assets.asset a ON a.tenant_id = i.tenant_id AND a.id = i.asset_id
   WHERE i.tenant_id = NEW.tenant_id AND i.id = NEW.inspection_id AND i.asset_id = NEW.asset_id;
   NEW.measured_at := coalesce(visit.inspected_at, statement_timestamp());
@@ -382,8 +396,9 @@ BEGIN
       USING ERRCODE = 'check_violation', CONSTRAINT = 'measurement_point_other_class';
   END IF;
   IF NEW.replaces_id IS NULL THEN
-    -- Une inspection s'écrit en une fois : l'événement qui l'annonce dit toutes ses mesures.
-    IF visit.recorded_at < transaction_timestamp() THEN
+    -- Seule la transaction qui écrit l'inspection y ajoute des mesures : l'événement qui l'annonce les dit toutes. Qu'il y en
+    -- ait au moins une, c'est le module qui le vérifie.
+    IF visit.written_by <> pg_current_xact_id()::xid THEN
       RAISE EXCEPTION 'Inspection déjà enregistrée'
         USING ERRCODE = 'check_violation', CONSTRAINT = 'inspection_measurement_late';
     END IF;
@@ -404,12 +419,7 @@ BEGIN
     SELECT l.* INTO bounds FROM maintenance.inspection_limit l WHERE l.tenant_id = NEW.tenant_id AND l.id = wrong.limit_id;
   END IF;
   NEW.limit_id := bounds.id;
-  NEW.verdict := CASE
-    WHEN num_nonnulls(bounds.low_limit, bounds.high_limit) = 0 THEN 'NO_LIMIT'
-    WHEN NEW.value <= bounds.low_limit OR NEW.value >= bounds.high_limit THEN 'CRITICAL'
-    WHEN NEW.value <= bounds.low_warning OR NEW.value >= bounds.high_warning THEN 'WARNING'
-    ELSE 'OK'
-  END;
+  NEW.verdict := maintenance.judge_measurement(NEW.value, bounds.low_limit, bounds.low_warning, bounds.high_warning, bounds.high_limit);
   RETURN NEW;
 END
 $$;

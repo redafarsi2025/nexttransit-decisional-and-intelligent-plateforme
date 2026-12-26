@@ -2960,7 +2960,7 @@
     "never": "لم يُقَس قط",
     "validUntil": "صالح إلى غاية <date></date>",
     "expiredOn": "كان صالحًا إلى غاية <date></date> فقط",
-    "limitsChanged": "تغيّرت الحدود منذ هذا القياس: حكمه هو حكم يوم أُخذ.",
+    "limitsChanged": "تغيّرت الحدود منذ هذا القياس. الحكم يوم تسجيله: {verdict}.",
     "verdict": {
       "CRITICAL": "▲ بلغ الحد",
       "WARNING": "◆ قريب من الحد",

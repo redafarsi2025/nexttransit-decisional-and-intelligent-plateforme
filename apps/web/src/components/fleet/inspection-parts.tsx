@@ -1,7 +1,7 @@
 'use client';
 // Ce que partagent les écrans des inspections mesurées : la valeur avec son unité, le jugement, les limites du client et
 // leur saisie. Une limite absente se dit, aucune n'est proposée.
-import { validityDaysMaximum, type AssetInspectionsResponse, type InspectionLimits, type InspectionVerdictCode, type MeasurementUnitsResponse } from '@nexttransit/contracts';
+import { signedMeasurementUnits, validityDaysMaximum, type AssetInspectionsResponse, type InspectionLimits, type InspectionVerdictCode, type MeasurementUnitsResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { CalendarDate, decimalText, Instant, Labeled, type Active } from './common';
 
@@ -11,6 +11,9 @@ export type FollowedPoint = AssetInspectionsResponse['points'][number];
 /** Une mesure peut être négative ; au téléphone, le clavier français écrit une virgule. */
 export const measurePattern = String.raw`-?\d{1,9}([.,]\d{1,3})?`;
 const positivePattern = String.raw`\d{1,9}([.,]\d{1,3})?`;
+/** Un clavier avec le signe moins dès que l'unité, une limite ou la dernière valeur peut être sous zéro. */
+export const keyboardOf = (unitCode: string, ...known: (string | null | undefined)[]): 'text' | 'decimal' =>
+  signedMeasurementUnits.includes(unitCode) || known.some((value) => value?.startsWith('-')) ? 'text' : 'decimal';
 /** Ce que l'API reçoit : un point décimal. */
 export const measureOf = (typed: string): string => typed.trim().replace(',', '.');
 
@@ -102,7 +105,9 @@ export function LatestText({
       )}
       {redo === null && validUntil !== null && <span className="sub">{t.rich('validUntil', { date: () => <CalendarDate value={validUntil} /> })}</span>}
       {redo === 'EXPIRED' && validUntil !== null && <span className="sub">{t.rich('expiredOn', { date: () => <CalendarDate value={validUntil} /> })}</span>}
-      {latest?.limitsChanged && <span className="reason">{t('limitsChanged')}</span>}
+      {latest && latest.recordedVerdict !== latest.verdict && (
+        <span className="reason">{t('limitsChanged', { verdict: t(`verdict.${latest.recordedVerdict}`) })}</span>
+      )}
     </>
   );
 }
@@ -137,11 +142,11 @@ export const limitsBody = (given: GivenLimits) => ({
 export function LimitFields({ id, unit, given, onChange }: { id: string; unit: string | null; given: GivenLimits; onChange: (given: GivenLimits) => void }) {
   const t = useTranslations('Inspections.form');
   const labelled = (name: keyof GivenLimits) => (unit === null ? t(name) : t('inUnit', { label: t(name), unit }));
-  const field = (name: (typeof bounds)[number] | 'readingError', pattern: string) => (
+  const field = (name: (typeof bounds)[number] | 'readingError', pattern: string, keyboard: 'text' | 'decimal') => (
     <Labeled key={name} id={`${id}-${name}`} label={labelled(name)}>
       <input
         id={`${id}-${name}`}
-        inputMode="decimal"
+        inputMode={keyboard}
         pattern={pattern}
         dir="ltr"
         autoComplete="off"
@@ -157,9 +162,9 @@ export function LimitFields({ id, unit, given, onChange }: { id: string; unit: s
     <fieldset className="field">
       <legend>{t('limits')}</legend>
       <p className="hint" id={`${id}-limits-hint`}>{t('limitsHint')}</p>
-      <div className="grid-2">{bounds.map((name) => field(name, measurePattern))}</div>
+      <div className="grid-2">{bounds.map((name) => field(name, measurePattern, 'text'))}</div>
       <div className="grid-2">
-        {field('readingError', positivePattern)}
+        {field('readingError', positivePattern, 'decimal')}
         <Labeled id={`${id}-validityDays`} label={t('validityDays')} hint={t('validityHint')}>
           <input
             id={`${id}-validityDays`}
