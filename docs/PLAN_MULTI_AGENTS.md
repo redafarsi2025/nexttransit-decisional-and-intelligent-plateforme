@@ -61,7 +61,7 @@ git checkout -b agent/<id-tache>
 
 | ID | Tâche | Statut | Niveau | Dépendance | Critère de terminé |
 |---|---|---|---|---|---|
-| **S-01** | Sécuriser `trustProxy` derrière le relais `/api` (empêcher le spoofing `X-Forwarded-For` + tests quotas) | `À fusionner` *(agent/s-01-trust-proxy)* | **H** | — | Test d'isolation prouvant 2 IP distinctes derrière le relais et refus de spoofing direct |
+| **S-01** | Sécuriser `trustProxy` derrière le relais `/api` (empêcher le spoofing `X-Forwarded-For` + tests quotas) | `Fusionné` *(PR #47)* | **H** | — | Test d'isolation prouvant 2 IP distinctes derrière le relais et refus de spoofing direct |
 | **S-02** | Retirer la connexion `nt_auth` complète du worker (rôle restreint dédié à la seule émission de jetons e-mail) | `À faire` | **H** | Accord Redha | Le worker ne lit plus les empreintes de mots de passe ; tests `accounts.test.ts` et `jobs.test.ts` verts |
 | **S-03** | Stratégie de sauvegarde chiffrée quotidienne + script de restauration chronométrée (**RPO 24 h / RTO 24 h** pour le pilote) | `À faire` | **M/H** | Choix hébergeur DZ | Restauration testée sur base neuve, durée et intégrité notées |
 
@@ -69,7 +69,7 @@ git checkout -b agent/<id-tache>
 
 | Ordre | Mission | Statut | Niveau | Dépend de | Note stratégique |
 |---|---|---|---|---|---|
-| **1** | **3.6** — Inspections mesurées | `À faire` *(prête)* | **M** | `3.3` ✅ | Débloque `3.10`, `3.12`, `3.8` |
+| **1** | **3.6** — Inspections mesurées | `À fusionner` *(`claude/project-thread-sh05yv`, remplace `agent/3.6-inspections`)* | **M** | `3.3` ✅ | Débloque `3.10`, `3.12`, `3.8` |
 | **2** | **3.4** — Gasoil sans boîtier | `À faire` *(prête)* | **M** | `3.2` ✅ | **ROI immédiat** en Algérie (litres expliqués, plein > réservoir) |
 | **3** | **3.36** — Pièces jointes & photos | `À faire` | **H** | **O-44** *(SeaweedFS + antivirus)* | Bloque les photos d'OT et fichiers de `3.7` |
 | **4** | **3.7** — Documents, transferts, affectations | `À faire` | **H** | `3.36` *(dates livrables sans fichiers si retard)* | Échéances assurance, vignette, contrôle technique |
