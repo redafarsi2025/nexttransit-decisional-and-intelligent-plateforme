@@ -1,11 +1,12 @@
 // Transferts (§20, M-02) : un départ, puis une arrivée confirmée par le site qui reçoit. Tant qu'elle ne l'est pas,
 // l'équipement est « en route » et reste rattaché à son site de départ. Son cycle de vie ne change pas.
-import { activeTenant, moveOperationalEntity, sql, type TenantTransaction } from '@nexttransit/database';
+import { activeTenant, moveOperationalEntity, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type AssetId, type AssetMovementId, type OrgNodeId } from '@nexttransit/domain';
 import { randomUUID } from 'node:crypto';
+import { endOnArrival } from './assignments.js';
 import { refuse, translated, type AssetRefusal, type Caller } from './caller.js';
 import { recordAssetEvent } from './outbox.js';
-import { assetPlace, placeOf } from './places.js';
+import { assetPlace, placeOf, visiblePlace } from './places.js';
 
 const refusals: Record<string, AssetRefusal> = {
   asset_movement_open_key: 'assets.movement_open',
@@ -13,29 +14,11 @@ const refusals: Record<string, AssetRefusal> = {
   asset_movement_site: 'assets.not_a_site',
   asset_movement_order: 'assets.movement_order',
   asset_movement_arrival_order: 'assets.arrival_order',
+  asset_movement_return: 'assets.arrival_before_return',
   asset_movement_ended: 'assets.movement_ended',
   custody_future: 'assets.custody_future',
   custody_asset_retired: 'assets.asset_retired',
 };
-
-/** Le lieu visé, s'il est lisible par la personne : son type, et s'il est fermé, lui ou un lieu qui le contient. */
-export async function visiblePlace(
-  transaction: TenantTransaction,
-  caller: Caller,
-  node: OrgNodeId,
-): Promise<{ type: string; closed: boolean }> {
-  const { rows } = await sql<{ type: string; closed: boolean }>`
-    WITH RECURSIVE line AS (
-      SELECT n.tenant_id, n.parent_id, n.valid_to FROM org.org_node n WHERE n.id = ${node}
-      UNION ALL
-      SELECT n.tenant_id, n.parent_id, n.valid_to
-      FROM line JOIN org.org_node n ON n.tenant_id = line.tenant_id AND n.id = line.parent_id
-    )
-    SELECT n.type, EXISTS (SELECT FROM line WHERE valid_to <= statement_timestamp()) AS closed
-    FROM org.org_node n WHERE n.id = ${node} AND n.id IN ${caller.visibleNodes('asset.read')}`.execute(transaction);
-  if (!rows[0]) throw new AccessDenied();
-  return rows[0];
-}
 
 interface Step {
   id: AssetMovementId;
@@ -123,13 +106,7 @@ export async function confirmArrival(transaction: TenantTransaction, caller: Cal
         .execute(),
     refusals,
   );
-  await transaction
-    .updateTable('assets.asset_assignment')
-    .set({ ends_at: arrivedAt, ended_by: caller.membershipId })
-    .where('asset_id', '=', movement.asset_id)
-    .where('ends_at', 'is', null)
-    .where('voided_at', 'is', null)
-    .execute();
+  await endOnArrival(transaction, caller, { assetId: movement.asset_id, site: movement.from_node_id, at: arrivedAt });
   await moveOperationalEntity(transaction, movement.entity_id, movement.to_node_id);
   await record(transaction, caller, 'ARRIVED', { id, from: movement.from_node_id, to: movement.to_node_id, at: arrivedAt });
 }

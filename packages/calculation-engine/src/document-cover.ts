@@ -66,13 +66,17 @@ export function documentCover({
   }
 
   const next = documents.flatMap(({ from }) => (from !== null && from > today ? [from] : [])).sort()[0] ?? null;
-  // Rien ne vaut aujourd'hui : le dernier document écrit, déjà commencé, dit pourquoi.
-  const latest = documents.findLast(since);
+  // Rien ne vaut aujourd'hui. Le dernier écrit, déjà commencé, dit s'il manque une date ; sinon la couverture s'est
+  // arrêtée à la fin la plus tardive, quel que soit l'ordre où les documents ont été écrits.
+  const started = documents.filter(since);
+  const latest = started.at(-1);
   if (latest === undefined) {
     const upcoming = documents.find(({ from }) => from !== null && from === next);
     if (upcoming === undefined) return { state: 'ABSENT', documentId: null, until: null, days: null, next: null };
     return { state: 'UPCOMING', documentId: upcoming.id, until: null, days: null, next };
   }
   if (latest.to === null) return { state: 'UNDATED', documentId: latest.id, until: null, days: null, next };
-  return { state: 'EXPIRED', documentId: latest.id, until: latest.to, days: dayNumber(latest.to) - dayNumber(today), next };
+  const last = started.reduce(further, latest);
+  const until = last.to ?? latest.to;
+  return { state: 'EXPIRED', documentId: last.id, until, days: dayNumber(until) - dayNumber(today), next };
 }

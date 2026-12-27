@@ -41,12 +41,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readers, writers } from '../../apps/api/dist/callers.js';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
+import { race } from './race.ts';
 import { inTenant } from './two-tenants.ts';
 
 let database: ProductDatabase;
 let api: Database;
 let make: ReturnType<typeof fixture>;
 let app: pg.Client;
+let second: pg.Client;
 let admin: pg.Client;
 
 beforeAll(async () => {
@@ -59,6 +61,7 @@ beforeAll(async () => {
   });
   make = fixture(await database.connect('nt_owner'));
   app = await database.connect('nt_app');
+  second = await database.connect('nt_app');
   admin = await database.connect();
 });
 afterAll(async () => {
@@ -269,7 +272,27 @@ describe('droits et isolation', () => {
       await app.query(insertDocument, [asset, org.insurance, null, null, false]);
     });
     expect(await refusal(support)).toBe('23514 document_support');
+    const impostor = await memberWith(org, 'FLEET_MANAGER');
+    const signed = inTenant(app, org.tenant, async () => {
+      await app.query("SELECT set_config('app.actor_id', $1, true)", [impostor.id]);
+      await app.query(insertDocument, [asset, org.insurance, null, null, false]);
+    });
+    expect(await refusal(signed)).toBe('23514 document_actor');
     await as(org, org.admin, (t, _, caller) => withdrawDocument(t, caller, id, 'MOTIF-SECRET'));
+    // Un document écrit pendant que sa sorte se ferme, ou que l'équipement sort, attend puis se juge.
+    const during = (text: string, values: unknown[]) =>
+      race(
+        admin,
+        (hold) =>
+          inTenant(app, org.tenant, async () => {
+            await app.query(text, values);
+            await hold();
+          }),
+        () => refusal(inTenant(second, org.tenant, () => second.query(insertDocument, [asset, org.insurance, null, null, false]))),
+      );
+    await as(org, org.admin, (t, _, caller) => activateAsset(t, caller, asset));
+    expect(await during(`UPDATE assets.asset SET lifecycle = 'RETIRED' WHERE id = $1`, [asset])).toBe('23514 document_asset_retired');
+    expect(await during('UPDATE assets.document_type SET closed_by = $2 WHERE id = $1', [org.insurance, org.admin.id])).toBe('23514 document_type_closed');
     const { rows } = await admin.query<{ log: string }>(
       `SELECT string_agg(to_jsonb(l)::text, '') AS log FROM ops.audit_log l WHERE tenant_id = $1 AND object_type LIKE '%asset_document'`,
       [org.tenant],

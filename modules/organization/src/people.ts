@@ -60,7 +60,10 @@ export async function readPeople(transaction: TenantTransaction, caller: PeopleC
   return { policy: policies[0] ?? null, people, canAuthorize: await caller.can('assignment.authorize', null) };
 }
 
-/** Ouvre ou ferme le verrou. Fermé, l'historique reste ; plus aucun nom ne s'écrit. */
+/**
+ * Ouvre ou ferme le verrou. Fermé, personne ne s'ajoute et rien ne se confie à une personne ; l'historique reste, et une
+ * fiche se corrige encore.
+ */
 export async function setPersonPolicy(
   transaction: TenantTransaction,
   caller: PeopleCaller,
@@ -90,7 +93,10 @@ export async function createPerson(
   return id;
 }
 
-/** Corrige une fiche (droit de rectification) : l'historique montre alors le nom corrigé. */
+/**
+ * Corrige une fiche (droit de rectification), même verrou refermé ou personne partie : l'historique montre alors le nom
+ * corrigé. Le journal d'audit et le carnet gardent qui l'a corrigée et quand, sans l'ancien nom.
+ */
 export async function correctPerson(
   transaction: TenantTransaction,
   caller: PeopleCaller,

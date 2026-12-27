@@ -81,6 +81,7 @@ function OpenMovement({ movement, active, onChanged }: { movement: Movement; act
           id={`cancel-${movement.id}`}
           open={t('cancelMovement')}
           label={t('cancelReason')}
+          hint={t('noName')}
           submit={t('cancelSubmit')}
           path={`/movements/${movement.id}/cancellation`}
           onDone={onChanged}
@@ -359,10 +360,12 @@ function PersonForm({ path, person, submit, onSaved }: { path: string; person?: 
 export function AssetCustody({ assetId, active, onMoved }: { assetId: string; active: Active; onMoved: () => Promise<unknown> }) {
   const t = useTranslations('Custody');
   const [at, setAt] = useState('');
-  const [asked, setAsked] = useState('');
+  // `turn` : la même date se relit à chaque recherche, et après un changement.
+  const [asked, setAsked] = useState({ at: '', turn: 0 });
   const { data, failure, reload } = useLoad<AssetCustodyResponse>(`/assets/${assetId}/custody`);
   const changed = async () => {
     await Promise.all([reload(), onMoved()]);
+    setAsked(({ at: day, turn }) => ({ at: day, turn: turn + 1 }));
   };
   const current = data?.assignments.find(({ endsAt, voided }) => endsAt === null && voided === null);
   return (
@@ -375,7 +378,7 @@ export function AssetCustody({ assetId, active, onMoved }: { assetId: string; ac
           <dl className="facts">
             <dt>{t('where')}</dt>
             <dd>
-              <bdi>{data.site.name}</bdi> {data.movement && <span className="badge document-expiring">{t('enRoute')}</span>}
+              {data.answer.exited ? <span className="muted">{t('exited')}</span> : <bdi>{data.site.name}</bdi>} {data.movement && <span className="badge document-expiring">{t('enRoute')}</span>}
             </dd>
             <dt>{t('who')}</dt>
             <dd>
@@ -386,20 +389,20 @@ export function AssetCustody({ assetId, active, onMoved }: { assetId: string; ac
           {data.movement && <OpenMovement movement={data.movement} active={active} onChanged={changed} />}
           {current && data.canAssign && <Return assignmentId={current.id} active={active} onChanged={changed} />}
           {data.canTransfer && !data.movement && <Departure assetId={assetId} siteId={data.site.id} active={active} onChanged={changed} />}
-          {data.canAssign && !data.movement && !current && <Handover assetId={assetId} active={active} onChanged={changed} />}
+          {data.canAssign && !data.movement && <Handover assetId={assetId} past={current !== undefined} active={active} onChanged={changed} />}
 
           <h3>{t('question')}</h3>
           <form
             className="inline-form"
             onSubmit={(event) => {
               event.preventDefault();
-              setAsked(at);
+              setAsked(({ turn }) => ({ at, turn: turn + 1 }));
             }}
           >
             <TimeField id="custody-at" label={t('at')} active={active} value={at} onChange={setAt} />
             <Submit busy={false}>{t('ask')}</Submit>
           </form>
-          {asked !== '' && <Answered key={asked} assetId={assetId} at={asked} active={active} />}
+          {asked.at !== '' && <Answered key={asked.turn} assetId={assetId} at={asked.at} active={active} />}
 
           {data.movements.length + data.assignments.length > 0 && <History data={data} active={active} onChanged={changed} />}
           {!data.canReadNames && data.assignments.some(({ holder }) => holder.name === null) && <p className="hint">{t('namesHidden')}</p>}
@@ -426,8 +429,10 @@ function Answered({ assetId, at, active }: { assetId: string; at: string; active
             <bdi>{answer.site.name}</bdi>
           ) : answer.transit ? (
             <>
-              {t('enRoute')} : <Route {...answer.transit} />
+              <span className="badge document-expiring">{t('enRoute')}</span> <Route {...answer.transit} />
             </>
+          ) : answer.exited ? (
+            <span className="muted">{t('exited')}</span>
           ) : (
             <span className="muted">{t('unknownPlace')}</span>
           )}
@@ -460,7 +465,7 @@ function History({ data, active, onChanged }: { data: AssetCustodyResponse; acti
                     ? t.rich('since', { date: instant(one.startsAt) })
                     : t.rich('period', { from: instant(one.startsAt), to: instant(one.endsAt) })}
                 </span>
-                {one.voided && (
+                {one.voided !== null && one.voided.reason !== null && (
                   <span className="sub">
                     <bdi>{one.voided.reason}</bdi>
                   </span>
@@ -470,6 +475,7 @@ function History({ data, active, onChanged }: { data: AssetCustodyResponse; acti
                     id={`void-${one.id}`}
                     open={t('void')}
                     label={t('voidReason')}
+                    hint={t('noName')}
                     submit={t('voidSubmit')}
                     path={`/assignments/${one.id}/void`}
                     onDone={onChanged}
@@ -559,8 +565,8 @@ function Departure({ assetId, siteId, active, onChanged }: { assetId: string; si
   );
 }
 
-/** Confier l'équipement : à une équipe toujours, à une personne si l'entreprise l'a permis. */
-function Handover({ assetId, active, onChanged }: { assetId: string; active: Active; onChanged: () => Promise<unknown> }) {
+/** Confier l'équipement : à une équipe toujours, à une personne si l'entreprise l'a permis. `past` : quelqu'un l'a déjà. */
+function Handover({ assetId, past, active, onChanged }: { assetId: string; past: boolean; active: Active; onChanged: () => Promise<unknown> }) {
   const t = useTranslations('Custody.handover');
   const fleet = useTranslations('Fleet');
   const [open, setOpen] = useState(false);
@@ -576,7 +582,7 @@ function Handover({ assetId, active, onChanged }: { assetId: string; active: Act
   const failure = places.failure ?? people.failure;
   return (
     <details onToggle={(event) => { setOpen(event.currentTarget.open); }}>
-      <summary>{t('title')}</summary>
+      <summary>{t(past ? 'pastTitle' : 'title')}</summary>
       {failure && <Failed failure={failure} />}
       {open && !failure && (!places.data || !people.data) && <Loading />}
       {places.data && people.data && (
@@ -622,8 +628,8 @@ function Handover({ assetId, active, onChanged }: { assetId: string; active: Act
                 </select>
               </Labeled>
               <TimeField id="handover-from" label={t('from')} active={active} value={startsAt} onChange={setStartsAt} />
-              <TimeField id="handover-until" label={t('until')} active={active} value={endsAt} onChange={setEndsAt} required={false} />
-              <p className="hint">{t('untilHint')}</p>
+              <TimeField id="handover-until" label={t('until')} active={active} value={endsAt} onChange={setEndsAt} required={past} />
+              {!past && <p className="hint">{t('untilHint')}</p>}
               <RefusalText answer={refusal} />
               <Submit busy={busy}>{t('submit')}</Submit>
             </>

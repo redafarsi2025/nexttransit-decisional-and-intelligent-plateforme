@@ -232,16 +232,17 @@
       "site_closed": "This site is closed: it no longer receives equipment.",
       "movement_open": "This equipment is already on its way. Confirm its arrival, or cancel the transfer.",
       "movement_same_site": "This equipment is already at this site.",
-      "movement_order": "This departure is earlier than the last transfer of this equipment.",
+      "movement_order": "This departure is earlier than the last transfer, or than the start of the current assignment.",
       "movement_ended": "This transfer is already completed or cancelled.",
       "arrival_order": "The arrival cannot be earlier than the departure.",
       "assignment_overlap": "This equipment was already assigned during this period.",
-      "assignment_movement": "This equipment was on its way or at another site during this period.",
+      "assignment_movement": "This equipment is on its way, or a transfer cuts this period.",
       "assignment_ended": "This assignment is already ended or cancelled.",
       "assignment_order": "The return must be later than the start.",
       "not_a_team": "This place is not a team.",
       "person_not_allowed": "Your company has not allowed naming people. Assign the equipment to a team.",
-      "person_closed": "This person is no longer on the list."
+      "person_closed": "This person is no longer on the list.",
+      "arrival_before_return": "The equipment was still assigned at that time. Give an arrival later than its return, or cancel the wrong assignment."
     }
   },
   "Maintenance": {
@@ -3459,7 +3460,8 @@
       "until": "Returned on",
       "untilHint": "Leave “returned on” empty if the equipment is still assigned.",
       "submit": "Assign",
-      "saved": "Assignment recorded."
+      "saved": "Assignment recorded.",
+      "pastTitle": "Add a past assignment"
     },
     "people": {
       "title": "People who are given equipment",
@@ -3495,6 +3497,8 @@
       },
       "employer": "Employer",
       "employerHint": "Optional, for a person from another company."
-    }
+    },
+    "noName": "Do not write anyone's name.",
+    "exited": "Retired from the fleet"
   }
 }

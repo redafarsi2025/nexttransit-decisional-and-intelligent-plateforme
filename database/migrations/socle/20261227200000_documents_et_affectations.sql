@@ -94,10 +94,12 @@ BEGIN
     NEW.created_at := clock_timestamp();
     RETURN NEW;
   END IF;
-  IF OLD.closed_by IS NOT NULL THEN
+  -- Une fiche se corrige toujours (droit de rectification), verrou refermé ou personne partie ; un départ ne se redit pas.
+  IF OLD.closed_by IS NOT NULL AND (NEW.closed_by IS DISTINCT FROM OLD.closed_by
+      OR (NEW.display_name, NEW.kind, NEW.employer) IS NOT DISTINCT FROM (OLD.display_name, OLD.kind, OLD.employer)) THEN
     RAISE EXCEPTION 'Personne partie' USING ERRCODE = 'check_violation', CONSTRAINT = 'person_closed';
   END IF;
-  IF NEW.closed_by IS NOT NULL THEN
+  IF NEW.closed_by IS NOT NULL AND OLD.closed_by IS NULL THEN
     IF actor IS NOT NULL AND NEW.closed_by <> actor THEN
       RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'person_actor';
     END IF;
@@ -370,6 +372,12 @@ BEGIN
     RAISE EXCEPTION 'Arrivée future' USING ERRCODE = 'check_violation', CONSTRAINT = 'custody_future';
   END IF;
   IF NEW.arrived_at IS NOT NULL THEN
+    -- Qui l'avait au départ l'a rendu au plus tard à l'arrivée : un retour déjà écrit après elle la contredit.
+    IF EXISTS (SELECT FROM assets.asset_assignment s
+        WHERE s.tenant_id = NEW.tenant_id AND s.asset_id = NEW.asset_id AND s.voided_at IS NULL
+          AND s.starts_at < NEW.arrived_at AND s.ends_at > NEW.arrived_at) THEN
+      RAISE EXCEPTION 'Encore confié à cette heure' USING ERRCODE = 'check_violation', CONSTRAINT = 'asset_movement_return';
+    END IF;
     NEW.received_at := clock_timestamp();
   END IF;
   IF NEW.cancelled_by IS NOT NULL THEN
@@ -419,10 +427,12 @@ BEGIN
     IF greatest(NEW.starts_at, NEW.ends_at) > clock_timestamp() THEN
       RAISE EXCEPTION 'Affectation future' USING ERRCODE = 'check_violation', CONSTRAINT = 'custody_future';
     END IF;
-    IF NEW.ends_at IS NULL AND EXISTS (SELECT FROM assets.asset_movement m
+    -- Une arrivée rend l'équipement : aucune affectation ne l'enjambe, ni ne commence pendant un transfert sans finir.
+    IF EXISTS (SELECT FROM assets.asset_movement m
         WHERE m.tenant_id = NEW.tenant_id AND m.asset_id = NEW.asset_id AND m.cancelled_at IS NULL
-          AND (m.arrived_at IS NULL OR m.arrived_at > NEW.starts_at)) THEN
-      RAISE EXCEPTION 'Un transfert sépare cette affectation d''aujourd''hui'
+          AND ((m.arrived_at IS NULL AND NEW.ends_at IS NULL)
+            OR (m.arrived_at > NEW.starts_at AND m.arrived_at < coalesce(NEW.ends_at, 'infinity')))) THEN
+      RAISE EXCEPTION 'Un transfert coupe cette affectation'
         USING ERRCODE = 'check_violation', CONSTRAINT = 'asset_assignment_movement';
     END IF;
     IF EXISTS (SELECT FROM assets.asset_assignment s
@@ -514,7 +524,8 @@ CREATE CONSTRAINT TRIGGER asset_movement_arrival AFTER UPDATE ON assets.asset_mo
   WHEN (NEW.arrived_at IS NOT NULL)
   EXECUTE FUNCTION assets.check_arrival();
 
--- Un actif ne sort pas en route, ni confié à quelqu'un : un actif sorti ne change plus.
+-- Un actif ne sort pas en route, ni confié à quelqu'un. Sorti, il ne bouge plus et ne se confie plus ; une saisie fausse
+-- de son histoire s'écarte ou s'annule encore, avec son motif.
 CREATE FUNCTION assets.guard_exit_custody() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   IF EXISTS (SELECT FROM assets.asset_movement m

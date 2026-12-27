@@ -99,6 +99,8 @@ export const assetCustodyResponse = z.strictObject({
     transit: z.strictObject({ from: site, to: site }).nullable(),
     /** `null` : personne n'est enregistré à cet instant. */
     holder: holder.nullable(),
+    /** Sorti du parc à cet instant : il n'est plus nulle part. */
+    exited: z.boolean(),
   }),
   movements: z.array(
     z.strictObject({
@@ -119,7 +121,8 @@ export const assetCustodyResponse = z.strictObject({
       holder,
       startsAt: instant,
       endsAt: instant.nullable(),
-      voided: z.strictObject({ at: instant, by: z.string().nullable(), reason: z.string() }).nullable(),
+      /** `reason` à `null` : un motif peut citer quelqu'un, il se lit avec le même droit que les noms. */
+      voided: z.strictObject({ at: instant, by: z.string().nullable(), reason: z.string().nullable() }).nullable(),
     }),
   ),
   /** Il y en a d'autres : seuls les plus récents sont rendus. */

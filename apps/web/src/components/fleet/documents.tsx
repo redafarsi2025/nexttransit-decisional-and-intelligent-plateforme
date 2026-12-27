@@ -266,6 +266,7 @@ export function ReasonForm({
   id,
   open,
   label,
+  hint,
   submit,
   path,
   onDone,
@@ -273,6 +274,7 @@ export function ReasonForm({
   id: string;
   open: string;
   label: string;
+  hint?: string;
   submit: string;
   path: string;
   onDone: () => Promise<unknown>;
@@ -298,8 +300,8 @@ export function ReasonForm({
         });
       }}
     >
-      <Labeled id={id} label={label}>
-        <input id={id} required maxLength={textLimits.note} dir="auto" value={reason} onChange={(event) => { setReason(event.target.value); }} />
+      <Labeled id={id} label={label} {...(hint !== undefined && { hint })}>
+        <input id={id} required maxLength={textLimits.note} dir="auto" aria-describedby={hint === undefined ? undefined : `${id}-hint`} value={reason} onChange={(event) => { setReason(event.target.value); }} />
       </Labeled>
       <RefusalText answer={refusal} />
       <Submit busy={busy}>{submit}</Submit>

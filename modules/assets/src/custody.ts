@@ -1,7 +1,7 @@
 // Où est chaque équipement, qui l'a, et qui l'avait à une date. Le nom d'une personne ne se montre qu'à qui a le droit
 // de le lire (`assignment.read` sur le site), et chaque lecture s'inscrit au carnet. Aucun classement de personnes.
 import type { AssetCustodyResponse, CustodyResponse, HolderKind } from '@nexttransit/contracts';
-import { recordProcessing, sql, type TenantTransaction } from '@nexttransit/database';
+import { recordProcessing, sql, tenantTimeZone, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type AssetId, type OrgNodeId, type PersonId } from '@nexttransit/domain';
 import { assignmentPurpose } from './assignments.js';
 import type { Reader } from './caller.js';
@@ -99,9 +99,12 @@ export async function readAssetCustody(
   assetId: AssetId,
   { at, limit }: { at: Date; limit: number },
 ): Promise<AssetCustodyResponse> {
-  const { rows: found } = await sql<{ code: string; site: { id: OrgNodeId; name: string }; retired: boolean; createdAt: Date }>`
+  const timeZone = await tenantTimeZone(transaction);
+  const { rows: found } = await sql<{ code: string; site: { id: OrgNodeId; name: string }; retired: boolean; createdAt: Date; exitedAt: Date | null }>`
     SELECT a.internal_code AS code, json_build_object('id', n.id, 'name', n.name) AS site, a.lifecycle = 'RETIRED' AS retired,
-      a.created_at AS "createdAt"
+      a.created_at AS "createdAt",
+      -- La fin du jour de sortie dit par le client, ou l'heure où la sortie a été écrite si elle vient avant.
+      least((a.exited_on + 1)::timestamp AT TIME ZONE ${timeZone}, a.retired_at) AS "exitedAt"
     FROM assets.asset a
     JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
     JOIN org.org_node n ON n.tenant_id = e.tenant_id AND n.id = e.org_node_id
@@ -123,7 +126,7 @@ export async function readAssetCustody(
   const { rows: holders } = await sql<Omit<AssetCustodyResponse['assignments'][number], 'holder'> & HeldBy>`
     SELECT s.id, ${holderColumns(named)}, to_json(s.starts_at) #>> '{}' AS "startsAt", to_json(s.ends_at) #>> '{}' AS "endsAt",
       CASE WHEN s.voided_at IS NOT NULL THEN json_build_object('at', to_json(s.voided_at) #>> '{}',
-        'by', canceller.display_name, 'reason', s.void_reason) END AS voided
+        'by', canceller.display_name, 'reason', CASE WHEN ${named} THEN s.void_reason END) END AS voided
     FROM assets.asset_assignment s ${holderJoins}
     LEFT JOIN iam.tenant_member_view canceller ON canceller.tenant_id = s.tenant_id AND canceller.membership_id = s.voided_by
     WHERE s.asset_id = ${assetId} ORDER BY s.starts_at DESC, s.id DESC`.execute(transaction);
@@ -167,18 +170,19 @@ export async function readAssetCustody(
   };
 }
 
-/** Le site à un instant, d'après les transferts non annulés, du plus récent au plus ancien ; inconnu avant tout fait. */
+/** Le site à un instant, d'après les transferts non annulés, du plus récent au plus ancien ; aucun avant tout fait, ni après la sortie. */
 function placeAt(
   movements: readonly Movement[],
-  asset: { site: { id: OrgNodeId; name: string }; createdAt: Date },
+  asset: { site: { id: OrgNodeId; name: string }; createdAt: Date; exitedAt: Date | null },
   instant: number,
-): Pick<AssetCustodyResponse['answer'], 'site' | 'transit'> {
+): Pick<AssetCustodyResponse['answer'], 'site' | 'transit' | 'exited'> {
+  if (asset.exitedAt !== null && instant >= asset.exitedAt.getTime()) return { site: null, transit: null, exited: true };
   const real = movements.filter(({ cancelled }) => cancelled === null);
   const last = real.find(({ departedAt }) => Date.parse(departedAt) <= instant);
   if (last) {
     const there = last.arrivedAt !== null && Date.parse(last.arrivedAt) <= instant;
-    return there ? { site: last.to, transit: null } : { site: null, transit: { from: last.from, to: last.to } };
+    return there ? { site: last.to, transit: null, exited: false } : { site: null, transit: { from: last.from, to: last.to }, exited: false };
   }
-  if (instant < asset.createdAt.getTime()) return { site: null, transit: null };
-  return { site: real.at(-1)?.from ?? asset.site, transit: null };
+  if (instant < asset.createdAt.getTime()) return { site: null, transit: null, exited: false };
+  return { site: real.at(-1)?.from ?? asset.site, transit: null, exited: false };
 }

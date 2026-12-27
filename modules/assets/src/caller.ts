@@ -71,6 +71,7 @@ export const assetRefusals = [
   'assets.movement_open',
   'assets.movement_same_site',
   'assets.movement_order',
+  'assets.arrival_before_return',
   'assets.movement_ended',
   'assets.arrival_order',
   'assets.assignment_overlap',

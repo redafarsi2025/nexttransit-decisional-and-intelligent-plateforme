@@ -232,16 +232,17 @@
       "site_closed": "Ce site est fermé : il ne reçoit plus d'équipement.",
       "movement_open": "Cet équipement est déjà en route. Son arrivée se confirme, ou le transfert s'annule.",
       "movement_same_site": "Cet équipement est déjà sur ce site.",
-      "movement_order": "Ce départ est antérieur au dernier transfert de cet équipement.",
+      "movement_order": "Ce départ est antérieur au dernier transfert, ou au début de l'affectation en cours.",
       "movement_ended": "Ce transfert est déjà terminé ou annulé.",
       "arrival_order": "L'arrivée ne peut pas précéder le départ.",
       "assignment_overlap": "Cet équipement était déjà confié pendant cette période.",
-      "assignment_movement": "Cet équipement était en route ou sur un autre site pendant cette période.",
+      "assignment_movement": "Cet équipement est en route, ou un transfert coupe cette période.",
       "assignment_ended": "Cette affectation est déjà terminée ou annulée.",
       "assignment_order": "Le retour doit être postérieur au début.",
       "not_a_team": "Ce lieu n'est pas une équipe.",
       "person_not_allowed": "Votre entreprise n'a pas permis de nommer des personnes. Confiez l'équipement à une équipe.",
-      "person_closed": "Cette personne ne fait plus partie de la liste."
+      "person_closed": "Cette personne ne fait plus partie de la liste.",
+      "arrival_before_return": "L'équipement était encore confié à cette heure. Donnez une arrivée postérieure à son retour, ou annulez l'affectation fausse."
     }
   },
   "Maintenance": {
@@ -3459,7 +3460,8 @@
       "until": "Rendu le",
       "untilHint": "Laissez « rendu le » vide si l'équipement est encore confié.",
       "submit": "Confier",
-      "saved": "Affectation enregistrée."
+      "saved": "Affectation enregistrée.",
+      "pastTitle": "Ajouter une affectation passée"
     },
     "people": {
       "title": "Personnes qui reçoivent des équipements",
@@ -3495,6 +3497,8 @@
       },
       "employer": "Employeur",
       "employerHint": "Facultatif, pour une personne d'une autre entreprise."
-    }
+    },
+    "noName": "N'écrivez le nom de personne.",
+    "exited": "Sorti du parc"
   }
 }

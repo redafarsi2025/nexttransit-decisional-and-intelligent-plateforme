@@ -117,7 +117,7 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `org.legal_entity` | C | `org_node_id`, `legal_form`, `nif`, `nis`, `rc` | Identifiants fiscaux facultatifs au départ |
 | `org.operational_entity` | C | `entity_type`, `org_node_id`, `label` | Un seul rattachement de responsabilité (ARB-19) |
 | `org.person` | C | `display_name`, `kind`, `employer`, `membership_id` | Salarié, conducteur ou prestataire, **avec ou sans compte** (ARB-15) |
-| `org.person_policy` | C | `allowed`, `legal_reference`, `set_by` | Ajout seul. Fermé au départ : nommer une personne demande la référence de la formalité ANPDP (3.7) |
+| `org.person_policy` | C | `people_allowed`, `legal_reference`, `created_by` | Ajout seul. Fermé au départ : nommer une personne demande la référence de la formalité ANPDP (3.7) |
 | `org.entity_relation` | C | `from_id`, `to_id`, `relation_type`, `valid_from`, `valid_to` | Deux entités du même client |
 | `packs.pack`, `packs.pack_version` | V | `code`, `kind`, `version`, `content`, `content_hash`, `published_at` | Version immuable après publication |
 | `packs.pack_activation` | C | `pack_version_id`, `activated_at`, `activated_by` | Plusieurs packs actifs possibles |

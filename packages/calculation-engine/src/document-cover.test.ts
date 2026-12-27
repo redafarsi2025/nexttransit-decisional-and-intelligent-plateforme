@@ -51,5 +51,8 @@ describe('documentCover', () => {
 
   it('ne perd pas la couverture pour un ancien document écrit après coup', () => {
     expect(cover([doc('a', '2026-03-01', '2027-03-01'), doc('old', '2025-03-01', '2026-02-28')])).toMatchObject({ state: 'VALID', documentId: 'a' });
+    // Expiré : depuis la fin la plus tardive, pas depuis le dernier document écrit.
+    const [recent, old] = [doc('a', null, '2026-12-19'), doc('old', null, '2025-12-19')];
+    for (const written of [[recent, old], [old, recent]]) expect(cover(written)).toMatchObject({ state: 'EXPIRED', documentId: 'a', until: '2026-12-19', days: -8 });
   });
 });

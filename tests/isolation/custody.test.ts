@@ -259,6 +259,45 @@ describe('affectations', () => {
     expect(await refusal(assign(org, asset, { kind: 'TEAM', id: org.site }, 7, 7))).toBe('assets.not_a_team');
   });
 
+  it('une arrivée rend l’équipement : aucune affectation ne l’enjambe, dans aucun ordre', async () => {
+    const org = await company();
+    const [asset, other] = [await truck(org), await truck(org, 'CAM-2')];
+    await arrive(org, await depart(org, asset, 50), 40);
+    expect(await refusal(assign(org, asset, team(org), 60, 20))).toBe('assets.assignment_movement');
+    await assign(org, asset, team(org), 60, 41);
+    await assign(org, asset, team(org), 39, 20);
+    // Rendu après l'arrivée qu'on veut confirmer : les deux ne peuvent pas être vrais.
+    const held = await assign(org, other, team(org), 10);
+    const movement = await depart(org, other, 8);
+    await as(org, org.admin, (t, _, write) => endAssignment(t, write.assets, held, ago(2)));
+    expect(await refusal(arrive(org, movement, 6))).toBe('assets.arrival_before_return');
+    await arrive(org, movement, 1);
+  });
+
+  it('l’arrivée qui rend l’équipement le dit : un événement, et une ligne au carnet pour une personne', async () => {
+    const org = await company();
+    const asset = await truck(org);
+    await allow(org);
+    const holder = await person(org);
+    const held = await assign(org, asset, holder, 10);
+    await arrive(org, await depart(org, asset, 5), 1);
+    const { rows } = await admin.query<{ steps: string[]; updates: number }>(
+      `SELECT (SELECT array_agg(o.payload ->> 'step' ORDER BY o.aggregate_version) FROM events.outbox_event o WHERE o.tenant_id = $1 AND o.aggregate_id = $2) AS steps,
+         (SELECT count(*)::int FROM privacy.processing_activity_log WHERE tenant_id = $1 AND operation = 'UPDATE' AND subject_id = $3) AS updates`,
+      [org.tenant, held, holder.id],
+    );
+    expect(rows).toEqual([{ steps: ['STARTED', 'ENDED'], updates: 1 }]);
+  });
+
+  it('un équipement sorti n’est plus sur aucun site, mais son passé reste', async () => {
+    const org = await company();
+    const asset = await truck(org);
+    await registeredLongAgo(asset);
+    await as(org, org.admin, (t, _, write) => retireAsset(t, write.assets, asset, null));
+    expect((await read(org, asset)).answer).toMatchObject({ exited: true, site: null, transit: null });
+    expect((await read(org, asset, 5)).answer).toMatchObject({ exited: false, site: { id: org.site } });
+  });
+
   it('une affectation annulée ne dit plus qui l’avait, et libère la période', async () => {
     const org = await company();
     const asset = await truck(org);
@@ -361,6 +400,25 @@ describe('nommer une personne (loi 18-07)', () => {
     expect(await refusal(close())).toBe('organization.person_closed');
     expect(await refusal(assign(org, asset, holder, 0.5))).toBe('assets.person_closed');
     expect((await as(org, manager, (t, _, write) => readPeople(t, write.people))).people).toEqual([]);
+    // Le droit de rectification reste, personne partie et verrou refermé ; l'audit garde qui a corrigé, sans aucun nom.
+    await allow(org, false);
+    await as(org, manager, (t, _, write) => correctPerson(t, write.people, holder.id, { ...change, name: 'Nom Exact' }));
+    expect((await read(org, asset, 2)).answer.holder?.name).toBe('Nom Exact');
+    const { rows } = await admin.query<{ actor: string }>(
+      `SELECT actor_id AS actor FROM ops.audit_log WHERE tenant_id = $1 AND object_id = $2 ORDER BY id DESC LIMIT 1`,
+      [org.tenant, holder.id],
+    );
+    expect(rows).toEqual([{ actor: manager.id }]);
+  });
+
+  it('un motif d’annulation peut citer quelqu’un : il se lit avec le même droit que les noms', async () => {
+    const org = await company();
+    const asset = await truck(org);
+    const wrong = await assign(org, asset, team(org), 3);
+    await as(org, org.admin, (t, _, write) => voidAssignment(t, write.assets, wrong, 'Un nom cité'));
+    const mechanic = await memberWith(org, 'WORKSHOP_MANAGER');
+    expect((await read(org, asset)).assignments).toMatchObject([{ voided: { reason: 'Un nom cité' } }]);
+    expect((await read(org, asset, 0, mechanic)).assignments).toMatchObject([{ voided: { reason: null } }]);
   });
 
   it('aucun nom ni motif ne part dans le journal d’audit ou dans un événement', async () => {
@@ -371,6 +429,10 @@ describe('nommer une personne (loi 18-07)', () => {
     const held = await assign(org, asset, holder, 3);
     await as(org, org.admin, (t, _, write) => correctPerson(t, write.people, holder.id, { name: 'AUTRE-SECRET', kind: 'DRIVER', employer: 'EMPLOYEUR-SECRET' }));
     await as(org, org.admin, (t, _, write) => voidAssignment(t, write.assets, held, 'MOTIF-SECRET'));
+    await as(org, org.admin, async (t, _, write) => {
+      const movement = await startMovement(t, write.assets, asset, { to: org.otherSite, departedAt: ago(1), reason: 'DEPART-SECRET' });
+      await cancelMovement(t, write.assets, movement, 'ANNULATION-SECRET');
+    });
     const { rows } = await admin.query<{ audit: string; events: string }>(
       `SELECT (SELECT string_agg(to_jsonb(l)::text, '') FROM ops.audit_log l WHERE tenant_id = $1) AS audit,
          (SELECT string_agg(to_jsonb(o)::text, '') FROM events.outbox_event o WHERE tenant_id = $1) AS events`,
@@ -420,6 +482,80 @@ describe('la base seule', () => {
       await app.query('UPDATE org.operational_entity SET org_node_id = $2 WHERE id = (SELECT entity_id FROM assets.asset WHERE id = $1)', [asset, org.otherSite]);
     });
     expect(await refusal(skipped)).toBe('23514 asset_movement_holder');
+  });
+
+  it('chaque ligne porte son auteur, un seul détenteur, une seule fin et une vraie origine', async () => {
+    const org = await company();
+    const asset = await truck(org);
+    await allow(org);
+    const holder = await person(org);
+    const other = await memberWith(org, 'FLEET_MANAGER');
+    const direct = (text: string, values: unknown[], actor?: MembershipId) =>
+      refusal(
+        inTenant(app, org.tenant, async () => {
+          if (actor) await app.query("SELECT set_config('app.actor_id', $1, true)", [actor]);
+          await app.query(text, values);
+        }),
+      );
+    const policy = 'INSERT INTO org.person_policy (tenant_id, people_allowed, created_by) VALUES ($1, $2, $3)';
+    const move = 'INSERT INTO assets.asset_movement (tenant_id, asset_id, from_node_id, to_node_id, departed_at, created_by) VALUES ($1, $2, $3, $4, now(), $5)';
+    const give = 'INSERT INTO assets.asset_assignment (tenant_id, asset_id, person_id, team_node_id, starts_at, created_by) VALUES ($1, $2, $3, $4, $5, $6)';
+    const { id: author } = org.admin;
+    // L'auteur écrit est toujours la personne connectée.
+    expect(await direct(policy, [org.tenant, false, author], other.id)).toBe('23514 person_policy_actor');
+    expect(await direct("INSERT INTO org.person (tenant_id, display_name, kind, created_by) VALUES ($1, 'X', 'DRIVER', $2)", [org.tenant, author], other.id)).toBe('23514 person_actor');
+    expect(await direct(move, [org.tenant, asset, org.site, org.otherSite, author], other.id)).toBe('23514 asset_movement_actor');
+    expect(await direct(give, [org.tenant, asset, null, org.team, ago(1), author], other.id)).toBe('23514 asset_assignment_actor');
+    // Ce que l'API ne laisse pas passer, la base le refuse aussi.
+    expect(await direct(policy, [org.tenant, true, author])).toBe('23514 person_policy_reference');
+    expect(await direct(move, [org.tenant, asset, org.otherSite, org.site, author])).toBe('23514 asset_movement_origin');
+    expect(await direct(move, [org.tenant, asset, org.site, org.entity, author])).toBe('23514 asset_movement_site');
+    expect(await direct(give, [org.tenant, asset, null, org.site, ago(1), author])).toBe('23514 asset_assignment_team');
+    expect(await direct(give, [org.tenant, asset, holder.id, org.team, ago(1), author])).toBe('23514 asset_assignment_one_holder');
+    expect(await direct(give, [org.tenant, asset, null, null, ago(1), author])).toBe('23514 asset_assignment_one_holder');
+
+    const held = await assign(org, asset, team(org), 5, 4);
+    await direct('UPDATE assets.asset_assignment SET voided_by = $2, void_reason = $3, ends_at = $4 WHERE id = $1', [held, author, 'Faux', ago(1)]);
+    const [voided] = (await read(org, asset)).assignments;
+    expect(voided?.voided).not.toBeNull();
+    // Annuler ne change pas la période écrite.
+    expect(Date.now() - Date.parse(voided?.endsAt ?? '')).toBeGreaterThan(3 * 3_600_000);
+
+    const movement = await depart(org, asset, 3);
+    const both = 'UPDATE assets.asset_movement SET arrived_at = $2, received_by = $3, cancelled_by = $3, cancel_reason = $4 WHERE id = $1';
+    expect(await direct(both, [movement, ago(1), author, 'Les deux'])).toBe('23514 asset_movement_one_end');
+  });
+
+  it('pendant une sortie du parc, un départ de personne ou un réglage du verrou, l’autre geste attend puis se juge', async () => {
+    const org = await company();
+    const asset = await truck(org);
+    await allow(org);
+    const holder = await person(org);
+    const { id: author } = org.admin;
+    /** `first` reste ouverte pendant que `next` s'exécute sur une autre connexion. */
+    const during = (first: [string, unknown[]], next: [string, unknown[]]) =>
+      race(
+        admin,
+        (hold) =>
+          inTenant(app, org.tenant, async () => {
+            await app.query(...first);
+            await hold();
+          }),
+        () => refusal(inTenant(second, org.tenant, () => second.query(...next))),
+      );
+    const give = 'INSERT INTO assets.asset_assignment (tenant_id, asset_id, person_id, starts_at, created_by) VALUES ($1, $2, $3, $4, $5)';
+    expect(await during(['UPDATE org.person SET closed_by = $2 WHERE id = $1', [holder.id, author]], [give, [org.tenant, asset, holder.id, ago(1), author]])).toBe('23514 person_closed');
+    const move = 'INSERT INTO assets.asset_movement (tenant_id, asset_id, from_node_id, to_node_id, departed_at, created_by) VALUES ($1, $2, $3, $4, $5, $6)';
+    expect(await during(["UPDATE assets.asset SET lifecycle = 'RETIRED' WHERE id = $1", [asset]], [move, [org.tenant, asset, org.site, org.otherSite, ago(1), author]])).toBe('23514 custody_asset_retired');
+
+    const ended: string[] = [];
+    const policy = (on: pg.Client, hold?: () => Promise<void>) =>
+      inTenant(on, org.tenant, async () => {
+        await on.query('INSERT INTO org.person_policy (tenant_id, people_allowed, created_by) VALUES ($1, false, $2)', [org.tenant, author]);
+        await hold?.();
+      }).then(() => ended.push(on === app ? 'premier' : 'second'));
+    await race(admin, (hold) => policy(app, hold), () => policy(second));
+    expect(ended).toEqual(['premier', 'second']);
   });
 
   it('un accès support n’écrit ni transfert, ni affectation, ni personne, ni verrou', async () => {

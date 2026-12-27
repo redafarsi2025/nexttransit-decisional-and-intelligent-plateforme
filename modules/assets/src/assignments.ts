@@ -5,9 +5,8 @@ import { activeTenant, recordProcessing, type TenantTransaction } from '@nexttra
 import { AccessDenied, type AssetAssignmentId, type AssetId, type OrgNodeId, type PersonId } from '@nexttransit/domain';
 import { randomUUID } from 'node:crypto';
 import { refuse, translated, type AssetRefusal, type Caller } from './caller.js';
-import { visiblePlace } from './movements.js';
 import { recordAssetEvent } from './outbox.js';
-import { assetPlace, placeOf } from './places.js';
+import { assetPlace, placeOf, visiblePlace } from './places.js';
 
 /** Finalité inscrite au carnet pour chaque nom lu ou écrit (loi 18-07). */
 export const assignmentPurpose = 'equipment_assignment';
@@ -120,3 +119,23 @@ export const endAssignment = (transaction: TenantTransaction, caller: Caller, id
 /** Annule une affectation écrite par erreur : elle ne dit plus qui avait l'équipement. */
 export const voidAssignment = (transaction: TenantTransaction, caller: Caller, id: AssetAssignmentId, reason: string): Promise<void> =>
   change(transaction, caller, id, { step: 'VOIDED', at: new Date(), values: { voided_by: caller.membershipId, void_reason: reason } });
+
+/** L'arrivée d'un transfert rend l'équipement : la même fin qu'un retour, avec son événement et sa ligne au carnet. */
+export async function endOnArrival(
+  transaction: TenantTransaction,
+  caller: Caller,
+  { assetId, site, at }: { assetId: AssetId; site: OrgNodeId; at: Date },
+): Promise<void> {
+  const ended = await transaction
+    .updateTable('assets.asset_assignment')
+    .set({ ends_at: at, ended_by: caller.membershipId })
+    .where('asset_id', '=', assetId)
+    .where('ends_at', 'is', null)
+    .where('voided_at', 'is', null)
+    .returning(['id', 'person_id'])
+    .execute();
+  for (const { id, person_id: person } of ended) {
+    if (person) await recordPerson(transaction, 'UPDATE', person);
+    await record(transaction, caller, 'ENDED', { id, holderKind: person ? 'PERSON' : 'TEAM', site, at });
+  }
+}
