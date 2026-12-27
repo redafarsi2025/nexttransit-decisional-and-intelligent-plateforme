@@ -112,6 +112,7 @@
       "EXPENSE_AFTER_EXIT": "Cet équipement est sorti du parc le {date}, avant cette dépense.",
       "EXPENSE_EXIT_UNKNOWN": "Cet équipement est sorti du parc à une date inconnue. Vérifiez que la dépense est antérieure.",
       "LITRE_PRICE_UNUSUAL": "Prix au litre inhabituel : {price} au lieu de {reference} attendu (écart permis : {tolerance} %). Vérifiez les litres et le montant.",
+      "FUEL_OVER_TANK": "Plus de litres que n'en tient le réservoir ({tank} L). Vérifiez les litres, et si ce plein a aussi rempli un jerrican ou un autre véhicule.",
       "RESTRICTED": "Un avertissement concerne un lieu que vous ne pouvez pas consulter. Une personne qui y a accès peut le vérifier.",
       "UNKNOWN_CONTRACT": "Aucune fiche de contrat ou de chantier que vous puissiez lire ne porte ce code. Vérifiez-le, ou créez la fiche. Pour des salaires, la fiche doit exister d’abord.",
       "PARTY_EXISTS": "Un client ou un fournisseur porte déjà ce code. Une correction se fait sur sa fiche, pas par un nouvel import.",
@@ -220,7 +221,9 @@
       "expense_window_invalid": "Délai illisible : un nombre entier de jours, de 0 à {windowMax}.",
       "expense_place_required": "Indiquez l'équipement, ou le site ou l'entité que la dépense concerne.",
       "expense_cancelled": "Cette dépense est déjà annulée.",
-      "expense_reason_required": "Indiquez le motif de l'annulation."
+      "expense_reason_required": "Indiquez le motif de l'annulation.",
+      "fuel_meter_absent": "Cet équipement n'a pas ce compteur : choisissez celui qu'il porte.",
+      "fuel_setting_incomplete": "Un écart admis demande une consommation attendue, et une limite demande un écart admis."
     }
   },
   "Maintenance": {
@@ -1177,6 +1180,7 @@
       "settings": "Réglages du parc",
       "account": "Mon compte",
       "expenses": "Dépenses",
+      "fuel": "Carburant",
       "contracts": "Contrats",
       "alerts": "Alertes",
       "services": "Entretiens"
@@ -1712,6 +1716,7 @@
         "EXPENSE_AFTER_EXIT": "équipement déjà sorti du parc",
         "EXPENSE_EXIT_UNKNOWN": "équipement sorti à une date inconnue",
         "LITRE_PRICE_UNUSUAL": "prix au litre inhabituel",
+        "FUEL_OVER_TANK": "plus de litres que le réservoir",
         "METER_DECREASE": "compteur en baisse",
         "METER_JUMP": "saut du compteur",
         "OTHER": "avertissement accepté",
@@ -1809,6 +1814,130 @@
       "saveWindow": "Enregistrer le délai",
       "saved": "Réglage enregistré. Il vaut pour les contrôles suivants.",
       "change": "Modifier ces réglages"
+    }
+  },
+  "Fuel": {
+    "title": "Carburant",
+    "lead": "La consommation se mesure entre deux pleins complets, d'après vos dépenses de carburant, sans boîtier dans les véhicules.",
+    "back": "Tout le carburant",
+    "asset": "Fiche de l'équipement",
+    "partial": "Seulement les lieux que vous pouvez lire : un plein écrit ailleurs manquerait à la mesure.",
+    "observation": "En observation : aucune alerte n'est envoyée. Un écart est un fait à vérifier, jamais une faute.",
+    "list": {
+      "title": "Par équipement",
+      "caption": "Équipements, ceux qui demandent un regard d'abord",
+      "equipment": "Équipement",
+      "consumption": "Consommation",
+      "fills": "Pleins de la période",
+      "toExplain": "Litres à expliquer",
+      "tank": "Réservoir",
+      "empty": "Aucun plein de carburant dans cette période.",
+      "emptyLead": "Saisissez vos pleins avec les dépenses, ou importez un fichier. Écrivez les litres, le compteur et si le plein est complet.",
+      "emptyLink": "Ouvrir les dépenses",
+      "withoutFuel": "{count, plural, one {# équipement en service sans aucun plein dans la période : sa consommation est inconnue, pas nulle.} other {# équipements en service sans aucun plein dans la période : leur consommation est inconnue, pas nulle.}}",
+      "truncated": "Seuls les {count} premiers équipements sont affichés."
+    },
+    "expected": "Attendue : <value></value>",
+    "none": "Pas de chiffre : {missing}.",
+    "pending": "En attente de réglage",
+    "notCompared": "Rien à comparer",
+    "over": "Au-dessus de votre limite",
+    "under": "Sous votre limite",
+    "noLimit": "Aucune limite réglée",
+    "overTank": "{count, plural, one {# plein plus grand que le réservoir} other {# pleins plus grands que le réservoir}}",
+    "tankFine": "Aucun plein plus grand que le réservoir",
+    "litresFrom": "{count, plural, one {sur # plein} other {sur # pleins}}",
+    "noLitres": "Litres non écrits",
+    "measure": {
+      "title": "Consommation de la période",
+      "value": "Consommation",
+      "basis": "<litres></litres> pour <usage></usage>",
+      "written": "Litres écrits",
+      "tank": "Pleins à vérifier",
+      "proof": "Ouvrir le calcul et ses lignes",
+      "gaps": "Ce que cette mesure ne voit pas",
+      "withoutLitres": "{count, plural, one {# plein ne dit pas ses litres : son intervalle n'est pas mesuré.} other {# pleins ne disent pas leurs litres : leur intervalle n'est pas mesuré.}}",
+      "notSaid": "{count, plural, one {# plein ne dit pas s'il est complet : il compte comme partiel.} other {# pleins ne disent pas s'ils sont complets : ils comptent comme partiels.}}"
+    },
+    "drift": {
+      "title": "Litres à expliquer",
+      "total": "Cumul des écarts",
+      "since": "Depuis le <date></date>, avec la consommation attendue et l'écart admis en vigueur.",
+      "compared": "{count, plural, one {# intervalle comparé} other {# intervalles comparés}}",
+      "notCompared": "{count, plural, one {# intervalle non jugé, faute de litres.} other {# intervalles non jugés, faute de litres.}}",
+      "worth": "Leur valeur",
+      "worthHint": "Au prix moyen payé pour ces mêmes pleins.",
+      "estimate": "ESTIMATION",
+      "limit": "Votre limite",
+      "how": "À chaque plein complet, on ajoute ce qui dépasse la consommation attendue et l'écart admis. Un plein économe fait baisser le cumul, qui ne descend jamais sous zéro.",
+      "causes": "À vérifier d'abord : un plein oublié ou écrit deux fois, un compteur mal lu, un jerrican, un autre véhicule, une charge ou un trajet inhabituels, un réglage moteur.",
+      "pendingLead": "Donnez la consommation que vous attendez de cet équipement et l'écart que vous admettez : les écarts se cumuleront à partir de ce jour.",
+      "marginMissing": "Donnez l'écart que vous admettez pour cumuler les écarts.",
+      "nothing": "Aucun intervalle entre deux pleins complets depuis le <date></date>."
+    },
+    "intervals": {
+      "title": "D'un plein complet au suivant",
+      "caption": "Intervalles, du plus récent au plus ancien",
+      "period": "Du plein au suivant",
+      "usage": "Usage",
+      "litres": "Litres versés",
+      "value": "Consommation",
+      "gap": "Écart avec l'attendu",
+      "total": "Cumul",
+      "range": "<from></from> au <to></to>",
+      "fills": "{count, plural, one {# plein} other {# pleins}}",
+      "notMeasured": "Non mesuré : un plein ne dit pas ses litres",
+      "outside": "Hors de la période choisie",
+      "empty": "Aucun intervalle à mesurer : il faut deux pleins complets avec leur compteur."
+    },
+    "large": {
+      "title": "Pleins plus grands que le réservoir",
+      "lead": "Un seul plein ne peut pas dépasser le réservoir. À vérifier : litres mal écrits, plusieurs pleins sur une ligne, jerrican, autre véhicule, ou contenance à corriger.",
+      "item": "<litres></litres> pour un réservoir de <tank></tank>",
+      "open": "Voir la dépense"
+    },
+    "unused": {
+      "title": "Pleins complets non utilisables",
+      "lead": "Leurs litres comptent, mais ils ne peuvent ni ouvrir ni fermer une mesure.",
+      "reason": {
+        "NO_METER": "aucun compteur écrit avec ce plein",
+        "SET_ASIDE": "compteur écarté à la saisie (baisse ou saut)",
+        "CONTRADICTED": "compteur contredit par un relevé voisin",
+        "SAME_DAY": "plusieurs pleins ce jour-là, dans un ordre inconnu"
+      }
+    },
+    "settings": {
+      "title": "Réglages de cet équipement",
+      "lead": "Rien n'est proposé d'office : c'est votre entreprise qui donne ces valeurs. Chaque champ vide laisse sa comparaison en attente.",
+      "observed": "Mesuré sur la période choisie : <value></value>. C'est un fait, pas une valeur conseillée.",
+      "tank": "Contenance du réservoir, en litres",
+      "tankHint": "Tous ses réservoirs réunis. Un plein plus grand est signalé à la saisie, à l'import et ici.",
+      "meter": "Compteur de la consommation attendue",
+      "km": "Kilomètres (L/100 km)",
+      "hours": "Heures (L/h)",
+      "reference": "Consommation attendue",
+      "referenceHint": "Celle que vous jugez normale pour cet équipement et son travail.",
+      "margin": "Écart admis, en pour cent",
+      "marginHint": "Ce qui varie normalement d'un plein à l'autre. De 0 à 100.",
+      "limit": "Limite du cumul, en litres",
+      "limitHint": "À partir de combien de litres à expliquer voulez-vous regarder ?",
+      "decimalHint": "Point décimal.",
+      "from": "Valable à partir du",
+      "fromHint": "Une date passée juge aussi les pleins déjà saisis depuis ce jour. Le même jour, le dernier réglage enregistré vaut.",
+      "restart": "Changer la consommation attendue ou l'écart admis fait repartir le cumul de zéro à cette date.",
+      "save": "Enregistrer",
+      "saved": "Réglage enregistré.",
+      "history": "Réglages enregistrés",
+      "current": "En vigueur",
+      "coming": "À venir",
+      "none": "Aucun réglage pour l'instant.",
+      "since": "À partir du <date></date>",
+      "empty": "aucune valeur",
+      "entered": "Saisi par <name></name>, le <date></date>",
+      "tankValue": "réservoir <value></value>",
+      "referenceValue": "attendue <value></value>",
+      "marginValue": "écart admis {value}",
+      "limitValue": "limite <value></value>"
     }
   },
   "Contracts": {
@@ -2029,7 +2158,8 @@
       "FL-20": "Coût des arrêts non planifiés",
       "DP-01": "Dépenses renseignées",
       "FL-08": "Coût d'un équipement",
-      "FL-09": "Coût par kilomètre ou par heure"
+      "FL-09": "Coût par kilomètre ou par heure",
+      "FL-10": "Consommation de carburant"
     },
     "meaning": {
       "FL-01": "La part du temps où les équipements pouvaient servir.",
@@ -2037,7 +2167,8 @@
       "FL-20": "Ce que les arrêts non prévus vous ont coûté, au coût d'une journée d'arrêt donné par votre entreprise.",
       "DP-01": "Le total des dépenses enregistrées, pour un équipement ou non.",
       "FL-08": "Le total des dépenses enregistrées pour un équipement.",
-      "FL-09": "Ce que coûte un équipement pour chaque kilomètre ou chaque heure d'usage."
+      "FL-09": "Ce que coûte un équipement pour chaque kilomètre ou chaque heure d'usage.",
+      "FL-10": "Les litres versés pour 100 kilomètres, ou pour une heure de marche, mesurés entre deux pleins complets."
     },
     "formula": {
       "FL-01-v2": {
@@ -2089,6 +2220,15 @@
         "excluded": "Les dépenses avant le premier compteur ou après le dernier, annulées, ou d'une autre devise.",
         "missing": "Il faut deux compteurs à deux dates, qui avancent sans se contredire. Sinon, aucun chiffre.",
         "rounding": "Arrondi à quatre décimales."
+      },
+      "FL-10-v1": {
+        "text": "Litres versés entre deux pleins complets, divisés par l'usage entre leurs deux compteurs (× 100 pour des kilomètres).",
+        "source": "Dépenses de carburant de l'équipement : litres, mention « plein complet » et compteur écrits avec chaque plein.",
+        "numerator": "Litres versés après un plein complet, jusqu'au plein complet suivant",
+        "denominator": "Usage : compteur du dernier plein complet moins compteur du premier",
+        "excluded": "Le premier plein complet de la période et ce qui le précède, ce qui suit le dernier, les pleins annulés, et les intervalles où un plein ne dit pas ses litres.",
+        "missing": "Il faut deux pleins complets avec leur compteur. Un plein sans mention n'est jamais compté comme complet. Sinon, aucun chiffre.",
+        "rounding": "Arrondi à deux décimales."
       }
     },
     "assumption": {
@@ -2100,7 +2240,9 @@
       "EXPENSES": "aucune dépense à compter dans cette période et cette devise",
       "TWO_READINGS": "il faut deux compteurs à deux dates",
       "CONSISTENT_READINGS": "deux compteurs voisins se contredisent",
-      "USAGE": "le compteur n'a pas avancé"
+      "USAGE": "le compteur n'a pas avancé",
+      "TWO_FULL_TANKS": "il faut deux pleins complets avec leur compteur",
+      "LITRES": "un plein au moins ne dit pas ses litres"
     },
     "gap": {
       "UNKNOWN_STATE": "{count, plural, one {# équipement sans aucune information dans la période : ni disponible, ni arrêté.} other {# équipements sans aucune information dans la période : ni disponibles, ni arrêtés.}}",
@@ -2110,6 +2252,9 @@
       "OTHER_COST_CURRENCY": "{count, plural, one {# arrêt dont le coût est donné dans une autre devise, jamais additionné.} other {# arrêts dont le coût est donné dans une autre devise, jamais additionnés.}}",
       "MONTHS_WITHOUT_EXPENSE": "{count, plural, one {# mois de la période sans aucune dépense dans cette devise.} other {# mois de la période sans aucune dépense dans cette devise.}}",
       "SET_ASIDE_METERS": "{count, plural, one {# dépense dont le compteur est écarté du calcul (baisse ou saut).} other {# dépenses dont le compteur est écarté du calcul (baisse ou saut).}}",
+      "FULL_TANK_NOT_SAID": "{count, plural, one {# plein dont on ne sait pas s'il est complet.} other {# pleins dont on ne sait pas s'ils sont complets.}}",
+      "FULL_TANK_WITHOUT_METER": "{count, plural, one {# plein complet sans compteur utilisable : ses litres comptent, mais il ne mesure rien.} other {# pleins complets sans compteur utilisable : leurs litres comptent, mais ils ne mesurent rien.}}",
+      "WITHOUT_LITRES": "{count, plural, one {# plein sans litres écrits.} other {# pleins sans litres écrits.}}",
       "READABLE_PLACES_ONLY": "Seulement les lieux que vous pouvez lire : d'autres lieux peuvent avoir des dépenses."
     },
     "gapFrozen": {
@@ -2130,6 +2275,7 @@
       "SPENT": "Dépense de la période",
       "FIRST_METER": "Premier compteur, retranché",
       "LAST_METER": "Dernier compteur",
+      "FUEL_USED": "Plein versé entre deux pleins complets",
       "UNKNOWN_STATE": "Aucune information dans la période",
       "NOT_ACTIVATED": "Jamais activé",
       "OUTSIDE_PERIOD": "Activé après la période, ou sorti avant",
@@ -2140,7 +2286,10 @@
       "BEFORE_FIRST_METER": "Avant le premier compteur, ou le même jour",
       "AFTER_LAST_METER": "Après le dernier compteur",
       "NO_USAGE": "Usage impossible à calculer",
-      "NO_EXPENSE": "Aucune dépense entre les deux compteurs"
+      "NO_EXPENSE": "Aucune dépense entre les deux compteurs",
+      "BEFORE_FULL_TANK": "Avant le premier plein complet mesurable, ou ce plein lui-même",
+      "AFTER_FULL_TANK": "Après le dernier plein complet mesurable",
+      "NOT_MEASURED": "Un plein de cet intervalle ne dit pas ses litres"
     },
     "origin": {
       "ENTRY": "saisie",
@@ -2153,6 +2302,11 @@
     "use": {
       "KM": "{value} km",
       "HOURS": "{value} h"
+    },
+    "litres": "{value} L",
+    "litresPerUse": {
+      "KM": "{value} L/100 km",
+      "HOURS": "{value} L/h"
     },
     "less": "moins de {value}",
     "refusal": {

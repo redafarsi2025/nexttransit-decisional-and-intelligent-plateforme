@@ -6,6 +6,8 @@ import {
   earliestDay,
   textLimits,
   decisionStrengths,
+  isPerUse,
+  lineUnitOf,
   type AlertResponse,
   type ContractResponse,
   type DecisionCaseCreatedResponse,
@@ -817,7 +819,7 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
             <Labeled id="evidence-to" label={t('indicatorTo')}>
               <input id="evidence-to" type="date" required dir="ltr" min={from || earliestDay} max={today} value={to} onChange={(event) => { setTo(event.target.value); }} />
             </Labeled>
-            {(chosen.unit === 'MONEY' || chosen.unit === 'MONEY_PER_USE') && (
+            {lineUnitOf[chosen.unit] === 'MONEY' && (
               <Labeled id="evidence-currency" label={t('indicatorCurrency')} hint={t('indicatorCurrencyHint')}>
                 <input
                   id="evidence-currency"
@@ -830,7 +832,7 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
                 />
               </Labeled>
             )}
-            {chosen.unit === 'MONEY_PER_USE' && (
+            {isPerUse(chosen.unit) && (
               <Labeled id="evidence-meter" label={i('panel.meter')}>
                 <select id="evidence-meter" value={meter} onChange={(event) => { setMeter(event.target.value as IndicatorMeter | ''); }}>
                   <option value="">{i('panel.assetMeter')}</option>

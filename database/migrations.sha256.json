@@ -28,5 +28,6 @@
   "database/migrations/socle/20261225140000_regles_qui_se_croisent.sql": "6c285ef41655bd0d8d37723b9152bdb0a3ecffe277d3a2c88b824a1f180da7fa",
   "database/migrations/socle/20261225150000_de_la_decision_au_resultat.sql": "922e63adffe588c7a92d40b5a7203450099bc56a488f938efa8606f0393e67c5",
   "database/migrations/socle/20261226090000_entretiens_preventifs.sql": "378786f9d8ef8dcac2bea5476dc4b8de2a6e8abdb86ca721940a116f62e05d1c",
-  "database/migrations/socle/20261226150000_prix_de_l_attente.sql": "8ed54637e720d4c19e45113ec0dde0afd6b591463929c0af62521f51ba0b91c3"
+  "database/migrations/socle/20261226150000_prix_de_l_attente.sql": "8ed54637e720d4c19e45113ec0dde0afd6b591463929c0af62521f51ba0b91c3",
+  "database/migrations/socle/20261227150000_gasoil_sans_boitier.sql": "1802f11674beb5bf57273e0be6a498332ad149850f9548e90bf1fecad6205c5e"
 }

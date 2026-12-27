@@ -34,6 +34,7 @@ const expected: Record<string, readonly string[]> = {
   reason: [...new Set([...countedReasons, ...excludedReasons])],
   perUse: indicatorMeters,
   use: indicatorMeters,
+  litresPerUse: indicatorMeters,
   refusal: kpiRefusals.map((rule) => rule.replace('kpi.', '')),
 };
 

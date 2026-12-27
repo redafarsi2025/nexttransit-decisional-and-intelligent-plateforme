@@ -9,7 +9,7 @@ type Tree = { [key: string]: string | Tree };
 
 /** Les avertissements qu'une dépense peut garder (modules/assets/src/expense-review.ts). */
 const kept = [
-  ...registryIssueCodes.filter((code) => code.startsWith('EXPENSE_') || code === 'LITRE_PRICE_UNUSUAL'),
+  ...registryIssueCodes.filter((code) => code.startsWith('EXPENSE_') || code === 'LITRE_PRICE_UNUSUAL' || code === 'FUEL_OVER_TANK'),
   'UNKNOWN_CONTRACT',
   'METER_DECREASE',
   'METER_JUMP',

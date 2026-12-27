@@ -46,7 +46,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.6** Inspections mesurées | À faire | *3.3* | Une mesure se compare à la limite du client ; sans limite, elle se garde sans jugement ; une mesure fausse s'écarte avec son motif | Akram, Redha | M | Avant |
 | **3.36** Pièces jointes et photos | À faire, attend O-44 | ADR-009, antivirus | Un fichier piégé est refusé ; position et appareil retirés des photos ; un autre client ne l'ouvre pas, même avec son adresse | Redha | M | Avant |
 | **3.7** Documents, transferts, affectations | À faire | 3.36 pour les fichiers | « Expiré », « bientôt » et « absent » sont trois états ; un transfert demande une arrivée confirmée ; on sait qui avait l'équipement à une date | Akram, Redha | G | Avant |
-| **3.4** Gasoil sans boîtier | À faire | *3.2* | Consommation entre deux pleins complets seulement ; plein plus grand que le réservoir signalé ; cumul des écarts en observation | Akram, Redha | M | Avant |
+| **3.4** Gasoil sans boîtier | À fusionner | *3.2* | Consommation entre deux pleins complets seulement ; plein plus grand que le réservoir signalé ; cumul des écarts en observation | Akram, Redha | M | Avant |
 | **3.12** Six règles CAE et indicateurs | À faire | *3.2* à 3.7, *3.25* | Cinq cas de référence par règle (§33.2) ; FL-03, 04, 07, 14 et 15 refaits à la main | Akram, Redha | G | Avant |
 | **3.8** Saisie hors ligne et code QR | À faire | Contrats de *2.3* à 3.6 | Les neuf essais obligatoires du plan : aucune perte, aucun doublon, conflit montré | Akram, Redha | G | Avant |
 | **3.29** Accueil par rôle, première partie | À faire | *3.1*, 3.5, 3.12, *3.25*, 3.35, *3.37* | Huit cartes au plus, dans le périmètre de la personne ; ce qui l'attend, d'abord | Akram | M | Avant |
@@ -78,7 +78,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.18** Console de la plateforme | À faire | Socle | L'équipe NextTransit ne voit aucune donnée d'un client sans accès accordé et visible ; second facteur obligatoire | Redha | G | Après, avant le deuxième client |
 | **3.19** Rapport mensuel, Excel et PDF | À faire, attend O-44 | *3.25*, 3.29, 3.35, *3.37* | Chiffres égaux à l'écran ; relu avant envoi ; formules dangereuses neutralisées dans l'export | Akram, Redha | G | Après |
 
-**Missions prêtes à partir**, sans changer l'ordre du plan : 3.6, 3.4, 3.30 et 3.18 dès maintenant ; 3.27 une fois son module nommé (O-45) ; 3.36 dès le choix du stockage et de l'antivirus (O-44).
+**Missions prêtes à partir**, sans changer l'ordre du plan : 3.6, 3.30 et 3.18 dès maintenant ; 3.27 une fois son module nommé (O-45) ; 3.36 dès le choix du stockage et de l'antivirus (O-44).
 
 ## 3. Les chemins qui décident de la date
 
@@ -100,6 +100,7 @@ Le tableau ne remplace pas la fiche. Avant le code, elle dit : données d'entré
 | 3.1 | Neuf étapes d'un arrêt, coût par classe ou par actif, rôles | Table et contrats |
 | 3.2 | Rôles, seize natures de dépense, montants hors taxes ou non | Tables, droits, date de sortie |
 | 3.3 | Liste des quinze systèmes | Table, migration |
+| 3.4 | Qui voit la consommation, contenance, écart admis, limite | Table, contrats, unité au registre |
 | 3.5 | Rôles, jour de l'entretien, états, compteur gardé à la signature | Six tables, contrats, lecture des compteurs par un déclencheur |
 | 3.20, calcul | 4 mesures, 90 % de confiance, tolérance du compteur, batterie en stock | Méthode de calcul |
 | 3.23, première partie | Codes, gravités, droits de lecture | Table des réglages |

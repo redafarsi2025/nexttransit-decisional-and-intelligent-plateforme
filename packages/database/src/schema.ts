@@ -357,6 +357,21 @@ export interface Schema {
       unit_price: string;
       tolerance_percent: string;
     };
+  /** En ajout seul : à chaque jour, la dernière ligne écrite vaut. */
+  'assets.fuel_setting': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    valid_from: Once<string>;
+    /** Décimales exactes, en texte. NULL : pas réglé. */
+    tank_litres: Once<string | null>;
+    meter_kind: Once<Exclude<MeterKind, 'CYCLES'> | null>;
+    reference: Once<string | null>;
+    margin_percent: Once<string | null>;
+    limit_litres: Once<string | null>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+  };
   /** En ajout seul : la dernière ligne vaut. */
   'assets.expense_setting': {
     id: Fixed<string>;

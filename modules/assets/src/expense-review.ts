@@ -186,6 +186,8 @@ interface Verdict {
   price: string | null;
   reference: string | null;
   tolerance: string | null;
+  /** Contenance du réservoir ce jour-là, si le plein la dépasse. */
+  tank: string | null;
   km_issue: string | null;
   hours_issue: string | null;
 }
@@ -272,7 +274,7 @@ async function judge(transaction: TenantTransaction, caller: Caller, reviewed: R
       to_char(twice.spent_on, 'YYYY-MM-DD') AS twice_day, twice.place AS twice_place,
       before.row_number AS twice_row, coalesce(a.lifecycle = 'RETIRED', false) AS exited,
       to_char(a.exited_on, 'YYYY-MM-DD') AS exited_on, l.spent_on > a.exited_on AS after_exit,
-      unusual.price, unusual.reference, unusual.tolerance,
+      unusual.price, unusual.reference, unusual.tolerance, tank.litres AS tank,
       assets.expense_meter_issue(a.tenant_id, a.id, 'KM', l.km_value, l.spent_on) AS km_issue,
       assets.expense_meter_issue(a.tenant_id, a.id, 'HOURS', l.hours_value, l.spent_on) AS hours_issue
     FROM line l
@@ -292,6 +294,16 @@ async function judge(transaction: TenantTransaction, caller: Caller, reviewed: R
       ) r
       WHERE abs(l.amount - r.unit_price * l.litres) * 100 > r.tolerance_percent * r.unit_price * l.litres
     ) unusual ON true
+    LEFT JOIN LATERAL (
+      SELECT trim_scale(s.tank_litres)::text AS litres
+      FROM (
+        SELECT f.tank_litres FROM assets.fuel_setting f
+        WHERE f.asset_id = l.asset_id AND f.valid_from <= l.spent_on
+        ORDER BY f.valid_from DESC, f.created_at DESC, f.id DESC LIMIT 1
+      ) s
+      JOIN assets.expense_category c ON c.id = l.category_id AND c.nature = 'FUEL'
+      WHERE l.litres > s.tank_litres
+    ) tank ON true
     ORDER BY l.index`.execute(transaction);
   return rows;
 }
@@ -321,6 +333,7 @@ function warnings(verdict: Verdict): RegistryIssue[] {
     const { price, reference, tolerance } = verdict;
     issues.push(amber('LITRE_PRICE_UNUSUAL', 'litres', { price, reference, tolerance }));
   }
+  if (verdict.tank !== null) issues.push(amber('FUEL_OVER_TANK', 'litres', { tank: verdict.tank }));
   for (const [field, issue] of [['km_value', verdict.km_issue], ['hours_value', verdict.hours_issue]] as const) {
     if (issue === 'DECREASE') issues.push(amber('METER_DECREASE', field));
     else if (issue === 'JUMP') issues.push(amber('METER_JUMP', field));

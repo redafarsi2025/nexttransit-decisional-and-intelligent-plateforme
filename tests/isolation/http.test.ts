@@ -270,6 +270,9 @@ describe('toutes les routes', () => {
       acceptedIssues: [],
     };
     const { expenseId } = await call<{ expenseId: string }>(product, victim.cookie, 'POST', '/expenses', expense);
+    // Un réglage de carburant de la victime, sans référence : son équipement peut n'avoir que des heures.
+    const fuelSetting = { validFrom: '2026-12-01', tankLitres: '412.75', reference: null, marginPercent: null, limitLitres: null };
+    await call(product, victim.cookie, 'POST', `/fuel/${fleet.assetId}/settings`, fuelSetting);
     // Un client de la victime et son contrat, avec un dossier de décision ouvert.
     const party = { code: 'CL-VICTIME', name: 'Client de la victime', customer: true, supplier: false, legalNature: null };
     const { thirdPartyId: partyId } = await call<{ thirdPartyId: string }>(product, victim.cookie, 'POST', '/third-parties', party);
@@ -399,6 +402,8 @@ describe('toutes les routes', () => {
       await call(product, victim.cookie, 'GET', '/expense-settings'),
       await call(product, victim.cookie, 'GET', '/expenses'),
       await call(product, victim.cookie, 'GET', `/expense-summary${december}`),
+      await call(product, victim.cookie, 'GET', `/fuel${december}`),
+      await call(product, victim.cookie, 'GET', `/fuel/${fleet.assetId}${december}`),
       await call(product, victim.cookie, 'GET', '/assets'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/readings`),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/defects`),
@@ -530,6 +535,9 @@ describe('toutes les routes', () => {
         }
       },
       'GET /expense-summary': () => own(`/expense-summary${december}`),
+      'GET /fuel': () => own(`/fuel${december}`),
+      'GET /fuel/:assetId': () => peek(`/fuel/${fleet.assetId}${december}`),
+      'POST /fuel/:assetId/settings': () => attempt(`/fuel/${fleet.assetId}/settings`, fuelSetting),
       'POST /expense-categories/:id/close': () => attempt(`/expense-categories/${categoryId}/close`),
       'POST /expense-categories/:id/reference-price': () =>
         attempt(`/expense-categories/${categoryId}/reference-price`, {
@@ -764,7 +772,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(84);
+    expect(writes).toHaveLength(85);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

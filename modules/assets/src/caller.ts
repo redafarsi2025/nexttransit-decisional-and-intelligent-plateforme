@@ -53,6 +53,8 @@ export const assetRefusals = [
   'assets.expense_place_required',
   'assets.expense_cancelled',
   'assets.expense_reason_required',
+  'assets.fuel_meter_absent',
+  'assets.fuel_setting_incomplete',
 ] as const;
 export type AssetRefusal = (typeof assetRefusals)[number];
 

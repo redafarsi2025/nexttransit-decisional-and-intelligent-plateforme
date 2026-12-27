@@ -16,4 +16,5 @@ export * from './commercial.js';
 export * from './downtime-costs.js';
 export * from './service-plans.js';
 export * from './indicators.js';
+export * from './fuel.js';
 export * from './alerts.js';

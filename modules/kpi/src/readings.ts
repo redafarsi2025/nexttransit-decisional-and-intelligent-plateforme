@@ -3,6 +3,8 @@
 import { compareExact, subtractExact, sumExact } from '@nexttransit/calculation-engine';
 import {
   indicatorLineLimit,
+  isPerUse,
+  lineUnitOf,
   type IndicatorQuestion,
   type IndicatorReading,
   type IndicatorResponse,
@@ -43,8 +45,7 @@ export function verifyReading(
     return;
   }
   const { numerator, denominator } = reading.outcome;
-  const money = definition.unit === 'MONEY' || definition.unit === 'MONEY_PER_USE';
-  if (counted.some(({ quantity }) => quantity !== null && quantity.unit !== (money ? 'MONEY' : 'DURATION'))) wrong('deux unités');
+  if (counted.some(({ quantity }) => quantity !== null && quantity.unit !== lineUnitOf[definition.unit])) wrong('deux unités');
   if (counted.some(({ quantity }) => quantity?.unit === 'MONEY' && quantity.currency !== question.currency)) wrong('deux devises');
   // Seul un montant estimé s'arrondit ligne par ligne : un demi-centime au plus pour chacune, et pour le total.
   const gap = roundingOf(numerator, reading.lines)?.replace('-', '') ?? '0';
@@ -75,8 +76,8 @@ export function factsOfDefinition(definition: IndicatorDefinition) {
 
 /** La devise et le compteur ne se disent que pour un indicateur qui s'en sert. */
 export const usedChoices = ({ unit }: Pick<IndicatorDefinition, 'unit'>, { currency, meter }: Pick<IndicatorQuestion, 'currency' | 'meter'>) => ({
-  currency: unit === 'MONEY' || unit === 'MONEY_PER_USE' ? currency : null,
-  meter: unit === 'MONEY_PER_USE' ? meter : null,
+  currency: lineUnitOf[unit] === 'MONEY' ? currency : null,
+  meter: isPerUse(unit) ? meter : null,
 });
 
 export function pageOf<T>(lines: readonly T[], page: number, size: number): { lines: T[]; page: number; pages: number } {

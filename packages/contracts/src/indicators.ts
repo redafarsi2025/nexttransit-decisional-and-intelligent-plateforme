@@ -13,18 +13,30 @@ const currency = z.string().regex(/^[A-Z]{3}$/);
 const exact = z.string().regex(/^-?\d+(\.\d{1,6})?$/);
 
 /** Les indicateurs du registre, dans l'ordre d'affichage. Leurs définitions sont en base (kpi_definition). */
-export const indicatorCodes = ['FL-01', 'FL-02', 'FL-20', 'DP-01', 'FL-08', 'FL-09'] as const;
+export const indicatorCodes = ['FL-01', 'FL-02', 'FL-20', 'DP-01', 'FL-08', 'FL-09', 'FL-10'] as const;
 export type IndicatorCode = (typeof indicatorCodes)[number];
 /** Tout ce que la personne lit, un lieu et ce qu'il contient, un équipement, un contrat ou un chantier. */
 export const indicatorSubjects = ['ALL', 'NODE', 'ASSET', 'CONTRACT'] as const;
 export type IndicatorSubjectKind = (typeof indicatorSubjects)[number];
 /** Durées en millisecondes entières, pourcentages et montants en décimales. */
-export const indicatorUnits = ['PERCENT', 'DURATION', 'MONEY', 'MONEY_PER_USE'] as const;
+export const indicatorUnits = ['PERCENT', 'DURATION', 'MONEY', 'MONEY_PER_USE', 'LITRES_PER_USE'] as const;
 export const indicatorDomains = ['EQUIPMENT', 'SPENDING'] as const;
 export const indicatorStewards = ['ASSETS', 'MAINTENANCE', 'CONTROLLING'] as const;
 export const indicatorDirections = ['UP', 'DOWN', 'NEUTRAL'] as const;
 export const indicatorNatures = ['CALCULATED', 'ESTIMATED'] as const;
 export const indicatorMeters = ['KM', 'HOURS'] as const;
+/** Unités qui se rapportent au compteur choisi. */
+export const isPerUse = (unit: (typeof indicatorUnits)[number]): boolean => unit === 'MONEY_PER_USE' || unit === 'LITRES_PER_USE';
+/** Ce que portent les lignes d'un indicateur : un taux se compte en durées, un coût en montants. */
+export const indicatorLineUnits = ['DURATION', 'MONEY', 'LITRES'] as const;
+export type IndicatorLineUnit = (typeof indicatorLineUnits)[number];
+export const lineUnitOf = {
+  PERCENT: 'DURATION',
+  DURATION: 'DURATION',
+  MONEY: 'MONEY',
+  MONEY_PER_USE: 'MONEY',
+  LITRES_PER_USE: 'LITRES',
+} as const satisfies Record<(typeof indicatorUnits)[number], IndicatorLineUnit>;
 export type IndicatorMeter = (typeof indicatorMeters)[number];
 
 /** Droits que peut demander la lecture d'un indicateur : ceux de ses données, dits par sa définition. */
@@ -39,6 +51,8 @@ export const indicatorMissing = [
   'TWO_READINGS',
   'CONSISTENT_READINGS',
   'USAGE',
+  'TWO_FULL_TANKS',
+  'LITRES',
 ] as const;
 export type IndicatorMissing = (typeof indicatorMissing)[number];
 /** Ce que le calcul n'a pas pu voir ou compter, à côté de sa valeur. */
@@ -50,11 +64,14 @@ export const indicatorGaps = [
   'OTHER_COST_CURRENCY',
   'MONTHS_WITHOUT_EXPENSE',
   'SET_ASIDE_METERS',
+  'FULL_TANK_NOT_SAID',
+  'FULL_TANK_WITHOUT_METER',
+  'WITHOUT_LITRES',
   'READABLE_PLACES_ONLY',
 ] as const;
 export const indicatorRecords = ['ASSET', 'DOWNTIME', 'EXPENSE', 'METER_READING', 'EXPENSE_METER'] as const;
 /** Pourquoi une ligne compte. */
-export const countedReasons = ['TRACKED_TIME', 'UNPLANNED', 'PLANNED', 'SPENT', 'FIRST_METER', 'LAST_METER'] as const;
+export const countedReasons = ['TRACKED_TIME', 'UNPLANNED', 'PLANNED', 'SPENT', 'FIRST_METER', 'LAST_METER', 'FUEL_USED'] as const;
 /** Pourquoi une ligne est écartée. Un arrêt planifié compte pour FL-01, pas pour FL-02. */
 export const excludedReasons = [
   'UNKNOWN_STATE',
@@ -69,6 +86,9 @@ export const excludedReasons = [
   'AFTER_LAST_METER',
   'NO_USAGE',
   'NO_EXPENSE',
+  'BEFORE_FULL_TANK',
+  'AFTER_FULL_TANK',
+  'NOT_MEASURED',
 ] as const;
 export type IndicatorReason = (typeof countedReasons)[number] | (typeof excludedReasons)[number];
 
@@ -96,7 +116,7 @@ export interface IndicatorQuestion {
   period: { from: Date; to: Date; firstDay: string; lastDay: string };
   /** Aucune somme entre deux devises : l'indicateur se calcule dans une seule. */
   currency: string;
-  /** Pour un coût par unité d'usage ; `null` pour les autres indicateurs. */
+  /** Pour un indicateur par unité d'usage ; `null` pour les autres indicateurs. */
   meter: IndicatorMeter | null;
 }
 
@@ -116,7 +136,7 @@ export interface IndicatorLine {
   startedAt: Date | null;
   endedAt: Date | null;
   /** Part de la ligne dans le numérateur : comptées, elles en font la somme, à l'arrondi d'un montant près. */
-  quantity: { value: string; unit: 'DURATION' } | { value: string; unit: 'MONEY'; currency: string } | null;
+  quantity: { value: string; unit: 'DURATION' | 'LITRES' } | { value: string; unit: 'MONEY'; currency: string } | null;
   /** Part dans le dénominateur d'un ratio : comptées, elles en font la somme exacte. */
   base: string | null;
   origin: 'ENTRY' | 'IMPORT' | null;
@@ -240,7 +260,7 @@ const line = z.strictObject({
   startedAt: instant.nullable(),
   endedAt: instant.nullable(),
   quantity: exact.nullable(),
-  unit: z.enum(['DURATION', 'MONEY']).nullable(),
+  unit: z.enum(indicatorLineUnits).nullable(),
   currency: currency.nullable(),
   base: exact.nullable(),
   origin: z.enum(['ENTRY', 'IMPORT']).nullable(),

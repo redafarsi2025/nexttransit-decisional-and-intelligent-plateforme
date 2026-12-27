@@ -74,6 +74,7 @@ async function backdate(admin: pg.Client, tenantId: TenantId, since: string, mom
      FROM information_schema.columns c
      JOIN information_schema.tables t USING (table_schema, table_name)
      WHERE c.table_schema = ANY($1) AND t.table_type = 'BASE TABLE' AND c.data_type = 'timestamp with time zone'
+       AND c.column_name <> 'due_at' -- une échéance n'est pas une heure posée par la base : elle recule plus bas
        AND EXISTS (SELECT FROM information_schema.columns k
          WHERE k.table_schema = c.table_schema AND k.table_name = c.table_name AND k.column_name = 'tenant_id')
      GROUP BY 1`,
