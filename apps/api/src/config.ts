@@ -47,6 +47,9 @@ function isValidProxyEntry(entry: string): boolean {
 /**
  * Lit `TRUST_PROXY` (adresses IP ou blocs CIDR séparés par des virgules).
  * Refuse `true`, `*` et tout masque `/0` pour empêcher la falsification de `X-Forwarded-For`.
+ *
+ * Le serveur Next (`/api`) recopie l'en-tête reçu sans rien y ajouter. Remplir `TRUST_PROXY` n'est donc sûr que si
+ * un relais placé devant écrit lui-même l'adresse, et si personne n'atteint Next ni l'API sans passer par lui.
  */
 export function parseTrustProxy(value: string | undefined): string[] | false {
   const trimmed = value?.trim() ?? '';

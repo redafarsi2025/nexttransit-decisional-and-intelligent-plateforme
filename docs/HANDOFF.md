@@ -108,7 +108,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 
 ## Questions ouvertes
 
-- **Redha (sécurité) :** qui tient la liste de l'équipe de support ? Les durées et limites de la 1.3 conviennent-elles ? Le worker peut-il avoir la connexion `nt_auth` ? Pour la 1.3b : liste des permissions privilégiées, `trustProxy` derrière le relais `/api`, plafond long des codes faux, rotation de `SECOND_FACTOR_KEY`, bibliothèque de QR code (aucune dans la liste des dépendances), voie de secours quand le téléphone et les codes sont perdus (O-16), accord sur les contrats changés.
+- **Redha (sécurité) :** qui tient la liste de l'équipe de support ? Les durées et limites de la 1.3 conviennent-elles ? Le worker peut-il avoir la connexion `nt_auth` ? Pour la 1.3b : liste des permissions privilégiées, règle de `TRUST_PROXY` (jamais sans un relais placé devant, voir `docs/security/matrice-isolation.md`), plafond long des codes faux, rotation de `SECOND_FACTOR_KEY`, bibliothèque de QR code (aucune dans la liste des dépendances), voie de secours quand le téléphone et les codes sont perdus (O-16), accord sur les contrats changés.
 - **Akram (métier) :** la correspondance des rôles et permissions convient-elle ? Faut-il plusieurs niveaux de région ? Le nom d'un membre parti reste-t-il visible dans l'historique (proposé : oui) ?
 - **Avant un client réel :** fournisseur d'e-mails, formalités ANPDP et matrice légale, relecteurs arabe et anglais. Voir aussi « Limites connues » dans `docs/security/matrice-isolation.md`.
 - **Choix à soumettre le moment venu :** bibliothèque décimale, antivirus, SeaweedFS (ADR-009).

@@ -45,10 +45,15 @@ describe('TRUST_PROXY (S-01)', () => {
     expect(await observedIp(false, '203.0.113.5', '198.51.100.10')).toBe('203.0.113.5');
   });
 
-  it('lit l’adresse réelle derrière un relais de confiance et bloque le spoofing en tête de chaîne', async () => {
+  it('lit l’adresse réelle derrière un relais de confiance et ignore une adresse inventée devant la sienne', async () => {
     const trusted = parseTrustProxy('127.0.0.1');
     expect(await observedIp(trusted, '127.0.0.1', '198.51.100.10')).toBe('198.51.100.10');
     expect(await observedIp(trusted, '127.0.0.1', '203.0.113.9, 198.51.100.10')).toBe('198.51.100.10');
+  });
+
+  it('croit un relais qui recopie l’en-tête sans y ajouter l’adresse : il ne doit pas être nommé', async () => {
+    // Le serveur Next (« /api ») fait cela : seul un relais placé devant, qui écrit lui-même l'adresse, protège.
+    expect(await observedIp(parseTrustProxy('127.0.0.1'), '127.0.0.1', '203.0.113.9')).toBe('203.0.113.9');
   });
 
   it('ignore X-Forwarded-For quand la connexion directe ne vient pas d’un relais de confiance', async () => {
