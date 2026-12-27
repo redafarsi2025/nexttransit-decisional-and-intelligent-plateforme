@@ -54,6 +54,33 @@ describe('aucune fuite entre deux clients', () => {
     inTenant(maker, tenant, () =>
       insert(maker, 'assets.expense_category', { tenant_id: tenant, nature: 'FUEL', name: `Poste ${randomUUID()}` }),
     );
+  /** Le client permet de nommer des personnes, sous une formalité fictive. */
+  const allowPeople = async (tenant: string) => {
+    const author = await newMember(tenant);
+    await inTenant(maker, tenant, () =>
+      insert(maker, 'org.person_policy', { tenant_id: tenant, people_allowed: true, legal_reference: 'Formalité fictive', created_by: author }),
+    );
+  };
+  const newPerson = async (tenant: string) => {
+    await allowPeople(tenant);
+    return inTenant(maker, tenant, () => insert(maker, 'org.person', { tenant_id: tenant, display_name: 'Personne fictive', kind: 'DRIVER' }));
+  };
+  const newDocumentType = async (tenant: string) => {
+    const author = await newMember(tenant);
+    return inTenant(maker, tenant, () =>
+      insert(maker, 'assets.document_type', { tenant_id: tenant, nature: 'OTHER', name: `Document ${randomUUID()}`, created_by: author }),
+    );
+  };
+  const newAsset = (tenant: string) => make.asset(tenant as TenantId).then(({ id }) => id);
+  const siteOf = async (tenant: string, asset: string) => {
+    const { rows } = await inTenant(maker, tenant, () =>
+      maker.query<{ site: string }>(
+        `SELECT e.org_node_id AS site FROM assets.asset a JOIN org.operational_entity e ON e.id = a.entity_id WHERE a.id = $1`,
+        [asset],
+      ),
+    );
+    return rows[0]?.site;
+  };
   const newContractEntity = async (tenant: string) => {
     const node = await newNode(tenant);
     return inTenant(maker, tenant, () =>
@@ -320,8 +347,78 @@ describe('aucune fuite entre deux clients', () => {
     {
       table: 'org.person',
       operations: ['SELECT', 'INSERT', 'UPDATE'],
-      row: () => Promise.resolve({ display_name: 'Personne', kind: 'DRIVER' }),
+      row: async (tenant) => {
+        await allowPeople(tenant);
+        return { display_name: 'Personne', kind: 'DRIVER' };
+      },
       foreign: { column: 'membership_id', target: newMember },
+    },
+    {
+      table: 'org.person_policy',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'people_allowed',
+      row: async (tenant) => ({ people_allowed: false, created_by: await newMember(tenant) }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'assets.document_type',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'notice_days',
+      row: async (tenant) => ({ nature: 'INSURANCE', name: `Assurance ${randomUUID()}`, created_by: await newMember(tenant) }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'assets.document_requirement',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'ended_by',
+      row: async (tenant) => ({
+        class_id: await make.assetClass(tenant as TenantId),
+        type_id: await newDocumentType(tenant),
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'type_id', target: newDocumentType },
+    },
+    {
+      table: 'assets.asset_document',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'withdrawn_reason',
+      row: async (tenant) => ({
+        asset_id: await newAsset(tenant),
+        type_id: await newDocumentType(tenant),
+        expires_on: '2027-01-01',
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'asset_id', target: newAsset },
+    },
+    {
+      table: 'assets.asset_movement',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'cancel_reason',
+      row: async (tenant) => {
+        const asset = await newAsset(tenant);
+        return {
+          asset_id: asset,
+          from_node_id: await siteOf(tenant, asset),
+          to_node_id: await make.site(tenant as TenantId),
+          departed_at: new Date(Date.now() - 60_000),
+          created_by: await newMember(tenant),
+        };
+      },
+      foreign: { column: 'to_node_id', target: (tenant) => make.site(tenant as TenantId) },
+    },
+    {
+      // Le worker ne lit pas qui a l'équipement.
+      table: 'assets.asset_assignment',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      workerOperations: [],
+      updatable: 'void_reason',
+      row: async (tenant) => ({
+        asset_id: await newAsset(tenant),
+        person_id: await newPerson(tenant),
+        starts_at: new Date(Date.now() - 60_000),
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'person_id', target: newPerson },
     },
     {
       table: 'iam.role_assignment',
@@ -1115,6 +1212,12 @@ describe('aucune fuite entre deux clients', () => {
   it.each([
     ['org.org_node', 'created_by'],
     ['org.person', 'created_by'],
+    ['org.person_policy', 'created_by'],
+    ['assets.document_type', 'created_by'],
+    ['assets.document_requirement', 'created_by'],
+    ['assets.asset_document', 'created_by'],
+    ['assets.asset_movement', 'created_by'],
+    ['assets.asset_assignment', 'created_by'],
     ['org.legal_entity', 'created_by'],
     ['iam.role_assignment', 'created_by'],
     ['iam.role_assignment', 'membership_id'],

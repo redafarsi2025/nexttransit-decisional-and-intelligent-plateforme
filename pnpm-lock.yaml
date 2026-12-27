@@ -330,6 +330,9 @@ importers:
 
   modules/organization:
     dependencies:
+      '@nexttransit/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@nexttransit/database':
         specifier: workspace:*
         version: link:../../packages/database

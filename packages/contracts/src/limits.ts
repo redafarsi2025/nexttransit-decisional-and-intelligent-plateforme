@@ -56,6 +56,9 @@ export const usageDaysMaximum = 3650;
 /** Plus longue durée de validité d'une mesure d'inspection, en jours. La durée elle-même est celle du client. */
 export const validityDaysMaximum = 3650;
 
+/** Plus long préavis avant l'échéance d'un document, en jours. Le préavis lui-même est celui du client. */
+export const documentNoticeMaximum = 3650;
+
 /** Délai estimé d'une option, en heures. */
 export const estimatedDelayMaximum = 100_000;
 

@@ -11,6 +11,7 @@ export {
   type Stop,
   type TrackedAsset,
 } from './availability.js';
+export { documentCover, type Cover, type CoverDocument, type CoverState } from './document-cover.js';
 export {
   downtimeCost,
   stopSteps,

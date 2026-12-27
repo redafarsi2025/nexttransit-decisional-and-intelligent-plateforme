@@ -1,5 +1,9 @@
 // La démonstration se charge à côté des vrais clients, montre des écrans remplis, puis se retire sans laisser de trace.
 import {
+  assetCustodyResponse,
+  assetDocumentsResponse,
+  custodyResponse,
+  documentsResponse,
   alertResponse,
   alertRulesResponse,
   alertsResponse,
@@ -90,7 +94,7 @@ async function misplaced(): Promise<unknown[]> {
        JOIN decision.case_transition s ON s.tenant_id = c.tenant_id AND s.case_id = c.id
        WHERE s.at < c.opened_at OR (s.from_status IS NOT NULL AND s.at = c.opened_at) OR c.opened_at > now() - interval '6 hours'
      UNION ALL SELECT 'site ' || n.name FROM org.org_node n JOIN assets.asset a ON a.tenant_id = n.tenant_id
-       WHERE n.name LIKE '%(démo)' AND n.created_at > a.activated_at
+       WHERE n.type = 'SITE' AND n.name LIKE '%(démo)' AND n.created_at > a.activated_at
      UNION ALL SELECT 'alerte ' || a.number FROM decision.alert a
        JOIN decision.alert_event h ON h.tenant_id = a.tenant_id AND h.alert_id = a.id
        WHERE h.at < a.raised_at OR (h.kind <> 'RAISED' AND h.at = a.raised_at) OR a.due_at <= a.raised_at OR a.window_from > a.raised_at
@@ -113,6 +117,12 @@ async function misplaced(): Promise<unknown[]> {
        WHERE i.inspected_at > i.recorded_at OR i.recorded_at > now() - interval '3 days' OR m.measured_at <> i.inspected_at
          OR m.discarded_at < i.recorded_at OR i.recorded_at - i.inspected_at > interval '1 day'
      UNION ALL SELECT 'réglage du gasoil ' || asset_id FROM assets.fuel_setting WHERE created_at > now() - interval '30 days'
+     UNION ALL SELECT 'document ' || reference FROM assets.asset_document
+       WHERE created_at > now() - interval '30 days' OR withdrawn_at < created_at OR valid_from > (created_at AT TIME ZONE 'Africa/Algiers')::date
+     UNION ALL SELECT 'transfert ' || reason FROM assets.asset_movement
+       WHERE departed_at > created_at OR arrived_at > received_at OR received_at < created_at OR created_at > now() - interval '6 hours'
+     UNION ALL SELECT 'affectation ' || id FROM assets.asset_assignment
+       WHERE starts_at > created_at OR created_at > now() - interval '3 days'
      UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
   return rows;
@@ -286,6 +296,31 @@ describe('Données de démonstration', () => {
     // Du plus récent au plus ancien : le cumul monte à chaque plein, il ne saute pas.
     expect(totals.filter((total) => total > 0).length).toBeGreaterThan(5);
     expect(totals).toEqual(totals.toSorted((one, other) => other - one));
+
+    // Les papiers : expiré, bientôt et absent le même jour, une date à retrouver, un renouvellement et une saisie écartée.
+    const papers = documentsResponse.parse(await get('/documents'));
+    expect(papers.counts).toMatchObject({ EXPIRED: 1, EXPIRING: 1, UNDATED: 1, UPCOMING: 0 });
+    // L'équipement neuf, encore en brouillon, n'a lui non plus aucun papier.
+    const absent = documentsResponse.parse(await get('/documents?state=ABSENT')).items.map(({ code }) => code);
+    expect(absent.filter((code) => sector.vehicles.some((one) => one.code === code))).toEqual([sector.cast.uncertain]);
+    expect(papers.nothingRequired).toBe(false);
+    const renewed = assetDocumentsResponse.parse(await get(`/assets/${idOf(sector.cast.inspection)}/documents`));
+    expect(renewed.states.map(({ state }) => state)).not.toContain('EXPIRED');
+    expect(renewed.documents.filter(({ withdrawn }) => withdrawn !== null)).toHaveLength(1);
+
+    // Un transfert attend son arrivée, et une date dit qui avait l'équipement. La direction ne lit aucun nom.
+    const held = custodyResponse.parse(await get('/custody'));
+    expect(held.enRoute).toMatchObject([{ canReceive: true }]);
+    // Les deux que personne n'a reçus, et le brouillon.
+    expect(held.free).toBe(3);
+    const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    const askedOn = async (daysAgo: number) =>
+      assetCustodyResponse.parse(await get(`/assets/${idOf(sector.cast.slot)}/custody?at=${day(daysAgo)}T12:00`)).answer.holder?.name;
+    expect([await askedOn(60), await askedOn(20)]).toEqual(['Conducteur démo 1 (fictif)', 'Conducteur démo 2 (fictif)']);
+    const executive = await product.logIn(emailOf(sector, 'direction'), password);
+    const unnamed = await call(product, executive, 'GET', '/custody');
+    expect(custodyResponse.parse(unnamed).canReadNames).toBe(false);
+    expect(JSON.stringify(unnamed)).not.toContain('Conducteur démo');
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'DECIDED', 'DECIDED', 'DECIDED', 'PREPARED', 'PREPARED']);

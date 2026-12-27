@@ -8,15 +8,20 @@ import type {
   AlertSeverity,
   AlertStatus,
   AlertVerdict,
+  DocumentNature,
+  PersonKind,
   RuleParameterCode,
   RuleParameters,
   RuleParameterUnit,
 } from '@nexttransit/contracts';
 import type {
   AlertId,
+  AssetAssignmentId,
   AssetClassId,
+  AssetDocumentId,
   AssetId,
   AssetMeterId,
+  AssetMovementId,
   ContractId,
   DecisionActionId,
   DecisionCaseId,
@@ -24,6 +29,7 @@ import type {
   DecisionOptionId,
   DecisionOutcomeId,
   DefectId,
+  DocumentTypeId,
   DowntimeEventId,
   EventId,
   ExpenseCategoryId,
@@ -39,6 +45,7 @@ import type {
   MeterReadingId,
   OperationalEntityId,
   OrgNodeId,
+  PersonId,
   RuleExceptionId,
   ServicePlanId,
   SourceRecordId,
@@ -363,6 +370,96 @@ export interface Schema {
       unit_price: string;
       tolerance_percent: string;
     };
+  /** Une personne nommée : seulement si le client l'a permis (`org.person_policy`). */
+  'org.person': TenantTable<PersonId> &
+    Authored & {
+      display_name: string;
+      kind: PersonKind;
+      employer: string | null;
+      closed_at: ByDatabase<Date | null>;
+      closed_by: ColumnType<MembershipId | null, never, MembershipId>;
+    };
+  /** En ajout seul : la dernière ligne vaut. Aucune ligne : aucune personne ne peut être nommée. */
+  'org.person_policy': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    people_allowed: Once<boolean>;
+    legal_reference: Once<string | null>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+  };
+  'assets.document_type': {
+    id: Fixed<DocumentTypeId>;
+    tenant_id: Once<TenantId>;
+    nature: Once<DocumentNature>;
+    name: Once<string>;
+    /** NULL : préavis pas réglé, « bientôt » ne se juge pas. */
+    notice_days: number | null;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+    closed_at: ByDatabase<Date | null>;
+    closed_by: ColumnType<MembershipId | null, never, MembershipId>;
+  };
+  'assets.document_requirement': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    class_id: Once<AssetClassId>;
+    type_id: Once<DocumentTypeId>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+    ended_at: ByDatabase<Date | null>;
+    ended_by: ColumnType<MembershipId | null, never, MembershipId>;
+  };
+  'assets.asset_document': {
+    id: Fixed<AssetDocumentId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    type_id: Once<DocumentTypeId>;
+    reference: Once<string | null>;
+    issuer: Once<string | null>;
+    /** Jours « AAAA-MM-JJ » à l'écriture ; à relire en texte (to_char). NULL : inconnu. */
+    valid_from: Once<string | null>;
+    expires_on: Once<string | null>;
+    without_expiry: Once<boolean>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+    withdrawn_at: ByDatabase<Date | null>;
+    withdrawn_by: ColumnType<MembershipId | null, never, MembershipId>;
+    withdrawn_reason: ColumnType<string | null, never, string>;
+  };
+  'assets.asset_movement': {
+    id: Fixed<AssetMovementId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    from_node_id: Once<OrgNodeId>;
+    to_node_id: Once<OrgNodeId>;
+    departed_at: Once<Date>;
+    reason: Once<string | null>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+    arrived_at: ColumnType<Date | null, never, Date>;
+    received_at: ByDatabase<Date | null>;
+    received_by: ColumnType<MembershipId | null, never, MembershipId>;
+    cancelled_at: ByDatabase<Date | null>;
+    cancelled_by: ColumnType<MembershipId | null, never, MembershipId>;
+    cancel_reason: ColumnType<string | null, never, string>;
+  };
+  /** Une personne ou une équipe, jamais les deux. */
+  'assets.asset_assignment': {
+    id: Fixed<AssetAssignmentId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    person_id: Once<PersonId | null>;
+    team_node_id: Once<OrgNodeId | null>;
+    starts_at: Once<Date>;
+    ends_at: Date | null;
+    ended_by: MembershipId | null;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+    voided_at: ByDatabase<Date | null>;
+    voided_by: ColumnType<MembershipId | null, never, MembershipId>;
+    void_reason: ColumnType<string | null, never, string>;
+  };
   /** En ajout seul : à chaque jour, la dernière ligne écrite vaut. */
   'assets.fuel_setting': {
     id: Fixed<string>;
