@@ -33,6 +33,7 @@ export { findQuarantinedReadings } from './findings.js';
 export { repairExpenses, useSinceFuel, useWhileStopped } from './crossed.js';
 export type { RepairExpense, Stop, UseSinceFuel, UseWhileStopped } from './crossed.js';
 export { fuelMeterOf, listFuel, litresPerUse, readAssetFuel, setFuelSetting } from './fuel.js';
+export { fillsOverTank, fuelToExplain } from './fuel-alerts.js';
 export { assetImportRegistry } from './import-registry.js';
 export { spendingIndicators, usageMeterOf } from './indicators.js';
 export { listReadings, readingsAt, recordReading } from './readings.js';

@@ -1856,7 +1856,7 @@
     "back": "All fuel",
     "asset": "Equipment page",
     "partial": "Only the places you can read: a fill recorded elsewhere would be missing from the measure.",
-    "observation": "Under observation: no alert is sent. A difference is a fact to check, never a fault.",
+    "observation": "A difference is a fact to check, never a fault. An alert is only sent if your company has activated the rule, in Alerts, “Rules and deadlines”.",
     "list": {
       "title": "By equipment",
       "caption": "Equipment, those that need a look first",
@@ -1903,6 +1903,8 @@
       "notCompared": "{count, plural, one {# interval not judged, for lack of litres.} other {# intervals not judged, for lack of litres.}}",
       "worth": "Their value",
       "worthHint": "At the average price paid for these same fills.",
+      "worthHidden": "Not visible",
+      "worthHiddenHint": "It requires the right to read expenses.",
       "estimate": "ESTIMATE",
       "limit": "Your limit",
       "how": "At each full tank, we add what goes beyond the expected consumption and the allowed difference. A thrifty fill lowers the running total, which never goes below zero.",
@@ -2456,6 +2458,8 @@
     "openIndicator": "See the calculation and its lines",
     "openFuel": "See the expenses of these days",
     "openExpense": "See the expenses of this day",
+    "openInspections": "See its inspections",
+    "openConsumption": "See its fuel",
     "since": "Since <from></from>",
     "period": "From <from></from> to <to></to>",
     "formerMember": "Former member",
@@ -2603,6 +2607,26 @@
         "name": "Case with no possible decider",
         "meaning": "A case awaits a decision, and only those who prepared it are allowed to take it. Leave is not known."
       },
+      "P0-INS-02": {
+        "name": "Brakes: limit reached",
+        "meaning": "The latest valid measurement of a brake point reaches the limit you set in Inspections. A discarded or outdated measurement is not judged."
+      },
+      "P0-INS-03": {
+        "name": "Wheels and tyres: limit reached",
+        "meaning": "The latest valid measurement of a tyre or wheel reaches the limit you set in Inspections. A discarded or outdated measurement is not judged."
+      },
+      "P0-INS-04": {
+        "name": "Other measurement: limit reached",
+        "meaning": "The latest valid measurement of another check point reaches the limit you set in Inspections. A discarded or outdated measurement is not judged."
+      },
+      "P0-FUL-01": {
+        "name": "Litres to explain beyond your limit",
+        "meaning": "The running total of litres above the expected consumption and the accepted difference exceeds the limit set for the equipment, in Fuel, “Settings” tab."
+      },
+      "P0-FUL-02": {
+        "name": "Fill larger than the tank",
+        "meaning": "A fill exceeds the tank capacity set for the equipment, in Fuel, “Settings” tab. A fill without litres is not judged."
+      },
       "HU-OBS-01": {
         "name": "Observation by a person",
         "meaning": "A person wrote what they saw. Another can confirm it."
@@ -2625,6 +2649,9 @@
       "USED_WHILE_STOPPED": "Declared stopped since {date}.{fuel, plural, =0 {} one { One fuel entry is recorded during the stop, on {last}.} other { # fuel entries are recorded during the stop, the latest on {last}.}}{meter, select, KM { The meter moved by {km} km during the stop, against a margin of {marginKm} km.} HOURS { The meter moved by {hours} h during the stop, against a margin of {marginHours} h.} BOTH { The meters moved by {km} km and {hours} h during the stop, against a margin of {marginKm} km and {marginHours} h.} other {}}",
       "USED_WITHOUT_FUEL": "Last fuel entry recorded on {date}. Since then the meter has moved by {meter, select, KM {{km} km (limit set: {limitKm} km)} HOURS {{hours} h (limit set: {limitHours} h)} other {{km} km and {hours} h (limits set: {limitKm} km and {limitHours} h)}}, seen on {seen}.",
       "REPAIR_WITHOUT_ORDER": "{nature, select, PARTS {Parts} other {External workshop}}: {amount}, on {date}. No work order for this equipment {days, plural, =0 {on that day} one {within # day} other {within # days}}.",
+      "MEASUREMENT_AT_LIMIT": "{point}: {value}, measured on {date}. {side, select, LOW {Low limit: {low}.} HIGH {High limit: {high}.} other {Limits: {low} and {high}.}}{until, select, NONE {} other { Measurement valid until {until}.}}",
+      "FUEL_TO_EXPLAIN": "{litres} to explain since {date}, for a limit of {limit}. {compared, plural, one {# interval compared} other {# intervals compared}} with the expected consumption, {reference}, and the accepted difference, {margin}.{notCompared, plural, =0 {} one { # interval not judged, for lack of litres.} other { # intervals not judged, for lack of litres.}}",
+      "FILL_OVER_TANK": "{asset}: a fill of {litres} on {date}, for a tank of {tank}.",
       "CASE_WITHOUT_DECIDER": "Case #{number}, to be decided by {date}: apart from those who prepared it, no active account is allowed to decide it.",
       "ACTION_OVERDUE": "Action {position} of case #{number}: due by {date}, still not done.",
       "REVIEW_OVERDUE": "Case #{number}: result due for review on {date}, still not recorded."
@@ -2859,6 +2886,107 @@
         "DO_NOTHING": {
           "summary": "Do nothing for now",
           "consequences": "Someone who prepared the case can still decide it, by writing why. Its deadline may pass."
+        }
+      },
+      "P0-INS-02": {
+        "question": "What should be done about {subject}, where a brake measurement reaches your limit?",
+        "cause": {
+          "a": "The part has reached the end of its wear",
+          "b": "The measurement is wrong: instrument, unit or point mixed up",
+          "c": "The limit set does not suit this equipment"
+        },
+        "INSPECT": {
+          "summary": "Measure again before deciding",
+          "consequences": "Tells whether the limit is really reached. Needs the equipment and the instrument for a few minutes."
+        },
+        "ACT": {
+          "summary": "Report a defect and have the part repaired or replaced",
+          "consequences": "The equipment leaves with a checked part. Needs a part, a workshop and some downtime."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The equipment keeps running with a measurement at your limit."
+        }
+      },
+      "P0-INS-03": {
+        "question": "What should be done about {subject}, where a wheel or tyre measurement reaches your limit?",
+        "cause": {
+          "a": "The part has reached the end of its wear",
+          "b": "The measurement is wrong: instrument, unit or point mixed up",
+          "c": "The limit set does not suit this equipment"
+        },
+        "INSPECT": {
+          "summary": "Measure again before deciding",
+          "consequences": "Tells whether the limit is really reached. Needs the equipment and the instrument for a few minutes."
+        },
+        "ACT": {
+          "summary": "Report a defect and have the part repaired or replaced",
+          "consequences": "The equipment leaves with a checked part. Needs a part, a workshop and some downtime."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The equipment keeps running with a measurement at your limit."
+        }
+      },
+      "P0-INS-04": {
+        "question": "What should be done about {subject}, where a measurement reaches your limit?",
+        "cause": {
+          "a": "The part has reached the end of its wear",
+          "b": "The measurement is wrong: instrument, unit or point mixed up",
+          "c": "The limit set does not suit this equipment"
+        },
+        "INSPECT": {
+          "summary": "Measure again before deciding",
+          "consequences": "Tells whether the limit is really reached. Needs the equipment and the instrument for a few minutes."
+        },
+        "ACT": {
+          "summary": "Report a defect and have the part repaired or replaced",
+          "consequences": "The equipment leaves with a checked part. Needs a part, a workshop and some downtime."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The equipment keeps running with a measurement at your limit."
+        }
+      },
+      "P0-FUL-01": {
+        "question": "What should be done about the litres to explain of {subject}?",
+        "cause": {
+          "a": "A fill was forgotten, written twice or taken for other equipment",
+          "b": "A meter reading is wrong",
+          "c": "The load, the route or the work has changed",
+          "d": "The equipment uses more: engine, tyres or brakes to check"
+        },
+        "INSPECT": {
+          "summary": "Check the fills and meters since that date, then have the equipment checked",
+          "consequences": "Tells whether the difference comes from data entry, work or mechanics. Needs the slips and a workshop visit."
+        },
+        "ACT": {
+          "summary": "Correct the wrong or missing fills, or the expected consumption",
+          "consequences": "The total becomes right again. A new expected consumption restarts it from zero."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The difference may keep growing without being explained."
+        }
+      },
+      "P0-FUL-02": {
+        "question": "What should be done about the fill larger than the tank, for {subject}?",
+        "cause": {
+          "a": "The litres are written wrong, or several fills are on one line",
+          "b": "This fill also filled a jerrycan, a storage tank or other equipment",
+          "c": "The capacity set is not the right one"
+        },
+        "INSPECT": {
+          "summary": "Compare the expense with the slip or the invoice",
+          "consequences": "Tells whether the litres are right. Requires finding the slip."
+        },
+        "ACT": {
+          "summary": "Cancel the wrong expense and write it again, or correct the capacity",
+          "consequences": "The consumption becomes right again. Requires the right value."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The consumption of the equipment may stay wrong."
         }
       },
       "other": {

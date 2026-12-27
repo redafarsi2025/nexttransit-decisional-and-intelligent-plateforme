@@ -98,7 +98,7 @@ export function AssetDetail({ id }: { id: string }) {
             {t('expenses')}
           </Link>
         )}
-        {can('expense.read') && data.meters.some(({ kind }) => kind !== 'CYCLES') && (
+        {can('fuel.read') && data.meters.some(({ kind }) => kind !== 'CYCLES') && (
           <Link className="button secondary" href={`/fuel/${id}`}>
             {fuel('title')}
           </Link>

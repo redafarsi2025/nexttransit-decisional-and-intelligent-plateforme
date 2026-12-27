@@ -1,6 +1,7 @@
 // Inspections mesurées (§21, ARB-34, S-FL-07, S-FL-19 ; mission 3.6) : une personne mesure à la main, la base compare à la
 // limite en vigueur et garde le jugement du jour. Une mesure ne se réécrit pas : fausse, elle s'écarte avec son motif, et la
 // valeur juste s'écrit à côté. La tendance d'usure (3.20) lira ces mesures, sans celles qui sont écartées.
+import { judgedKey, type EngineRuleCode, type RuleFinding, type RuleReport } from '@nexttransit/contracts';
 import { activeTenant, sql, tenantToday, type InspectionVerdict, type TenantTransaction } from '@nexttransit/database';
 import {
   AccessDenied,
@@ -9,6 +10,7 @@ import {
   type InspectionMeasurementId,
   type MeasurementPointId,
   type MembershipId,
+  type OperationalEntityId,
   type OrgNodeId,
 } from '@nexttransit/domain';
 import { randomUUID } from 'node:crypto';
@@ -274,6 +276,91 @@ export async function measurementsToWatch(
       a.internal_code, lower(p.name), lower(coalesce(p.position, '')), a.id, p.id
     LIMIT ${limit} OFFSET ${offset}`.execute(transaction);
   return { counts, points, total: watch === null ? every : counts[watch], items: rows.map((row) => ({ asset: row.asset, point: pointOf(row), ...followedOf(row) })) };
+}
+
+// ————— Pour le moteur d'alertes —————
+
+/** Freins, roues et pneus ont leur règle (annexe J) ; tout autre point, ou un point sans système, se juge avec la dernière. */
+const ownSystem = { 'P0-INS-02': 'BRAKES', 'P0-INS-03': 'WHEELS_TYRES' } as const;
+export type InspectionRule = Extract<EngineRuleCode, `P0-INS-${string}`>;
+
+/**
+ * Les mesures qui ont atteint la limite du client, sur les équipements en service : la dernière de chaque point, si elle
+ * n'est ni écartée ni trop ancienne, face aux limites d'aujourd'hui. Une mesure devenue trop ancienne ne conclut rien : ce
+ * qu'elle avait montré reste à vérifier. Elle ne se compare qu'ici, dans la base, comme à l'écran des inspections.
+ */
+export async function findMeasurementsAtLimit(transaction: TenantTransaction, rule: InspectionRule): Promise<RuleReport> {
+  const system = rule === 'P0-INS-04' ? null : ownSystem[rule];
+  const { rows } = await sql<{
+    assetId: AssetId;
+    entityId: OperationalEntityId;
+    code: string;
+    pointId: MeasurementPointId;
+    point: string;
+    position: string | null;
+    unitCode: string;
+    limited: boolean;
+    lowLimit: string | null;
+    highLimit: string | null;
+    measurementId: InspectionMeasurementId | null;
+    value: string;
+    measuredOn: string;
+    verdict: InspectionVerdict;
+    redo: 'NEVER' | 'EXPIRED' | null;
+    validUntil: string | null;
+    retracted: boolean;
+  }>`
+    SELECT a.id AS "assetId", a.entity_id AS "entityId", a.internal_code AS code, p.id AS "pointId", p.name AS point, p.position,
+      p.unit_code AS "unitCode", num_nonnulls(l.low_limit, l.high_limit) > 0 AS limited, trim_scale(l.low_limit)::text AS "lowLimit",
+      trim_scale(l.high_limit)::text AS "highLimit", m.id AS "measurementId", trim_scale(m.value)::text AS value,
+      to_char(m.measured_at AT TIME ZONE t.timezone, 'YYYY-MM-DD') AS "measuredOn", m.verdict, r.redo,
+      to_char(m.valid_until, 'YYYY-MM-DD') AS "validUntil",
+      -- Une mesure plus récente a été écartée depuis : celle-ci n'est pas une nouvelle mesure.
+      EXISTS (SELECT FROM maintenance.inspection_measurement y WHERE y.tenant_id = a.tenant_id AND y.asset_id = a.id
+        AND y.point_id = p.id AND y.discarded_at IS NOT NULL AND y.measured_at >= m.measured_at) AS retracted
+    FROM assets.asset a
+    JOIN iam.tenant t ON t.tenant_id = a.tenant_id
+    ${followedPoints(await tenantToday(transaction))}
+    WHERE a.lifecycle IN ('ACTIVE', 'IN_TRANSFER') AND ${
+      system === null ? sql`(p.system_code IS NULL OR p.system_code <> ALL (${Object.values(ownSystem)}::text[]))` : sql`p.system_code = ${system}`
+    }
+    ORDER BY a.id, p.id`.execute(transaction);
+  const findings: RuleFinding[] = [];
+  const insufficient: RuleReport['insufficient'] = [];
+  const judged = new Map<string, Readonly<Record<string, unknown>>>();
+  let unseen = 0;
+  for (const { assetId, entityId, code, pointId, measurementId, limited, redo, verdict, retracted, ...row } of rows) {
+    const { point, position, unitCode, value, measuredOn, lowLimit, highLimit, validUntil } = row;
+    // Un constat par équipement et par point : la clé de période porte le point.
+    const periodKey = pointId.toUpperCase();
+    const reached = limited && measurementId !== null && verdict === 'CRITICAL';
+    if (reached && redo === null) {
+      findings.push({
+        recordType: 'ASSET',
+        recordId: assetId,
+        periodKey,
+        subject: { entityId },
+        label: code,
+        responsibleId: null,
+        facts: { kind: 'MEASUREMENT_AT_LIMIT', measurementId, point, position, unitCode, value, measuredOn, lowLimit, highLimit, validUntil },
+        window: { from: measuredOn, to: null },
+      });
+    } else if (reached) {
+      insufficient.push({ recordId: assetId, periodKey });
+      judged.set(judgedKey(assetId, periodKey), { measurementId, lowLimit, highLimit });
+    } else if (!limited || measurementId === null || redo !== null) unseen += 1;
+    // Conforme parce que la mesure qui atteignait la limite a été écartée : rien n'a été corrigé.
+    else judged.set(judgedKey(assetId, periodKey), { lowLimit, highLimit, ...(retracted && { measurementId }) });
+  }
+  return {
+    findings,
+    periods: [...new Set(rows.map(({ pointId }) => pointId.toUpperCase()))],
+    insufficient,
+    unseen,
+    judged,
+    awaiting: !rows.some(({ limited }) => limited),
+    proof: 'measurementId',
+  };
 }
 
 export interface MeasurementSummary {

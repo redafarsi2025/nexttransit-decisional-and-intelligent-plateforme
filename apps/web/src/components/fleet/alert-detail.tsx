@@ -454,6 +454,11 @@ const known = {
   'CX-FUL-01': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
   'CX-WKO-01': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
   'CX-DEC-01': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'P0-INS-02': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'P0-INS-03': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'P0-INS-04': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'P0-FUL-01': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'P0-FUL-02': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
 } as const;
 type Known = keyof typeof known;
 const isKnown = (code: RuleCode): code is Known => code in known;

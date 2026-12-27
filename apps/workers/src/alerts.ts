@@ -1,6 +1,6 @@
 // Le moteur d'alertes en marche : pour chaque client, chaque règle lit ses faits dans le module qui les possède, puis
 // modules/decision tient le registre et les alertes. Ici se réunissent les modules : aucun n'en connaît un autre.
-import { findQuarantinedReadings, listTracking } from '@nexttransit/assets';
+import { fillsOverTank, findQuarantinedReadings, fuelToExplain, listTracking } from '@nexttransit/assets';
 import { findContractsPastEnd } from '@nexttransit/commercial';
 import {
   ongoing,
@@ -27,6 +27,7 @@ import {
   findOverdueReviews,
   followAlerts,
   followedPeriods,
+  followedRecords,
   recordFailure,
   type Engine,
 } from '@nexttransit/decision';
@@ -34,7 +35,7 @@ import { RuleViolation, type OrgNodeId, type TenantId } from '@nexttransit/domai
 import { membersWith } from '@nexttransit/identity';
 import { findBlockedBatches } from '@nexttransit/ingestion';
 import { listTargets, targetReached, verifyReading, type IndicatorTarget } from '@nexttransit/kpi';
-import { downtimeIndicators } from '@nexttransit/maintenance';
+import { downtimeIndicators, findMeasurementsAtLimit } from '@nexttransit/maintenance';
 import { settings } from '@nexttransit/settings';
 import type { JobsOptions } from 'bullmq';
 import { repairedWithoutOrder, usedWhileStopped, usedWithoutFuel } from './crossed-rules.js';
@@ -85,6 +86,11 @@ const rules: Record<EngineRuleCode, (transaction: TenantTransaction) => Promise<
   'CX-FUL-01': usedWithoutFuel,
   'CX-WKO-01': repairedWithoutOrder,
   'CX-DEC-01': (transaction) => now(findCasesWithoutDecider(transaction, engineOf(transaction).membersWith)),
+  'P0-INS-02': (transaction) => findMeasurementsAtLimit(transaction, 'P0-INS-02'),
+  'P0-INS-03': (transaction) => findMeasurementsAtLimit(transaction, 'P0-INS-03'),
+  'P0-INS-04': (transaction) => findMeasurementsAtLimit(transaction, 'P0-INS-04'),
+  'P0-FUL-01': (transaction) => fuelToExplain(transaction, everything),
+  'P0-FUL-02': async (transaction) => fillsOverTank(transaction, await followedRecords(transaction, 'P0-FUL-02')),
 };
 
 /**

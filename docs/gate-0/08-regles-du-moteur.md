@@ -40,6 +40,7 @@ Les treize autres reçoivent une mission. Les missions 3.4 et 3.6 en calculent d
 | Mission | Règles |
 |---|---|
 | 3.22 | P0-INS-02, P0-INS-03, P0-DEF-01, P0-FUL-01, P0-FUL-02, P0-WO-01, P0-WO-02, DQ-ODO-01, DQ-SRC-01, P2-COS-01, DC-OPN-01 |
+| 3.22, première partie | P0-INS-02, P0-INS-03, P0-FUL-01 et P0-FUL-02 sont écrites, avec P0-INS-04 pour les autres points mesurés. Les « deux pleins trop rapprochés » de P0-FUL-02 restent à faire |
 | 3.35 | DC-ACT-01, DC-OUT-01 : les actions et les revues de résultat naissent dans cette mission |
 
 ## 3. Lot 1 : neuf règles croisées, dans le MVP

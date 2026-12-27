@@ -724,7 +724,7 @@
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient)", "UPDATE (ran_at, succeeded_at, status, failing, insufficient)"]
+        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient, awaiting)", "UPDATE (ran_at, succeeded_at, status, failing, insufficient, awaiting)"]
       }
     },
     "decision.rule_exception": {

@@ -27,6 +27,10 @@ export const awaitingSetting = sql<boolean>`EXISTS (
   ) g ON true
   WHERE p.rule_code = r.code GROUP BY p.choice HAVING NOT coalesce(bool_or(jsonb_exists(g.parameters, p.code)), false))`;
 
+/** La même attente, dite aussi par le dernier passage d'une règle dont les limites se règlent ailleurs (inspections, carburant). */
+export const awaitingLimits = sql<boolean>`(${awaitingSetting}
+  OR EXISTS (SELECT FROM decision.rule_run u WHERE u.rule_code = r.code AND u.awaiting))`;
+
 /** Ce que le client a réglé pour une règle, en décimales exactes ; `null` : pas encore, la règle ne juge rien. */
 export async function readRuleParameters(transaction: TenantTransaction, code: EngineRuleCode): Promise<RuleParameters | null> {
   const { rows } = await sql<{ parameters: RuleParameters | null }>`
@@ -55,7 +59,7 @@ export async function listRules(transaction: TenantTransaction, reader: Reader):
       coalesce(s.mode, 'OBSERVATION') AS mode, s.severity, coalesce(s.wait_days, 0) AS "waitDays",
       coalesce((SELECT json_agg(json_build_object('code', p.code, 'unit', p.unit, 'minimum', p.minimum::text,
           'maximum', p.maximum::text, 'choice', p.choice, 'value', s.parameters ->> p.code) ORDER BY p.position)
-        FROM decision.rule_parameter p WHERE p.rule_code = r.code), '[]') AS parameters, ${awaitingSetting} AS awaiting,
+        FROM decision.rule_parameter p WHERE p.rule_code = r.code), '[]') AS parameters, ${awaitingLimits} AS awaiting,
       CASE WHEN s.responsible_id IS NOT NULL THEN
         json_build_object('membershipId', s.responsible_id, 'name', m.display_name) END AS responsible,
       CASE WHEN s.escalation_id IS NOT NULL THEN

@@ -13,6 +13,8 @@ export type AssetPermission =
   | 'meter.record'
   | 'expense.read'
   | 'expense.manage'
+  /** Litres et consommation, sans aucun montant. */
+  | 'fuel.read'
   | 'assignment.read'
   | 'assignment.manage';
 /** Une dépense cite un contrat : sa fiche se montre à qui peut la lire. */

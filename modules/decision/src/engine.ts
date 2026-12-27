@@ -2,7 +2,7 @@
 // exceptions, lève les alertes des règles activées et suit leurs délais. Il ne connaît aucun métier, ne juge pas si un
 // fait est vrai et n'ouvre ni ordre ni dossier. La base tient les règles ; ici, l'ordre des gestes.
 import { isDeepStrictEqual } from 'node:util';
-import type { AlertDataPermission, EngineRuleCode, RuleFinding, RuleReport } from '@nexttransit/contracts';
+import { judgedKey, type AlertDataPermission, type EngineRuleCode, type RuleFinding, type RuleReport } from '@nexttransit/contracts';
 import { activeTenant, sql, type TenantTransaction } from '@nexttransit/database';
 import type { AlertId, MembershipId, OrgNodeId, RuleExceptionId } from '@nexttransit/domain';
 import type { MembersWith } from './caller.js';
@@ -13,6 +13,8 @@ import { targetAt } from './places.js';
 export interface Engine {
   membersWith: MembersWith;
 }
+
+const factOf = (facts: unknown, name: string) => (facts as Record<string, unknown>)[name];
 
 const keyOf = (one: { recordType: string; recordId: string; periodKey: string }) =>
   `${one.recordType}/${one.recordId}/${one.periodKey}`;
@@ -34,6 +36,14 @@ export async function followedPeriods(transaction: TenantTransaction, code: Engi
   return rows.map(({ period }) => period);
 }
 
+/** Les enregistrements d'une règle dont une exception est ouverte : ceux qu'elle doit revoir, même s'ils sont devenus conformes. */
+export async function followedRecords(transaction: TenantTransaction, code: EngineRuleCode): Promise<string[]> {
+  const { rows } = await sql<{ id: string }>`
+    SELECT DISTINCT x.record_id AS id FROM decision.rule_exception x
+    WHERE x.rule_code = ${code} AND x.ended_at IS NULL ORDER BY 1`.execute(transaction);
+  return rows.map(({ id }) => id);
+}
+
 interface OpenException {
   id: RuleExceptionId;
   recordType: string;
@@ -45,6 +55,8 @@ interface OpenException {
   facts: unknown;
   from: string;
   to: string | null;
+  /** L'alerte qu'elle a levée est close : une personne a dit ce qu'il en était. */
+  settled: boolean;
 }
 
 /**
@@ -60,7 +72,7 @@ export async function applyReport(
   judge: () => Promise<RuleReport>,
 ): Promise<{ raised: number }> {
   if (!(await alone(transaction, code))) return { raised: 0 };
-  const { findings, periods, insufficient, unseen = 0, settings = {}, followed } = await judge();
+  const { findings, periods, insufficient, unseen = 0, settings = {}, followed, judged, awaiting = false, proof } = await judge();
   const { version } = await transaction
     .selectFrom('decision.rule_version')
     .select((eb) => eb.fn.max('version').as('version'))
@@ -69,34 +81,44 @@ export async function applyReport(
   const { rows } = await sql<OpenException>`
     SELECT x.id, x.record_type AS "recordType", x.record_id AS "recordId", x.period_key AS "periodKey", x.rule_version AS version,
       x.label, x.responsible_id AS "responsibleId", x.facts, to_char(x.window_from, 'YYYY-MM-DD') AS "from",
-      to_char(x.window_to, 'YYYY-MM-DD') AS "to"
+      to_char(x.window_to, 'YYYY-MM-DD') AS "to",
+      EXISTS (SELECT FROM decision.alert a WHERE a.tenant_id = x.tenant_id AND a.exception_id = x.id AND a.status = 'CLOSED') AS settled
     FROM decision.rule_exception x WHERE x.rule_code = ${code} AND x.ended_at IS NULL`.execute(transaction);
   const open = new Map(rows.map((row) => [keyOf(row), row]));
-  for (const finding of findings) {
-    const known = open.get(keyOf(finding));
-    open.delete(keyOf(finding));
-    if (!known) await openException(transaction, code, version, finding);
-    else await updateException(transaction, version, known, finding);
-  }
-  const unjudged = new Set(insufficient.map(({ recordId, periodKey }) => `${recordId}/${periodKey}`));
-  for (const { id, recordId, periodKey, facts } of open.values()) {
-    // Trouvé avec d'autres valeurs que celles d'aujourd'hui : c'est le réglage qui a changé, pas le fait.
-    const reset = Object.entries(settings).some(([key, value]) => (facts as Record<string, unknown>)[key] !== value);
-    if (!reset && unjudged.has(`${recordId}/${periodKey}`)) continue;
-    const corrected = !reset && periods.includes(periodKey) && (followed?.has(recordId) ?? true);
-    await transaction
+  const end = (id: RuleExceptionId, corrected: boolean) =>
+    transaction
       .updateTable('decision.rule_exception')
       // Jugée par la version d'aujourd'hui, même si une plus ancienne l'avait ouverte.
       .set({ rule_version: version, end_reason: corrected ? 'PASS' : 'NO_LONGER_CHECKED' })
       .where('id', '=', id)
       .execute();
+  for (const finding of findings) {
+    const known = open.get(keyOf(finding));
+    open.delete(keyOf(finding));
+    // Une autre preuve, après que l'alerte a été close : le fait est revenu, il se signale à nouveau.
+    const renewed = known?.settled === true && proof !== undefined && factOf(known.facts, proof) !== factOf(finding.facts, proof);
+    if (known && !renewed) {
+      await updateException(transaction, version, known, finding);
+      continue;
+    }
+    if (known) await end(known.id, false);
+    await openException(transaction, code, version, finding);
+  }
+  const unjudged = new Set(insufficient.map(({ recordId, periodKey }) => judgedKey(recordId, periodKey)));
+  for (const { id, recordId, periodKey, facts } of open.values()) {
+    // Trouvé avec d'autres valeurs que celles d'aujourd'hui : c'est le réglage qui a changé, pas le fait.
+    const own = judged?.get(judgedKey(recordId, periodKey));
+    const reset = Object.entries({ ...settings, ...own }).some(([key, value]) => factOf(facts, key) !== value);
+    if (!reset && unjudged.has(judgedKey(recordId, periodKey))) continue;
+    const looked = (followed?.has(recordId) ?? true) && (judged === undefined || own !== undefined);
+    await end(id, !reset && periods.includes(periodKey) && looked);
   }
   const raised = await raiseAlerts(transaction, engine, code);
   await sql`
-    INSERT INTO decision.rule_run (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient)
-    VALUES (${activeTenant}, ${code}, statement_timestamp(), statement_timestamp(), 'OK', ${findings.length}, ${insufficient.length + unseen})
+    INSERT INTO decision.rule_run (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient, awaiting)
+    VALUES (${activeTenant}, ${code}, statement_timestamp(), statement_timestamp(), 'OK', ${findings.length}, ${insufficient.length + unseen}, ${awaiting})
     ON CONFLICT (tenant_id, rule_code) DO UPDATE SET ran_at = excluded.ran_at, succeeded_at = excluded.succeeded_at,
-      status = 'OK', failing = excluded.failing, insufficient = excluded.insufficient`.execute(transaction);
+      status = 'OK', failing = excluded.failing, insufficient = excluded.insufficient, awaiting = excluded.awaiting`.execute(transaction);
   return { raised };
 }
 

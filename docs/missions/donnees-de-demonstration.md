@@ -115,6 +115,8 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 
 **Gasoil (3.4).** `chapters/fuel.ts`. Contenance et consommation attendue de `sectors.ts` ; 10 % d'écart admis et une limite d'un demi-réservoir : exemples de réglage, à confirmer par Akram. Le plein plus grand que le réservoir (un dixième de plus) est faux exprès. Le produit ne propose aucune de ces valeurs.
 
+**Alertes de limite (3.22).** `chapters/limits.ts`, après les contradictions. La direction active les règles des points qu'elle mesure ; les limites viennent des chapitres des inspections et du gasoil. Changer une mesure ou un plein de `sectors.ts` change donc les alertes montrées.
+
 **Documents et affectations (3.7).** `chapters/documents.ts` et `chapters/custody.ts`. Préavis de 30 jours : un exemple de réglage, à confirmer par Akram. Numéros, organismes et dates inventés. Un contrôle technique expiré, une vignette qui finit bientôt, une assurance jamais enregistrée et une autre sans date de fin sont exprès. Les conducteurs se nomment « Conducteur démo 1 (fictif) » ; la référence de la formalité est fictive et le dit : elle ne remplace aucune déclaration réelle. Le produit ne propose aucune de ces valeurs.
 
 **Plafond.** Les 200 000 DA du responsable de parc sont un exemple de réglage : le produit n'en propose aucun.
