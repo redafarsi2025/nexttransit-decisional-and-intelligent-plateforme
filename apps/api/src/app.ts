@@ -15,6 +15,7 @@ import { DecisionsController } from './decisions.controller.js';
 import { DowntimeCostsController } from './downtime-costs.controller.js';
 import { ErrorsFilter } from './errors.filter.js';
 import { ExpensesController } from './expenses.controller.js';
+import { FuelController } from './fuel.controller.js';
 import { HealthController } from './health.controller.js';
 import { depositRoute, ImportsController } from './imports.controller.js';
 import { IndicatorsController } from './indicators.controller.js';
@@ -44,6 +45,7 @@ class AppModule {
         AssetsController,
         ImportsController,
         ExpensesController,
+        FuelController,
         ContractsController,
         MaintenanceController,
         DecisionsController,

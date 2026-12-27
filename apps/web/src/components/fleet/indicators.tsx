@@ -2,14 +2,17 @@
 // Registre commun des indicateurs (§16.1) et panneau de preuves (§16.2) : un seul écran ouvre n'importe quel chiffre sur sa
 // définition, ce qu'il ne voit pas, et les lignes qu'il compte ou écarte. Le même panneau sert au chiffre du moment et au
 // chiffre figé dans un dossier.
-import type {
-  IndicatorCode,
-  IndicatorGap,
-  IndicatorMeter,
-  IndicatorResponse,
-  IndicatorsResponse,
-  IndicatorSummary,
-  PlacesResponse,
+import {
+  isPerUse,
+  lineUnitOf,
+  type IndicatorCode,
+  type IndicatorGap,
+  type IndicatorLineUnit,
+  type IndicatorMeter,
+  type IndicatorResponse,
+  type IndicatorsResponse,
+  type IndicatorSummary,
+  type PlacesResponse,
 } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
@@ -40,7 +43,7 @@ function Duration({ value }: { value: string }) {
   );
 }
 
-function Usage({ value, meter }: { value: string; meter: IndicatorMeter | null }) {
+export function Usage({ value, meter }: { value: string; meter: IndicatorMeter | null }) {
   const locale = useLocale();
   const t = useTranslations('Indicators.use');
   return (
@@ -50,11 +53,34 @@ function Usage({ value, meter }: { value: string; meter: IndicatorMeter | null }
   );
 }
 
+/** Des litres, exacts ; `signed` : un écart, avec son signe. */
+export function Litres({ value, signed = false }: { value: string; signed?: boolean }) {
+  const locale = useLocale();
+  const t = useTranslations('Indicators');
+  const text = decimalText(locale, value.replace('-', ''));
+  const sign = value.startsWith('-') ? '\u2212' : signed && value !== '0' ? '+' : '';
+  return <bdi className="number">{t('litres', { value: `${sign}${text}` })}</bdi>;
+}
+
+/** Litres aux cent kilomètres, ou par heure. */
+export function LitresPerUse({ value, meter }: { value: string; meter: IndicatorMeter | null }) {
+  const locale = useLocale();
+  const t = useTranslations('Indicators.litresPerUse');
+  return <bdi className="number">{meter === null ? decimalText(locale, value) : t(meter, { value: decimalText(locale, value) })}</bdi>;
+}
+
+/** La part d'une ligne, ou leur somme, dans l'unité qu'elles portent. */
+function Quantity({ value, unit, currency }: { value: string; unit: IndicatorLineUnit; currency: string | null }) {
+  if (unit === 'LITRES') return <Litres value={value} />;
+  return unit === 'MONEY' ? <Money amount={value} currency={currency ?? ''} /> : <Duration value={value} />;
+}
+
 /** Une valeur du registre avec son unité. Un coût arrondi à zéro n'est pas nul. */
 function IndicatorValue({ unit, value, currency, meter }: Pick<IndicatorSummary, 'unit' | 'currency' | 'meter'> & { value: string }) {
   const locale = useLocale();
   const t = useTranslations('Indicators');
   if (unit === 'DURATION') return <Duration value={value} />;
+  if (unit === 'LITRES_PER_USE') return <LitresPerUse value={value} meter={meter} />;
   if (unit === 'PERCENT') {
     const format = new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
     return <bdi className="number">{format.format(Number(value) / 100)}</bdi>;
@@ -285,7 +311,7 @@ function SettingForm({ one, members, onChanged }: { one: Definition; members: In
 // ————— Sur la fiche d'un équipement ou d'un contrat —————
 
 /** Douze mois civils, le mois en cours compris, au calendrier du client. */
-function twelveMonths(timeZone: string): { from: string; to: string } {
+export function twelveMonths(timeZone: string): { from: string; to: string } {
   const today = nowIn(timeZone).slice(0, 10);
   const [year, month] = today.split('-').map(Number) as [number, number];
   return { from: new Date(Date.UTC(year, month - 12, 1)).toISOString().slice(0, 10), to: today };
@@ -528,7 +554,6 @@ function Method({ data }: { data: IndicatorResponse }) {
   const dynamic = useDynamic('Indicators.formula');
   const key = versionKey(data);
   const { outcome, unit, currency, meter } = data;
-  const parts: 'DURATION' | 'MONEY' = unit === 'PERCENT' || unit === 'DURATION' ? 'DURATION' : 'MONEY';
   const term = (name: string, value: ReactNode) => (value === null ? name : t.rich('panel.term', { name, value: () => value }));
   const computed = outcome.status === 'COMPUTED' ? outcome : null;
   const denominator = dynamic(`${key}.denominator`);
@@ -536,7 +561,7 @@ function Method({ data }: { data: IndicatorResponse }) {
     [t('panel.formula'), t(`formula.${key}.text`)],
     [
       t(denominator === null ? 'panel.sum' : 'panel.numerator'),
-      term(t(`formula.${key}.numerator`), computed && <IndicatorValue unit={parts} value={computed.numerator} currency={currency} meter={null} />),
+      term(t(`formula.${key}.numerator`), computed && <Quantity unit={lineUnitOf[unit]} value={computed.numerator} currency={currency} />),
     ],
     ...(denominator === null
       ? []
@@ -545,7 +570,7 @@ function Method({ data }: { data: IndicatorResponse }) {
             t('panel.denominator'),
             term(
               denominator,
-              computed && computed.denominator !== null && (parts === 'MONEY' ? <Usage value={computed.denominator} meter={meter} /> : <Duration value={computed.denominator} />),
+              computed && computed.denominator !== null && (isPerUse(unit) ? <Usage value={computed.denominator} meter={meter} /> : <Duration value={computed.denominator} />),
             ),
           ],
         ] satisfies [string, ReactNode][])),
@@ -678,11 +703,11 @@ function LineRow({ line, data, active, based }: { line: Line; data: IndicatorRes
       </td>
       <td>{t(`reason.${line.reason}`)}</td>
       <td className="number-cell">
-        {line.quantity === null ? none : line.unit === 'MONEY' ? <Money amount={line.quantity} currency={line.currency ?? ''} /> : <Duration value={line.quantity} />}
+        {line.quantity === null || line.unit === null ? none : <Quantity value={line.quantity} unit={line.unit} currency={line.currency} />}
       </td>
       {based && (
         <td className="number-cell">
-          {line.base === null ? none : data.unit === 'MONEY_PER_USE' ? <Usage value={line.base} meter={data.meter} /> : <Duration value={line.base} />}
+          {line.base === null ? none : isPerUse(data.unit) ? <Usage value={line.base} meter={data.meter} /> : <Duration value={line.base} />}
         </td>
       )}
     </tr>

@@ -38,6 +38,8 @@ export const registryIssueCodes = [
   'EXPENSE_AFTER_EXIT',
   'EXPENSE_EXIT_UNKNOWN',
   'LITRE_PRICE_UNUSUAL',
+  // Plus de litres que n'en tient le réservoir dit par le client (§9.9).
+  'FUEL_OVER_TANK',
   // Aucune fiche lisible de ce code : ambre ; rouge pour des salaires, dont le contrat ne doit nommer personne.
   'UNKNOWN_CONTRACT',
   // Clients, fournisseurs, contrats et chantiers

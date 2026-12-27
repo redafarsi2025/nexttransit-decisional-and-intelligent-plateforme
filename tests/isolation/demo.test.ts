@@ -11,6 +11,7 @@ import {
   defectsResponse,
   indicatorResponse,
   indicatorsResponse,
+  assetFuelResponse,
   assetsResponse,
   assetServiceDuesResponse,
   assetSystemsResponse,
@@ -24,6 +25,7 @@ import {
   measurementPointsResponse,
   measurementWatchResponse,
   expenseSummaryResponse,
+  fuelResponse,
   serviceDuesResponse,
   servicePlansResponse,
   serviceStates,
@@ -110,6 +112,7 @@ async function misplaced(): Promise<unknown[]> {
        JOIN maintenance.inspection_measurement m ON m.tenant_id = i.tenant_id AND m.inspection_id = i.id
        WHERE i.inspected_at > i.recorded_at OR i.recorded_at > now() - interval '3 days' OR m.measured_at <> i.inspected_at
          OR m.discarded_at < i.recorded_at OR i.recorded_at - i.inspected_at > interval '1 day'
+     UNION ALL SELECT 'réglage du gasoil ' || asset_id FROM assets.fuel_setting WHERE created_at > now() - interval '30 days'
      UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
   return rows;
@@ -270,6 +273,19 @@ describe('Données de démonstration', () => {
     const [measuredOne] = Object.keys(unjudged?.values ?? {});
     expect((await inspectionsOf(measuredOne ?? '')).points.map(({ latest }) => latest?.verdict)).toContain('NO_LIMIT');
     expect((await inspectionsOf(sector.cast.slot)).inspections[0]?.readings).toMatchObject([{ quality: 'VALID' }]);
+
+    // Le gasoil : un seul équipement dérive un peu à chaque plein, un seul plein dépasse le réservoir, un seul n'a pas de réglage.
+    const fuel = fuelResponse.parse(await get(`/fuel?from=${from}&to=${to}`));
+    const fuelOf = (code: string) => fuel.assets.find((one) => one.code === code);
+    expect(fuel.assets.every(({ consumption }) => consumption.status === 'COMPUTED')).toBe(true);
+    expect(fuel.assets.filter(({ drift }) => drift?.over === true).map(({ code }) => code).sort()).toEqual([sector.cast.thirsty, sector.cast.slot].sort());
+    expect(fuel.assets.filter(({ overTank }) => overTank > 0)).toMatchObject([{ code: sector.cast.slot, overTank: 1 }]);
+    expect(fuelOf(sector.cast.uncertain)).toMatchObject({ drift: null, missingSettings: ['TANK', 'REFERENCE', 'MARGIN', 'LIMIT'] });
+    const drifting = assetFuelResponse.parse(await get(`/fuel/${idOf(sector.cast.thirsty)}?from=${from}&to=${to}`));
+    const totals = drifting.intervals.flatMap(({ gap }) => (gap?.total ? [Number(gap.total)] : []));
+    // Du plus récent au plus ancien : le cumul monte à chaque plein, il ne saute pas.
+    expect(totals.filter((total) => total > 0).length).toBeGreaterThan(5);
+    expect(totals).toEqual(totals.toSorted((one, other) => other - one));
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'DECIDED', 'DECIDED', 'DECIDED', 'PREPARED', 'PREPARED']);

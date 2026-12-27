@@ -538,6 +538,18 @@ describe('aucune fuite entre deux clients', () => {
       foreign: { column: 'category_id', target: newCategory },
     },
     {
+      table: 'assets.fuel_setting',
+      operations: ['SELECT', 'INSERT'],
+      updatable: 'tank_litres',
+      row: async (tenant) => ({
+        asset_id: (await make.asset(tenant as TenantId)).id,
+        valid_from: '2026-01-01',
+        tank_litres: '300',
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'asset_id', target: async (tenant) => (await make.asset(tenant as TenantId)).id },
+    },
+    {
       table: 'assets.expense_setting',
       operations: ['SELECT', 'INSERT'],
       updatable: 'duplicate_window_days',
@@ -1115,6 +1127,7 @@ describe('aucune fuite entre deux clients', () => {
     ['assets.expense_category', 'created_by'],
     ['assets.expense_reference_price', 'created_by'],
     ['assets.expense_setting', 'created_by'],
+    ['assets.fuel_setting', 'created_by'],
     ['assets.expense', 'created_by'],
     ['commercial.contract', 'created_by'],
     ['maintenance.defect', 'reported_by'],

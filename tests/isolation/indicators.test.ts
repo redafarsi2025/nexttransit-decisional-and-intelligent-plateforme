@@ -47,6 +47,7 @@ import { computeIndicator, type IndicatorChoice } from '../../apps/api/dist/indi
 import {
   downtimeCost,
   fleetAvailability,
+  fuelConsumption,
   recordedSpending,
   sumExact,
   unitCost,
@@ -312,6 +313,7 @@ describe('le registre', () => {
       recordedSpending('DP-01', []).formula,
       recordedSpending('FL-08', []).formula,
       unitCost({ spent: null, first: null, last: null }).formula,
+      fuelConsumption(null, []).formula,
     ];
     expect(rows.map(({ code, version }) => ({ id: code, version }))).toEqual(formulas);
     // Une permission inconnue rendrait l'indicateur illisible sans le dire.

@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { Link } from '../../i18n/navigation';
 
-export type Section = 'alerts' | 'assets' | 'services' | 'inspections' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'contracts' | 'decisions' | 'settings' | 'imports';
+export type Section = 'alerts' | 'assets' | 'services' | 'inspections' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'fuel' | 'contracts' | 'decisions' | 'settings' | 'imports';
 
 const links: { section: Section | 'account'; href: string }[] = [
   { section: 'alerts', href: '/alerts' },
@@ -14,6 +14,7 @@ const links: { section: Section | 'account'; href: string }[] = [
   { section: 'indicators', href: '/indicators' },
   { section: 'downtime', href: '/downtime' },
   { section: 'expenses', href: '/expenses' },
+  { section: 'fuel', href: '/fuel' },
   { section: 'contracts', href: '/contracts' },
   { section: 'decisions', href: '/decision-cases' },
   { section: 'imports', href: '/imports' },

@@ -112,6 +112,7 @@
       "EXPENSE_AFTER_EXIT": "This equipment left the fleet on {date}, before this expense.",
       "EXPENSE_EXIT_UNKNOWN": "This equipment left the fleet on an unknown date. Check that the expense came before.",
       "LITRE_PRICE_UNUSUAL": "Unusual price per litre: {price} instead of the expected {reference} (allowed difference: {tolerance}%). Check the litres and the amount.",
+      "FUEL_OVER_TANK": "More litres than the tank holds ({tank} L). Check the litres, and whether this fill also went into a jerrycan or another vehicle.",
       "RESTRICTED": "A warning concerns a place you cannot view. Someone with access to it can check.",
       "UNKNOWN_CONTRACT": "No contract or worksite record you can read has this code. Check it, or create the record. For wages, the record must exist first.",
       "PARTY_EXISTS": "A customer or supplier already has this code. Correct it on their record, not with a new import.",
@@ -220,7 +221,9 @@
       "expense_window_invalid": "Unreadable period: a whole number of days, from 0 to {windowMax}.",
       "expense_place_required": "Give the equipment, or the site or entity the expense concerns.",
       "expense_cancelled": "This expense is already cancelled.",
-      "expense_reason_required": "Give the reason for the cancellation."
+      "expense_reason_required": "Give the reason for the cancellation.",
+      "fuel_meter_absent": "This equipment does not have that meter: choose the one it has.",
+      "fuel_setting_incomplete": "An allowed difference needs an expected consumption, and a limit needs an allowed difference."
     }
   },
   "Maintenance": {
@@ -1186,6 +1189,7 @@
       "settings": "Fleet settings",
       "account": "My account",
       "expenses": "Expenses",
+      "fuel": "Fuel",
       "contracts": "Contracts",
       "alerts": "Alerts",
       "services": "Preventive maintenance",
@@ -1722,6 +1726,7 @@
         "EXPENSE_AFTER_EXIT": "equipment already retired",
         "EXPENSE_EXIT_UNKNOWN": "equipment retired on an unknown date",
         "LITRE_PRICE_UNUSUAL": "unusual price per litre",
+        "FUEL_OVER_TANK": "more litres than the tank holds",
         "METER_DECREASE": "meter going down",
         "METER_JUMP": "meter jump",
         "OTHER": "warning accepted",
@@ -1819,6 +1824,132 @@
       "saveWindow": "Save the period",
       "saved": "Setting saved. It applies to later checks.",
       "change": "Change these settings"
+    }
+  },
+  "Fuel": {
+    "title": "Fuel",
+    "lead": "Consumption is measured between two full tanks, from your fuel expenses, with no device in the vehicles.",
+    "back": "All fuel",
+    "asset": "Equipment page",
+    "partial": "Only the places you can read: a fill recorded elsewhere would be missing from the measure.",
+    "observation": "Under observation: no alert is sent. A difference is a fact to check, never a fault.",
+    "list": {
+      "title": "By equipment",
+      "caption": "Equipment, those that need a look first",
+      "equipment": "Equipment",
+      "consumption": "Consumption",
+      "fills": "Fills in the period",
+      "toExplain": "Litres to explain",
+      "tank": "Tank",
+      "empty": "No fuel fill in this period.",
+      "emptyLead": "Enter your fills with the expenses, or import a file. Give the litres, the meter value and whether the tank was full.",
+      "emptyLink": "Open the expenses",
+      "withoutFuel": "{count, plural, one {# piece of equipment in service without any fill in the period: its consumption is unknown, not zero.} other {# pieces of equipment in service without any fill in the period: their consumption is unknown, not zero.}}",
+      "truncated": "Only the first {count} pieces of equipment are shown."
+    },
+    "expected": "Expected: <value></value>",
+    "none": "No figure: {missing}.",
+    "pending": "Waiting to be set",
+    "notCompared": "Nothing to compare",
+    "over": "Above your limit",
+    "under": "Below your limit",
+    "noLimit": "No limit set",
+    "overTank": "{count, plural, one {# fill larger than the tank} other {# fills larger than the tank}}",
+    "tankFine": "No fill larger than the tank",
+    "tankNothing": "No fill to compare",
+    "tankNotCompared": "{count, plural, one {# fill not compared} other {# fills not compared}}",
+    "litresFrom": "{count, plural, one {from # fill} other {from # fills}}",
+    "noLitres": "Litres not given",
+    "measure": {
+      "title": "Consumption in the period",
+      "value": "Consumption",
+      "basis": "<litres></litres> for <usage></usage>",
+      "written": "Litres given",
+      "tank": "Fills to check",
+      "proof": "Open the calculation and its lines",
+      "gaps": "What this measure does not see",
+      "withoutLitres": "{count, plural, one {# fill does not give its litres: its interval is not measured.} other {# fills do not give their litres: their interval is not measured.}}",
+      "notSaid": "{count, plural, one {# fill does not say whether the tank was full: it counts as partial.} other {# fills do not say whether the tank was full: they count as partial.}}"
+    },
+    "drift": {
+      "title": "Litres to explain",
+      "total": "Running total of differences",
+      "since": "Since <date></date>, with the expected consumption and the allowed difference in force.",
+      "compared": "{count, plural, one {# interval compared} other {# intervals compared}}",
+      "notCompared": "{count, plural, one {# interval not judged, for lack of litres.} other {# intervals not judged, for lack of litres.}}",
+      "worth": "Their value",
+      "worthHint": "At the average price paid for these same fills.",
+      "estimate": "ESTIMATE",
+      "limit": "Your limit",
+      "how": "At each full tank, we add what goes beyond the expected consumption and the allowed difference. A thrifty fill lowers the running total, which never goes below zero.",
+      "causes": "Check first: a fill forgotten or entered twice, a misread meter, a jerrycan, another vehicle, an unusual load or route, the engine tuning.",
+      "pendingLead": "Give the consumption you expect from this equipment and the difference you allow: the differences will add up from that day.",
+      "marginMissing": "Give the difference you allow to add up the differences.",
+      "nothing": "No interval between two full tanks since <date></date>."
+    },
+    "intervals": {
+      "title": "From one full tank to the next",
+      "caption": "Intervals, from the most recent to the oldest",
+      "period": "From fill to fill",
+      "usage": "Use",
+      "litres": "Litres filled",
+      "value": "Consumption",
+      "gap": "Difference from expected",
+      "total": "Running total",
+      "range": "<from></from> to <to></to>",
+      "fills": "{count, plural, one {# fill} other {# fills}}",
+      "notMeasured": "Not measured: a fill does not give its litres",
+      "outside": "Outside the chosen period",
+      "empty": "No interval to measure: two full tanks with their meter values are needed."
+    },
+    "large": {
+      "title": "Fills larger than the tank",
+      "lead": "A single fill cannot exceed the tank. To check: litres miswritten, several fills on one line, a jerrycan, another vehicle, or a tank size to correct.",
+      "item": "<litres></litres> for a tank of <tank></tank>",
+      "open": "See the expense"
+    },
+    "unused": {
+      "title": "Full tanks that cannot be used",
+      "lead": "Their litres count, but they can neither open nor close a measure.",
+      "reason": {
+        "NO_METER": "no meter value written with this fill",
+        "SET_ASIDE": "meter value left out when entered (drop or jump)",
+        "CONTRADICTED": "meter value contradicted by a neighbouring reading",
+        "SAME_DAY": "several fills that day, in an unknown order"
+      }
+    },
+    "settings": {
+      "title": "Settings of this equipment",
+      "lead": "Nothing is suggested by default: your company gives these values. An empty field leaves its comparison waiting.",
+      "observed": "Measured over the chosen period: <value></value>. This is a fact, not a recommended value.",
+      "tank": "Tank capacity, in litres",
+      "tankHint": "All its tanks together. A larger fill is flagged on entry, on import and here.",
+      "meter": "Meter of the expected consumption",
+      "km": "Kilometres (L/100 km)",
+      "hours": "Hours (L/h)",
+      "reference": "Expected consumption",
+      "referenceHint": "The one you consider normal for this equipment and its work.",
+      "margin": "Allowed difference, in per cent",
+      "marginHint": "What normally varies from one fill to the next. From 0 to 100.",
+      "limit": "Limit of the running total, in litres",
+      "limitHint": "From how many litres to explain do you want to look?",
+      "decimalHint": "Decimal point.",
+      "from": "Valid from",
+      "fromHint": "A past date also judges the fills already entered since that day. For the same day, the last setting saved applies.",
+      "restart": "Changing the expected consumption or the allowed difference restarts the running total from zero on that date.",
+      "save": "Save",
+      "saved": "Setting saved.",
+      "history": "Saved settings",
+      "current": "In force",
+      "coming": "Upcoming",
+      "none": "No setting yet.",
+      "since": "From <date></date>",
+      "empty": "no value",
+      "entered": "Entered by <name></name>, <date></date>",
+      "tankValue": "tank <value></value>",
+      "referenceValue": "expected <value></value>",
+      "marginValue": "allowed difference {value}",
+      "limitValue": "limit <value></value>"
     }
   },
   "Contracts": {
@@ -2039,7 +2170,8 @@
       "FL-20": "Cost of unplanned downtime",
       "DP-01": "Expenses entered",
       "FL-08": "Cost of a piece of equipment",
-      "FL-09": "Cost per kilometre or per hour"
+      "FL-09": "Cost per kilometre or per hour",
+      "FL-10": "Fuel consumption"
     },
     "meaning": {
       "FL-01": "The share of time the equipment could be used.",
@@ -2047,7 +2179,8 @@
       "FL-20": "What unplanned stops cost you, at the daily cost your company gave.",
       "DP-01": "The total of the expenses recorded, for equipment or not.",
       "FL-08": "The total of the expenses recorded for one piece of equipment.",
-      "FL-09": "What a piece of equipment costs for each kilometre or hour of use."
+      "FL-09": "What a piece of equipment costs for each kilometre or hour of use.",
+      "FL-10": "Litres filled per 100 kilometres, or per hour of running, measured between two full tanks."
     },
     "formula": {
       "FL-01-v2": {
@@ -2099,6 +2232,15 @@
         "excluded": "Expenses before the first meter value or after the last, cancelled, or in another currency.",
         "missing": "Two meter values on two dates are needed, moving forward without contradiction. Otherwise, there is no figure.",
         "rounding": "Rounded to four decimals."
+      },
+      "FL-10-v1": {
+        "text": "Litres filled between two full tanks, divided by the use between their two meter values (× 100 for kilometres).",
+        "source": "Fuel expenses of the equipment: the litres, the “full tank” mention and the meter value written with each fill.",
+        "numerator": "Litres filled after a full tank, up to the next full tank",
+        "denominator": "Sum of the use of the measured intervals, each from one full tank to the next",
+        "excluded": "The first full tank of the period and what comes before it, what comes after the last one, cancelled fills, and intervals where a fill does not give its litres.",
+        "missing": "Two full tanks with their meter values are needed. A fill without the mention is never counted as full. Otherwise, there is no figure.",
+        "rounding": "Rounded to two decimals."
       }
     },
     "assumption": {
@@ -2110,7 +2252,9 @@
       "EXPENSES": "no expense to count in this period and currency",
       "TWO_READINGS": "two meter values on two dates are needed",
       "CONSISTENT_READINGS": "two neighbouring meter values contradict each other",
-      "USAGE": "the meter did not move"
+      "USAGE": "the meter did not move",
+      "TWO_FULL_TANKS": "two full tanks with their meter values are needed",
+      "LITRES": "at least one fill does not give its litres"
     },
     "gap": {
       "UNKNOWN_STATE": "{count, plural, one {# piece of equipment without any information in the period: neither available nor stopped.} other {# pieces of equipment without any information in the period: neither available nor stopped.}}",
@@ -2120,6 +2264,9 @@
       "OTHER_COST_CURRENCY": "{count, plural, one {# stop whose cost is given in another currency, never added.} other {# stops whose cost is given in another currency, never added.}}",
       "MONTHS_WITHOUT_EXPENSE": "{count, plural, one {# month of the period without any expense in this currency.} other {# months of the period without any expense in this currency.}}",
       "SET_ASIDE_METERS": "{count, plural, one {# expense whose meter value is left out (drop or jump).} other {# expenses whose meter value is left out (drop or jump).}}",
+      "FULL_TANK_NOT_SAID": "{count, plural, one {# fill that does not say whether the tank was full.} other {# fills that do not say whether the tank was full.}}",
+      "FULL_TANK_WITHOUT_METER": "{count, plural, one {# full tank without a usable meter value: its litres count, but it measures nothing.} other {# full tanks without a usable meter value: their litres count, but they measure nothing.}}",
+      "WITHOUT_LITRES": "{count, plural, one {# fill without litres.} other {# fills without litres.}}",
       "READABLE_PLACES_ONLY": "Only the places you can read: other places may have expenses."
     },
     "gapFrozen": {
@@ -2140,6 +2287,7 @@
       "SPENT": "Expense in the period",
       "FIRST_METER": "First meter value, subtracted",
       "LAST_METER": "Last meter value",
+      "FUEL_USED": "Fill between two full tanks",
       "UNKNOWN_STATE": "No information in the period",
       "NOT_ACTIVATED": "Never activated",
       "OUTSIDE_PERIOD": "Activated after the period, or retired before it",
@@ -2150,7 +2298,10 @@
       "BEFORE_FIRST_METER": "Before the first meter value, or on the same day",
       "AFTER_LAST_METER": "After the last meter value",
       "NO_USAGE": "Use cannot be calculated",
-      "NO_EXPENSE": "No expense between the two meter values"
+      "NO_EXPENSE": "No expense between the two meter values",
+      "BEFORE_FULL_TANK": "Before the first measurable full tank, or that fill itself",
+      "AFTER_FULL_TANK": "After the last measurable full tank",
+      "NOT_MEASURED": "A fill of this interval does not give its litres"
     },
     "origin": {
       "ENTRY": "entered by hand",
@@ -2163,6 +2314,11 @@
     "use": {
       "KM": "{value} km",
       "HOURS": "{value} h"
+    },
+    "litres": "{value} L",
+    "litresPerUse": {
+      "KM": "{value} L/100 km",
+      "HOURS": "{value} L/h"
     },
     "less": "less than {value}",
     "refusal": {
