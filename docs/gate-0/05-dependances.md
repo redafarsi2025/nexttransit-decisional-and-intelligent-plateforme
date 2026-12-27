@@ -15,6 +15,7 @@ Versions et licences relevées le 19/12/2026 dans le registre npm et sur Docker 
 | Valkey | 9.1 | BSD-3-Clause | `valkey/valkey:9.1-alpine` | 18 Mo | 0 |
 | Node.js | 26 LTS | MIT | `node:26-alpine` | 60 Mo | 0 |
 | Boîte d'e-mails de test | 1.35.1, accord du 20/12/2026 | MIT | `axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721` | 15 Mo | 1 |
+| Caddy, relais du **serveur d'essai** seulement | 2.11.9 ; **accord à donner avec la demande de fusion qui l'ajoute** | Apache-2.0 | `caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0` | 25 Mo | Essais |
 | SeaweedFS | À figer | Apache-2.0 | `chrislusf/seaweedfs` | 285 Mo | 1, voir ADR-009 |
 | Traccar | 6.18.1 | À archiver avec la version | `traccar/traccar:6.18.1` | 216 Mo | G4 |
 | Valhalla (distances, trajets GPS) | 3.9.3, à figer après l'essai | MIT ; contient GEOS, LGPL-2.1 : **accord de Redha à donner** | `ghcr.io/valhalla/valhalla:3.9.3` | 249 Mo | 3.39 |

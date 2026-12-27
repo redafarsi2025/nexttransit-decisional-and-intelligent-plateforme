@@ -1,0 +1,21 @@
+# Relais du serveur d'essai. Il écrit lui-même X-Forwarded-For et ignore celui que le visiteur envoie : c'est la
+# condition pour remplir TRUST_PROXY (docs/security/matrice-isolation.md).
+{
+	admin off
+}
+
+{$TRIAL_SITE_ORIGIN} {
+	# Porte d'entrée commune : personne ne s'inscrit par hasard sur un serveur hors d'Algérie.
+	basic_auth {
+		essai {$TRIAL_GATE_HASH}
+	}
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=86400"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:3100 {
+		header_up X-Forwarded-For {remote_host}
+		header_up -Authorization
+	}
+}
