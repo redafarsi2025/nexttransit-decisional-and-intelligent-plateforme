@@ -236,7 +236,7 @@ export function AlertItem({ alert, active, note }: { alert: AlertSummary; active
           <bdi>{alert.statement}</bdi>
         </p>
       )}
-      <dl className="facts">
+      <dl className="facts facts-wide">
         <dt>{t('about')}</dt>
         <dd>
           <AlertSubject subject={alert.subject} />
@@ -272,20 +272,5 @@ export function AlertItem({ alert, active, note }: { alert: AlertSummary; active
       </dl>
       {note !== undefined && <p className="hint">{note}</p>}
     </li>
-  );
-}
-
-export function Pager({ page, truncated, onPage }: { page: number; truncated: boolean; onPage: (page: number) => void }) {
-  const t = useTranslations('Alerts');
-  if (page === 1 && !truncated) return null;
-  return (
-    <div className="filters">
-      <button type="button" className="secondary" disabled={page <= 1} onClick={() => { onPage(page - 1); }}>
-        {t('previousPage')}
-      </button>
-      <button type="button" className="secondary" disabled={!truncated} onClick={() => { onPage(page + 1); }}>
-        {t('nextPage')}
-      </button>
-    </div>
   );
 }

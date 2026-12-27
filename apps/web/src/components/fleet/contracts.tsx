@@ -40,6 +40,7 @@ import { listHref } from './expense-criteria';
 import { SubjectIndicators } from './indicators';
 import { SubmitButton, useSend } from './fleet-settings';
 import { usePages } from './pages';
+import { ShortList, View, Views } from './views';
 
 type Contract = ContractsResponse['items'][number];
 
@@ -97,66 +98,71 @@ function PartyLink({ party }: { party: Contract['party'] }) {
 }
 
 /** `withParty` : faux sur la fiche du tiers, où il serait répété à chaque ligne. */
-export function ContractsTable({ rows, withParty }: { rows: Contract[]; withParty: boolean }) {
+export function ContractsTable({ rows, withParty, more, onMore }: { rows: Contract[]; withParty: boolean; more: boolean; onMore: () => void }) {
   const t = useTranslations('Contracts.list');
   const c = useTranslations('Contracts');
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{t('code')}</th>
-            <th scope="col">{t('name')}</th>
-            {withParty && <th scope="col">{t('party')}</th>}
-            <th scope="col">{t('place')}</th>
-            <th scope="col">{t('period')}</th>
-            <th scope="col">{t('amount')}</th>
-            <th scope="col">{t('state')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((one) => (
-            <tr key={one.id}>
-              <th scope="row">
-                <Link href={`/contracts/${one.id}`}>
-                  <bdi className="record-code">{one.code}</bdi>
-                </Link>
-                <span className="sub">{c(`kind.${one.kind}`)}</span>
-              </th>
-              <td>
-                <bdi>{one.title}</bdi>
-              </td>
-              {withParty && (
-                <td>
-                  <PartyLink party={one.party} />
-                </td>
-              )}
-              <td>
-                <bdi>{one.nodeName}</bdi>
-              </td>
-              <td>
-                <Period startsOn={one.startsOn} endsOn={one.endsOn} />
-              </td>
-              <td className="number-cell">
-                {one.agreedAmount === null || one.currency === null ? (
-                  <span className="muted">{c('unsaid')}</span>
-                ) : (
-                  <Money amount={one.agreedAmount} currency={one.currency} />
-                )}
-              </td>
-              <td>
-                <ConfirmedBadge confirmed={one.confirmed} />{' '}
-                {one.closed && <span className="badge retired">{c('closed')}</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ShortList items={rows} text={({ code, title, party, nodeName }) => [code, title, party?.name ?? null, nodeName]} rest={{ more, onMore }}>
+      {(shown) => (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t('code')}</th>
+                <th scope="col">{t('name')}</th>
+                {withParty && <th scope="col">{t('party')}</th>}
+                <th scope="col">{t('place')}</th>
+                <th scope="col">{t('period')}</th>
+                <th scope="col">{t('amount')}</th>
+                <th scope="col">{t('state')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((one) => (
+                <tr key={one.id}>
+                  <th scope="row">
+                    <Link href={`/contracts/${one.id}`}>
+                      <bdi className="record-code">{one.code}</bdi>
+                    </Link>
+                    <span className="sub">{c(`kind.${one.kind}`)}</span>
+                  </th>
+                  <td>
+                    <bdi>{one.title}</bdi>
+                  </td>
+                  {withParty && (
+                    <td>
+                      <PartyLink party={one.party} />
+                    </td>
+                  )}
+                  <td>
+                    <bdi>{one.nodeName}</bdi>
+                  </td>
+                  <td>
+                    <Period startsOn={one.startsOn} endsOn={one.endsOn} />
+                  </td>
+                  <td className="number-cell">
+                    {one.agreedAmount === null || one.currency === null ? (
+                      <span className="muted">{c('unsaid')}</span>
+                    ) : (
+                      <Money amount={one.agreedAmount} currency={one.currency} />
+                    )}
+                  </td>
+                  <td>
+                    <ConfirmedBadge confirmed={one.confirmed} />{' '}
+                    {one.closed && <span className="badge retired">{c('closed')}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </ShortList>
   );
 }
 
 export function ContractRegister() {
+  const views = useTranslations('Views');
   const t = useTranslations('Contracts.list');
   const { active, failure } = useActive();
   const { rows, truncated, refusal, next } = usePages('contracts', active ? {} : null);
@@ -179,25 +185,27 @@ export function ContractRegister() {
           {canManage && <p>{t('emptyHint')}</p>}
         </div>
       )}
-      {rows !== null && rows.length > 0 && (
-        <section {...card('contract')} aria-labelledby="contracts-title">
-          <h2 id="contracts-title">{t('records')}</h2>
-          <ContractsTable rows={rows} withParty />
-          {truncated && <MoreButton onMore={next} />}
-        </section>
-      )}
-      {codes.data !== null && codes.data.items.length > 0 && <Unregistered codes={codes.data} canManage={canManage} />}
-    </div>
-  );
-}
-
-export function MoreButton({ onMore }: { onMore: () => void }) {
-  const t = useTranslations('Contracts');
-  return (
-    <div className="actions">
-      <button type="button" className="secondary" onClick={onMore}>
-        {t('more')}
-      </button>
+      <Views
+        label={views('sections')}
+        tabs={[
+          rows !== null && rows.length > 0 && { id: 'records', label: views('tab.records') },
+          codes.data !== null && codes.data.items.length > 0 && { id: 'codes', label: views('tab.codes') },
+        ]}
+      >
+        {rows !== null && rows.length > 0 && (
+          <View id="records">
+            <section {...card('contract')} aria-labelledby="contracts-title">
+              <h2 id="contracts-title">{t('records')}</h2>
+              <ContractsTable rows={rows} withParty more={truncated} onMore={next} />
+            </section>
+          </View>
+        )}
+        {codes.data !== null && codes.data.items.length > 0 && (
+          <View id="codes" count={codes.data.items.length}>
+            <Unregistered codes={codes.data} canManage={canManage} />
+          </View>
+        )}
+      </Views>
     </div>
   );
 }
@@ -208,52 +216,56 @@ function Unregistered({ codes, canManage }: { codes: UnregisteredContractsRespon
     <section {...card('evidence')} aria-labelledby="codes-title">
       <h2 id="codes-title">{t('unregistered')}</h2>
       <p className="hint">{t('unregisteredHint')}</p>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t('code')}</th>
-              <th scope="col">{t('expenses')}</th>
-              <th scope="col">{t('dates')}</th>
-              <th scope="col">{t('totals')}</th>
-              {canManage && <th scope="col">{t('action')}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {codes.items.map(({ code, count, firstOn, lastOn, totals }) => (
-              <tr key={code}>
-                <th scope="row">
-                  <bdi className="record-code">{code}</bdi>
-                </th>
-                <td className="number-cell">
-                  <Link href={listHref({ contract: code })}>{count}</Link>
-                </td>
-                <td>
-                  <CalendarDate value={firstOn} />
-                  {lastOn !== firstOn && (
-                    <>
-                      {' – '}
-                      <CalendarDate value={lastOn} />
-                    </>
-                  )}
-                </td>
-                <td className="number-cell">
-                  {totals.map(({ currency, amount }) => (
-                    <span key={currency} className="block">
-                      <Money amount={amount} currency={currency} />
-                    </span>
-                  ))}
-                </td>
-                {canManage && (
-                  <td>
-                    <Link href={`/contracts/new?${new URLSearchParams({ code }).toString()}`}>{t('createRecord')}</Link>
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ShortList items={codes.items}>
+        {(shown) => (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t('code')}</th>
+                  <th scope="col">{t('expenses')}</th>
+                  <th scope="col">{t('dates')}</th>
+                  <th scope="col">{t('totals')}</th>
+                  {canManage && <th scope="col">{t('action')}</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map(({ code, count, firstOn, lastOn, totals }) => (
+                  <tr key={code}>
+                    <th scope="row">
+                      <bdi className="record-code">{code}</bdi>
+                    </th>
+                    <td className="number-cell">
+                      <Link href={listHref({ contract: code })}>{count}</Link>
+                    </td>
+                    <td>
+                      <CalendarDate value={firstOn} />
+                      {lastOn !== firstOn && (
+                        <>
+                          {' – '}
+                          <CalendarDate value={lastOn} />
+                        </>
+                      )}
+                    </td>
+                    <td className="number-cell">
+                      {totals.map(({ currency, amount }) => (
+                        <span key={currency} className="block">
+                          <Money amount={amount} currency={currency} />
+                        </span>
+                      ))}
+                    </td>
+                    {canManage && (
+                      <td>
+                        <Link href={`/contracts/new?${new URLSearchParams({ code }).toString()}`}>{t('createRecord')}</Link>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </ShortList>
       {codes.truncated && <p className="hint">{t('unregisteredTruncated', { count: codes.items.length })}</p>}
     </section>
   );
@@ -530,6 +542,7 @@ export function ContractDetail({ id }: { id: string }) {
 }
 
 function ContractPage({ id, active }: { id: string; active: Active }) {
+  const views = useTranslations('Views');
   const t = useTranslations('Contracts.contract');
   const c = useTranslations('Contracts');
   const list = useTranslations('Contracts.list');
@@ -565,65 +578,75 @@ function ContractPage({ id, active }: { id: string; active: Active }) {
           </Link>
         )}
       </PageHead>
-      <div className="grid-2 align-start">
-        <section {...card('contract')} aria-labelledby="contract-record">
-          <h2 id="contract-record">{t('record')}</h2>
-          <dl className="facts">
-            <dt>{list('party')}</dt>
-            <dd>
-              <PartyLink party={data.party} />
-            </dd>
-            <dt>{list('place')}</dt>
-            <dd>
-              <bdi>{data.nodeName}</bdi>
-            </dd>
-            <dt>{list('period')}</dt>
-            <dd>
-              <Period startsOn={data.startsOn} endsOn={data.endsOn} />
-            </dd>
-            <dt>{list('amount')}</dt>
-            <dd>
-              {data.agreedAmount === null || data.currency === null ? unsaid : <Money amount={data.agreedAmount} currency={data.currency} />}
-            </dd>
-            <dt>{f('signedOn')}</dt>
-            <dd>{data.signedOn === null ? unsaid : <CalendarDate value={data.signedOn} />}</dd>
-            <dt>{f('documentRef')}</dt>
-            <dd>{data.documentRef === null ? unsaid : <bdi>{data.documentRef}</bdi>}</dd>
-            <dt>{t('origin')}</dt>
-            <dd>{c(data.imported ? 'imported' : 'entered')}</dd>
-            <dt>{t('createdAt')}</dt>
-            <dd>
-              <Instant value={data.createdAt} timeZone={active.timeZone} />
-            </dd>
-            {data.closedAt !== null && (
-              <>
-                <dt>{t('closedAt')}</dt>
+      <Views label={views('sections')} tabs={[{ id: 'record', label: views('tab.record') }, { id: 'money', label: views('tab.money') }, (cases.data !== null || cases.failure !== null) && { id: 'cases', label: views('tab.cases') }]}>
+        <View id="record">
+          <div className="grid-2 align-start">
+            <section {...card('contract')} aria-labelledby="contract-record">
+              <h2 id="contract-record">{t('record')}</h2>
+              <dl className="facts">
+                <dt>{list('party')}</dt>
                 <dd>
-                  <Instant value={data.closedAt} timeZone={active.timeZone} />
+                  <PartyLink party={data.party} />
                 </dd>
-              </>
-            )}
-          </dl>
-        </section>
-        <Confirmation key={data.version} data={data} active={active} onChanged={refresh} />
-      </div>
-      {can('expense.read') && (
-        <SpentPanel title={t('expenses')} hint={t('expensesHint')} none={t('noExpense')} criteria={{ contract: data.code }} />
-      )}
-      <SubjectIndicators subject={{ contract: id }} active={active} />
-      {cases.failure !== null && <Failed failure={cases.failure} />}
-      {cases.data !== null && (
-        <ContractCasesPanel
-          contract={data}
-          active={active}
-          list={cases.data}
-          onChanged={async () => {
-            await cases.reload();
-          }}
-        />
-      )}
-      {can('contract.manage') && !data.closed && <EditContract key={`edit-${String(data.version)}`} data={data} onChanged={refresh} />}
-      {can('contract.manage') && <Closing path={`/contracts/${id}/status`} record={data} onChanged={refresh} />}
+                <dt>{list('place')}</dt>
+                <dd>
+                  <bdi>{data.nodeName}</bdi>
+                </dd>
+                <dt>{list('period')}</dt>
+                <dd>
+                  <Period startsOn={data.startsOn} endsOn={data.endsOn} />
+                </dd>
+                <dt>{list('amount')}</dt>
+                <dd>
+                  {data.agreedAmount === null || data.currency === null ? unsaid : <Money amount={data.agreedAmount} currency={data.currency} />}
+                </dd>
+                <dt>{f('signedOn')}</dt>
+                <dd>{data.signedOn === null ? unsaid : <CalendarDate value={data.signedOn} />}</dd>
+                <dt>{f('documentRef')}</dt>
+                <dd>{data.documentRef === null ? unsaid : <bdi>{data.documentRef}</bdi>}</dd>
+                <dt>{t('origin')}</dt>
+                <dd>{c(data.imported ? 'imported' : 'entered')}</dd>
+                <dt>{t('createdAt')}</dt>
+                <dd>
+                  <Instant value={data.createdAt} timeZone={active.timeZone} />
+                </dd>
+                {data.closedAt !== null && (
+                  <>
+                    <dt>{t('closedAt')}</dt>
+                    <dd>
+                      <Instant value={data.closedAt} timeZone={active.timeZone} />
+                    </dd>
+                  </>
+                )}
+              </dl>
+            </section>
+            <Confirmation key={data.version} data={data} active={active} onChanged={refresh} />
+          </div>
+          {can('contract.manage') && !data.closed && <EditContract key={`edit-${String(data.version)}`} data={data} onChanged={refresh} />}
+          {can('contract.manage') && <Closing path={`/contracts/${id}/status`} record={data} onChanged={refresh} />}
+        </View>
+        <View id="money">
+          {can('expense.read') && (
+            <SpentPanel title={t('expenses')} hint={t('expensesHint')} none={t('noExpense')} criteria={{ contract: data.code }} />
+          )}
+          <SubjectIndicators subject={{ contract: id }} active={active} />
+        </View>
+        {(cases.data !== null || cases.failure !== null) && (
+        <View id="cases">
+          {cases.failure !== null && <Failed failure={cases.failure} />}
+          {cases.data !== null && (
+            <ContractCasesPanel
+              contract={data}
+              active={active}
+              list={cases.data}
+              onChanged={async () => {
+                await cases.reload();
+              }}
+            />
+          )}
+        </View>
+        )}
+      </Views>
     </div>
   );
 }

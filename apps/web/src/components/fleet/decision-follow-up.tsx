@@ -39,6 +39,7 @@ import { Tile } from './availability';
 import { ActualCostFacts, ActualCostFields, actualCostOf, actualDraftOf, ComparedCosts } from './option-costs';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
 import { dayLength } from '../../lib/days';
+import { ShortList, View, Views } from './views';
 
 type Case = DecisionCaseResponse;
 type Action = FollowUp['actions'][number];
@@ -856,6 +857,7 @@ function CaseLink({ one }: { one: FollowUpResponse['reviews'][number]['case'] })
 
 export function FollowUpRegister() {
   const t = useTranslations('Decision.follow');
+  const views = useTranslations('Views');
   const cost = useTranslations('Decision.costs');
   const c = useTranslations('Decision.cases');
   const r = useTranslations('Decision.result');
@@ -870,128 +872,152 @@ export function FollowUpRegister() {
       <PageHead title={t('title')} lead={t('lead')}>
         <DecisionLinks current="followUp" />
       </PageHead>
-      <section {...card('evidence')} aria-labelledby="follow-results">
-        <h2 id="follow-results">{t('allResults')}</h2>
-        <p className="hint">{t('allResultsHint')}</p>
-        {confirmed + notConfirmed + notMeasurable === 0 ? (
-          <p className="muted">{t('noResult')}</p>
-        ) : (
-          <dl className="tiles">
-            <Tile label={r('CONFIRMED')} value={confirmed}>
-              {t('meaning.CONFIRMED')}
-            </Tile>
-            <Tile label={r('NOT_CONFIRMED')} value={notConfirmed}>
-              {t('meaning.NOT_CONFIRMED')}
-            </Tile>
-            <Tile label={r('NOT_MEASURABLE')} value={notMeasurable}>
-              {t('meaning.NOT_MEASURABLE')}
-            </Tile>
-          </dl>
-        )}
-      </section>
-      <section {...card('time')} aria-labelledby="follow-actions">
-        <h2 id="follow-actions">{t('openActions')}</h2>
-        {data.actions.length === 0 ? (
-          <p className="muted">{t('noOpenAction')}</p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t('summary')}</th>
-                  <th scope="col">{t('dueOn')}</th>
-                  <th scope="col">{t('owner')}</th>
-                  <th scope="col">{c('case')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.actions.map((one) => (
-                  <tr key={one.id}>
-                    <td>
-                      <bdi>{one.summary}</bdi>
-                    </td>
-                    <td>
-                      <CalendarDate value={one.dueOn} />
-                      {one.overdue && <span className="reason">{t('overdue')}</span>}
-                    </td>
-                    <td>
-                      <Person one={one.owner} mine={one.mine} />
-                    </td>
-                    <td>
-                      <CaseLink one={one.case} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data.truncated.actions && <p className="hint">{t('truncated', { count: data.actions.length })}</p>}
-      </section>
-      <section {...card('decision')} aria-labelledby="follow-reviews">
-        <h2 id="follow-reviews">{t('reviews')}</h2>
-        {data.reviews.length === 0 ? (
-          <p className="muted">{t('noReview')}</p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{c('case')}</th>
-                  <th scope="col">{c('status')}</th>
-                  <th scope="col">{t('reviewOn')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.reviews.map((one) => (
-                  <tr key={one.case.id}>
-                    <td>
-                      <CaseLink one={one.case} />
-                    </td>
-                    <td>
-                      <StageBadge stage={one.stage} />
-                    </td>
-                    <td>
-                      <CalendarDate value={one.reviewOn} />
-                      {one.overdue && <span className="reason">{t('overdue')}</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data.truncated.reviews && <p className="hint">{t('truncated', { count: data.reviews.length })}</p>}
-      </section>
-      <section {...card('money')} aria-labelledby="follow-costs">
-        <h2 id="follow-costs">{cost('comparedTitle')}</h2>
-        <p className="hint">{cost('comparedHint')}</p>
-        <ComparedCosts costs={data.costs} truncated={data.truncated.costs} subject={(one) => <CaseLink one={one} />} />
-      </section>
-      <section {...card('organization')} aria-labelledby="follow-lessons">
-        <h2 id="follow-lessons">{t('lessons')}</h2>
-        {data.lessons.length === 0 ? (
-          <p className="muted">{t('noLesson')}</p>
-        ) : (
-          <ul className="defect-list">
-            {data.lessons.map((one) => (
-              <li key={one.case.id + one.reviewedAt}>
-                <div className="defect-head">
-                  <ResultBadge result={one.result} />
-                </div>
-                <p className="description">
-                  <strong>
-                    <bdi>{one.lesson}</bdi>
-                  </strong>
-                </p>
-                <div>
-                  <CaseLink one={one.case} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Views label={views('sections')} tabs={[{ id: 'actions', label: views('tab.actions') }, { id: 'reviews', label: views('tab.reviews') }, { id: 'results', label: views('tab.results') }, { id: 'costs', label: views('tab.costs') }, { id: 'lessons', label: views('tab.lessons') }]}>
+        <View id="results">
+          <section {...card('evidence')} aria-labelledby="follow-results">
+            <h2 id="follow-results">{t('allResults')}</h2>
+            <p className="hint">{t('allResultsHint')}</p>
+            {confirmed + notConfirmed + notMeasurable === 0 ? (
+              <p className="muted">{t('noResult')}</p>
+            ) : (
+              <dl className="tiles">
+                <Tile label={r('CONFIRMED')} value={confirmed}>
+                  {t('meaning.CONFIRMED')}
+                </Tile>
+                <Tile label={r('NOT_CONFIRMED')} value={notConfirmed}>
+                  {t('meaning.NOT_CONFIRMED')}
+                </Tile>
+                <Tile label={r('NOT_MEASURABLE')} value={notMeasurable}>
+                  {t('meaning.NOT_MEASURABLE')}
+                </Tile>
+              </dl>
+            )}
+          </section>
+        </View>
+        <View id="actions" count={data.actions.filter(({ overdue }) => overdue).length}>
+          <section {...card('time')} aria-labelledby="follow-actions">
+            <h2 id="follow-actions">{t('openActions')}</h2>
+            {data.actions.length === 0 ? (
+              <p className="muted">{t('noOpenAction')}</p>
+            ) : (
+              <ShortList items={data.actions} text={({ summary, owner }) => [summary, owner.name]}>
+                {(shown) => (
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">{t('summary')}</th>
+                          <th scope="col">{t('dueOn')}</th>
+                          <th scope="col">{t('owner')}</th>
+                          <th scope="col">{c('case')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown.map((one) => (
+                          <tr key={one.id}>
+                            <td>
+                              <bdi>{one.summary}</bdi>
+                            </td>
+                            <td>
+                              <CalendarDate value={one.dueOn} />
+                              {one.overdue && <span className="reason">{t('overdue')}</span>}
+                            </td>
+                            <td>
+                              <Person one={one.owner} mine={one.mine} />
+                            </td>
+                            <td>
+                              <CaseLink one={one.case} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </ShortList>
+            )}
+            {data.truncated.actions && <p className="hint">{t('truncated', { count: data.actions.length })}</p>}
+          </section>
+        </View>
+        <View id="reviews" count={data.reviews.filter(({ overdue }) => overdue).length}>
+          <section {...card('decision')} aria-labelledby="follow-reviews">
+            <h2 id="follow-reviews">{t('reviews')}</h2>
+            {data.reviews.length === 0 ? (
+              <p className="muted">{t('noReview')}</p>
+            ) : (
+              <ShortList items={data.reviews}>
+                {(shown) => (
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">{c('case')}</th>
+                          <th scope="col">{c('status')}</th>
+                          <th scope="col">{t('reviewOn')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown.map((one) => (
+                          <tr key={one.case.id}>
+                            <td>
+                              <CaseLink one={one.case} />
+                            </td>
+                            <td>
+                              <StageBadge stage={one.stage} />
+                            </td>
+                            <td>
+                              <CalendarDate value={one.reviewOn} />
+                              {one.overdue && <span className="reason">{t('overdue')}</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </ShortList>
+            )}
+            {data.truncated.reviews && <p className="hint">{t('truncated', { count: data.reviews.length })}</p>}
+          </section>
+        </View>
+        <View id="costs">
+          <section {...card('money')} aria-labelledby="follow-costs">
+            <h2 id="follow-costs">{cost('comparedTitle')}</h2>
+            <p className="hint">{cost('comparedHint')}</p>
+            <ComparedCosts costs={data.costs} truncated={data.truncated.costs} subject={(one) => <CaseLink one={one} />} />
+          </section>
+        </View>
+        <View id="lessons">
+          <section {...card('organization')} aria-labelledby="follow-lessons">
+            <h2 id="follow-lessons">{t('lessons')}</h2>
+            {data.lessons.length === 0 ? (
+              <p className="muted">{t('noLesson')}</p>
+            ) : (
+              <ShortList items={data.lessons} perPage={5} text={({ lesson }) => [lesson]}>
+                {(shown) => (
+                  <ul className="defect-list">
+                    {shown.map((one) => (
+                      <li key={one.case.id + one.reviewedAt}>
+                        <div className="defect-head">
+                          <ResultBadge result={one.result} />
+                        </div>
+                        <p className="description">
+                          <strong>
+                            <bdi>{one.lesson}</bdi>
+                          </strong>
+                        </p>
+                        <div>
+                          <CaseLink one={one.case} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ShortList>
+            )}
+          </section>
+        </View>
+      </Views>
     </div>
   );
 }

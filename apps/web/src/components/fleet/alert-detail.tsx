@@ -23,9 +23,11 @@ import { AlertDue, AlertItem, AlertRecordLink, AlertSeverityBadge, AlertStatusBa
 import { Done, Submit, useSubmit } from './asset-maintenance';
 import { Hypothesis } from './availability';
 import { Failed, Instant, Labeled, Loading, nowIn, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+import { View, Views } from './views';
 
 export function AlertDetail({ id }: { id: string }) {
   const t = useTranslations('Alerts');
+  const views = useTranslations('Views');
   const { active, failure } = useActive();
   const { data, failure: loadFailure, reload } = useLoad<AlertResponse>(active ? `/alerts/${id}` : null);
   const [opened, setOpened] = useState<AlertCaseResponse | null>(null);
@@ -57,38 +59,48 @@ export function AlertDetail({ id }: { id: string }) {
           </>
         }
       />
-      <div className="grid-2 align-start">
-        <Finding data={data} active={active} />
-        <Gestures key={data.version} data={data} active={active} onChanged={refresh} />
-      </div>
-      {opened !== null && <OpenedCase opened={opened} />}
-      {data.canDecide && (
-        <DecideForm
-          key={`case-${String(data.version)}`}
-          data={data}
-          active={active}
-          onOpened={async (answer) => {
-            setOpened(answer);
-            await reload();
-          }}
-        />
-      )}
-      <div className="grid-2 align-start">
-        <section {...card('evidence')} aria-labelledby="alert-related">
-          <h2 id="alert-related">{t('detail.related')}</h2>
-          <p className="hint">{t('detail.relatedHint')}</p>
-          {data.related.length === 0 ? (
-            <p className="muted">{t('detail.noRelated')}</p>
-          ) : (
-            <ul className="defect-list">
-              {data.related.map(({ reason, alert }) => (
-                <AlertItem key={alert.id} alert={alert} active={active} note={t(`link.${reason}`)} />
-              ))}
-            </ul>
-          )}
-        </section>
-        <History data={data} active={active} />
-      </div>
+      <Views label={views('sections')} tabs={[{ id: 'fact', label: views('tab.fact') }, (data.canDecide || opened !== null) && { id: 'prepare', label: views('tab.prepare') }, { id: 'related', label: views('tab.related') }, { id: 'history', label: views('tab.history') }]}>
+        <View id="fact">
+          <div className="grid-2 align-start">
+            <Finding data={data} active={active} />
+            <Gestures key={data.version} data={data} active={active} onChanged={refresh} />
+          </div>
+        </View>
+        {(data.canDecide || opened !== null) && (
+          <View id="prepare">
+            {opened !== null && <OpenedCase opened={opened} />}
+            {data.canDecide && (
+              <DecideForm
+                key={`case-${String(data.version)}`}
+                data={data}
+                active={active}
+                onOpened={async (answer) => {
+                  setOpened(answer);
+                  await reload();
+                }}
+              />
+            )}
+          </View>
+        )}
+        <View id="related" count={data.related.length}>
+          <section {...card('evidence')} aria-labelledby="alert-related">
+            <h2 id="alert-related">{t('detail.related')}</h2>
+            <p className="hint">{t('detail.relatedHint')}</p>
+            {data.related.length === 0 ? (
+              <p className="muted">{t('detail.noRelated')}</p>
+            ) : (
+              <ul className="defect-list">
+                {data.related.map(({ reason, alert }) => (
+                  <AlertItem key={alert.id} alert={alert} active={active} note={t(`link.${reason}`)} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </View>
+        <View id="history">
+          <History data={data} active={active} />
+        </View>
+      </Views>
     </div>
   );
 }

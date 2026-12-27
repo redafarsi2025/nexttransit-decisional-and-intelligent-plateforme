@@ -1,6 +1,7 @@
 'use client';
 // Navigation du produit. Un lien n'autorise rien : chaque écran et l'API vérifient les droits.
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
 
 export type Section = 'alerts' | 'assets' | 'services' | 'inspections' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'fuel' | 'contracts' | 'decisions' | 'settings' | 'imports';
@@ -24,9 +25,15 @@ const links: { section: Section | 'account'; href: string }[] = [
 
 export function AppNav({ current }: { current: Section }) {
   const t = useTranslations('Fleet.nav');
+  const views = useTranslations('Views');
+  const [open, setOpen] = useState(false);
   return (
     <nav className="app-nav" aria-label={t('label')}>
-      <ul>
+      {/* Au téléphone, ces liens prenaient le quart de l'écran : ils s'ouvrent sur demande. */}
+      <button type="button" className="secondary app-menu" aria-expanded={open} aria-controls="app-links" onClick={() => { setOpen(!open); }}>
+        {views('menu')}
+      </button>
+      <ul id="app-links" className={open ? 'open' : undefined}>
         {links.map(({ section, href }) => (
           <li key={section}>
             <Link href={href} aria-current={section === current ? 'page' : undefined}>

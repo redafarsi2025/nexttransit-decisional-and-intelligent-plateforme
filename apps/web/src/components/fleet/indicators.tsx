@@ -23,6 +23,7 @@ import { Hypothesis, PeriodChoice, Tile, useDays } from './availability';
 import { CalendarDate, decimalText, Failed, Instant, Labeled, Loading, Money, nowIn, PageHead, RefusalText, useActive, useDynamic, useLoad, type Active } from './common';
 import { listHref } from './expense-criteria';
 import { indicatorHref, type IndicatorCriteria } from './indicator-criteria';
+import { ShortList, View, Views } from './views';
 
 type Definition = IndicatorsResponse['indicators'][number];
 type Marks = Pick<Definition, 'assumption' | 'nature'>;
@@ -121,6 +122,7 @@ export function IndicatorOutcome({ data }: { data: IndicatorSummary }) {
 const domainTone = { EQUIPMENT: 'asset', SPENDING: 'money' } as const satisfies Record<Definition['domain'], Tone>;
 
 export function IndicatorRegistry() {
+  const views = useTranslations('Views');
   const t = useTranslations('Indicators');
   const { active, failure } = useActive();
   const { data, failure: loadFailure, reload } = useLoad<IndicatorsResponse>(active ? '/indicators' : null);
@@ -132,18 +134,22 @@ export function IndicatorRegistry() {
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
       <p className="hint">{t('thisMonth')}</p>
-      {domains.map((domain) => (
-        <section {...card(domainTone[domain])} key={domain} aria-labelledby={`domain-${domain}`}>
-          <h2 id={`domain-${domain}`}>{t(`domain.${domain}`)}</h2>
-          <ul className="defect-list">
-            {data.indicators
-              .filter((one) => one.domain === domain)
-              .map((one) => (
-                <RegistryItem key={one.code} one={one} registry={data} active={active} onChanged={reload} />
-              ))}
-          </ul>
-        </section>
-      ))}
+      <Views label={views('sections')} tabs={domains.map((domain) => ({ id: domain.toLowerCase(), label: t(`domain.${domain}`) }))}>
+        {domains.map((domain) => (
+          <View id={domain.toLowerCase()} key={domain}>
+            <section {...card(domainTone[domain])} aria-labelledby={`domain-${domain}`}>
+              <h2 id={`domain-${domain}`}>{t(`domain.${domain}`)}</h2>
+              <ul className="defect-list">
+                {data.indicators
+                  .filter((one) => one.domain === domain)
+                  .map((one) => (
+                    <RegistryItem key={one.code} one={one} registry={data} active={active} onChanged={reload} />
+                  ))}
+              </ul>
+            </section>
+          </View>
+        ))}
+      </Views>
     </div>
   );
 }
@@ -186,26 +192,29 @@ function RegistryItem({ one, registry, active, onChanged }: RegistryItemProps) {
           {t('oneByOne')} <Link href="/assets">{t('oneByOneLink')}</Link>
         </p>
       )}
-      <dl className="facts">
-        <dt>{t('panel.formula')}</dt>
-        <dd>
-          {t(`formula.${versionKey(one)}.text`)}
-          <span className="sub">{t('definition', { code: one.code, version: String(one.version) })}</span>
-        </dd>
-        {one.acceptsTarget && (
-          <>
-            <dt>{t('panel.target')}</dt>
-            <dd>{one.target === null ? <span className="muted">{t('panel.noTarget')}</span> : <Target {...one} />}</dd>
-          </>
-        )}
-        <dt>{t('panel.source')}</dt>
-        <dd>{t(`formula.${versionKey(one)}.source`)}</dd>
-        <dt>{t('panel.responsible')}</dt>
-        <dd>
-          <Responsible {...one} />
-        </dd>
-      </dl>
-      {one.setBy !== null && <SetBy {...one.setBy} active={active} />}
+      <details className="gesture">
+        <summary>{t('panel.method')}</summary>
+        <dl className="facts">
+          <dt>{t('panel.formula')}</dt>
+          <dd>
+            {t(`formula.${versionKey(one)}.text`)}
+            <span className="sub">{t('definition', { code: one.code, version: String(one.version) })}</span>
+          </dd>
+          {one.acceptsTarget && (
+            <>
+              <dt>{t('panel.target')}</dt>
+              <dd>{one.target === null ? <span className="muted">{t('panel.noTarget')}</span> : <Target {...one} />}</dd>
+            </>
+          )}
+          <dt>{t('panel.source')}</dt>
+          <dd>{t(`formula.${versionKey(one)}.source`)}</dd>
+          <dt>{t('panel.responsible')}</dt>
+          <dd>
+            <Responsible {...one} />
+          </dd>
+        </dl>
+        {one.setBy !== null && <SetBy {...one.setBy} active={active} />}
+      </details>
       {registry.canManage && <SettingForm one={one} members={registry.members} onChanged={onChanged} />}
     </li>
   );
@@ -463,58 +472,67 @@ function Choices({
 type HrefOf = (more: IndicatorCriteria) => string;
 
 function Panel({ data, active, hrefOf }: { data: IndicatorResponse; active: Active; hrefOf: HrefOf }) {
+  const views = useTranslations('Views');
   const t = useTranslations('Indicators');
   const { period, frozen, outcome } = data;
   return (
     <>
-      <section {...card(domainTone[data.domain])} aria-labelledby="indicator-value">
-        <h2 id="indicator-value">
-          {t('panel.value')}
-          <IndicatorMarks {...data} />
-        </h2>
-        <p className="total">
-          <IndicatorOutcome data={data} />
-        </p>
-        <dl className="facts">
-          <dt>{t('panel.subject')}</dt>
-          <dd>{data.subject.kind === 'ALL' ? t('panel.all') : <bdi>{data.subject.label}</bdi>}</dd>
-          <dt>{t('panel.period')}</dt>
-          <dd>
-            <IndicatorPeriod period={period} active={active} />
-          </dd>
-          {data.acceptsTarget && (
-            <>
-              <dt>{t('panel.target')}</dt>
+      <Views label={views('sections')} tabs={[{ id: 'value', label: views('tab.value') }, { id: 'method', label: views('tab.method') }, { id: 'lines', label: views('tab.lines') }]}>
+        <View id="value">
+          <section {...card(domainTone[data.domain])} aria-labelledby="indicator-value">
+            <h2 id="indicator-value">
+              {t('panel.value')}
+              <IndicatorMarks {...data} />
+            </h2>
+            <p className="total">
+              <IndicatorOutcome data={data} />
+            </p>
+            <dl className="facts">
+              <dt>{t('panel.subject')}</dt>
+              <dd>{data.subject.kind === 'ALL' ? t('panel.all') : <bdi>{data.subject.label}</bdi>}</dd>
+              <dt>{t('panel.period')}</dt>
               <dd>
-                {data.target === null ? <span className="muted">{t('panel.noTarget')}</span> : <Target {...data} />}
-                {outcome.status === 'COMPUTED' && outcome.targetReached !== null && (
-                  <span className="sub">{t(outcome.targetReached ? 'panel.reached' : 'panel.notReached')}</span>
-                )}
+                <IndicatorPeriod period={period} active={active} />
               </dd>
-            </>
-          )}
-          {/* Qui répond du chiffre aujourd'hui ne dit rien d'un chiffre figé. */}
-          {frozen === null && (
-            <>
-              <dt>{t('panel.responsible')}</dt>
-              <dd>
-                <Responsible {...data} />
-              </dd>
-            </>
-          )}
-        </dl>
-        <p className="hint">
-          {frozen === null
-            ? t('panel.live')
-            : t.rich('panel.frozen', {
-                date: () => <Instant value={frozen.computedAt} timeZone={active.timeZone} />,
-                name: () => (frozen.computedBy === null ? t('panel.someone') : <bdi>{frozen.computedBy}</bdi>),
-              })}
-        </p>
-        <IndicatorGaps gaps={data.gaps} frozen={frozen !== null} />
-      </section>
-      <Method data={data} />
-      <Lines data={data} active={active} hrefOf={hrefOf} />
+              {data.acceptsTarget && (
+                <>
+                  <dt>{t('panel.target')}</dt>
+                  <dd>
+                    {data.target === null ? <span className="muted">{t('panel.noTarget')}</span> : <Target {...data} />}
+                    {outcome.status === 'COMPUTED' && outcome.targetReached !== null && (
+                      <span className="sub">{t(outcome.targetReached ? 'panel.reached' : 'panel.notReached')}</span>
+                    )}
+                  </dd>
+                </>
+              )}
+              {/* Qui répond du chiffre aujourd'hui ne dit rien d'un chiffre figé. */}
+              {frozen === null && (
+                <>
+                  <dt>{t('panel.responsible')}</dt>
+                  <dd>
+                    <Responsible {...data} />
+                  </dd>
+                </>
+              )}
+            </dl>
+            <p className="hint">
+              {frozen === null
+                ? t('panel.live')
+                : t.rich('panel.frozen', {
+                    date: () => <Instant value={frozen.computedAt} timeZone={active.timeZone} />,
+                    name: () => (frozen.computedBy === null ? t('panel.someone') : <bdi>{frozen.computedBy}</bdi>),
+                  })}
+            </p>
+            <IndicatorGaps gaps={data.gaps} frozen={frozen !== null} />
+          </section>
+        </View>
+        <View id="method">
+          <Method data={data} />
+        </View>
+        <View id="lines">
+          <Lines data={data} active={active} hrefOf={hrefOf} />
+        </View>
+      </Views>
     </>
   );
 }
@@ -632,26 +650,30 @@ function Lines({ data, active, hrefOf }: { data: IndicatorResponse; active: Acti
       {data.lines.length === 0 ? (
         <p className="muted">{t(part === 'counted' ? 'noCounted' : 'noExcluded')}</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <caption className="visually-hidden">{t('lines')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('line')}</th>
-                <th scope="col">{t('date')}</th>
-                <th scope="col">{t('why')}</th>
-                <th scope="col">{t('part')}</th>
-                {based && <th scope="col">{t('base')}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {data.lines.map((line, index) => (
-                // Un arrêt peut donner deux lignes : son rang dans la page le distingue.
-                <LineRow key={`${String(page)}-${String(index)}`} line={line} data={data} active={active} based={based} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ShortList items={data.lines} key={`${part} ${String(page)}`}>
+          {(shown) => (
+            <div className="table-wrap">
+              <table>
+                <caption className="visually-hidden">{t('lines')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('line')}</th>
+                    <th scope="col">{t('date')}</th>
+                    <th scope="col">{t('why')}</th>
+                    <th scope="col">{t('part')}</th>
+                    {based && <th scope="col">{t('base')}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((line, index) => (
+                    // Un arrêt peut donner deux lignes : son rang dans la page le distingue.
+                    <LineRow key={`${String(page)}-${String(index)}`} line={line} data={data} active={active} based={based} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
       {pages > 1 && (
         <nav className="filters" aria-label={t('pages', { page: String(page), pages: String(pages) })}>

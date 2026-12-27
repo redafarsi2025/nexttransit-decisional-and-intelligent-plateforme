@@ -8,6 +8,7 @@ import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { Failed, Loading, PageHead, useActive, useLoad, type Active } from './common';
 import { LatestText, LimitsText, PointName, type Units } from './inspection-parts';
+import { ShortList } from './views';
 
 export function MeasurementsToWatch() {
   const t = useTranslations('Inspections');
@@ -86,59 +87,52 @@ function Report({
       {data.items.length === 0 ? (
         <p className="muted">{t(total === 0 ? 'list.nothing' : 'list.none')}</p>
       ) : (
-        <div className="table-wrap">
-          <table className="stacked">
-            <caption className="visually-hidden">{t('list.caption')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('list.asset')}</th>
-                <th scope="col">{t('list.point')}</th>
-                <th scope="col">{t('list.latest')}</th>
-                <th scope="col">{t('list.limits')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((one) => (
-                <tr key={`${one.asset.id} ${one.point.id}`}>
-                  <td>
-                    <strong>
-                      <Link href={`/assets/${one.asset.id}`}>
-                        <bdi>{one.asset.internalCode}</bdi>
-                      </Link>
-                    </strong>
-                    <span className="sub">
-                      <bdi>{one.asset.className}</bdi>
-                    </span>
-                    <span className="sub">
-                      <bdi>{one.asset.siteName}</bdi>
-                    </span>
-                  </td>
-                  <td data-label={t('list.point')}>
-                    <PointName point={one.point} />
-                  </td>
-                  <td data-label={t('list.latest')}>
-                    <LatestText point={{ ...one, unitCode: one.point.unitCode }} units={units} active={active} />
-                  </td>
-                  <td data-label={t('list.limits')}>
-                    <LimitsText limits={one.limits} unitCode={one.point.unitCode} units={units} />
-                    {one.limits?.own && <span className="sub">{t('limits.own')}</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {data.pages > 1 && (
-        <div className="filters">
-          <button type="button" className="secondary" disabled={data.page <= 1} onClick={() => { onPage(data.page - 1); }}>
-            {t('list.previous')}
-          </button>
-          <button type="button" className="secondary" disabled={data.page >= data.pages} onClick={() => { onPage(data.page + 1); }}>
-            {t('list.next')}
-          </button>
-          <p className="hint">{t('list.pages', { page: String(data.page), pages: String(data.pages) })}</p>
-        </div>
+        <ShortList items={data.items} key={data.watch ?? ''} perPage={5} text={({ asset, point }) => [asset.internalCode, asset.className, asset.siteName, point.name]} rest={{ part: data.page, last: data.page >= data.pages, onPart: onPage }}>
+          {(shown) => (
+            <div className="table-wrap">
+              <table className="stacked">
+                <caption className="visually-hidden">{t('list.caption')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('list.asset')}</th>
+                    <th scope="col">{t('list.point')}</th>
+                    <th scope="col">{t('list.latest')}</th>
+                    <th scope="col">{t('list.limits')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((one) => (
+                    <tr key={`${one.asset.id} ${one.point.id}`}>
+                      <td>
+                        <strong>
+                          <Link href={`/assets/${one.asset.id}`}>
+                            <bdi>{one.asset.internalCode}</bdi>
+                          </Link>
+                        </strong>
+                        <span className="sub">
+                          <bdi>{one.asset.className}</bdi>
+                        </span>
+                        <span className="sub">
+                          <bdi>{one.asset.siteName}</bdi>
+                        </span>
+                      </td>
+                      <td data-label={t('list.point')}>
+                        <PointName point={one.point} />
+                      </td>
+                      <td data-label={t('list.latest')}>
+                        <LatestText point={{ ...one, unitCode: one.point.unitCode }} units={units} active={active} />
+                      </td>
+                      <td data-label={t('list.limits')}>
+                        <LimitsText limits={one.limits} unitCode={one.point.unitCode} units={units} />
+                        {one.limits?.own && <span className="sub">{t('limits.own')}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
     </section>
   );

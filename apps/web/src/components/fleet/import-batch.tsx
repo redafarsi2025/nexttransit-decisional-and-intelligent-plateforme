@@ -30,11 +30,13 @@ import {
 } from './common';
 import { card, type Tone } from '../card';
 import { ExpenseChecks } from './expense-settings';
+import { ShortList, View, Views } from './views';
 
 const openStatuses = ['RECEIVED', 'MAPPED', 'CHECKED'];
 const closedRecords: RecordStatusCode[] = ['EXCLUDED', 'PUBLISHED', 'DUPLICATE'];
 
 export function ImportBatch({ id }: { id: string }) {
+  const views = useTranslations('Views');
   const t = useTranslations('Fleet.batch');
   const imports = useTranslations('Import');
   const { active, failure } = useActive();
@@ -91,13 +93,36 @@ export function ImportBatch({ id }: { id: string }) {
         </p>
       )}
       {data.status !== 'RECEIVED' && <Counts counts={data.counts} />}
-      {open && canManage && <Mapping batch={data} onSaved={reload} />}
-      {open && canManage && data.kind === 'EXPENSE' && <ExpenseChecks />}
-      {open && canManage && data.status !== 'RECEIVED' && <Check batch={data} onChecked={reload} />}
-      {data.status !== 'RECEIVED' && <Records batch={data} round={round} canExclude={open && canManage} onChange={reload} />}
-      {data.status === 'CHECKED' && canManage && <Publish batch={data} onDone={reload} />}
-      {open && canManage && data.status !== 'RECEIVED' && <Reject batchId={id} onDone={reload} />}
       {data.status === 'PUBLISHED' && <PublishedNote active={active} batch={data} />}
+      {/* Une fois le lot contrôlé, ses lignes s'ouvrent d'abord : c'est ce qu'on relit avant de publier. */}
+      <Views
+        label={views('sections')}
+        initial={data.status === 'CHECKED' ? 'rows' : undefined}
+        tabs={[
+          open && canManage && { id: 'mapping', label: views('tab.mapping') },
+          data.status !== 'RECEIVED' && { id: 'rows', label: views('tab.rows') },
+          open && canManage && data.status !== 'RECEIVED' && { id: 'publish', label: views('tab.publish') },
+        ]}
+      >
+        {open && canManage && (
+          <View id="mapping">
+            <Mapping batch={data} onSaved={reload} />
+            {data.kind === 'EXPENSE' && <ExpenseChecks />}
+            {data.status !== 'RECEIVED' && <Check batch={data} onChecked={reload} />}
+          </View>
+        )}
+        {data.status !== 'RECEIVED' && (
+          <View id="rows">
+            <Records batch={data} round={round} canExclude={open && canManage} onChange={reload} />
+          </View>
+        )}
+        {open && canManage && data.status !== 'RECEIVED' && (
+          <View id="publish">
+            {data.status === 'CHECKED' && <Publish batch={data} onDone={reload} />}
+            <Reject batchId={id} onDone={reload} />
+          </View>
+        )}
+      </Views>
     </div>
   );
 }
@@ -325,70 +350,67 @@ function Records({
       {rows.length === 0 ? (
         <p className="muted">{t('noRows')}</p>
       ) : (
-        <div className="table-wrap">
-          <table className="records">
-            <thead>
-              <tr>
-                <th scope="col">{t('row')}</th>
-                <th scope="col">{t('status')}</th>
-                <th scope="col">{t('issues')}</th>
-                <th scope="col">{t('cells')}</th>
-                {canExclude && <th scope="col">{t('action')}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((record) => (
-                <tr key={record.id} className={`record-${record.status.toLowerCase()}`}>
-                  <th scope="row" className="number-cell">
-                    <bdi dir="ltr">{record.rowNumber}</bdi>
-                  </th>
-                  <td>
-                    <span className={`badge record-${record.status.toLowerCase()}`}>{imports(`recordStatus.${record.status}`)}</span>
-                  </td>
-                  <td>
-                    {record.issues.length === 0 && record.exclusionReason === null ? (
-                      <span className="muted">{fleet('none')}</span>
-                    ) : (
-                      <ul className="issues">
-                        {record.issues.map((issue, index) => (
-                          <li key={`${issue.code}-${String(index)}`} className={`issue-${issue.severity.toLowerCase()}`}>
-                            <span className="visually-hidden">{imports(`severity.${issue.severity}`)}</span>
-                            {issueText(issue)}
-                          </li>
-                        ))}
-                        {record.exclusionReason !== null && (
-                          <li>
-                            {t('excludedBecause')} <bdi>{record.exclusionReason}</bdi>
-                          </li>
+        <ShortList items={rows} key={filter} perPage={5} rest={{ more, onMore: next }}>
+          {(shown) => (
+            <div className="table-wrap">
+              <table className="records">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('row')}</th>
+                    <th scope="col">{t('status')}</th>
+                    <th scope="col">{t('issues')}</th>
+                    <th scope="col">{t('cells')}</th>
+                    {canExclude && <th scope="col">{t('action')}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((record) => (
+                    <tr key={record.id} className={`record-${record.status.toLowerCase()}`}>
+                      <th scope="row" className="number-cell">
+                        <bdi dir="ltr">{record.rowNumber}</bdi>
+                      </th>
+                      <td>
+                        <span className={`badge record-${record.status.toLowerCase()}`}>{imports(`recordStatus.${record.status}`)}</span>
+                      </td>
+                      <td>
+                        {record.issues.length === 0 && record.exclusionReason === null ? (
+                          <span className="muted">{fleet('none')}</span>
+                        ) : (
+                          <ul className="issues">
+                            {record.issues.map((issue, index) => (
+                              <li key={`${issue.code}-${String(index)}`} className={`issue-${issue.severity.toLowerCase()}`}>
+                                <span className="visually-hidden">{imports(`severity.${issue.severity}`)}</span>
+                                {issueText(issue)}
+                              </li>
+                            ))}
+                            {record.exclusionReason !== null && (
+                              <li>
+                                {t('excludedBecause')} <bdi>{record.exclusionReason}</bdi>
+                              </li>
+                            )}
+                          </ul>
                         )}
-                      </ul>
-                    )}
-                  </td>
-                  <td>
-                    <ul className="cells">
-                      {batch.headers.map((header, index) => (
-                        // Deux colonnes peuvent porter le même en-tête : la position les distingue.
-                        <li key={`${String(index)}-${header}`}>
-                          <span className="muted">{header}</span> <bdi>{record.raw[index] ?? ''}</bdi>
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                  {canExclude && (
-                    <td>{!closedRecords.includes(record.status) && <Exclude recordId={record.id} onDone={onChange} />}</td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {more && (
-        <div className="actions">
-          <button type="button" className="secondary" onClick={next}>
-            {t('moreRows')}
-          </button>
-        </div>
+                      </td>
+                      <td>
+                        <ul className="cells cells-wide">
+                          {batch.headers.map((header, index) => (
+                            // Deux colonnes peuvent porter le même en-tête : la position les distingue.
+                            <li key={`${String(index)}-${header}`}>
+                              <span className="muted">{header}</span> <bdi>{record.raw[index] ?? ''}</bdi>
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                      {canExclude && (
+                        <td>{!closedRecords.includes(record.status) && <Exclude recordId={record.id} onDone={onChange} />}</td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
     </section>
   );

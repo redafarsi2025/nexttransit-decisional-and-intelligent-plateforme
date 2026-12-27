@@ -10,6 +10,7 @@ import { Hypothesis, PeriodChoice, Tile, useDays, type Days } from './availabili
 import { CalendarDate, Failed, Instant, Loading, Money, PageHead, useActive, useLoad, type Active } from './common';
 import { DefinitionLink } from './indicator-links';
 import { dayLength } from '../../lib/days';
+import { ShortList, useShowView, View, Views } from './views';
 
 type Time = Pick<DowntimeCostsResponse['total'], 'planned' | 'unplanned' | 'costs' | 'uncosted' | 'hidden'>;
 type Stop = DowntimeCostsResponse['items'][number];
@@ -91,6 +92,7 @@ function Report({ data, active, onStep, onPage }: ReportProps) {
   const inDays = useDays();
   const { period, total } = data;
   const money = active.permissions.includes('downtime_cost.read');
+  const views = useTranslations('Views');
   return (
     <>
       <p className="hint">
@@ -107,27 +109,35 @@ function Report({ data, active, onStep, onPage }: ReportProps) {
         </div>
       ) : (
         <>
-          <section {...card('money')} aria-labelledby="downtime-total">
-            <h2 id="downtime-total">{t('total')}</h2>
-            <dl className="tiles">
-              <Tile label={<>{shared('unplanned')} <Hypothesis /></>} value={inDays(total.unplanned)}>
-                {shared('stops', { count: total.unplannedStops })}
-              </Tile>
-              {money && (
-                <Tile label={<>{t('cost')} <Estimate /></>} value={<Cost time={total} />}>
-                  {t('costHint')}
-                </Tile>
-              )}
-              <Tile label={<>{shared('planned')} <Hypothesis /></>} value={inDays(total.planned)}>
-                {t('plannedHint')}
-              </Tile>
-            </dl>
-            {!money && <p className="hint">{t('moneyHidden')}</p>}
-            <WithoutCost missing={data.withoutCost} />
-            <p className="hint">{t('hypothesisHint')}</p>
-          </section>
-          <Steps data={data} money={money} onStep={onStep} />
-          <Stops data={data} active={active} money={money} onStep={onStep} onPage={onPage} />
+          <Views label={views('sections')} tabs={[{ id: 'fleet', label: views('tab.summary') }, { id: 'steps', label: views('tab.steps') }, { id: 'stops', label: views('tab.stops') }]}>
+            <View id="fleet">
+              <section {...card('money')} aria-labelledby="downtime-total">
+                <h2 id="downtime-total">{t('total')}</h2>
+                <dl className="tiles">
+                  <Tile label={<>{shared('unplanned')} <Hypothesis /></>} value={inDays(total.unplanned)}>
+                    {shared('stops', { count: total.unplannedStops })}
+                  </Tile>
+                  {money && (
+                    <Tile label={<>{t('cost')} <Estimate /></>} value={<Cost time={total} />}>
+                      {t('costHint')}
+                    </Tile>
+                  )}
+                  <Tile label={<>{shared('planned')} <Hypothesis /></>} value={inDays(total.planned)}>
+                    {t('plannedHint')}
+                  </Tile>
+                </dl>
+                {!money && <p className="hint">{t('moneyHidden')}</p>}
+                <WithoutCost missing={data.withoutCost} />
+                <p className="hint">{t('hypothesisHint')}</p>
+              </section>
+            </View>
+              <View id="steps">
+                <Steps data={data} money={money} onStep={onStep} />
+              </View>
+              <View id="stops">
+                <Stops data={data} active={active} money={money} onStep={onStep} onPage={onPage} />
+              </View>
+          </Views>
         </>
       )}
       <p className="hint">
@@ -164,6 +174,7 @@ function Steps({ data, money, onStep }: { data: DowntimeCostsResponse; money: bo
   const names = useTranslations('Downtime.stepName');
   const hints = useTranslations('Downtime.stepHint');
   const inDays = useDays();
+  const showView = useShowView();
   const longest = Math.max(...data.steps.map(({ unplanned }) => unplanned));
   return (
     <section {...card('workshop')} aria-labelledby="downtime-steps">
@@ -189,7 +200,11 @@ function Steps({ data, money, onStep }: { data: DowntimeCostsResponse; money: bo
                     type="button"
                     className="link"
                     aria-pressed={data.step === one.step}
-                    onClick={() => { onStep(data.step === one.step ? null : one.step); }}
+                    onClick={() => {
+                      onStep(data.step === one.step ? null : one.step);
+                      // Les arrêts de cette étape sont dans l'onglet voisin.
+                      if (data.step !== one.step) showView('stops');
+                    }}
                   >
                     {names(one.step)}
                   </button>
@@ -221,7 +236,6 @@ function Steps({ data, money, onStep }: { data: DowntimeCostsResponse; money: bo
 
 function Stops({ data, active, money, onStep, onPage }: ReportProps & { money: boolean }) {
   const t = useTranslations('Downtime');
-  const shared = useTranslations('Availability');
   const names = useTranslations('Downtime.stepName');
   return (
     <section {...card('time')} aria-labelledby="downtime-stops">
@@ -231,37 +245,30 @@ function Stops({ data, active, money, onStep, onPage }: ReportProps & { money: b
           {t('all')}
         </button>
       )}
-      <div className="table-wrap">
-        <table>
-          <caption className="visually-hidden">{t('listCaption')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('asset')}</th>
-              <th scope="col">{t('period')}</th>
-              <th scope="col">{t('time')} <Hypothesis /></th>
-              {money && <th scope="col">{t('cost')} <Estimate /></th>}
-              <th scope="col">{t('detail')}</th>
-              <th scope="col">{t('workOrders')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.map((stop) => (
-              <StopRow key={stop.downtimeId} stop={stop} chosen={data.step} active={active} money={money} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {data.pages > 1 && (
-        <div className="filters">
-          <button type="button" className="secondary" disabled={data.page <= 1} onClick={() => { onPage(data.page - 1); }}>
-            {shared('previousPage')}
-          </button>
-          <button type="button" className="secondary" disabled={data.page >= data.pages} onClick={() => { onPage(data.page + 1); }}>
-            {shared('nextPage')}
-          </button>
-          <p className="hint">{t('pages', { page: String(data.page), pages: String(data.pages) })}</p>
-        </div>
-      )}
+      <ShortList items={data.items} key={data.step ?? ''} perPage={5} text={({ internalCode, className, siteName }) => [internalCode, className, siteName]} rest={{ part: data.page, last: data.page >= data.pages, onPart: onPage }}>
+        {(shown) => (
+          <div className="table-wrap">
+            <table>
+              <caption className="visually-hidden">{t('listCaption')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('asset')}</th>
+                  <th scope="col">{t('period')}</th>
+                  <th scope="col">{t('time')} <Hypothesis /></th>
+                  {money && <th scope="col">{t('cost')} <Estimate /></th>}
+                  <th scope="col">{t('detail')}</th>
+                  <th scope="col">{t('workOrders')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((stop) => (
+                  <StopRow key={stop.downtimeId} stop={stop} chosen={data.step} active={active} money={money} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </ShortList>
     </section>
   );
 }

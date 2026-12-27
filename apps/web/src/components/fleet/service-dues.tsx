@@ -8,6 +8,7 @@ import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { CalendarDate, dateText, Failed, Loading, PageHead, useActive, useLoad } from './common';
 import { DueDetail, DueText, Method, StateBadge } from './service-parts';
+import { ShortList } from './views';
 
 export function ServiceDues() {
   const t = useTranslations('Services');
@@ -68,37 +69,30 @@ function Report({ data, onState, onPage }: { data: ServiceDuesResponse; onState:
         {data.items.length === 0 ? (
           <p className="muted">{t(total === 0 ? 'list.noAssets' : 'list.none')}</p>
         ) : (
-          <div className="table-wrap">
-            <table className="dues">
-              <caption className="visually-hidden">{t('list.caption')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('list.asset')}</th>
-                  <th scope="col">{t('list.service')}</th>
-                  <th scope="col">{t('list.state')}</th>
-                  <th scope="col">{t('list.due')}</th>
-                  <th scope="col">{t('list.last')}</th>
-                  <th scope="col">{t('list.order')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((due) => (
-                  <DueRow key={`${due.asset.id} ${due.plan.id}`} due={due} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data.pages > 1 && (
-          <div className="filters">
-            <button type="button" className="secondary" disabled={data.page <= 1} onClick={() => { onPage(data.page - 1); }}>
-              {t('list.previous')}
-            </button>
-            <button type="button" className="secondary" disabled={data.page >= data.pages} onClick={() => { onPage(data.page + 1); }}>
-              {t('list.next')}
-            </button>
-            <p className="hint">{t('list.pages', { page: String(data.page), pages: String(data.pages) })}</p>
-          </div>
+          <ShortList items={data.items} key={data.state ?? ''} perPage={5} text={({ asset, plan }) => [asset.internalCode, asset.className, asset.siteName, plan.name]} rest={{ part: data.page, last: data.page >= data.pages, onPart: onPage }}>
+            {(shown) => (
+              <div className="table-wrap">
+                <table className="dues">
+                  <caption className="visually-hidden">{t('list.caption')}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('list.asset')}</th>
+                      <th scope="col">{t('list.service')}</th>
+                      <th scope="col">{t('list.state')}</th>
+                      <th scope="col">{t('list.due')}</th>
+                      <th scope="col">{t('list.last')}</th>
+                      <th scope="col">{t('list.order')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((due) => (
+                      <DueRow key={`${due.asset.id} ${due.plan.id}`} due={due} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </ShortList>
         )}
       </section>
       <Method formula={data.formula} usageDays={data.usageDays} />
