@@ -431,7 +431,7 @@ describe('Données de démonstration', () => {
     expect(await removeDemo(target.adminDatabaseUrl)).toBe(1);
   });
 
-  it('ne se charge que sur la base d’un poste', () => {
+  it('ne se charge que sur la base d’un poste ou d’un serveur déclaré d’essai', () => {
     const local = { WEB_ORIGIN: 'http://127.0.0.1:3100', DATABASE_URL_APP: 'postgresql://nt_app@127.0.0.1:5442/nexttransit' };
     expect(targetFaults(local)).toEqual([]);
     expect(targetFaults({})).toHaveLength(1);
@@ -440,5 +440,10 @@ describe('Données de démonstration', () => {
     const remote = targetFaults({ ...local, DATABASE_URL_APP: `postgresql://nt_app:${password}@db.invalid/nexttransit` });
     expect(remote).toEqual(['DATABASE_URL_APP ne désigne pas ce poste.']);
     expect(targetFaults({ ...local, DATABASE_URL_APP: `${local.DATABASE_URL_APP}?host=db.invalid` })).toEqual(remote);
+    const trial = { ...local, WEB_ORIGIN: 'https://essai.invalid', TRIAL_SITE_ORIGIN: 'https://essai.invalid' };
+    expect(targetFaults(trial)).toEqual([]);
+    expect(targetFaults({ ...trial, TRIAL_SITE_ORIGIN: 'https://autre.invalid' })).toEqual(['WEB_ORIGIN ne désigne pas ce poste.']);
+    // Déclarer un serveur d'essai n'ouvre jamais une base distante.
+    expect(targetFaults({ ...trial, DATABASE_URL_APP: `postgresql://nt_app:${password}@db.invalid/nexttransit` })).toEqual(remote);
   });
 });

@@ -57,4 +57,5 @@ Une nouvelle table se déclare dans `database/isolation.json`, dans la même liv
 | [Essai de la pile](docs/gate-0/07-essai-de-la-pile.md) | Versions retenues |
 | [Règles du moteur](docs/gate-0/08-regles-du-moteur.md) | Règles prévues, règles croisées du MVP, réserve |
 | [Décisions d'architecture](docs/adr/README.md) | ADR |
+| [Serveur d'essai](infra/trial/README.md) | Installer l'application sur un serveur, avec des données fictives |
 | [Système d'agents](docs/agents.md) | Qui écrit, qui contrôle |

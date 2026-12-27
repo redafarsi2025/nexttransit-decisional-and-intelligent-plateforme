@@ -49,7 +49,7 @@ Au début d'un mois, « Mois en cours » est presque vide : choisir « Mois dern
 ## Ce qui protège les vrais clients
 
 - `demo:load` ne crée que des clients neufs ; aucun client existant n'est lu ni modifié. L'essai compare chaque ligne de chaque table avant et après.
-- La commande refuse si `NODE_ENV` vaut `production`, ou si le site ou une seule connexion à la base ne désigne pas le poste. Rien dans l'application ne l'appelle. Limite : un tunnel ouvert sur ce poste vers une base distante ne se voit pas ; il faudrait aussi le mot de passe du superutilisateur de cette base dans `.env`.
+- La commande refuse si `NODE_ENV` vaut `production`, ou si le site ou une seule connexion à la base ne désigne pas le poste. Seule exception : le site d'un serveur déclaré d'essai (`TRIAL_SITE_ORIGIN`, posé par `infra/trial/install.sh`), dont la base doit rester sur la même machine. Rien dans l'application ne l'appelle. Limite : un tunnel ouvert sur ce poste vers une base distante ne se voit pas ; il faudrait aussi le mot de passe du superutilisateur de cette base dans `.env`.
 - `demo:remove` ne reconnaît un client de démonstration qu'à son nom exact **et** à son fondateur fictif, que personne n'a invité. Il refuse tout si un compte de démonstration appartient aussi à un autre client.
 - Un chargement interrompu par une erreur se retire seul. Coupé net (fenêtre fermée), il se nettoie par `pnpm demo:reset`.
 

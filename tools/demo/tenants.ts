@@ -30,13 +30,17 @@ export interface LoadedTenant {
   secondFactor: { secret: string; recoveryCodes: string[] };
 }
 
-/** Raisons de ne pas toucher à cette base : la démonstration ne va que sur la base d'un poste. */
+/**
+ * Raisons de ne pas toucher à cette base : la démonstration ne va que sur la base d'un poste, ou sur le serveur
+ * d'essai, que `infra/trial/install.sh` déclare par TRIAL_SITE_ORIGIN. Là aussi, la base reste sur la même machine.
+ */
 export function targetFaults(env: NodeJS.ProcessEnv): string[] {
   const faults: string[] = [];
   if (env['NODE_ENV'] === 'production') faults.push('NODE_ENV vaut « production ».');
   const addresses = Object.entries(env).filter(([name]) => name === 'WEB_ORIGIN' || name.startsWith('DATABASE_URL_'));
   if (addresses.length < 2) faults.push('Réglages du poste absents : lancer « pnpm db:init ».');
   for (const [name, value] of addresses) {
+    if (name === 'WEB_ORIGIN' && value !== undefined && value === env['TRIAL_SITE_ORIGIN']) continue;
     const url = URL.parse(value ?? '');
     const host = url?.hostname;
     // Le nom seul, jamais l'adresse : elle contient un mot de passe. Un paramètre peut désigner un autre serveur.

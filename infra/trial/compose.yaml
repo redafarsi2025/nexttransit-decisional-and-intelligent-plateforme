@@ -1,0 +1,23 @@
+# Le relais du serveur d'essai : il porte le certificat et la porte d'entrée. Base, Valkey et boîte d'e-mails
+# viennent de infra/compose/compose.yaml, comme sur un poste. Lancé par install.sh.
+name: nexttransit-relay
+
+services:
+  relay:
+    # Caddy 2.11.9
+    image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # Sur le réseau du serveur : l'adresse de chaque visiteur reste la vraie, et le site n'écoute que sur 127.0.0.1.
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      TRIAL_SITE_ORIGIN: ${TRIAL_SITE_ORIGIN:?lancer install.sh}
+      TRIAL_GATE_HASH: ${TRIAL_GATE_HASH:?lancer install.sh}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
+
+volumes:
+  certificates:
