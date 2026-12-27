@@ -87,6 +87,9 @@ export interface Sent {
   ip?: string;
 }
 
+/** Relais de confiance des essais. `newNetwork`, en 198.18, ne la donne jamais. */
+export const trustedRelay = '192.0.2.1';
+
 /** Limites d'un fichier importé pour les essais : petites, pour essayer le refus sans gros fichier. */
 export const importLimits = { maxBytes: 64 * 1024, maxRows: 500 };
 
@@ -99,7 +102,7 @@ export async function startProduct(sender?: MailSender) {
     webOrigin,
     secondFactorKey: newSecondFactorKey(),
     importLimits,
-    trustProxy: false,
+    trustProxy: [trustedRelay],
   });
   const routes: { method: string; url: string }[] = [];
   app

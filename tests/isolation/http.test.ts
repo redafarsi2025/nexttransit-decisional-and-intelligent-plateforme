@@ -14,7 +14,7 @@ import { ErrorsFilter } from '../../apps/api/dist/errors.filter.js';
 import { networkOf, quotas } from '../../apps/api/dist/limits.js';
 import { runMailJob } from '../../apps/workers/dist/mail-job.js';
 import { call, csv, fleetOf } from './fleet.ts';
-import { eventually, newEmail, newNetwork, newSecret, startProduct, tokenIn, webOrigin, type Product } from './product.ts';
+import { eventually, newEmail, newNetwork, newSecret, startProduct, tokenIn, trustedRelay, webOrigin, type Product } from './product.ts';
 
 let product: Product;
 /** Tout ce que l'API et le worker écrivent pendant les essais. */
@@ -948,10 +948,28 @@ describe('limites de tentatives', () => {
       expect(errorOf(await attempt(newSecret()))).toBe('401 invalid_credentials');
     }
     expect(errorOf(await attempt(person.password))).toBe('429 too_many_requests');
-    // Un en-tête ne change pas de réseau.
+    // Hors du relais de confiance, un en-tête ne change pas de réseau.
     const forged = await attempt(person.password, ip, { 'x-forwarded-for': newNetwork() });
     expect(errorOf(forged)).toBe('429 too_many_requests');
     expect((await attempt(person.password, newNetwork())).status).toBe(202); // mot de passe accepté
+  });
+
+  it('derrière le relais de confiance, deux réseaux sont comptés à part pour le même compte', async () => {
+    const person = await product.signUp();
+    const [crowded, calm] = [newNetwork(), newNetwork()];
+    const attempt = (password: string, forwarded: string) =>
+      product.send('POST', '/session/open', {
+        body: { email: person.email, password },
+        ip: trustedRelay,
+        headers: { 'x-forwarded-for': forwarded },
+      });
+    for (let count = 0; count < 10; count += 1) {
+      expect(errorOf(await attempt(newSecret(), crowded))).toBe('401 invalid_credentials');
+    }
+    expect(errorOf(await attempt(person.password, crowded))).toBe('429 too_many_requests');
+    // Une adresse inventée devant celle que le relais ajoute ne change rien.
+    expect(errorOf(await attempt(person.password, `${newNetwork()}, ${crowded}`))).toBe('429 too_many_requests');
+    expect((await attempt(person.password, calm)).status).toBe(202); // mot de passe accepté
   });
 
   it('se connecter avec succès ne compte pas', async () => {
