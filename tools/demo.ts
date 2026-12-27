@@ -67,7 +67,9 @@ async function main(): Promise<void> {
   });
   const text = accounts(tenants, password);
   writeFileSync(accountsFile, text, { mode: 0o600 });
-  console.log(`\n${text}\n${String(sectors.length)} clients chargés. Ces comptes sont aussi dans comptes-demo.txt, ignoré par Git.`);
+  // Sur le serveur d'essai, la commande passe par une connexion à distance : les mots de passe restent dans le fichier.
+  const shown = process.env['TRIAL_SITE_ORIGIN'] ? '' : `\n${text}\n`;
+  console.log(`${shown}${String(sectors.length)} clients chargés. Comptes et mots de passe : ${accountsFile}, ignoré par Git.`);
 }
 
 try {

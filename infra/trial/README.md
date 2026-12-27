@@ -19,7 +19,7 @@ Pour essayer l'application sur un vrai serveur, par Internet. **Données fictive
 
 ## Installer
 
-Serveur Ubuntu ou Debian neuf, 4 Go de mémoire et 10 Go de disque libres. Une adresse (nom de domaine, ou nom donné par l'hébergeur) qui désigne ce serveur.
+Serveur Ubuntu neuf, 4 Go de mémoire et 10 Go de disque libres. Une adresse (nom de domaine, ou nom donné par l'hébergeur) qui désigne ce serveur.
 
 ```bash
 # 1. Regarder, sans rien changer
@@ -34,7 +34,7 @@ sudo bash install.sh nexttransit.tar.gz https://ADRESSE
 cd /opt/nexttransit/app && sudo /opt/nexttransit/node/bin/node tools/demo.ts reset
 ```
 
-`install.sh` s'arrête sans rien changer si un port nécessaire sert déjà. Les mots de passe se lisent sur le serveur, en root : porte d'entrée dans `/root/nexttransit-acces.txt`, comptes de démonstration dans `/opt/nexttransit/app/comptes-demo.txt`. **Ne pas les recopier dans une conversation.**
+`install.sh` s'arrête sans rien changer si un port nécessaire sert déjà. Il ne dit « Installé » qu'après avoir reçu, par l'adresse publique, la réponse de la porte d'entrée. Interrompu, il se relance. Les mots de passe se lisent sur le serveur, en root : porte d'entrée dans `/root/nexttransit-acces.txt`, comptes de démonstration dans `/opt/nexttransit/app/comptes-demo.txt`. **Ne pas les recopier dans une conversation.**
 
 ## Ensuite
 
@@ -46,7 +46,7 @@ cd /opt/nexttransit/app && sudo /opt/nexttransit/node/bin/node tools/demo.ts res
 | Lire les e-mails d'essai | Depuis le PC : `ssh -L 8026:127.0.0.1:8026 SERVEUR`, puis http://127.0.0.1:8026 |
 | Tout arrêter | `systemctl stop nexttransit-web nexttransit-api nexttransit-workers`, puis `docker stop nexttransit-relay-relay-1` |
 
-La version d'avant reste dans `/opt/nexttransit/app.previous`. Une migration déjà appliquée ne se défait pas : pour revenir en arrière, repartir d'une base neuve et recharger la démonstration.
+La dernière version installée jusqu'au bout reste dans `/opt/nexttransit/app.previous`. Les mots de passe du serveur sont dans `/opt/nexttransit/.env`, hors du code. Une migration déjà appliquée ne se défait pas : pour revenir en arrière, repartir d'une base neuve et recharger la démonstration.
 
 ## À essayer sur le vrai serveur
 

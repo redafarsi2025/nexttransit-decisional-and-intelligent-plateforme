@@ -8,9 +8,9 @@ StartLimitIntervalSec=0
 WorkingDirectory=/opt/nexttransit/app/apps/workers
 ExecStart=/opt/nexttransit/node/bin/node dist/main.js
 Environment=NODE_ENV=production
-EnvironmentFile=/opt/nexttransit/app/.env
-# Réservés à l'installation : le service ne les reçoit pas.
-UnsetEnvironment=POSTGRES_PASSWORD VALKEY_PASSWORD DEMO_PASSWORD TRIAL_GATE_HASH DATABASE_URL_OWNER DATABASE_URL_BACKUP
+EnvironmentFile=/opt/nexttransit/.env
+# Ce service n'en a pas besoin : il ne les reçoit pas.
+UnsetEnvironment=POSTGRES_PASSWORD VALKEY_PASSWORD DEMO_PASSWORD TRIAL_GATE_HASH DATABASE_URL_OWNER DATABASE_URL_BACKUP DATABASE_URL_PUBLISHER DATABASE_URL_APP SECOND_FACTOR_KEY
 Restart=always
 RestartSec=5
 # Un compte sans droits, créé au démarrage : il lit le code et n'écrit nulle part.
