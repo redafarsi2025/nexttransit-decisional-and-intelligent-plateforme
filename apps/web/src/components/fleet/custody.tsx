@@ -21,6 +21,7 @@ import { Tile } from './availability';
 import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 import { ReasonForm } from './documents';
 import { SubmitButton, useSend } from './fleet-settings';
+import { ShortList, useToHandle, View, Views } from './views';
 
 type Holder = CustodyResponse['assets'][number]['holder'];
 type Movement = NonNullable<AssetCustodyResponse['movement']>;
@@ -95,87 +96,110 @@ function OpenMovement({ movement, active, onChanged }: { movement: Movement; act
 
 export function CustodyOverview() {
   const t = useTranslations('Custody');
+  const views = useTranslations('Views');
   const fleet = useTranslations('Fleet');
   const { active, failure } = useActive();
   const { data, failure: loadFailure, reload } = useLoad<CustodyResponse>(active ? '/custody' : null);
   const problem = failure ?? loadFailure;
   if (problem) return <Failed failure={problem} />;
   if (!active || !data) return <Loading />;
+  const managesPeople = active.permissions.includes('assignment.manage');
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
-      <section {...card('time')} aria-labelledby="custody-route">
-        <h2 id="custody-route">{t('enRouteTitle')}</h2>
-        <p className="hint">{t('enRouteLead')}</p>
-        {data.enRoute.length === 0 ? (
-          <p className="muted">{t('noneEnRoute')}</p>
-        ) : (
-          <ul className="class-list">
-            {data.enRoute.map((one) => (
-              <li key={one.id}>
-                <strong>{one.canOpen ? <Link href={`/assets/${one.assetId}`}><bdi>{one.code}</bdi></Link> : <bdi>{one.code}</bdi>}</strong>{' '}
-                <span className="muted">
-                  (<bdi>{one.className}</bdi>)
-                </span>
-                <OpenMovement movement={one} active={active} onChanged={reload} />
-              </li>
-            ))}
-          </ul>
+      <Views
+        label={views('sections')}
+        tabs={[{ id: 'held', label: views('tab.held') }, { id: 'route', label: views('tab.route') }, managesPeople && { id: 'people', label: views('tab.people') }]}
+      >
+        <View id="held">
+          <section {...card('asset')} aria-labelledby="custody-assets">
+            <h2 id="custody-assets">{t('assetsTitle')}</h2>
+            <dl className="tiles">
+              <Tile label={t('held')} value={data.held}>
+                {t('heldHint')}
+              </Tile>
+              <Tile label={t('free')} value={data.free}>
+                {t('freeHint')}
+              </Tile>
+            </dl>
+            {data.assets.length === 0 ? (
+              <p className="muted">{t('noAssets')}</p>
+            ) : (
+              <ShortList items={data.assets} tall cut={data.truncated} text={({ code, className, site, holder }) => [code, className, site.name, holder?.name ?? null]}>
+                {(shown) => (
+                  <div className="table-wrap">
+                    <table>
+                      <caption className="visually-hidden">{t('assetsTitle')}</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">{t('equipment')}</th>
+                          <th scope="col">{t('where')}</th>
+                          <th scope="col">{t('who')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown.map((one) => (
+                          <tr key={one.assetId}>
+                            <th scope="row">
+                              <Link href={`/assets/${one.assetId}`}>
+                                <bdi>{one.code}</bdi>
+                              </Link>
+                              <span className="sub">
+                                <bdi>{one.className}</bdi>
+                              </span>
+                            </th>
+                            <td>
+                              <bdi>{one.site.name}</bdi> {one.enRoute && <span className="badge document-expiring">{t('enRoute')}</span>}
+                            </td>
+                            <td>
+                              <HolderName holder={one.holder} />
+                              {one.since !== null && (
+                                <span className="sub">{t.rich('since', { date: () => <Instant value={one.since} timeZone={active.timeZone} /> })}</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </ShortList>
+            )}
+            {data.truncated && <p className="hint">{fleet('truncated', { count: data.assets.length })}</p>}
+            {!data.canReadNames && <p className="hint">{t('namesHidden')}</p>}
+          </section>
+        </View>
+        <View id="route" count={data.enRoute.length}>
+          <section {...card('time')} aria-labelledby="custody-route">
+            <h2 id="custody-route">{t('enRouteTitle')}</h2>
+            <p className="hint">{t('enRouteLead')}</p>
+            {data.enRoute.length === 0 ? (
+              <p className="muted">{t('noneEnRoute')}</p>
+            ) : (
+              <ShortList items={data.enRoute} tall text={({ code, className }) => [code, className]}>
+                {(shown) => (
+                  <ul className="class-list">
+                    {shown.map((one) => (
+                      <li key={one.id}>
+                        <strong>{one.canOpen ? <Link href={`/assets/${one.assetId}`}><bdi>{one.code}</bdi></Link> : <bdi>{one.code}</bdi>}</strong>{' '}
+                        <span className="muted">
+                          (<bdi>{one.className}</bdi>)
+                        </span>
+                        <OpenMovement movement={one} active={active} onChanged={reload} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ShortList>
+            )}
+          </section>
+        </View>
+        {managesPeople && (
+          <View id="people">
+            <People active={active} />
+          </View>
         )}
-      </section>
-      <section {...card('asset')} aria-labelledby="custody-assets">
-        <h2 id="custody-assets">{t('assetsTitle')}</h2>
-        <dl className="tiles">
-          <Tile label={t('held')} value={data.held}>
-            {t('heldHint')}
-          </Tile>
-          <Tile label={t('free')} value={data.free}>
-            {t('freeHint')}
-          </Tile>
-        </dl>
-        {data.assets.length === 0 ? (
-          <p className="muted">{t('noAssets')}</p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <caption className="visually-hidden">{t('assetsTitle')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('equipment')}</th>
-                  <th scope="col">{t('where')}</th>
-                  <th scope="col">{t('who')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.assets.map((one) => (
-                  <tr key={one.assetId}>
-                    <th scope="row">
-                      <Link href={`/assets/${one.assetId}`}>
-                        <bdi>{one.code}</bdi>
-                      </Link>
-                      <span className="sub">
-                        <bdi>{one.className}</bdi>
-                      </span>
-                    </th>
-                    <td>
-                      <bdi>{one.site.name}</bdi> {one.enRoute && <span className="badge document-expiring">{t('enRoute')}</span>}
-                    </td>
-                    <td>
-                      <HolderName holder={one.holder} />
-                      {one.since !== null && (
-                        <span className="sub">{t.rich('since', { date: () => <Instant value={one.since} timeZone={active.timeZone} /> })}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data.truncated && <p className="hint">{fleet('truncated', { count: data.assets.length })}</p>}
-        {!data.canReadNames && <p className="hint">{t('namesHidden')}</p>}
-      </section>
-      {active.permissions.includes('assignment.manage') && <People active={active} />}
+      </Views>
     </div>
   );
 }
@@ -205,11 +229,15 @@ function People({ active }: { active: Active }) {
           {!data.policy?.allowed && <p className="hint">{t('withoutPolicy')}</p>}
           {data.canAuthorize && <PolicyForm key={data.policy?.setAt ?? ''} allowed={data.policy?.allowed ?? false} onSaved={reload} />}
           {data.people.length > 0 && (
-            <ul className="class-list">
-              {data.people.map((one) => (
-                <PersonLine key={`${one.id}-${one.name}-${one.kind}-${one.employer ?? ''}`} person={one} onChanged={reload} />
-              ))}
-            </ul>
+            <ShortList items={data.people} tall text={({ name, employer }) => [name, employer]}>
+              {(shown) => (
+                <ul className="class-list">
+                  {shown.map((one) => (
+                    <PersonLine key={`${one.id}-${one.name}-${one.kind}-${one.employer ?? ''}`} person={one} onChanged={reload} />
+                  ))}
+                </ul>
+              )}
+            </ShortList>
           )}
           {data.policy?.allowed && (
             <details>
@@ -367,6 +395,8 @@ export function AssetCustody({ assetId, active, onMoved }: { assetId: string; ac
     await Promise.all([reload(), onMoved()]);
     setAsked(({ at: day, turn }) => ({ at: day, turn: turn + 1 }));
   };
+  // Un trajet dont personne n'a confirmé l'arrivée se lit sur l'onglet, même fermé.
+  useToHandle('custody', data?.movement ? 1 : 0);
   const current = data?.assignments.find(({ endsAt, voided }) => endsAt === null && voided === null);
   return (
     <section {...card('asset')} aria-labelledby="asset-custody">
@@ -391,18 +421,20 @@ export function AssetCustody({ assetId, active, onMoved }: { assetId: string; ac
           {data.canTransfer && !data.movement && <Departure assetId={assetId} siteId={data.site.id} active={active} onChanged={changed} />}
           {data.canAssign && !data.movement && <Handover assetId={assetId} past={current !== undefined} active={active} onChanged={changed} />}
 
-          <h3>{t('question')}</h3>
-          <form
-            className="inline-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setAsked(({ turn }) => ({ at, turn: turn + 1 }));
-            }}
-          >
-            <TimeField id="custody-at" label={t('at')} active={active} value={at} onChange={setAt} />
-            <Submit busy={false}>{t('ask')}</Submit>
-          </form>
-          {asked.at !== '' && <Answered key={asked.turn} assetId={assetId} at={asked.at} active={active} />}
+          <details className="gesture">
+            <summary>{t('question')}</summary>
+            <form
+              className="inline-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setAsked(({ turn }) => ({ at, turn: turn + 1 }));
+              }}
+            >
+              <TimeField id="custody-at" label={t('at')} active={active} value={at} onChange={setAt} />
+              <Submit busy={false}>{t('ask')}</Submit>
+            </form>
+            {asked.at !== '' && <Answered key={asked.turn} assetId={assetId} at={asked.at} active={active} />}
+          </details>
 
           {data.movements.length + data.assignments.length > 0 && <History data={data} active={active} onChanged={changed} />}
           {!data.canReadNames && data.assignments.some(({ holder }) => holder.name === null) && <p className="hint">{t('namesHidden')}</p>}
@@ -456,60 +488,68 @@ function History({ data, active, onChanged }: { data: AssetCustodyResponse; acti
       {data.assignments.length > 0 && (
         <>
           <h3>{t('assignments')}</h3>
-          <ul className="issues">
-            {data.assignments.map((one) => (
-              <li key={one.id}>
-                <HolderName holder={one.holder} /> {one.voided && <span className="badge defect-rejected">{t('voided')}</span>}
-                <span className="sub">
-                  {one.endsAt === null
-                    ? t.rich('since', { date: instant(one.startsAt) })
-                    : t.rich('period', { from: instant(one.startsAt), to: instant(one.endsAt) })}
-                </span>
-                {one.voided !== null && one.voided.reason !== null && (
-                  <span className="sub">
-                    <bdi>{one.voided.reason}</bdi>
-                  </span>
-                )}
-                {!one.voided && data.canAssign && (
-                  <ReasonForm
-                    id={`void-${one.id}`}
-                    open={t('void')}
-                    label={t('voidReason')}
-                    hint={t('noName')}
-                    submit={t('voidSubmit')}
-                    path={`/assignments/${one.id}/void`}
-                    onDone={onChanged}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
+          <ShortList items={data.assignments} tall>
+            {(shown) => (
+              <ul className="issues">
+                {shown.map((one) => (
+                  <li key={one.id}>
+                    <HolderName holder={one.holder} /> {one.voided && <span className="badge defect-rejected">{t('voided')}</span>}
+                    <span className="sub">
+                      {one.endsAt === null
+                        ? t.rich('since', { date: instant(one.startsAt) })
+                        : t.rich('period', { from: instant(one.startsAt), to: instant(one.endsAt) })}
+                    </span>
+                    {one.voided !== null && one.voided.reason !== null && (
+                      <span className="sub">
+                        <bdi>{one.voided.reason}</bdi>
+                      </span>
+                    )}
+                    {!one.voided && data.canAssign && (
+                      <ReasonForm
+                        id={`void-${one.id}`}
+                        open={t('void')}
+                        label={t('voidReason')}
+                        hint={t('noName')}
+                        submit={t('voidSubmit')}
+                        path={`/assignments/${one.id}/void`}
+                        onDone={onChanged}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ShortList>
         </>
       )}
       {data.movements.length > 0 && (
         <>
           <h3>{t('movements')}</h3>
-          <ul className="issues">
-            {data.movements.map((one) => (
-              <li key={one.id}>
-                <Route {...one} /> {one.cancelled && <span className="badge defect-rejected">{t('cancelled')}</span>}
-                <span className="sub">
-                  {t.rich('departed', { date: instant(one.departedAt) })}
-                  {one.arrivedAt !== null && (
-                    <>
-                      {' · '}
-                      {t.rich('arrived', { date: instant(one.arrivedAt), name: () => <bdi>{one.receivedBy ?? t('formerMember')}</bdi> })}
-                    </>
-                  )}
-                </span>
-                {one.cancelled && (
-                  <span className="sub">
-                    <bdi>{one.cancelled.reason}</bdi>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+          <ShortList items={data.movements} tall>
+            {(shown) => (
+              <ul className="issues">
+                {shown.map((one) => (
+                  <li key={one.id}>
+                    <Route {...one} /> {one.cancelled && <span className="badge defect-rejected">{t('cancelled')}</span>}
+                    <span className="sub">
+                      {t.rich('departed', { date: instant(one.departedAt) })}
+                      {one.arrivedAt !== null && (
+                        <>
+                          {' · '}
+                          {t.rich('arrived', { date: instant(one.arrivedAt), name: () => <bdi>{one.receivedBy ?? t('formerMember')}</bdi> })}
+                        </>
+                      )}
+                    </span>
+                    {one.cancelled && (
+                      <span className="sub">
+                        <bdi>{one.cancelled.reason}</bdi>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ShortList>
         </>
       )}
       {data.truncated && <p className="hint">{fleet('truncated', { count: Math.max(data.movements.length, data.assignments.length) })}</p>}

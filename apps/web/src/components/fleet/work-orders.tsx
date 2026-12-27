@@ -23,6 +23,7 @@ import { card } from '../card';
 import { Done, SeverityBadge, Submit, TimeField, useSubmit } from './asset-maintenance';
 import { SystemBadge, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
 import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+import { ShortList, View, Views } from './views';
 
 type Defect = DefectsResponse['items'][number];
 type Detail = WorkOrderResponse;
@@ -60,37 +61,41 @@ export function WorkOrdersPanel({
       {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('number', { number: '' }).trim()}</th>
-                <th scope="col">{t('status')}</th>
-                <th scope="col">{t('proposedAt')}</th>
-                <th scope="col">{t('closedAt')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.items.map((order) => (
-                <tr key={order.id}>
-                  <td>
-                    <Link href={`/work-orders/${order.id}`}>{t('number', { number: order.number })}</Link>
-                    <p className="hint">
-                      {m(`woKind.${order.kind}`)} · <bdi>{order.description}</bdi>
-                    </p>
-                  </td>
-                  <td>
-                    <StatusBadge status={order.status} />
-                  </td>
-                  <td>
-                    <Instant value={order.proposedAt} timeZone={active.timeZone} />
-                  </td>
-                  <td>{order.closedAt === null ? '—' : <Instant value={order.closedAt} timeZone={active.timeZone} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ShortList items={list.items} tall>
+          {(shown) => (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('number', { number: '' }).trim()}</th>
+                    <th scope="col">{t('status')}</th>
+                    <th scope="col">{t('proposedAt')}</th>
+                    <th scope="col">{t('closedAt')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((order) => (
+                    <tr key={order.id}>
+                      <td>
+                        <Link href={`/work-orders/${order.id}`}>{t('number', { number: order.number })}</Link>
+                        <p className="hint">
+                          {m(`woKind.${order.kind}`)} · <bdi>{order.description}</bdi>
+                        </p>
+                      </td>
+                      <td>
+                        <StatusBadge status={order.status} />
+                      </td>
+                      <td>
+                        <Instant value={order.proposedAt} timeZone={active.timeZone} />
+                      </td>
+                      <td>{order.closedAt === null ? '—' : <Instant value={order.closedAt} timeZone={active.timeZone} />}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
       {list.truncated && <p className="hint">{fleet('truncated', { count: list.items.length })}</p>}
       {!retired && active.permissions.includes('work_order.propose') && (
@@ -221,6 +226,7 @@ export function WorkOrderDetail({ id }: { id: string }) {
 }
 
 function WorkOrderPage({ id, active }: { id: string; active: Active }) {
+  const views = useTranslations('Views');
   const t = useTranslations('Maintenance.workOrder');
   const m = useTranslations('Maintenance');
   const order = useLoad<Detail>(`/work-orders/${id}`);
@@ -242,84 +248,92 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
         <Link href={`/assets/${data.assetId}`}>{t('back')}</Link>
       </p>
       <PageHead title={t('title', { number: data.number })} lead={<StatusBadge status={data.status} />} />
-      <div className="grid-2 align-start">
-        <section {...card('workshop')} aria-labelledby="order-facts">
-          <h2 id="order-facts">{t('description')}</h2>
-          <dl className="facts">
-            <dt>{t('asset')}</dt>
-            <dd>
-              <bdi>{data.assetCode}</bdi>
-            </dd>
-            <dt>{t('kind')}</dt>
-            <dd>{m(`woKind.${data.kind}`)}</dd>
-            <dt>{t('description')}</dt>
-            <dd className="description">
-              <bdi>{data.description}</bdi>
-            </dd>
-          </dl>
-          <h3>{t('defects')}</h3>
-          {data.defects.length === 0 ? (
-            <p className="muted">{t('noDefects')}</p>
-          ) : (
-            <ul className="defect-list">
-              {data.defects.map((defect) => (
-                <li key={defect.id}>
-                  <div className="defect-head">
-                    <SeverityBadge severity={defect.severity} />
-                    <SystemBadge systems={systemList} code={defect.systemCode} />
-                    <span className="badge">{m(`status.${defect.status}`)}</span>
-                  </div>
-                  <p className="description">
-                    <bdi>{defect.description}</bdi>
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {data.services.length > 0 && <Services order={data} />}
-          <h3>{t('history')}</h3>
-          <ul className="history">
-            {data.history.map((change) => (
-              <li key={change.at + change.toStatus}>
-                <Instant value={change.at} timeZone={active.timeZone} />{' '}
-                {change.fromStatus === null
-                  ? `${t('created')} · ${m(`woStatus.${change.toStatus}`)}`
-                  : t('change', { from: m(`woStatus.${change.fromStatus}`), to: m(`woStatus.${change.toStatus}`) })}
-                {change.byMe && <> · {t('byMe')}</>}
-                {change.reason !== null && (
-                  <>
-                    {' · '}
-                    <bdi>{change.reason}</bdi>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          <MoveForms order={data} can={can} onChanged={reload} />
-        </section>
+      <Views label={views('sections')} tabs={[{ id: 'order', label: views('tab.order') }, { id: 'work', label: views('tab.work') }, { id: 'findings', label: views('tab.findings') }]}>
+        <View id="order">
+          <div className="grid-2 align-start">
+            <section {...card('workshop')} aria-labelledby="order-facts">
+              <h2 id="order-facts">{t('description')}</h2>
+              <dl className="facts">
+                <dt>{t('asset')}</dt>
+                <dd>
+                  <bdi>{data.assetCode}</bdi>
+                </dd>
+                <dt>{t('kind')}</dt>
+                <dd>{m(`woKind.${data.kind}`)}</dd>
+                <dt>{t('description')}</dt>
+                <dd className="description">
+                  <bdi>{data.description}</bdi>
+                </dd>
+              </dl>
+              <h3>{t('defects')}</h3>
+              {data.defects.length === 0 ? (
+                <p className="muted">{t('noDefects')}</p>
+              ) : (
+                <ul className="defect-list">
+                  {data.defects.map((defect) => (
+                    <li key={defect.id}>
+                      <div className="defect-head">
+                        <SeverityBadge severity={defect.severity} />
+                        <SystemBadge systems={systemList} code={defect.systemCode} />
+                        <span className="badge">{m(`status.${defect.status}`)}</span>
+                      </div>
+                      <p className="description">
+                        <bdi>{defect.description}</bdi>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {data.services.length > 0 && <Services order={data} />}
+              <h3>{t('history')}</h3>
+              <ul className="history">
+                {data.history.map((change) => (
+                  <li key={change.at + change.toStatus}>
+                    <Instant value={change.at} timeZone={active.timeZone} />{' '}
+                    {change.fromStatus === null
+                      ? `${t('created')} · ${m(`woStatus.${change.toStatus}`)}`
+                      : t('change', { from: m(`woStatus.${change.fromStatus}`), to: m(`woStatus.${change.toStatus}`) })}
+                    {change.byMe && <> · {t('byMe')}</>}
+                    {change.reason !== null && (
+                      <>
+                        {' · '}
+                        <bdi>{change.reason}</bdi>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <MoveForms order={data} can={can} onChanged={reload} />
+            </section>
 
-        <section {...card('evidence')} aria-labelledby="order-closure">
-          <h2 id="order-closure">{t('closure')}</h2>
-          <ul className="closure">
-            {(['LABOUR', 'PARTS', 'FINDING'] as const).map((element) => {
-              const missing = data.missing.includes(element);
-              return (
-                <li key={element} className={missing ? 'absent' : 'present'}>
-                  {missing ? '✗' : '✓'} {m(`element.${element}`)} <span className="muted">({t(missing ? 'absent' : 'present')})</span>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="hint">{t('photoDeferred')}</p>
-          <ReleasePanel order={data} active={active} canRelease={can('work_order.release')} onChanged={reload} />
-        </section>
-      </div>
+            <section {...card('evidence')} aria-labelledby="order-closure">
+              <h2 id="order-closure">{t('closure')}</h2>
+              <ul className="closure">
+                {(['LABOUR', 'PARTS', 'FINDING'] as const).map((element) => {
+                  const missing = data.missing.includes(element);
+                  return (
+                    <li key={element} className={missing ? 'absent' : 'present'}>
+                      {missing ? '✗' : '✓'} {m(`element.${element}`)} <span className="muted">({t(missing ? 'absent' : 'present')})</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="hint">{t('photoDeferred')}</p>
+              <ReleasePanel order={data} active={active} canRelease={can('work_order.release')} onChanged={reload} />
+            </section>
+          </div>
 
-      <div className="grid-2 align-start">
-        <LabourPanel order={data} active={active} canRecord={working && data.labour !== null && can('work_order.execute')} onChanged={reload} />
-        <PartsPanel order={data} canRecord={partsOpen && can('work_order.execute')} canDeclare={data.status === 'IN_PROGRESS' && can('work_order.execute')} onChanged={reload} />
-      </div>
-      <FindingsPanel order={data} active={active} systems={systemList} canRecord={working && can('work_order.execute')} onChanged={reload} />
+        </View>
+        <View id="work" count={working ? data.missing.filter((one) => one !== 'FINDING').length : 0}>
+          <div className="grid-2 align-start">
+            <LabourPanel order={data} active={active} canRecord={working && data.labour !== null && can('work_order.execute')} onChanged={reload} />
+            <PartsPanel order={data} canRecord={partsOpen && can('work_order.execute')} canDeclare={data.status === 'IN_PROGRESS' && can('work_order.execute')} onChanged={reload} />
+          </div>
+        </View>
+        <View id="findings" count={working && data.missing.includes('FINDING') ? 1 : 0}>
+          <FindingsPanel order={data} active={active} systems={systemList} canRecord={working && can('work_order.execute')} onChanged={reload} />
+        </View>
+      </Views>
     </div>
   );
 }

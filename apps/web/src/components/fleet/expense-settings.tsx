@@ -17,11 +17,13 @@ import { card } from '../card';
 import { CalendarDate, Failed, Labeled, Loading, PageHead, RefusalText, useActive, useLoad } from './common';
 import { ExpenseLinks } from './expense-costs';
 import { SubmitButton, useSend } from './fleet-settings';
+import { ShortList, View, Views } from './views';
 
 type Category = ExpenseCategoriesResponse[number];
 
 export function ExpenseSettings() {
   const t = useTranslations('Expenses.settings');
+  const views = useTranslations('Views');
   const { active, failure } = useActive();
   const categories = useLoad<ExpenseCategoriesResponse>(active ? '/expense-categories' : null);
   const settings = useLoad<ExpenseSettingsResponse>(active ? '/expense-settings' : null);
@@ -34,10 +36,16 @@ export function ExpenseSettings() {
       <PageHead title={t('title')} lead={t('lead')}>
         <ExpenseLinks active={active} current="settings" />
       </PageHead>
-      <Categories categories={categories.data} settings={settings.data} canManage={canManage} onChange={categories.reload} />
-      <Checks categories={categories.data} settings={settings.data}>
-        {canManage && <DuplicateWindow value={settings.data.duplicateWindowDays} onChange={settings.reload} />}
-      </Checks>
+      <Views label={views('sections')} tabs={[{ id: 'categories', label: views('tab.categories') }, { id: 'checks', label: views('tab.checks') }]}>
+        <View id="categories">
+          <Categories categories={categories.data} settings={settings.data} canManage={canManage} onChange={categories.reload} />
+        </View>
+        <View id="checks">
+          <Checks categories={categories.data} settings={settings.data}>
+            {canManage && <DuplicateWindow value={settings.data.duplicateWindowDays} onChange={settings.reload} />}
+          </Checks>
+        </View>
+      </Views>
     </div>
   );
 }
@@ -173,31 +181,35 @@ function Categories({
       {categories.length === 0 ? (
         <p className="muted">{t('noCategories')}</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('name')}</th>
-                <th scope="col">{t('nature')}</th>
-                <th scope="col">{t('price')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map((category) => (
-                <tr key={category.id}>
-                  <th scope="row">
-                    <bdi>{category.name}</bdi> {category.closed && <span className="badge">{t('closed')}</span>}
-                    {canManage && !category.closed && <CloseCategory id={category.id} onDone={onChange} />}
-                  </th>
-                  <td>{natures(category.nature)}</td>
-                  <td>
-                    <Prices category={category} settings={settings} canManage={canManage && !category.closed} onChange={onChange} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ShortList items={categories} tall text={({ name, nature }) => [name, natures(nature)]}>
+          {(shown) => (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('name')}</th>
+                    <th scope="col">{t('nature')}</th>
+                    <th scope="col">{t('price')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((category) => (
+                    <tr key={category.id}>
+                      <th scope="row">
+                        <bdi>{category.name}</bdi> {category.closed && <span className="badge">{t('closed')}</span>}
+                        {canManage && !category.closed && <CloseCategory id={category.id} onDone={onChange} />}
+                      </th>
+                      <td>{natures(category.nature)}</td>
+                      <td>
+                        <Prices category={category} settings={settings} canManage={canManage && !category.closed} onChange={onChange} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
       {canManage && unused.length > 0 && <Starter key={unused.join()} natures={unused} open={categories.length === 0} onDone={onChange} />}
       {canManage && <NewCategory onDone={onChange} />}

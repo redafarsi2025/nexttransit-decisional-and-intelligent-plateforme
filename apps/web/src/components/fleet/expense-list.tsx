@@ -24,6 +24,7 @@ import { card } from '../card';
 import { ExpenseLinks } from './expense-costs';
 import { listHref, type Criteria } from './expense-criteria';
 import { SubmitButton, useSend } from './fleet-settings';
+import { ShortList } from './views';
 
 type Expense = ExpensesResponse['items'][number];
 
@@ -88,20 +89,17 @@ export function ExpenseList({ query }: { query: Criteria }) {
           {rows.length === 0 ? (
             <p className="muted">{t('empty')}</p>
           ) : (
-            <Table
-              rows={rows}
-              timeZone={active.timeZone}
-              canManage={canManage}
-              canOpenBatch={active.permissions.includes('import.read') || active.permissions.includes('import.manage')}
-              onChange={() => pageAfter(null)}
-            />
-          )}
-          {page.truncated && (
-            <div className="actions">
-              <button type="button" className="secondary" onClick={() => { void pageAfter(last); }}>
-                {t('more')}
-              </button>
-            </div>
+            <ShortList key={criteriaText} items={rows} rest={{ more: page.truncated, onMore: () => { void pageAfter(last); } }}>
+              {(shown) => (
+                <Table
+                  rows={shown}
+                  timeZone={active.timeZone}
+                  canManage={canManage}
+                  canOpenBatch={active.permissions.includes('import.read') || active.permissions.includes('import.manage')}
+                  onChange={() => pageAfter(null)}
+                />
+              )}
+            </ShortList>
           )}
         </section>
       )}
@@ -133,69 +131,72 @@ function Filters({
     router.push(listHref(Object.fromEntries(Object.entries(chosen).filter(([, value]) => value !== ''))));
   };
   return (
-    <form {...card('organization')} onSubmit={apply} aria-labelledby="filters-title">
-      <h2 id="filters-title">{t('filters')}</h2>
-      {(query.currency ?? query.asset ?? query.noContract ?? query.setAside ?? query.supplier) !== undefined && (
-        <p>
-          {query.currency && <span className="badge">{t('onlyCurrency', { currency: query.currency })}</span>}{' '}
-          {query.asset && (
-            <span className="badge">
-              {query.asset === 'none'
-                ? t('withoutAsset')
-                : assetCode === null
-                  ? t('onlyAsset')
-                  : t('onlyAssetCode', { code: assetCode })}
-            </span>
-          )}{' '}
-          {query.noContract && <span className="badge">{costs('noContract')}</span>}{' '}
-          {query.setAside && <span className="badge">{t('setAsideOnly')}</span>}{' '}
-          {query.supplier && <span className="badge">{t('onlySupplier')}</span>}
-        </p>
-      )}
-      <div className="grid-3">
-        <Labeled id="filter-from" label={costs('from')}>
-          <input id="filter-from" type="date" dir="ltr" value={chosen.from ?? ''} onChange={set('from')} />
-        </Labeled>
-        <Labeled id="filter-to" label={costs('to')}>
-          <input id="filter-to" type="date" dir="ltr" value={chosen.to ?? ''} onChange={set('to')} />
-        </Labeled>
-        <Labeled id="filter-category" label={costs('category')}>
-          <select id="filter-category" value={chosen.category ?? ''} onChange={set('category')}>
-            <option value="">{t('all')}</option>
-            {categories.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </Labeled>
-        <Labeled id="filter-node" label={costs('node')}>
-          <select id="filter-node" value={chosen.node ?? ''} onChange={set('node')}>
-            <option value="">{t('all')}</option>
-            {places
-              .filter(({ type }) => type !== 'TEAM')
-              .map(({ id, name, code }) => (
+    // Replié tant qu'aucun critère ne s'applique : une liste filtrée le dit toujours.
+    <details {...card('organization')} open={Object.keys(query).length > 0}>
+      <summary>{t('filters')}</summary>
+      <form onSubmit={apply}>
+        {(query.currency ?? query.asset ?? query.noContract ?? query.setAside ?? query.supplier) !== undefined && (
+          <p>
+            {query.currency && <span className="badge">{t('onlyCurrency', { currency: query.currency })}</span>}{' '}
+            {query.asset && (
+              <span className="badge">
+                {query.asset === 'none'
+                  ? t('withoutAsset')
+                  : assetCode === null
+                    ? t('onlyAsset')
+                    : t('onlyAssetCode', { code: assetCode })}
+              </span>
+            )}{' '}
+            {query.noContract && <span className="badge">{costs('noContract')}</span>}{' '}
+            {query.setAside && <span className="badge">{t('setAsideOnly')}</span>}{' '}
+            {query.supplier && <span className="badge">{t('onlySupplier')}</span>}
+          </p>
+        )}
+        <div className="grid-3">
+          <Labeled id="filter-from" label={costs('from')}>
+            <input id="filter-from" type="date" dir="ltr" value={chosen.from ?? ''} onChange={set('from')} />
+          </Labeled>
+          <Labeled id="filter-to" label={costs('to')}>
+            <input id="filter-to" type="date" dir="ltr" value={chosen.to ?? ''} onChange={set('to')} />
+          </Labeled>
+          <Labeled id="filter-category" label={costs('category')}>
+            <select id="filter-category" value={chosen.category ?? ''} onChange={set('category')}>
+              <option value="">{t('all')}</option>
+              {categories.map(({ id, name }) => (
                 <option key={id} value={id}>
-                  {name} ({code})
+                  {name}
                 </option>
               ))}
-          </select>
-        </Labeled>
-        {!query.noContract && (
-          <Labeled id="filter-contract" label={costs('contract')}>
-            <input id="filter-contract" maxLength={textLimits.code} dir="auto" autoComplete="off" value={chosen.contract ?? ''} onChange={set('contract')} />
+            </select>
           </Labeled>
-        )}
-      </div>
-      <div className="actions">
-        <button type="submit">{t('apply')}</button>
-        {Object.keys(query).length > 0 && (
-          <Link className="button secondary" href={listHref({})}>
-            {t('clear')}
-          </Link>
-        )}
-      </div>
-    </form>
+          <Labeled id="filter-node" label={costs('node')}>
+            <select id="filter-node" value={chosen.node ?? ''} onChange={set('node')}>
+              <option value="">{t('all')}</option>
+              {places
+                .filter(({ type }) => type !== 'TEAM')
+                .map(({ id, name, code }) => (
+                  <option key={id} value={id}>
+                    {name} ({code})
+                  </option>
+                ))}
+            </select>
+          </Labeled>
+          {!query.noContract && (
+            <Labeled id="filter-contract" label={costs('contract')}>
+              <input id="filter-contract" maxLength={textLimits.code} dir="auto" autoComplete="off" value={chosen.contract ?? ''} onChange={set('contract')} />
+            </Labeled>
+          )}
+        </div>
+        <div className="actions">
+          <button type="submit">{t('apply')}</button>
+          {Object.keys(query).length > 0 && (
+            <Link className="button secondary" href={listHref({})}>
+              {t('clear')}
+            </Link>
+          )}
+        </div>
+      </form>
+    </details>
   );
 }
 
@@ -206,13 +207,14 @@ function Table({
   canOpenBatch,
   onChange,
 }: {
-  rows: Expense[];
+  rows: readonly Expense[];
   timeZone: string;
   canManage: boolean;
   canOpenBatch: boolean;
   onChange: () => Promise<void>;
 }) {
   const t = useTranslations('Expenses.list');
+  const views = useTranslations('Views');
   const costs = useTranslations('Expenses.costs');
   return (
     <div className="table-wrap">
@@ -224,7 +226,6 @@ function Table({
             <th scope="col">{costs('amount')}</th>
             <th scope="col">{t('attachedTo')}</th>
             <th scope="col">{t('details')}</th>
-            <th scope="col">{t('origin')}</th>
             {canManage && <th scope="col">{t('action')}</th>}
           </tr>
         </thead>
@@ -268,10 +269,12 @@ function Table({
                 )}
               </td>
               <td>
-                <Details expense={expense} />
-              </td>
-              <td>
-                <Origin expense={expense} timeZone={timeZone} canOpenBatch={canOpenBatch} />
+                {/* Ouvert d'office quand il y a quelque chose à savoir : annulation, compteur écarté, contrôle accepté. */}
+                <details className="use-detail" open={noteworthy(expense)}>
+                  <summary>{views('detail')}</summary>
+                  <Details expense={expense} />
+                  <Origin expense={expense} timeZone={timeZone} canOpenBatch={canOpenBatch} />
+                </details>
               </td>
               {canManage && <td>{expense.cancelledAt === null && <Cancel id={expense.id} onDone={onChange} />}</td>}
             </tr>
@@ -280,6 +283,10 @@ function Table({
       </table>
     </div>
   );
+}
+
+function noteworthy({ cancelledAt, kmIssue, hoursIssue, acceptedIssues }: Expense): boolean {
+  return cancelledAt !== null || kmIssue !== null || hoursIssue !== null || acceptedIssues.length > 0;
 }
 
 function Details({ expense }: { expense: Expense }) {

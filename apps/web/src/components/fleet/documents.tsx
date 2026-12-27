@@ -17,6 +17,7 @@ import { card } from '../card';
 import { Done, Submit, useSubmit } from './asset-maintenance';
 import { Tile } from './availability';
 import { CalendarDate, Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+import { ShortList, useToHandle } from './views';
 
 type Cover = Pick<DocumentsResponse['items'][number], 'state' | 'until' | 'days' | 'next'>;
 
@@ -99,50 +100,43 @@ export function DocumentsOverview() {
         {data.items.length === 0 ? (
           <p className="muted">{t(state === '' && typeId === '' ? 'empty' : 'emptyFilter')}</p>
         ) : (
-          <div className="table-wrap">
-            <table>
-              <caption className="visually-hidden">{t('caption')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('equipment')}</th>
-                  <th scope="col">{t('document')}</th>
-                  <th scope="col">{t('stateLabel')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((one) => (
-                  <tr key={`${one.assetId}-${one.type.id}`}>
-                    <th scope="row">
-                      <Link href={`/assets/${one.assetId}`}>
-                        <bdi>{one.code}</bdi>
-                      </Link>
-                      <span className="sub">
-                        <bdi>{one.className}</bdi> · <bdi>{one.place}</bdi>
-                      </span>
-                    </th>
-                    <td>
-                      <bdi>{one.type.name}</bdi>
-                      <span className="sub">{t(one.required ? 'required' : 'notRequired')}</span>
-                    </td>
-                    <td>
-                      <State {...one} noticeDays={one.type.noticeDays} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {pages > 1 && (
-          <div className="actions">
-            <button type="button" className="secondary" disabled={page <= 1} onClick={() => { setPage(page - 1); }}>
-              {t('previous')}
-            </button>
-            <span>{t('pageOf', { page, pages })}</span>
-            <button type="button" className="secondary" disabled={page >= pages} onClick={() => { setPage(page + 1); }}>
-              {t('next')}
-            </button>
-          </div>
+          <ShortList items={data.items} key={`${state} ${typeId}`} tall rest={{ part: page, parts: pages, more: page < pages, onPart: setPage }}>
+            {(shown) => (
+              <div className="table-wrap">
+                <table>
+                  <caption className="visually-hidden">{t('caption')}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('equipment')}</th>
+                      <th scope="col">{t('document')}</th>
+                      <th scope="col">{t('stateLabel')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((one) => (
+                      <tr key={`${one.assetId}-${one.type.id}`}>
+                        <th scope="row">
+                          <Link href={`/assets/${one.assetId}`}>
+                            <bdi>{one.code}</bdi>
+                          </Link>
+                          <span className="sub">
+                            <bdi>{one.className}</bdi> · <bdi>{one.place}</bdi>
+                          </span>
+                        </th>
+                        <td>
+                          <bdi>{one.type.name}</bdi>
+                          <span className="sub">{t(one.required ? 'required' : 'notRequired')}</span>
+                        </td>
+                        <td>
+                          <State {...one} noticeDays={one.type.noticeDays} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </ShortList>
         )}
         <p className="hint">{t('tracked', { count: data.assets })}</p>
       </section>
@@ -155,6 +149,8 @@ export function DocumentsOverview() {
 export function AssetDocuments({ assetId, active }: { assetId: string; active: Active }) {
   const t = useTranslations('Documents');
   const { data, failure, reload } = useLoad<AssetDocumentsResponse>(`/assets/${assetId}/documents`);
+  // Expiré, absent, à dater ou bientôt expiré : cela se lit sur l'onglet, même fermé.
+  useToHandle('custody', data?.states.filter(({ state }) => state !== 'VALID' && state !== 'UPCOMING').length ?? 0);
   return (
     <section {...card('evidence')} aria-labelledby="asset-documents">
       <h2 id="asset-documents">{t('title')}</h2>
@@ -187,11 +183,15 @@ export function AssetDocuments({ assetId, active }: { assetId: string; active: A
           {data.documents.length > 0 && (
             <details>
               <summary>{t('history', { count: data.documents.length })}</summary>
-              <ul className="issues">
-                {data.documents.map((one) => (
-                  <Written key={one.id} one={one} timeZone={active.timeZone} canManage={data.canManage} onChanged={reload} />
-                ))}
-              </ul>
+              <ShortList items={data.documents} tall>
+                {(shown) => (
+                  <ul className="issues">
+                    {shown.map((one) => (
+                      <Written key={one.id} one={one} timeZone={active.timeZone} canManage={data.canManage} onChanged={reload} />
+                    ))}
+                  </ul>
+                )}
+              </ShortList>
             </details>
           )}
         </>

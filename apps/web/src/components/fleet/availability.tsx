@@ -9,6 +9,7 @@ import { card } from '../card';
 import { CalendarDate, Failed, Instant, Labeled, Loading, nowIn, PageHead, useActive, useLoad, type Active } from './common';
 import { DefinitionLink } from './indicator-links';
 import { dayLength } from '../../lib/days';
+import { ShortList, View, Views } from './views';
 
 const parts = ['available', 'planned', 'unplanned'] as const;
 export interface Days {
@@ -132,6 +133,7 @@ export function Hypothesis() {
 
 function Report({ data, active, onPage }: { data: AvailabilityResponse; active: Active; onPage: (page: number) => void }) {
   const t = useTranslations('Availability');
+  const views = useTranslations('Views');
   const inDays = useDays();
   const { fleet, counts, period } = data;
   return (
@@ -143,42 +145,50 @@ function Report({ data, active, onPage }: { data: AvailabilityResponse; active: 
           until: () => <Instant value={period.to} timeZone={active.timeZone} />,
         })}
       </p>
-      <section {...card('time')} aria-labelledby="availability-fleet">
-        <h2 id="availability-fleet">{t('fleet')}</h2>
-        {fleet.rate === null ? (
-          <p>{t('noDataHint')}</p>
-        ) : (
-          <>
-            <dl className="tiles">
-              <Tile label={t('rate')} value={<Rate rate={fleet.rate} />}>
-                {t('rateHint', { count: counts.measured, tracked: inDays(fleet.tracked) })}
-              </Tile>
-              <Tile label={<>{t('unplanned')} <Hypothesis /></>} value={inDays(fleet.unplanned)}>
-                {t('stops', { count: fleet.unplannedStops })}
-              </Tile>
-              <Tile label={<>{t('planned')} <Hypothesis /></>} value={inDays(fleet.planned)}>
-                {t('plannedHint')}
-              </Tile>
-            </dl>
-            <div className="share" aria-hidden="true">
-              {parts.map((part) =>
-                fleet[part] > 0 ? <span key={part} className={`share-${part}`} style={{ flexGrow: fleet[part] }} /> : null,
-              )}
-            </div>
-            <ul className="share-legend">
-              {parts.map((part) => (
-                <li key={part} className={`share-${part}`}>
-                  {t('share', { part: t(part), duration: inDays(fleet[part]) })}
-                  {part !== 'available' && <> <Hypothesis /></>}
-                </li>
-              ))}
-            </ul>
-            <p className="hint">{t('hypothesisHint')}</p>
-          </>
-        )}
-        <Excluded counts={counts} />
-      </section>
-      {data.items.length > 0 && <AssetTable data={data} active={active} onPage={onPage} />}
+      <Views label={views('sections')} tabs={[{ id: 'fleet', label: views('tab.fleet') }, data.items.length > 0 && { id: 'assets', label: views('tab.assets') }]}>
+        <View id="fleet">
+          <section {...card('time')} aria-labelledby="availability-fleet">
+            <h2 id="availability-fleet">{t('fleet')}</h2>
+            {fleet.rate === null ? (
+              <p>{t('noDataHint')}</p>
+            ) : (
+              <>
+                <dl className="tiles">
+                  <Tile label={t('rate')} value={<Rate rate={fleet.rate} />}>
+                    {t('rateHint', { count: counts.measured, tracked: inDays(fleet.tracked) })}
+                  </Tile>
+                  <Tile label={<>{t('unplanned')} <Hypothesis /></>} value={inDays(fleet.unplanned)}>
+                    {t('stops', { count: fleet.unplannedStops })}
+                  </Tile>
+                  <Tile label={<>{t('planned')} <Hypothesis /></>} value={inDays(fleet.planned)}>
+                    {t('plannedHint')}
+                  </Tile>
+                </dl>
+                <div className="share" aria-hidden="true">
+                  {parts.map((part) =>
+                    fleet[part] > 0 ? <span key={part} className={`share-${part}`} style={{ flexGrow: fleet[part] }} /> : null,
+                  )}
+                </div>
+                <ul className="share-legend">
+                  {parts.map((part) => (
+                    <li key={part} className={`share-${part}`}>
+                      {t('share', { part: t(part), duration: inDays(fleet[part]) })}
+                      {part !== 'available' && <> <Hypothesis /></>}
+                    </li>
+                  ))}
+                </ul>
+                <p className="hint">{t('hypothesisHint')}</p>
+              </>
+            )}
+            <Excluded counts={counts} />
+          </section>
+        </View>
+          {data.items.length > 0 && (
+            <View id="assets">
+              <AssetTable data={data} active={active} onPage={onPage} />
+            </View>
+          )}
+      </Views>
       <p className="hint">
         {t('method')} <DefinitionLink code="FL-01" version={data.formula.version} criteria={{ from: period.firstDay, to: period.lastDay }} />
       </p>
@@ -224,80 +234,74 @@ function AssetTable({ data, active, onPage }: { data: AvailabilityResponse; acti
   return (
     <section {...card('asset')} aria-labelledby="availability-assets">
       <h2 id="availability-assets">{t('assets')}</h2>
-      <div className="table-wrap">
-        <table>
-          <caption className="visually-hidden">{t('assetsCaption')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('asset')}</th>
-              <th scope="col">{t('site')}</th>
-              <th scope="col">{t('state')} <Hypothesis /></th>
-              <th scope="col">{t('rate')}</th>
-              <th scope="col">{t('unplanned')} <Hypothesis /></th>
-              <th scope="col">{t('planned')} <Hypothesis /></th>
-              <th scope="col">{t('lastInformation')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.map((item) => {
-              const state = item.status === 'UNKNOWN' ? 'UNKNOWN' : item.stateAtEnd;
-              return (
-                <tr key={item.assetId}>
-                  <th scope="row">
-                    <Link href={`/assets/${item.assetId}`}>
-                      <bdi>{item.internalCode}</bdi>
-                    </Link>
-                    <span className="sub">
-                      <bdi>{item.className}</bdi>
-                    </span>
-                  </th>
-                  <td>
-                    <bdi>{item.siteName}</bdi>
-                  </td>
-                  <td>
-                    <span className={`badge state-${(state ?? 'retired').toLowerCase()}`}>{t(`states.${state ?? 'RETIRED'}`)}</span>
-                  </td>
-                  {item.status === 'UNKNOWN' ? (
-                    <td colSpan={3} className="muted">{t('unknownRow')}</td>
-                  ) : (
-                    <>
-                      <td className="number-cell">
-                        <Rate rate={item.totals.rate} />
-                        {item.trackedSince > data.period.from && (
-                          <span className="sub">
-                            {t.rich('trackedSince', { date: () => <Instant value={item.trackedSince} timeZone={active.timeZone} /> })}
-                          </span>
-                        )}
-                      </td>
-                      <td className="number-cell">
-                        {inDays(item.totals.unplanned)}
-                        {item.totals.unplannedStops > 0 && (
-                          <span className="sub">{t('stops', { count: item.totals.unplannedStops })}</span>
-                        )}
-                      </td>
-                      <td className="number-cell">{inDays(item.totals.planned)}</td>
-                    </>
-                  )}
-                  <td>
-                    <Instant value={item.lastInformationAt} timeZone={active.timeZone} />
-                  </td>
+      {(data.pages > 1 || data.items.some(({ status }) => status === 'UNKNOWN')) && <p className="hint">{t('unknownLast')}</p>}
+      <ShortList items={data.items} tall text={({ internalCode, className, siteName }) => [internalCode, className, siteName]} rest={{ part: data.page, parts: data.pages, more: data.page < data.pages, onPart: onPage }}>
+        {(shown) => (
+          <div className="table-wrap">
+            <table>
+              <caption className="visually-hidden">{t('assetsCaption')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('asset')}</th>
+                  <th scope="col">{t('site')}</th>
+                  <th scope="col">{t('state')} <Hypothesis /></th>
+                  <th scope="col">{t('rate')}</th>
+                  <th scope="col">{t('unplanned')} <Hypothesis /></th>
+                  <th scope="col">{t('planned')} <Hypothesis /></th>
+                  <th scope="col">{t('lastInformation')}</th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {data.pages > 1 && (
-        <div className="filters">
-          <button type="button" className="secondary" disabled={data.page <= 1} onClick={() => { onPage(data.page - 1); }}>
-            {t('previousPage')}
-          </button>
-          <button type="button" className="secondary" disabled={data.page >= data.pages} onClick={() => { onPage(data.page + 1); }}>
-            {t('nextPage')}
-          </button>
-          <p className="hint">{t('pages', { page: String(data.page), pages: String(data.pages) })}</p>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {shown.map((item) => {
+                  const state = item.status === 'UNKNOWN' ? 'UNKNOWN' : item.stateAtEnd;
+                  return (
+                    <tr key={item.assetId}>
+                      <th scope="row">
+                        <Link href={`/assets/${item.assetId}`}>
+                          <bdi>{item.internalCode}</bdi>
+                        </Link>
+                        <span className="sub">
+                          <bdi>{item.className}</bdi>
+                        </span>
+                      </th>
+                      <td>
+                        <bdi>{item.siteName}</bdi>
+                      </td>
+                      <td>
+                        <span className={`badge state-${(state ?? 'retired').toLowerCase()}`}>{t(`states.${state ?? 'RETIRED'}`)}</span>
+                      </td>
+                      {item.status === 'UNKNOWN' ? (
+                        <td colSpan={3} className="muted">{t('unknownRow')}</td>
+                      ) : (
+                        <>
+                          <td className="number-cell">
+                            <Rate rate={item.totals.rate} />
+                            {item.trackedSince > data.period.from && (
+                              <span className="sub">
+                                {t.rich('trackedSince', { date: () => <Instant value={item.trackedSince} timeZone={active.timeZone} /> })}
+                              </span>
+                            )}
+                          </td>
+                          <td className="number-cell">
+                            {inDays(item.totals.unplanned)}
+                            {item.totals.unplannedStops > 0 && (
+                              <span className="sub">{t('stops', { count: item.totals.unplannedStops })}</span>
+                            )}
+                          </td>
+                          <td className="number-cell">{inDays(item.totals.planned)}</td>
+                        </>
+                      )}
+                      <td>
+                        <Instant value={item.lastInformationAt} timeZone={active.timeZone} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </ShortList>
     </section>
   );
 }

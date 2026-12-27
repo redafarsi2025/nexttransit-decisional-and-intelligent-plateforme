@@ -15,6 +15,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
 import { Failed, Labeled, Loading, PageHead, RefusalText, useActive, useLoad } from './common';
+import { ShortList, View, Views } from './views';
 
 /** Un formulaire qui envoie une fois à la fois, et garde le refus de l'API pour l'afficher. */
 export function useSend() {
@@ -45,6 +46,7 @@ export function SubmitButton({ busy, label }: { busy: boolean; label: string }) 
 
 export function FleetSettings() {
   const t = useTranslations('Fleet.settings');
+  const views = useTranslations('Views');
   const { active, failure } = useActive();
   const places = useLoad<PlacesResponse>(active ? '/places?for=asset.read' : null);
   const classes = useLoad<AssetClassesResponse>(active ? '/asset-classes' : null);
@@ -56,8 +58,14 @@ export function FleetSettings() {
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
-      <Places places={places.data} canManage={can('organization.manage')} onChange={places.reload} />
-      <Classes classes={classes.data} canManage={can('asset.manage')} onChange={classes.reload} />
+      <Views label={views('sections')} tabs={[{ id: 'places', label: views('tab.places') }, { id: 'classes', label: views('tab.classes') }]}>
+        <View id="places">
+          <Places places={places.data} canManage={can('organization.manage')} onChange={places.reload} />
+        </View>
+        <View id="classes">
+          <Classes classes={classes.data} canManage={can('asset.manage')} onChange={classes.reload} />
+        </View>
+      </Views>
     </div>
   );
 }
@@ -90,32 +98,36 @@ function Places({
       {places.length === 0 ? (
         <p className="muted">{t('noPlaces')}</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('placeName')}</th>
-                <th scope="col">{t('placeCode')}</th>
-                <th scope="col">{t('placeType')}</th>
-                <th scope="col">{t('placeParent')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {places.map(({ id, name, code, type, parentId: parent, closed }) => (
-                <tr key={id}>
-                  <th scope="row">
-                    <bdi>{name}</bdi> {closed && <span className="badge">{t('closed')}</span>}
-                  </th>
-                  <td>
-                    <bdi dir="ltr">{code}</bdi>
-                  </td>
-                  <td>{t(`nodeType.${type}`)}</td>
-                  <td>{parent ? <bdi>{byId.get(parent)?.name ?? ''}</bdi> : <span className="muted">{fleet('none')}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ShortList items={places} text={({ name, code }) => [name, code]}>
+          {(shown) => (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('placeName')}</th>
+                    <th scope="col">{t('placeCode')}</th>
+                    <th scope="col">{t('placeType')}</th>
+                    <th scope="col">{t('placeParent')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map(({ id, name, code, type, parentId: parent, closed }) => (
+                    <tr key={id}>
+                      <th scope="row">
+                        <bdi>{name}</bdi> {closed && <span className="badge">{t('closed')}</span>}
+                      </th>
+                      <td>
+                        <bdi dir="ltr">{code}</bdi>
+                      </td>
+                      <td>{t(`nodeType.${type}`)}</td>
+                      <td>{parent ? <bdi>{byId.get(parent)?.name ?? ''}</bdi> : <span className="muted">{fleet('none')}</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
       {canManage && (
         <div className="grid-2 align-start">
@@ -197,41 +209,43 @@ function NewTeam({ places, onSaved }: { places: PlacesResponse; onSaved: () => P
   const parents = places.filter(({ type, closed }) => type !== 'TEAM' && !closed);
   if (parents.length === 0) return null;
   return (
-    <form
-      onSubmit={send(
-        () => post('/organization/teams', { parentId, code, name }),
-        async () => {
-          setCode('');
-          setName('');
-          await onSaved();
-        },
-      )}
-    >
-      <h3>{t('newTeam')}</h3>
-      <p className="hint">{t('teamLead')}</p>
-      <div className="grid-2">
-        <Labeled id="team-parent" label={t('placeParent')}>
-          <select id="team-parent" required value={parentId} onChange={(event) => { setParent(event.target.value); }}>
-            <option value="">{fleet('choose')}</option>
-            {parents.map((place) => (
-              <option key={place.id} value={place.id}>
-                {place.name} ({place.code})
-              </option>
-            ))}
-          </select>
-        </Labeled>
-        <Labeled id="team-name" label={t('placeName')}>
-          <input id="team-name" required maxLength={textLimits.name} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
-        </Labeled>
-        <Labeled id="team-code" label={t('placeCode')} hint={t('codeHint')}>
-          <input id="team-code" required maxLength={textLimits.shortCode} dir="ltr" autoComplete="off" value={code} onChange={(event) => { setCode(event.target.value); }} />
-        </Labeled>
-      </div>
-      <RefusalText answer={refusal} />
-      <div className="actions">
-        <SubmitButton busy={busy} label={t('createTeam')} />
-      </div>
-    </form>
+    <details className="gesture">
+      <summary>{t('newTeam')}</summary>
+      <form
+        onSubmit={send(
+          () => post('/organization/teams', { parentId, code, name }),
+          async () => {
+            setCode('');
+            setName('');
+            await onSaved();
+          },
+        )}
+      >
+        <p className="hint">{t('teamLead')}</p>
+        <div className="grid-2">
+          <Labeled id="team-parent" label={t('placeParent')}>
+            <select id="team-parent" required value={parentId} onChange={(event) => { setParent(event.target.value); }}>
+              <option value="">{fleet('choose')}</option>
+              {parents.map((place) => (
+                <option key={place.id} value={place.id}>
+                  {place.name} ({place.code})
+                </option>
+              ))}
+            </select>
+          </Labeled>
+          <Labeled id="team-name" label={t('placeName')}>
+            <input id="team-name" required maxLength={textLimits.name} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
+          </Labeled>
+          <Labeled id="team-code" label={t('placeCode')} hint={t('codeHint')}>
+            <input id="team-code" required maxLength={textLimits.shortCode} dir="ltr" autoComplete="off" value={code} onChange={(event) => { setCode(event.target.value); }} />
+          </Labeled>
+        </div>
+        <RefusalText answer={refusal} />
+        <div className="actions">
+          <SubmitButton busy={busy} label={t('createTeam')} />
+        </div>
+      </form>
+    </details>
   );
 }
 
@@ -259,38 +273,42 @@ function Classes({
       {classes.length === 0 ? (
         <p className="muted">{t('noClasses')}</p>
       ) : (
-        <ul className="class-list">
-          {classes.map((one) => (
-            <li key={one.id}>
-              <p className="class-name">
-                <bdi>{one.name}</bdi> <span className="muted">({one.code})</span>
-              </p>
-              <p className="hint">
-                {one.requiredIdentifiers.length === 0
-                  ? t('noRequiredIdentifiers')
-                  : t('requiredIdentifiers', {
-                      list: one.requiredIdentifiers.map((kind) => assets(`identifierKind.${kind}`)).join(' · '),
-                    })}
-              </p>
-              {one.meters.length === 0 ? (
-                <p className="muted">{t('noMeters')}</p>
-              ) : (
-                <ul className="meter-limits">
-                  {one.meters.map(({ kind, maxDailyUsage }) => (
-                    <DailyMaximum
-                      key={kind}
-                      classId={one.id}
-                      kind={kind}
-                      value={maxDailyUsage}
-                      canManage={canManage}
-                      onChange={onChange}
-                    />
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
+        <ShortList items={classes} tall text={({ name, code }) => [name, code]}>
+          {(shown) => (
+            <ul className="class-list">
+              {shown.map((one) => (
+                <li key={one.id}>
+                  <p className="class-name">
+                    <bdi>{one.name}</bdi> <span className="muted">({one.code})</span>
+                  </p>
+                  <p className="hint">
+                    {one.requiredIdentifiers.length === 0
+                      ? t('noRequiredIdentifiers')
+                      : t('requiredIdentifiers', {
+                          list: one.requiredIdentifiers.map((kind) => assets(`identifierKind.${kind}`)).join(' · '),
+                        })}
+                  </p>
+                  {one.meters.length === 0 ? (
+                    <p className="muted">{t('noMeters')}</p>
+                  ) : (
+                    <ul className="meter-limits">
+                      {one.meters.map(({ kind, maxDailyUsage }) => (
+                        <DailyMaximum
+                          key={kind}
+                          classId={one.id}
+                          kind={kind}
+                          value={maxDailyUsage}
+                          canManage={canManage}
+                          onChange={onChange}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </ShortList>
       )}
       {canManage && (
         <form

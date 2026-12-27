@@ -26,8 +26,9 @@ import { AssetServices } from './asset-services';
 import { SystemBadge, systemAnswer, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useCitedBounds, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
-import { useMeasure, type FollowedPoint } from './inspection-parts';
+import { limitReached, useMeasure, type FollowedPoint } from './inspection-parts';
 import { WorkOrdersPanel } from './work-orders';
+import { ShortList, useShowView, View } from './views';
 
 type Defect = DefectsResponse['items'][number];
 type Downtime = DowntimesResponse['items'][number];
@@ -151,6 +152,7 @@ export function AssetMaintenance({
   const units = useLoad<MeasurementUnitsResponse>('/measurement-units');
   const inspection = useTranslations('Inspections');
   const measure = useMeasure(units.data?.items ?? []);
+  const showView = useShowView();
   const [draft, setDraft] = useState<Draft | null>(null);
   const readsCases = active.permissions.includes('decision_case.read');
   const cases = useLoad<DecisionCasesResponse>(readsCases ? `/assets/${assetId}/decision-cases` : null);
@@ -166,6 +168,7 @@ export function AssetMaintenance({
   };
   const report = ({ name, position, systemCode, unitCode, latest, limits }: FollowedPoint) => {
     if (!latest) return;
+    showView('state');
     const near = (value: string | null | undefined, text: 'low' | 'high') => (value == null ? [] : [inspection(`limits.${text}`, { value: measure(unitCode, value) })]);
     setDraft({
       system: systemAnswer(systemCode),
@@ -181,60 +184,70 @@ export function AssetMaintenance({
     });
   };
   const canReport = !retired && can('defect.report');
+  // Ce qui attend un geste se lit sur l'onglet, même fermé.
+  const toTreat = defects.data.items.filter(({ status }) => status === 'REPORTED' || status === 'TRIAGED').length + (open === null ? 0 : 1);
+  const toService = services.items.filter(({ state }) => state === 'OVERDUE' || state === 'DUE').length + inspections.points.filter(limitReached).length;
+  const ongoing = orders.data.items.filter(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED').length;
   return (
     <>
-    <div className="grid-2 align-start">
-      <DowntimePanel
+    <View id="state" count={toTreat}>
+      <div className="grid-2 align-start">
+        <DowntimePanel
+          assetId={assetId}
+          active={active}
+          open={open}
+          history={downtimes.data}
+          canDeclare={!retired && (can('downtime.declare') || can('downtime.plan'))}
+          canRelease={can('downtime.release')}
+          orderOpen={orderOpen}
+          onChanged={reload}
+        />
+        <DefectsPanel
+          assetId={assetId}
+          active={active}
+          list={defects.data}
+          systems={systems.data.items}
+          draft={draft}
+          canReport={canReport}
+          canImmobilize={!retired && open === null && can('downtime.declare')}
+          canTriage={can('defect.triage')}
+          onChanged={reload}
+        />
+      </div>
+    </View>
+    <View id="care" count={toService}>
+      <AssetInspections
         assetId={assetId}
         active={active}
-        open={open}
-        history={downtimes.data}
-        canDeclare={!retired && (can('downtime.declare') || can('downtime.plan'))}
-        canRelease={can('downtime.release')}
-        orderOpen={orderOpen}
-        onChanged={reload}
-      />
-      <DefectsPanel
-        assetId={assetId}
-        active={active}
-        list={defects.data}
+        data={inspections}
         systems={systems.data.items}
-        draft={draft}
-        canReport={canReport}
-        canImmobilize={!retired && open === null && can('downtime.declare')}
-        canTriage={can('defect.triage')}
-        onChanged={reload}
+        units={units.data.items}
+        onReport={canReport ? report : null}
+        onChanged={onInspected}
       />
-    </div>
-    <AssetInspections
-      assetId={assetId}
-      active={active}
-      data={inspections}
-      systems={systems.data.items}
-      units={units.data.items}
-      onReport={canReport ? report : null}
-      onChanged={onInspected}
-    />
-    <AssetServices assetId={assetId} active={active} data={services} systems={systems.data.items} onChanged={reload} />
-    <WorkOrdersPanel
-      active={active}
-      retired={retired}
-      assetId={assetId}
-      list={orders.data}
-      defects={defects.data.items}
-      systems={systems.data.items}
-      onChanged={reload}
-    />
-    {cases.data && (
-      <DecisionCasesPanel
+      <AssetServices assetId={assetId} active={active} data={services} systems={systems.data.items} onChanged={reload} />
+    </View>
+    <View id="orders" count={ongoing}>
+      <WorkOrdersPanel
         active={active}
         retired={retired}
         assetId={assetId}
-        list={cases.data}
+        list={orders.data}
         defects={defects.data.items}
+        systems={systems.data.items}
         onChanged={reload}
       />
-    )}
+      {cases.data && (
+        <DecisionCasesPanel
+          active={active}
+          retired={retired}
+          assetId={assetId}
+          list={cases.data}
+          defects={defects.data.items}
+          onChanged={reload}
+        />
+      )}
+    </View>
     </>
   );
 }
@@ -312,38 +325,42 @@ function DowntimePanel({
       {history.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('cause')}</th>
-                <th scope="col">{t('startedAt')}</th>
-                <th scope="col">{t('finish')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.items.map((one) => (
-                <tr key={one.id}>
-                  <td>
-                    {m(`cause.${one.cause}`)}
-                    <p className="hint">{t(one.planned ? 'planned' : 'unplanned')}</p>
-                    {overran(one) && <p className="reason">{t('overran')}</p>}
-                  </td>
-                  <td>
-                    <Instant value={one.startedAt} timeZone={active.timeZone} />
-                  </td>
-                  <td>
-                    {one.endedAt === null ? (
-                      <span className="badge immobilized">{t('ongoing')}</span>
-                    ) : (
-                      <Instant value={one.endedAt} timeZone={active.timeZone} />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ShortList items={history.items} cut={history.truncated} tall>
+          {(shown) => (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('cause')}</th>
+                    <th scope="col">{t('startedAt')}</th>
+                    <th scope="col">{t('finish')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((one) => (
+                    <tr key={one.id}>
+                      <td>
+                        {m(`cause.${one.cause}`)}
+                        <p className="hint">{t(one.planned ? 'planned' : 'unplanned')}</p>
+                        {overran(one) && <p className="reason">{t('overran')}</p>}
+                      </td>
+                      <td>
+                        <Instant value={one.startedAt} timeZone={active.timeZone} />
+                      </td>
+                      <td>
+                        {one.endedAt === null ? (
+                          <span className="badge immobilized">{t('ongoing')}</span>
+                        ) : (
+                          <Instant value={one.endedAt} timeZone={active.timeZone} />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
       {history.truncated && <p className="hint">{fleet('truncated', { count: history.items.length })}</p>}
     </section>
@@ -374,48 +391,50 @@ function DeclareForm({ assetId, active, onChanged }: { assetId: string; active: 
     });
   };
   return (
-    <form onSubmit={submit} aria-labelledby="declare-title">
-      <h3 id="declare-title">{t('declare')}</h3>
-      <Labeled id="downtime-cause" label={t('cause')}>
-        <select id="downtime-cause" required value={cause} onChange={(event) => { setCause(event.target.value as DowntimeCauseCode); }}>
-          <option value="">{fleet('choose')}</option>
-          {causes.map((one) => (
-            <option key={one} value={one}>
-              {m(`cause.${one}`)}
-            </option>
-          ))}
-        </select>
-      </Labeled>
-      <TimeField id="downtime-start" label={t('startedAt')} active={active} value={startedAt} onChange={setStartedAt} />
-      {planned && (
-        <>
-          <Labeled id="downtime-planned-end" label={t('plannedEndAt')}>
-            <input
-              id="downtime-planned-end"
-              type="datetime-local"
-              required
-              dir="ltr"
-              value={plannedEndAt}
-              onChange={(event) => { setPlannedEndAt(event.target.value); }}
-            />
-          </Labeled>
-          <p className="hint">{t('overrunHint')}</p>
-        </>
-      )}
-      <Labeled id="downtime-note" label={t('note')} hint={t('noteHint')}>
-        <input
-          id="downtime-note"
-          required
-          maxLength={textLimits.note}
-          aria-describedby="downtime-note-hint"
-          value={note}
-          onChange={(event) => { setNote(event.target.value); }}
-        />
-      </Labeled>
-      <RefusalText answer={refusal} />
-      <Done text={done} />
-      <Submit busy={busy}>{t('declareSubmit')}</Submit>
-    </form>
+    <details className="gesture">
+      <summary id="declare-title">{t('declare')}</summary>
+      <form onSubmit={submit} aria-labelledby="declare-title">
+        <Labeled id="downtime-cause" label={t('cause')}>
+          <select id="downtime-cause" required value={cause} onChange={(event) => { setCause(event.target.value as DowntimeCauseCode); }}>
+            <option value="">{fleet('choose')}</option>
+            {causes.map((one) => (
+              <option key={one} value={one}>
+                {m(`cause.${one}`)}
+              </option>
+            ))}
+          </select>
+        </Labeled>
+        <TimeField id="downtime-start" label={t('startedAt')} active={active} value={startedAt} onChange={setStartedAt} />
+        {planned && (
+          <>
+            <Labeled id="downtime-planned-end" label={t('plannedEndAt')}>
+              <input
+                id="downtime-planned-end"
+                type="datetime-local"
+                required
+                dir="ltr"
+                value={plannedEndAt}
+                onChange={(event) => { setPlannedEndAt(event.target.value); }}
+              />
+            </Labeled>
+            <p className="hint">{t('overrunHint')}</p>
+          </>
+        )}
+        <Labeled id="downtime-note" label={t('note')} hint={t('noteHint')}>
+          <input
+            id="downtime-note"
+            required
+            maxLength={textLimits.note}
+            aria-describedby="downtime-note-hint"
+            value={note}
+            onChange={(event) => { setNote(event.target.value); }}
+          />
+        </Labeled>
+        <RefusalText answer={refusal} />
+        <Done text={done} />
+        <Submit busy={busy}>{t('declareSubmit')}</Submit>
+      </form>
+    </details>
   );
 }
 
@@ -485,18 +504,22 @@ function DefectsPanel({
       {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
       ) : (
-        <ul className="defect-list">
-          {list.items.map((defect) => (
-            <DefectItem
-              key={defect.id}
-              defect={defect}
-              active={active}
-              systems={systems}
-              canTriage={canTriage}
-              onChanged={onChanged}
-            />
-          ))}
-        </ul>
+        <ShortList items={list.items} cut={list.truncated} tall>
+          {(shown) => (
+            <ul className="defect-list">
+              {shown.map((defect) => (
+                <DefectItem
+                  key={defect.id}
+                  defect={defect}
+                  active={active}
+                  systems={systems}
+                  canTriage={canTriage}
+                  onChanged={onChanged}
+                />
+              ))}
+            </ul>
+          )}
+        </ShortList>
       )}
       {list.truncated && <p className="hint">{fleet('truncated', { count: list.items.length })}</p>}
     </section>
@@ -530,6 +553,7 @@ function ReportForm({
   const [observedAt, setObservedAt] = useState('');
   const [immobilize, setImmobilize] = useState(false);
   const { busy, refusal, done, send } = useSubmit();
+  const block = useRef<HTMLDetailsElement>(null);
   const severityField = useRef<HTMLSelectElement>(null);
   const [prepared, setPrepared] = useState<Draft | null>(null);
   if (draft !== prepared) {
@@ -543,7 +567,9 @@ function ReportForm({
   }
   // Venu d'une mesure : la gravité est la seule réponse qui manque.
   useEffect(() => {
-    if (draft) severityField.current?.focus();
+    if (!draft) return;
+    if (block.current) block.current.open = true;
+    severityField.current?.focus();
   }, [draft]);
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -560,57 +586,59 @@ function ReportForm({
     });
   };
   return (
-    <form onSubmit={submit} aria-labelledby="report-title">
-      <h3 id="report-title">{t('report')}</h3>
-      <Labeled id="defect-severity" label={t('severity')} hint={t('severityHint')}>
-        <select
-          id="defect-severity"
-          required
-          ref={severityField}
-          aria-describedby="defect-severity-hint"
-          value={severity}
-          onChange={(event) => { setSeverity(event.target.value as DefectSeverityCode); }}
-        >
-          <option value="">{fleet('choose')}</option>
-          {defectSeverities.map((one) => (
-            <option key={one} value={one}>
-              {m(`severity.${one}`)}
-            </option>
-          ))}
-        </select>
-      </Labeled>
-      <SystemField id="defect-system" label={sy('label')} hint={sy('reportHint')} systems={systems} value={system} onChange={setSystem} />
-      <Labeled id="defect-description" label={t('description')} hint={t('descriptionHint', bounds)}>
-        <textarea
-          id="defect-description"
-          required
-          maxLength={textLimits.text}
-          aria-describedby="defect-description-hint"
-          value={description}
-          onChange={(event) => { setDescription(event.target.value); }}
-        />
-      </Labeled>
-      <TimeField id="defect-observed" label={t('observedAt')} active={active} value={observedAt} onChange={setObservedAt} />
-      {canImmobilize && (
-        <div className="field">
-          <label className="check">
-            <input
-              type="checkbox"
-              aria-describedby="defect-immobilize-hint"
-              checked={immobilize}
-              onChange={(event) => { setImmobilize(event.target.checked); }}
-            />
-            {t('immobilize')}
-          </label>
-          <p className="hint" id="defect-immobilize-hint">
-            {t('immobilizeHint')}
-          </p>
-        </div>
-      )}
-      <RefusalText answer={refusal} />
-      <Done text={done} />
-      <Submit busy={busy}>{t('submit')}</Submit>
-    </form>
+    <details className="gesture" ref={block}>
+      <summary id="report-title">{t('report')}</summary>
+      <form onSubmit={submit} aria-labelledby="report-title">
+        <Labeled id="defect-severity" label={t('severity')} hint={t('severityHint')}>
+          <select
+            id="defect-severity"
+            required
+            ref={severityField}
+            aria-describedby="defect-severity-hint"
+            value={severity}
+            onChange={(event) => { setSeverity(event.target.value as DefectSeverityCode); }}
+          >
+            <option value="">{fleet('choose')}</option>
+            {defectSeverities.map((one) => (
+              <option key={one} value={one}>
+                {m(`severity.${one}`)}
+              </option>
+            ))}
+          </select>
+        </Labeled>
+        <SystemField id="defect-system" label={sy('label')} hint={sy('reportHint')} systems={systems} value={system} onChange={setSystem} />
+        <Labeled id="defect-description" label={t('description')} hint={t('descriptionHint', bounds)}>
+          <textarea
+            id="defect-description"
+            required
+            maxLength={textLimits.text}
+            aria-describedby="defect-description-hint"
+            value={description}
+            onChange={(event) => { setDescription(event.target.value); }}
+          />
+        </Labeled>
+        <TimeField id="defect-observed" label={t('observedAt')} active={active} value={observedAt} onChange={setObservedAt} />
+        {canImmobilize && (
+          <div className="field">
+            <label className="check">
+              <input
+                type="checkbox"
+                aria-describedby="defect-immobilize-hint"
+                checked={immobilize}
+                onChange={(event) => { setImmobilize(event.target.checked); }}
+              />
+              {t('immobilize')}
+            </label>
+            <p className="hint" id="defect-immobilize-hint">
+              {t('immobilizeHint')}
+            </p>
+          </div>
+        )}
+        <RefusalText answer={refusal} />
+        <Done text={done} />
+        <Submit busy={busy}>{t('submit')}</Submit>
+      </form>
+    </details>
   );
 }
 

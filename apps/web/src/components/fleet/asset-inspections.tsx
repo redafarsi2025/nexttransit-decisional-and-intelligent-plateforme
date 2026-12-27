@@ -16,8 +16,9 @@ import { Done, Submit, TimeField, useSubmit } from './asset-maintenance';
 import { SystemBadge, type Systems } from './asset-systems';
 import { Instant, Labeled, MeterValue, RefusalText, type Active } from './common';
 import { useSend } from './fleet-settings';
-import { keyboardOf, LatestText, LimitsText, measureOf, measurePattern, PointName, useMeasure, useUnitName, VerdictBadge, type FollowedPoint, type Units } from './inspection-parts';
+import { keyboardOf, LatestText, limitReached, LimitsText, measureOf, measurePattern, PointName, useMeasure, useUnitName, VerdictBadge, type FollowedPoint, type Units } from './inspection-parts';
 import { LimitForm } from './measurement-points';
+import { ShortList } from './views';
 
 const unitOf = { KM: 'KM', HOURS: 'H', CYCLES: 'CYCLE' } as const;
 
@@ -35,6 +36,9 @@ interface Props {
 export function AssetInspections(props: Props) {
   const { assetId, active, data, units, onChanged } = props;
   const t = useTranslations('Inspections');
+  // Une limite atteinte se lit d'abord, jamais à la deuxième page.
+  const rank = (point: FollowedPoint) => (point.latest?.verdict === 'CRITICAL' ? 0 : limitReached(point) ? 1 : 2);
+  const points = data.points.toSorted((one, other) => rank(one) - rank(other));
   return (
     <section {...card('workshop')} aria-labelledby="asset-inspections">
       <h2 id="asset-inspections">{t('asset.title')}</h2>
@@ -43,11 +47,15 @@ export function AssetInspections(props: Props) {
           {t('asset.none')} <Link href="/inspections/points">{t('pointsLink')}</Link>
         </p>
       ) : (
-        <ul className="defect-list">
-          {data.points.map((point) => (
-            <PointCard key={point.id} point={point} {...props} />
-          ))}
-        </ul>
+        <ShortList items={points} tall text={({ name, position }) => [name, position]}>
+          {(shown) => (
+            <ul className="defect-list">
+              {shown.map((point) => (
+                <PointCard key={point.id} point={point} {...props} />
+              ))}
+            </ul>
+          )}
+        </ShortList>
       )}
       {data.canRecord && data.points.length > 0 && <RecordForm assetId={assetId} active={active} data={data} units={units} onChanged={onChanged} />}
       {(data.points.length > 0 || data.inspections.length > 0) && <History active={active} data={data} units={units} onChanged={onChanged} />}
@@ -61,7 +69,7 @@ function PointCard({ point, assetId, active, data, systems, units, onReport, onC
   const [editing, setEditing] = useState(false);
   const { busy, refusal, send } = useSend();
   const own = point.limits?.own === true ? point.limits : null;
-  const reached = point.latest !== null && (point.latest.verdict === 'CRITICAL' || point.latest.verdict === 'WARNING');
+  const reached = limitReached(point);
   return (
     <li>
       <div className="defect-head">
@@ -235,44 +243,48 @@ function History({ active, data, units, onChanged }: Pick<Props, 'active' | 'dat
         <p className="muted">{t('history.none')}</p>
       ) : (
         <div className="table-wrap">
-          <table className="stacked">
-            <thead>
-              <tr>
-                <th scope="col">{t('history.inspection')}</th>
-                <th scope="col">{t('history.measurements')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.inspections.map(({ id, inspectedAt, recordedBy, note, readings, measurements }) => (
-                <tr key={id}>
-                  <td>
-                    <strong>
-                      <Instant value={inspectedAt} timeZone={active.timeZone} />
-                    </strong>
-                    <span className="sub">{t.rich('history.by', { name: () => <bdi>{recordedBy ?? fleet('none')}</bdi> })}</span>
-                    {readings.map(({ kind, value, quality }) => (
-                      <span className="sub" key={kind}>
-                        {assets(`meterKind.${kind}`)} <MeterValue value={value} unitCode={unitOf[kind]} />
-                        {quality === 'QUARANTINED' && <span className="badge quarantined">{assets(`quality.${quality}`)}</span>}
-                      </span>
-                    ))}
-                    {note !== null && (
-                      <span className="sub">
-                        <bdi>{note}</bdi>
-                      </span>
-                    )}
-                  </td>
-                  <td data-label={t('history.measurements')}>
-                    <ul className="cells">
-                      {measurements.map((measurement) => (
-                        <MeasurementLine key={measurement.id} measurement={measurement} units={units} onChanged={onChanged} />
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ShortList items={data.inspections} tall>
+            {(shown) => (
+              <table className="stacked">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('history.inspection')}</th>
+                    <th scope="col">{t('history.measurements')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map(({ id, inspectedAt, recordedBy, note, readings, measurements }) => (
+                    <tr key={id}>
+                      <td>
+                        <strong>
+                          <Instant value={inspectedAt} timeZone={active.timeZone} />
+                        </strong>
+                        <span className="sub">{t.rich('history.by', { name: () => <bdi>{recordedBy ?? fleet('none')}</bdi> })}</span>
+                        {readings.map(({ kind, value, quality }) => (
+                          <span className="sub" key={kind}>
+                            {assets(`meterKind.${kind}`)} <MeterValue value={value} unitCode={unitOf[kind]} />
+                            {quality === 'QUARANTINED' && <span className="badge quarantined">{assets(`quality.${quality}`)}</span>}
+                          </span>
+                        ))}
+                        {note !== null && (
+                          <span className="sub">
+                            <bdi>{note}</bdi>
+                          </span>
+                        )}
+                      </td>
+                      <td data-label={t('history.measurements')}>
+                        <ul className="cells">
+                          {measurements.map((measurement) => (
+                            <MeasurementLine key={measurement.id} measurement={measurement} units={units} onChanged={onChanged} />
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </ShortList>
         </div>
       )}
       {data.truncated && <p className="hint">{fleet('truncated', { count: data.inspections.length })}</p>}

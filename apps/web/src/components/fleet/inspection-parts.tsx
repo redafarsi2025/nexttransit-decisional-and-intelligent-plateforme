@@ -35,6 +35,11 @@ export function VerdictBadge({ verdict }: { verdict: InspectionVerdictCode }) {
   return <span className={`badge verdict-${verdict.toLowerCase().replace('_', '-')}`}>{t(verdict)}</span>;
 }
 
+/** La dernière mesure a atteint une limite : elle attend un geste. */
+export function limitReached({ latest }: FollowedPoint): boolean {
+  return latest !== null && (latest.verdict === 'CRITICAL' || latest.verdict === 'WARNING');
+}
+
 export function PointName({ point: { name, position } }: { point: { name: string; position: string | null } }) {
   return (
     <>
