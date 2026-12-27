@@ -28,7 +28,11 @@ export interface NewDowntime {
   note?: string | null;
 }
 
-/** Écrit une période ouverte, après les contrôles de droits faits par l'appelant. */
+/**
+ * Écrit une période ouverte, après les contrôles de droits faits par l'appelant. Une heure saisie passe d'abord par
+ * `pastInstant` ; celle que la base vient de poser n'y passe pas : si l'horloge de la base avance un peu sur celle de
+ * l'application, elle semblerait future. La base refuse aussi un début futur, selon sa propre horloge.
+ */
 export async function openDowntime(
   transaction: TenantTransaction,
   caller: Caller,
@@ -39,7 +43,7 @@ export async function openDowntime(
   const planned = downtime.cause !== 'BREAKDOWN';
   if (planned && downtime.plannedEndAt === null) refuse('maintenance.planned_end_required');
   if (!planned && downtime.plannedEndAt !== null) refuse('maintenance.planned_end_forbidden');
-  const startedAt = pastInstant(downtime.startedAt);
+  const { startedAt } = downtime;
   if (downtime.plannedEndAt !== null) {
     if (Number.isNaN(downtime.plannedEndAt.getTime())) refuse('maintenance.date_invalid');
     if (downtime.plannedEndAt.getTime() <= startedAt.getTime()) refuse('maintenance.planned_end_before_start');
@@ -100,7 +104,8 @@ export async function declareDowntime(
   const target = await targetOf(transaction, downtime.assetId);
   const permission = downtime.cause === 'BREAKDOWN' ? 'downtime.declare' : 'downtime.plan';
   if (!(await caller.can(permission, target.site))) throw new AccessDenied();
-  return openDowntime(transaction, caller, target, { ...downtime, defectId: null }, randomUUID());
+  const startedAt = pastInstant(downtime.startedAt);
+  return openDowntime(transaction, caller, target, { ...downtime, startedAt, defectId: null }, randomUUID());
 }
 
 export interface DowntimeEnd {
