@@ -72,7 +72,7 @@ export async function applyReport(
   judge: () => Promise<RuleReport>,
 ): Promise<{ raised: number }> {
   if (!(await alone(transaction, code))) return { raised: 0 };
-  const { findings, periods, insufficient, unseen = 0, settings = {}, followed, judged, awaiting = false, proof } = await judge();
+  const { findings, periods, insufficient, unseen = 0, settings = {}, followed, judged, undermined, awaiting = false, proof } = await judge();
   const { version } = await transaction
     .selectFrom('decision.rule_version')
     .select((eb) => eb.fn.max('version').as('version'))
@@ -95,8 +95,8 @@ export async function applyReport(
   for (const finding of findings) {
     const known = open.get(keyOf(finding));
     open.delete(keyOf(finding));
-    // Une autre preuve, après que l'alerte a été close : le fait est revenu, il se signale à nouveau.
-    const renewed = known?.settled === true && proof !== undefined && factOf(known.facts, proof) !== factOf(finding.facts, proof);
+    // Une preuve plus récente, après que l'alerte a été close : le fait est revenu, il se signale à nouveau.
+    const renewed = known?.settled === true && proof !== undefined && String(factOf(finding.facts, proof)) > String(factOf(known.facts, proof));
     if (known && !renewed) {
       await updateException(transaction, version, known, finding);
       continue;
@@ -108,12 +108,14 @@ export async function applyReport(
   for (const { id, recordId, periodKey, facts } of open.values()) {
     // Trouvé avec d'autres valeurs que celles d'aujourd'hui : c'est le réglage qui a changé, pas le fait.
     const own = judged?.get(judgedKey(recordId, periodKey));
-    const reset = Object.entries({ ...settings, ...own }).some(([key, value]) => factOf(facts, key) !== value);
+    const reset =
+      Object.entries({ ...settings, ...own }).some(([key, value]) => factOf(facts, key) !== value) ||
+      undermined?.(recordId, periodKey, facts as Record<string, unknown>) === true;
     if (!reset && unjudged.has(judgedKey(recordId, periodKey))) continue;
     const looked = (followed?.has(recordId) ?? true) && (judged === undefined || own !== undefined);
     await end(id, !reset && periods.includes(periodKey) && looked);
   }
-  const raised = await raiseAlerts(transaction, engine, code);
+  const raised = await raiseAlerts(transaction, engine, code, proof ?? null);
   await sql`
     INSERT INTO decision.rule_run (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient, awaiting)
     VALUES (${activeTenant}, ${code}, statement_timestamp(), statement_timestamp(), 'OK', ${findings.length}, ${insufficient.length + unseen}, ${awaiting})
@@ -180,14 +182,24 @@ async function updateException(
     .execute();
 }
 
-/** Une alerte par exception en cours qui n'en a jamais eu, passé le temps d'attente choisi par le client. */
-async function raiseAlerts(transaction: TenantTransaction, engine: Engine, code: EngineRuleCode): Promise<number> {
+/**
+ * Une alerte par exception en cours qui n'en a jamais eu, passé le temps d'attente choisi par le client. Quand la règle
+ * range ses preuves, une alerte close sur le même enregistrement ne revient pas sur une preuve qu'une personne a déjà vue,
+ * même si l'exception a cessé puis repris entre-temps.
+ */
+async function raiseAlerts(transaction: TenantTransaction, engine: Engine, code: EngineRuleCode, proof: string | null): Promise<number> {
   const { rows } = await sql<{
     id: RuleExceptionId;
     place: OrgNodeId;
     permissions: AlertDataPermission[];
     candidates: (MembershipId | null)[];
   }>`
+    WITH seen AS MATERIALIZED (
+      SELECT a.record_type, a.record_id, a.period_key, max(greatest(a.facts ->> ${proof}, y.facts ->> ${proof}) COLLATE "C") AS last
+      FROM decision.alert a LEFT JOIN decision.rule_exception y ON y.tenant_id = a.tenant_id AND y.id = a.exception_id
+      WHERE a.rule_code = ${code} AND a.status = 'CLOSED' AND ${proof}::text IS NOT NULL
+      GROUP BY a.record_type, a.record_id, a.period_key
+    )
     SELECT x.id, coalesce(x.org_node_id, e.org_node_id) AS place, x.permissions,
       ARRAY[x.responsible_id, s.responsible_id] AS candidates
     FROM decision.rule_exception x
@@ -199,6 +211,8 @@ async function raiseAlerts(transaction: TenantTransaction, engine: Engine, code:
     WHERE x.rule_code = ${code} AND x.ended_at IS NULL AND s.mode = 'ACTIVE'
       AND x.opened_at <= statement_timestamp() - make_interval(days => s.wait_days)
       AND NOT EXISTS (SELECT FROM decision.alert a WHERE a.tenant_id = x.tenant_id AND a.exception_id = x.id)
+      AND NOT EXISTS (SELECT FROM seen WHERE seen.record_type = x.record_type AND seen.record_id = x.record_id
+        AND seen.period_key = x.period_key AND (x.facts ->> ${proof}) COLLATE "C" <= seen.last)
     ORDER BY x.id`.execute(transaction);
   for (const { id, place, permissions, candidates } of rows) {
     // Le responsable de l'enregistrement d'abord, puis celui de la règle ; aucun des deux n'a le droit : personne.

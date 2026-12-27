@@ -251,6 +251,7 @@ function readFills(fills: readonly Fill[], settings: readonly Setting[], meter: 
     inPeriod,
     during,
     large,
+    nodeOf: new Map<string, OrgNodeId>(fills.map(({ id, nodeId }) => [id, nodeId])),
     stepOf: (interval: FuelInterval) => steps.get(interval) ?? null,
     isCompared: (interval: FuelInterval) => steps.has(interval),
     facts: {
@@ -282,6 +283,7 @@ function readFills(fills: readonly Fill[], settings: readonly Setting[], meter: 
 interface FuelAsset {
   assetId: AssetId;
   entityId: OperationalEntityId;
+  nodeId: OrgNodeId;
   code: string;
   className: string;
   place: string;
@@ -301,7 +303,7 @@ async function fuelAssets(transaction: TenantTransaction, reader: Reader, which:
         ? sql`a.id = ${which.assetId}`
         : fuelled(which);
   const { rows } = await sql<FuelAsset>`
-    SELECT a.id AS "assetId", a.entity_id AS "entityId", a.internal_code AS code, k.name AS "className", n.name AS place,
+    SELECT a.id AS "assetId", a.entity_id AS "entityId", o.org_node_id AS "nodeId", a.internal_code AS code, k.name AS "className", n.name AS place,
       ARRAY(SELECT m.kind FROM assets.asset_meter m WHERE m.tenant_id = a.tenant_id AND m.asset_id = a.id) AS kinds
     FROM assets.asset a
     JOIN assets.asset_class k ON k.tenant_id = a.tenant_id AND k.id = a.class_id
@@ -339,7 +341,23 @@ async function readAll(transaction: TenantTransaction, reader: Reader, assets: r
 export async function driftsInService(transaction: TenantTransaction, reader: Reader) {
   const today = await tenantToday(transaction);
   const read = await readAll(transaction, reader, await fuelAssets(transaction, reader, 'IN_SERVICE'), { firstDay: today, lastDay: today }, today);
-  return read.map(({ asset: { assetId, entityId, code }, settings, facts: { drift } }) => ({ assetId, entityId, code, setting: inForce(settings, today) ?? null, drift }));
+  return read.map(({ asset: { assetId, entityId, code, nodeId }, settings, intervals, stepOf, nodeOf, facts: { drift } }) => {
+    const counted = intervals.flatMap((interval) => {
+      const total = stepOf(interval)?.total ?? null;
+      return total === null ? [] : [{ lastFillId: interval.to.id as ExpenseId, total, fills: interval.fills }];
+    });
+    return {
+      assetId,
+      entityId,
+      code,
+      setting: inForce(settings, today) ?? null,
+      drift,
+      /** Le cumul après chaque intervalle comparé, par le plein qui le termine. */
+      totals: new Map(counted.map(({ lastFillId, total }) => [lastFillId, total])),
+      lastFillId: counted.at(-1)?.lastFillId ?? null,
+      otherSites: counted.flatMap((one) => one.fills).filter((id) => nodeOf.get(id) !== nodeId).length,
+    };
+  });
 }
 
 const formula = fuelConsumption(null, []).formula;

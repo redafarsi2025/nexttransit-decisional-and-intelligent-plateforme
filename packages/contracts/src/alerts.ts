@@ -6,6 +6,7 @@ import type {
   AssetId,
   ContractId,
   DecisionCaseId,
+  ExpenseId,
   InspectionMeasurementId,
   MembershipId,
   OperationalEntityId,
@@ -173,6 +174,8 @@ export const ruleFacts = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('MEASUREMENT_AT_LIMIT'),
     measurementId: id<InspectionMeasurementId>(),
+    /** L'heure de la saisie, en UTC à la microseconde : elle dit si une mesure est nouvelle depuis la dernière alerte. */
+    recordedAt: instant,
     point: z.string(),
     position: z.string().nullable(),
     unitCode: z.string(),
@@ -195,6 +198,10 @@ export const ruleFacts = z.discriminatedUnion('kind', [
     /** Intervalles entre deux pleins complets : comparés, puis non jugés faute de litres. */
     compared: count,
     notCompared: count,
+    /** Le plein qui termine le dernier intervalle comparé : le cumul se vérifie jusqu'à lui. */
+    lastFillId: id<ExpenseId>(),
+    /** Pleins comptés mais payés sur un autre site que celui de l'équipement aujourd'hui. */
+    otherSites: count,
   }),
   /** L'équipement est dit ici : quand le plein est payé ailleurs que sur son site, l'alerte vise ce lieu. */
   z.strictObject({ kind: z.literal('FILL_OVER_TANK'), assetId: id<AssetId>(), asset: z.string(), spentOn: day, litres: exact, tankLitres: exact }),
@@ -249,8 +256,10 @@ export interface RuleReport {
   judged?: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
   /** Le client n'a donné nulle part la limite que la règle compare : elle ne juge rien, et l'écran le dit. */
   awaiting?: boolean;
-  /** Le fait qui identifie la preuve. Une nouvelle preuve, une fois l'alerte close, est un nouveau constat. */
-  proof?: string;
+  /** La preuve d'un constat, donnée avec ses faits, a-t-elle disparu ? Il n'est alors plus vérifié, même si tout paraît conforme. */
+  undermined?: (recordId: string, periodKey: string, facts: Readonly<Record<string, unknown>>) => boolean;
+  /** Le fait qui range les preuves dans l'ordre. Une fois l'alerte close, seule une preuve plus récente en lève une autre. */
+  proof?: 'recordedAt';
 }
 export const judgedKey = (recordId: string, periodKey: string) => `${recordId}/${periodKey}`;
 

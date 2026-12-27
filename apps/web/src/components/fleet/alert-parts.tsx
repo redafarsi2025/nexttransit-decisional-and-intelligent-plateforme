@@ -118,6 +118,7 @@ export function useFactsText(timeZone: string): (facts: RuleFacts, measure: Retu
           margin: percentText(locale, facts.marginPercent),
           compared: facts.compared,
           notCompared: facts.notCompared,
+          otherSites: facts.otherSites,
         });
       case 'FILL_OVER_TANK':
         return t(facts.kind, {

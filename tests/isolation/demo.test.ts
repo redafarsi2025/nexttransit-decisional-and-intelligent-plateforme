@@ -451,6 +451,18 @@ describe('Données de démonstration', () => {
     expect(await misplaced()).toEqual([]);
   });
 
+  // Après « raconte dans l'ordre » : le dossier s'ouvre maintenant, pas pendant l'histoire.
+  it('« Décider » sur les litres à expliquer, par l’atelier : la consommation entre au dossier, aucun coût', async () => {
+    const [sector] = sectors;
+    if (!sector) throw new Error('aucun secteur');
+    const workshop = await product.logIn(emailOf(sector, 'atelier'), password);
+    const { items } = alertsResponse.parse(await call(product, workshop, 'GET', '/alerts'));
+    const thirsty = items.find(({ ruleCode }) => ruleCode === 'P0-FUL-01');
+    const request = { question: 'Que faire ?', dueAt: '2099-12-31T08:00', related: [], causes: ['Cause possible'], options: [] };
+    const { indicators } = await call<{ indicators: { code: string; state: string }[] }>(product, workshop, 'POST', `/alerts/${thirsty?.id ?? ''}/case`, request);
+    expect(indicators.map(({ code, state }) => `${code} ${state}`).sort()).toEqual(['FL-02 CITED', 'FL-08 NOT_READABLE', 'FL-10 CITED', 'FL-20 NOT_READABLE']);
+  });
+
   it('ne se charge pas deux fois', async () => {
     await expect(loadDemo(target, password)).rejects.toThrow('déjà chargée');
   });

@@ -338,6 +338,52 @@ describe('P0-INS, une mesure encore valable atteint la limite du client', () => 
     await judged(org, code);
     expect((await alerts(org)).items).toMatchObject([{ status: 'RAISED', facts: { measurementId: again, value: '1' } }]);
     expect((await register(org)).items).toHaveLength(2);
+    // Le constat précédent laisse sa place : rien n'a été réparé, il ne se dit pas corrigé.
+    expect(await ended(org)).toEqual(['TR-1 NO_LONGER_CHECKED']);
+  });
+
+  it('close, elle ne revient jamais sur une mesure déjà vue, même quand elle redevient la dernière', async () => {
+    const org = await company();
+    const [worse, better, limited] = [await truck(org, 'PIRE'), await truck(org, 'BONNE'), await truck(org, 'LIMITE')];
+    const points = new Map<Truck, MeasurementPointId>();
+    for (const one of [worse, better, limited]) {
+      const own = await point(org, one, { lowLimit: '3' });
+      points.set(one, own);
+      await measure(org, one, own, '2', 5);
+    }
+    const [first, second, third] = [points.get(worse), points.get(better), points.get(limited)] as [MeasurementPointId, MeasurementPointId, MeasurementPointId];
+    await activate(org, code);
+    await judged(org, code);
+    await close(org);
+    // Une pire mesure, close à son tour ; une bonne mesure ; une limite baissée.
+    const more = await measure(org, worse, first, '1', 3);
+    const good = await measure(org, better, second, '9', 3);
+    await limits(org, third, { lowLimit: '1' });
+    await judged(org, code);
+    expect((await alerts(org)).items).toMatchObject([{ subject: { label: 'PIRE' }, facts: { value: '1' } }]);
+    await close(org);
+    await discard(org, more);
+    await discard(org, good);
+    await limits(org, third, { lowLimit: '3' });
+    // Le registre montre les trois faits ; personne n'est alerté une seconde fois pour eux.
+    expect((await judged(org, code)).found).toHaveLength(3);
+    await judged(org, code);
+    expect((await alerts(org)).items).toEqual([]);
+    const fresh = await measure(org, better, second, '1', 1);
+    await judged(org, code);
+    expect((await alerts(org)).items).toMatchObject([{ facts: { measurementId: fresh } }]);
+  });
+
+  it('une mesure écartée puis refaite avant le passage suivant ne se dit pas corrigée', async () => {
+    const org = await company();
+    const one = await truck(org, 'TR-1');
+    const brake = await point(org, one, { lowLimit: '3' });
+    const mistaken = await measure(org, one, brake, '2', 5);
+    expect((await judged(org, code)).found).toHaveLength(1);
+    await discard(org, mistaken);
+    await measure(org, one, brake, '9', 1);
+    expect((await judged(org, code)).found).toEqual([]);
+    expect(await ended(org)).toEqual(['TR-1 NO_LONGER_CHECKED']);
   });
 });
 
@@ -375,6 +421,8 @@ describe('P0-FUL-02, un plein plus grand que le réservoir', () => {
     const one = await truck(org, 'TR-1');
     await fill(org, one, { on: 5, litres: 900 });
     await fuelSetting(org, one, 20, { reference: { meter: 'KM', value: '30' } });
+    // Un réservoir prévu pour plus tard ne vaut pas encore.
+    await fuelSetting(org, one, -3, { tankLitres: '300' });
     expect(await judged(org, code)).toMatchObject({ found: [], awaiting: true });
     await fuelSetting(org, one, 10, { tankLitres: '300' });
     await fill(org, one, { on: 4, litres: null });
@@ -473,6 +521,43 @@ describe('P0-FUL-01, des litres à expliquer au-delà de la limite', () => {
     expect(await ended(org)).toEqual(['LIMITE NO_LONGER_CHECKED', 'PERDU NO_LONGER_CHECKED', 'REVENU PASS', 'SORTI NO_LONGER_CHECKED']);
   });
 
+  it('un cumul qui baisse parce que les pleins ou les compteurs ont été réécrits n’est pas expliqué', async () => {
+    const org = await company();
+    const [contradicted, noMeter, restarted] = [await truck(org, 'RELEVE'), await truck(org, 'SANS-KM'), await truck(org, 'MARGE')];
+    const last = new Map<Truck, string | undefined>();
+    for (const one of [contradicted, noMeter, restarted]) {
+      await fuelSetting(org, one, 30, wanted);
+      last.set(one, (await driving(org, one, [200, 300])).at(-1));
+    }
+    expect((await judged(org, code)).found).toMatchObject([80, 80, 80].map((litres) => ({ facts: { litres: String(litres), otherSites: 0 } })));
+    // Un relevé plus haut, juste avant le dernier plein : son compteur est contredit.
+    const { rows: [meter] } = await admin.query<{ id: string }>('SELECT id FROM assets.asset_meter WHERE asset_id = $1', [contradicted.id]);
+    await history(
+      `INSERT INTO assets.meter_reading (tenant_id, asset_meter_id, unit_code, value, read_at, quality, source_level, created_by)
+       VALUES ($1, $2, 'KM', 3500, $3, 'VALID', 'N0', $4)`,
+      [org.tenant, meter?.id, at(12), org.admin.id],
+    );
+    await cancel(last.get(noMeter) ?? '');
+    await fill(org, noMeter, { on: 10, litres: 300 });
+    // Une autre marge un jour, puis la même : le cumul repart de ce jour.
+    await fuelSetting(org, restarted, 2, { ...wanted, marginPercent: '15' });
+    await fuelSetting(org, restarted, 1, wanted);
+    expect((await judged(org, code)).found).toEqual([]);
+    expect(await ended(org)).toEqual(['MARGE', 'RELEVE', 'SANS-KM'].map((label) => `${label} NO_LONGER_CHECKED`));
+  });
+
+  it('suit l’équipement : l’atelier de son site apprend le total, et combien de pleins ont été payés ailleurs', async () => {
+    const org = await company();
+    const one = await truck(org, 'TR-1');
+    await fuelSetting(org, one, 30, wanted);
+    await fill(org, one, { on: 20, km: 1000 });
+    await fill(org, one, { on: 15, km: 2000, litres: 300, site: org.otherSite });
+    await judged(org, code);
+    const { items } = await register(org, 'open', await memberWith(org, 'WORKSHOP_MANAGER', org.site));
+    expect(items).toMatchObject([{ ruleCode: code, facts: { litres: '80', otherSites: 1 } }]);
+    expect((await register(org, 'open', await memberWith(org, 'WORKSHOP_MANAGER', org.otherSite))).items).toEqual([]);
+  });
+
   it('alerte une fois activée, sur le même constat à chaque passage', async () => {
     const org = await company();
     const one = await truck(org, 'TR-1');
@@ -492,6 +577,15 @@ describe('P0-FUL-01, des litres à expliquer au-delà de la limite', () => {
 // ————— Droits et isolation —————
 
 describe('droits et isolation', () => {
+  it('le gasoil demande le droit de lire la consommation, en plus de l’équipement', async () => {
+    const { rows } = await admin.query(`SELECT code, permissions FROM decision.rule WHERE code LIKE 'P0-%' ORDER BY code`);
+    const fuel = ['asset.read', 'fuel.read'];
+    expect(rows).toEqual([
+      { code: 'P0-FUL-01', permissions: fuel }, { code: 'P0-FUL-02', permissions: fuel },
+      ...['P0-INS-02', 'P0-INS-03', 'P0-INS-04'].map((code) => ({ code, permissions: ['asset.read'] })),
+    ]);
+  });
+
   /** Les trois genres de constat chez un client. */
   async function busy(prefix: string) {
     const org = await company();

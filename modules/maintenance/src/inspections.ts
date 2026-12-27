@@ -202,7 +202,7 @@ const followedPoints = (today: string) => sql`
   JOIN maintenance.measurement_point p ON p.tenant_id = a.tenant_id AND p.class_id = a.class_id AND p.retired_at IS NULL
   LEFT JOIN LATERAL maintenance.limit_in_force(p.tenant_id, p.id, a.id) l ON true
   LEFT JOIN LATERAL (
-    SELECT x.id, x.value, x.measured_at, x.verdict AS recorded_verdict,
+    SELECT x.id, x.value, x.measured_at, x.recorded_at, x.verdict AS recorded_verdict,
       maintenance.judge_measurement(x.value, l.low_limit, l.low_warning, l.high_warning, l.high_limit) AS verdict,
       (x.measured_at AT TIME ZONE (SELECT t.timezone FROM iam.tenant t WHERE t.tenant_id = x.tenant_id))::date + l.validity_days AS valid_until
     FROM maintenance.inspection_measurement x
@@ -308,16 +308,17 @@ export async function findMeasurementsAtLimit(transaction: TenantTransaction, ru
     verdict: InspectionVerdict;
     redo: 'NEVER' | 'EXPIRED' | null;
     validUntil: string | null;
-    retracted: boolean;
+    recordedAt: string;
+    discarded: string[];
   }>`
     SELECT a.id AS "assetId", a.entity_id AS "entityId", a.internal_code AS code, p.id AS "pointId", p.name AS point, p.position,
       p.unit_code AS "unitCode", num_nonnulls(l.low_limit, l.high_limit) > 0 AS limited, trim_scale(l.low_limit)::text AS "lowLimit",
       trim_scale(l.high_limit)::text AS "highLimit", m.id AS "measurementId", trim_scale(m.value)::text AS value,
       to_char(m.measured_at AT TIME ZONE t.timezone, 'YYYY-MM-DD') AS "measuredOn", m.verdict, r.redo,
       to_char(m.valid_until, 'YYYY-MM-DD') AS "validUntil",
-      -- Une mesure plus récente a été écartée depuis : celle-ci n'est pas une nouvelle mesure.
-      EXISTS (SELECT FROM maintenance.inspection_measurement y WHERE y.tenant_id = a.tenant_id AND y.asset_id = a.id
-        AND y.point_id = p.id AND y.discarded_at IS NOT NULL AND y.measured_at >= m.measured_at) AS retracted
+      to_char(m.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recordedAt",
+      ARRAY(SELECT y.id::text FROM maintenance.inspection_measurement y WHERE y.tenant_id = a.tenant_id AND y.asset_id = a.id
+        AND y.point_id = p.id AND y.discarded_at IS NOT NULL) AS discarded
     FROM assets.asset a
     JOIN iam.tenant t ON t.tenant_id = a.tenant_id
     ${followedPoints(await tenantToday(transaction))}
@@ -328,9 +329,10 @@ export async function findMeasurementsAtLimit(transaction: TenantTransaction, ru
   const findings: RuleFinding[] = [];
   const insufficient: RuleReport['insufficient'] = [];
   const judged = new Map<string, Readonly<Record<string, unknown>>>();
+  const discarded = new Set(rows.flatMap((row) => row.discarded));
   let unseen = 0;
-  for (const { assetId, entityId, code, pointId, measurementId, limited, redo, verdict, retracted, ...row } of rows) {
-    const { point, position, unitCode, value, measuredOn, lowLimit, highLimit, validUntil } = row;
+  for (const { assetId, entityId, code, pointId, measurementId, limited, redo, verdict, ...row } of rows) {
+    const { point, position, unitCode, value, measuredOn, recordedAt, lowLimit, highLimit, validUntil } = row;
     // Un constat par équipement et par point : la clé de période porte le point.
     const periodKey = pointId.toUpperCase();
     const reached = limited && measurementId !== null && verdict === 'CRITICAL';
@@ -342,15 +344,14 @@ export async function findMeasurementsAtLimit(transaction: TenantTransaction, ru
         subject: { entityId },
         label: code,
         responsibleId: null,
-        facts: { kind: 'MEASUREMENT_AT_LIMIT', measurementId, point, position, unitCode, value, measuredOn, lowLimit, highLimit, validUntil },
+        facts: { kind: 'MEASUREMENT_AT_LIMIT', measurementId, recordedAt, point, position, unitCode, value, measuredOn, lowLimit, highLimit, validUntil },
         window: { from: measuredOn, to: null },
       });
     } else if (reached) {
       insufficient.push({ recordId: assetId, periodKey });
       judged.set(judgedKey(assetId, periodKey), { measurementId, lowLimit, highLimit });
     } else if (!limited || measurementId === null || redo !== null) unseen += 1;
-    // Conforme parce que la mesure qui atteignait la limite a été écartée : rien n'a été corrigé.
-    else judged.set(judgedKey(assetId, periodKey), { lowLimit, highLimit, ...(retracted && { measurementId }) });
+    else judged.set(judgedKey(assetId, periodKey), { lowLimit, highLimit });
   }
   return {
     findings,
@@ -359,7 +360,9 @@ export async function findMeasurementsAtLimit(transaction: TenantTransaction, ru
     unseen,
     judged,
     awaiting: !rows.some(({ limited }) => limited),
-    proof: 'measurementId',
+    // La mesure qui atteignait la limite a été écartée : ce qui suit ne dit pas que quelque chose a été réparé.
+    undermined: (_record, _period, { measurementId }) => typeof measurementId === 'string' && discarded.has(measurementId),
+    proof: 'recordedAt',
   };
 }
 
