@@ -30,7 +30,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { root } from '../../tools/database.ts';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
@@ -223,6 +223,26 @@ describe('signalement sans télématique', () => {
     expect(downtime?.startedAt.getTime()).toBeGreaterThanOrEqual(Date.now() - 60_000);
     expect(await outbox(org.tenant, 'DefectReported')).toBe(1);
     expect(await outbox(org.tenant, 'DowntimeStarted')).toBe(1);
+  });
+
+  it('immobilise l’actif même si l’horloge de la base avance sur celle de l’application', async () => {
+    const org = await organization();
+    const assetId = await assetOf(org);
+    const late = Date.now() - 60_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(late);
+    try {
+      const { downtimeId } = await report(org, org.admin, defectOf(assetId, { observedAt: new Date(late - 3_600_000), immobilize: true }));
+      expect(downtimeId).not.toBeNull();
+      // Une heure saisie, elle, reste refusée dès que l'application la voit future.
+      expect(await refusal(() => report(org, org.admin, defectOf(assetId, { observedAt: new Date(late + 1000) })))).toBe(
+        'maintenance.date_future',
+      );
+    } finally {
+      clock.mockRestore();
+    }
+    const [defect] = await defects(org, org.admin, assetId);
+    const [downtime] = await downtimes(org, org.admin, assetId);
+    expect(downtime?.startedAt).toEqual(defect?.reportedAt);
   });
 
   it('refuse une description vide, une heure future ou impossible, sans rien écrire', async () => {
