@@ -954,7 +954,7 @@ describe('limites de tentatives', () => {
     expect((await attempt(person.password, newNetwork())).status).toBe(202); // mot de passe accepté
   });
 
-  it('derrière le relais de confiance, chaque personne garde son propre réseau', async () => {
+  it('derrière le relais de confiance, deux réseaux sont comptés à part pour le même compte', async () => {
     const person = await product.signUp();
     const [crowded, calm] = [newNetwork(), newNetwork()];
     const attempt = (password: string, forwarded: string) =>

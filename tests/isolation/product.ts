@@ -87,7 +87,7 @@ export interface Sent {
   ip?: string;
 }
 
-/** Relais de confiance des essais. Aucune autre adresse d'essai ne lui ressemble : `newNetwork` est en 198.18. */
+/** Relais de confiance des essais. `newNetwork`, en 198.18, ne la donne jamais. */
 export const trustedRelay = '192.0.2.1';
 
 /** Limites d'un fichier importé pour les essais : petites, pour essayer le refus sans gros fichier. */

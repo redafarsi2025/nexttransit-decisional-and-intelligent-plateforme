@@ -45,7 +45,7 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 | ☐ ⛔ | **Second facteur** pour les rôles privilégiés et le support | En place | Essai sur le serveur réel | Redha |
 | ☐ | Second facteur aussi pour qui lit les coûts ou décide | Facultatif pour ces rôles ; obligation proposée pour le pilote | Choix écrit | Redha |
 | ☐ ⛔ | **Droits du service de fond** réduits : s'il était piraté, il lirait toutes les empreintes de mot de passe et pourrait prendre n'importe quel compte | Limite connue (`docs/security/matrice-isolation.md`) | Droit retiré, essai | Redha |
-| ☐ ⛔ | **Adresse réseau réelle** derrière le serveur : sinon les limites de tentatives sont communes à tous | Réglage `TRUST_PROXY` prêt, vide par défaut. **Manque** : le relais placé devant, qui écrit lui-même l'adresse ; ports de Next et de l'API fermés au public | Essai sur le serveur réel : deux adresses comptées à part, et onze essais avec une adresse inventée arrêtés | Redha |
+| ☐ ⛔ | **Adresse réseau réelle** derrière le serveur : sinon les limites de tentatives sont communes à tous | Réglage `TRUST_PROXY` prêt, vide par défaut. **Manque** : l'adresse à y nommer (celle par laquelle l'API est jointe, jamais un bloc qui contient des clients) ; le relais placé devant, qui écrit lui-même l'adresse ; ports de Next et de l'API fermés au public | Essai sur le serveur réel : deux adresses comptées à part, et onze essais avec une adresse inventée arrêtés | Redha |
 | ☐ | Liste nommée des personnes du support, accès temporaire et visible du client | Accès temporaire en place ; liste absente | Liste signée | Redha |
 
 ## 3. La reprise après une panne

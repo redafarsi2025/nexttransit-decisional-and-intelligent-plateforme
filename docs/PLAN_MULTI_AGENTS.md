@@ -10,7 +10,7 @@
 
 Jusqu'à la mise en service d'un **premier client pilote réel** :
 - **AUTORISÉ** : uniquement les tâches **P0 / P1** ci-dessous (sécurité pré-prod, validation métier, chemin critique pilote).
-- **PAS SANS UN ACCORD SÉPARÉ DU PORTEUR** : `3.26`, `3.27`, `3.28`, `3.29 p.2`, `3.30` à `3.34`, `3.39` à `3.42`. Le MVP complet reste l'objectif : ces missions viennent après le pilote, ou en parallèle si le porteur le décide.
+- **PAS SANS UN ACCORD SÉPARÉ DU PORTEUR** : `3.26`, `3.27`, `3.28`, `3.29 p.2`, `3.30` à `3.34`, `3.39` à `3.42`. Le MVP complet reste l'objectif : ces missions ne bloquent pas le pilote et peuvent avancer à côté, si le porteur le décide.
 - **Accord écrit du porteur obligatoire** pour fusionner dans `main`, déployer, supprimer des données ou ajouter une dépendance absente de `docs/gate-0/05-dependances.md`.
 
 ---
@@ -31,7 +31,7 @@ git branch -r                      # la mission est-elle déjà commencée aille
 git checkout -b agent/<id-tache>
 ```
 
-Deux agents ont commencé la 3.6 en même temps le 25/12/2026. Regarder aussi les demandes de fusion ouvertes, puis pousser sa branche dès le premier commit.
+La 3.6, déjà confiée à un fil du projet, a été commencée une seconde fois sur une autre branche le 25/12/2026. Regarder aussi les demandes de fusion ouvertes, puis pousser sa branche dès le premier commit.
 
 ---
 
@@ -45,7 +45,7 @@ Deux agents ont commencé la 3.6 en même temps le 25/12/2026. Regarder aussi le
 
 Le code reste sur le modèle le plus puissant : c'est la règle du projet (`docs/agents.md`, partie 6). Dans les tableaux ci-dessous, un niveau **M** dit la taille et la difficulté, pas le droit d'écrire du code avec un modèle moyen.
 
-> **Le contrôle séparé est obligatoire avant d'annoncer une demande de fusion**, même petite. La S-01 a été fusionnée sans lui : son défaut n'a été vu que le 27/12/2026.
+> **Le contrôle séparé est obligatoire avant d'annoncer une demande de fusion**, même petite. La demande 47 (S-01) n'en porte aucune trace : son défaut n'a été vu que le 27/12/2026.
 
 > **Règle de séparation** : si un agent **Claude** écrit la PR, un agent **Gemini** (ou une seconde session fraîche) peut faire le **Contrôle** — et inversement. C'est la façon la plus efficace de rentabiliser les quotas croisés.
 
@@ -69,18 +69,18 @@ Le code reste sur le modèle le plus puissant : c'est la règle du projet (`docs
 
 | ID | Tâche | Statut | Niveau | Dépendance | Critère de terminé |
 |---|---|---|---|---|---|
-| **S-01** | Sécuriser `trustProxy` derrière le relais `/api` (empêcher le spoofing `X-Forwarded-For` + tests quotas) | `À fusionner` *(agent/s-01-trust-proxy)* | **H** | — | Test d'isolation prouvant 2 IP distinctes derrière le relais et refus de spoofing direct |
+| **S-01** | Sécuriser `trustProxy` derrière le relais `/api` (empêcher le spoofing `X-Forwarded-For` + tests quotas) | `Fusionné` *(PR #47)* | **H** | — | Test d'isolation prouvant 2 IP distinctes derrière le relais et refus de spoofing direct |
 | **S-02** | Retirer la connexion `nt_auth` complète du worker (rôle restreint dédié à la seule émission de jetons e-mail) | `À faire` | **H** | Accord Redha | Le worker ne lit plus les empreintes de mots de passe ; tests `accounts.test.ts` et `jobs.test.ts` verts |
-| **S-03** | Stratégie de sauvegarde chiffrée quotidienne + script de restauration chronométrée (**RPO 24 h / RTO 24 h** pour le pilote) | `À faire` | **M/H** | Choix hébergeur DZ | Restauration testée sur base neuve, durée et intégrité notées |
+| **S-03** | Stratégie de sauvegarde chiffrée quotidienne + script de restauration chronométrée (objectif du dossier 13 : 15 min de données perdues, 4 h de reprise ; **24 h / 24 h** pour le pilote est PROPOSÉ, à trancher par Redha) | `À faire` | **M/H** | Choix hébergeur DZ | Restauration testée sur base neuve, durée et intégrité notées |
 | **S-01b** | Finir la S-01 : le réglage ne protège que derrière un relais qui écrit lui-même l'adresse | `Essais et règle écrits`, reste le serveur réel | **H** | Hébergement (O-04) | Deux adresses comptées à part et adresse inventée arrêtée, sur le serveur réel (`docs/gate-0/13-avant-donnees-reelles.md`) |
 
 ### Lot 2 — Chemin critique fonctionnel (ordre optimal pour le Pilote)
 
-Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.md`). Un seul changement d'ordre : la 3.4 passe devant la 3.36, qui attend le choix du stockage et de l'antivirus (O-44). Chaque mission suit sa fiche et le circuit de `docs/agents.md`, partie 2.
+Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.md`). La 3.36 attend le choix du stockage et de l'antivirus (O-44) ; la 3.4, prête, avance donc sans l'attendre, comme le permet le dossier 10 (partie 2). Chaque mission suit sa fiche et le circuit de `docs/agents.md`, partie 2.
 
 | Ordre | Mission | Statut | Niveau | Dépend de | Note stratégique |
 |---|---|---|---|---|---|
-| **1** | **3.6** — Inspections mesurées | `À faire` *(prête)* | **M** | `3.3` ✅ | Débloque `3.10`, `3.12`, `3.8` |
+| **1** | **3.6** — Inspections mesurées | `À fusionner` *(`claude/project-thread-sh05yv`, remplace `agent/3.6-inspections`)* | **M** | `3.3` ✅ | Débloque `3.10`, `3.12`, `3.8` |
 | **2** | **3.4** — Gasoil sans boîtier | `À faire` *(prête)* | **M** | `3.2` ✅ | **ROI immédiat** en Algérie (litres expliqués, plein > réservoir) |
 | **3** | **3.36** — Pièces jointes & photos | `À faire` | **H** | **O-44** *(SeaweedFS + antivirus)* | Bloque les photos d'OT et fichiers de `3.7` |
 | **4** | **3.7** — Documents, transferts, affectations | `À faire` | **H** | `3.36` *(dates livrables sans fichiers si retard)* | Échéances assurance, vignette, contrôle technique |
@@ -95,7 +95,7 @@ Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.m
 - **B-02 (Redha)** : Trancher **O-44** (SeaweedFS + antivirus ClamAV ou équivalent).
 - **B-03 (Porteur)** : Qualifier **10 prospects** (40–150 équipements, transport/BTPH) + définir le **ticket annuel minimum rentable** en DZD + récupérer 1 fichier Excel anonymisé (sans données personnelles) pour prouver le ROI avant fin de la `3.12`.
 - **B-04 (Porteur + juriste)** : Lancer **DPD + contrat sous-traitance + hébergeur local DZ + dossier ANPDP** dès maintenant (`docs/gate-0/13-avant-donnees-reelles.md`).
-- **B-05 (Akram)** : Relecture native **arabe (RTL)** et **anglais** des 2 374 clés i18n (`O-35`).
+- **B-05 (Akram)** : Relecture native **arabe (RTL)** et **anglais** de toutes les clés i18n (`O-35`).
 
 ### Lot 4 — Pendant le pilote / avant le 2e client (ne pas démarrer avant)
 

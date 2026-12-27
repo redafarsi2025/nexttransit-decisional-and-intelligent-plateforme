@@ -51,8 +51,8 @@ describe('TRUST_PROXY (S-01)', () => {
     expect(await observedIp(trusted, '127.0.0.1', '203.0.113.9, 198.51.100.10')).toBe('198.51.100.10');
   });
 
-  it('croit un relais qui recopie l’en-tête sans y ajouter l’adresse : il ne doit pas être nommé', async () => {
-    // Le serveur Next (« /api ») fait cela : seul un relais placé devant, qui écrit lui-même l'adresse, protège.
+  it('croit un relais qui recopie l’en-tête : sans relais devant qui écrit l’adresse, une adresse inventée passe', async () => {
+    // Le serveur Next (« /api ») recopie ainsi : la protection vient du relais placé devant lui.
     expect(await observedIp(parseTrustProxy('127.0.0.1'), '127.0.0.1', '203.0.113.9')).toBe('203.0.113.9');
   });
 
