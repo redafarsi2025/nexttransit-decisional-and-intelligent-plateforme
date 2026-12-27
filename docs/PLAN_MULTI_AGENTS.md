@@ -62,7 +62,7 @@ Le code reste sur le modèle le plus puissant : c'est la règle du projet (`docs
 | ID | Tâche | Statut | Niveau | Fichiers / Cible | Critère de terminé |
 |---|---|---|---|---|---|
 | **H-01** | Mettre à jour la ligne 5 de [README.md](../README.md) (état réel au lieu de « étape 1 ») | `Fait` | **L** | `README.md` | Fait, dans la demande 47 |
-| **H-02** | Relancer `pnpm verify` complet sous Docker et rafraîchir les preuves locales | `Fait` par GitHub à chaque demande de fusion (47 le 25/12/2026, 48 le 26/12/2026) | **L** | Exécution `pnpm verify` | Résumé 100 % vert archivé (hors 21/12/2026) |
+| **H-02** | Relancer `pnpm verify` complet sous Docker et rafraîchir les preuves locales | `Fait` par GitHub à chaque demande de fusion (47 le 25/12/2026, 48 le 27/12/2026) | **L** | Exécution `pnpm verify` | Résumé 100 % vert archivé (hors 21/12/2026) |
 | **H-03** | Protéger la branche `main` sur GitHub (exiger le check `verify`) | `À faire` *(humain)* | — | Paramètres GitHub (Pro) | Fusion impossible sans `verify` vert |
 
 ### Lot 1 — Sécurité pré-production réaliste (avant toute donnée réelle)
