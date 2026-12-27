@@ -6,6 +6,8 @@ import type {
   AssetId,
   ContractId,
   DecisionCaseId,
+  ExpenseId,
+  InspectionMeasurementId,
   MembershipId,
   OperationalEntityId,
   OrgNodeId,
@@ -13,7 +15,7 @@ import type {
 } from '@nexttransit/domain';
 import { z } from 'zod';
 import { localDateTime, optionalTextLine, textLine } from './fleet.js';
-import { indicatorCodes } from './indicators.js';
+import { indicatorCodes, indicatorMeters } from './indicators.js';
 import { alertPolicyMaximum, lastPage, lastWeekday, textLimits, waitDaysMaximum } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
@@ -34,6 +36,12 @@ export const ruleCodes = [
   'CX-FUL-01',
   'CX-WKO-01',
   'CX-DEC-01',
+  // Une limite du client est atteinte : une mesure d'inspection, puis le carburant (annexe J).
+  'P0-INS-02',
+  'P0-INS-03',
+  'P0-INS-04',
+  'P0-FUL-01',
+  'P0-FUL-02',
   'HU-OBS-01',
   // La suite d'une décision (annexe J).
   'DC-ACT-01',
@@ -108,7 +116,7 @@ export type AlertLinkReason = (typeof alertLinkReasons)[number];
 export const alertRecords = ['ORG_NODE', 'CONTRACT', 'DECISION_CASE', 'IMPORT_BATCH', 'ASSET', 'EXPENSE', 'DECISION_ACTION'] as const;
 export type AlertRecord = (typeof alertRecords)[number];
 /** Droits que peut demander la lecture d'une alerte ou d'une exception, en plus de `alert.read` : ceux de ses données. */
-export const alertDataPermissions = ['asset.read', 'contract.read', 'expense.read', 'import.read', 'decision_case.read'] as const;
+export const alertDataPermissions = ['asset.read', 'contract.read', 'expense.read', 'fuel.read', 'import.read', 'decision_case.read'] as const;
 export type AlertDataPermission = (typeof alertDataPermissions)[number];
 
 /** Les faits lus par une règle. Des codes et des nombres : aucun nom de personne ni de tiers. */
@@ -162,6 +170,41 @@ export const ruleFacts = z.discriminatedUnion('kind', [
     minimumAmount: exact,
     nearbyDays: count,
   }),
+  /** La dernière mesure valable d'un point, avec la limite du client qu'elle atteint ; `null` : pas de limite de ce côté. */
+  z.strictObject({
+    kind: z.literal('MEASUREMENT_AT_LIMIT'),
+    measurementId: id<InspectionMeasurementId>(),
+    /** L'heure de la saisie, en UTC à la microseconde : elle dit si une mesure est nouvelle depuis la dernière alerte. */
+    recordedAt: instant,
+    point: z.string(),
+    position: z.string().nullable(),
+    unitCode: z.string(),
+    value: exact,
+    measuredOn: day,
+    lowLimit: exact.nullable(),
+    highLimit: exact.nullable(),
+    /** `null` : le client n'a pas dit combien de jours une mesure vaut. */
+    validUntil: day.nullable(),
+  }),
+  /** Litres au-delà de la consommation attendue et de l'écart admis, cumulés depuis que ces valeurs sont en vigueur. */
+  z.strictObject({
+    kind: z.literal('FUEL_TO_EXPLAIN'),
+    since: day,
+    litres: exact,
+    limitLitres: exact,
+    meter: z.enum(indicatorMeters),
+    reference: exact,
+    marginPercent: exact,
+    /** Intervalles entre deux pleins complets : comparés, puis non jugés faute de litres. */
+    compared: count,
+    notCompared: count,
+    /** Le plein qui termine le dernier intervalle comparé : le cumul se vérifie jusqu'à lui. */
+    lastFillId: id<ExpenseId>(),
+    /** Pleins comptés mais payés sur un autre site que celui de l'équipement aujourd'hui. */
+    otherSites: count,
+  }),
+  /** L'équipement est dit ici : quand le plein est payé ailleurs que sur son site, l'alerte vise ce lieu. */
+  z.strictObject({ kind: z.literal('FILL_OVER_TANK'), assetId: id<AssetId>(), asset: z.string(), spentOn: day, litres: exact, tankLitres: exact }),
   z.strictObject({ kind: z.literal('CASE_WITHOUT_DECIDER'), number: z.int().positive(), dueAt: instant }),
 ]);
 export type RuleFacts = z.infer<typeof ruleFacts>;
@@ -205,7 +248,20 @@ export interface RuleReport {
   settings?: Readonly<Record<string, unknown>>;
   /** Quand la règle ne suit que certains enregistrements : ceux qu'elle a regardés. Un constat sur un autre n'est plus vérifié. */
   followed?: ReadonlySet<string>;
+  /**
+   * Quand les limites changent d'un enregistrement à l'autre : ce que la règle a pu juger (`judgedKey`), avec les réglages
+   * de chacun, écrits aussi dans les faits. Un constat absent de cette liste, ou jugé avec un autre réglage, n'est plus
+   * vérifié ; il n'est pas dit corrigé.
+   */
+  judged?: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
+  /** Le client n'a donné nulle part la limite que la règle compare : elle ne juge rien, et l'écran le dit. */
+  awaiting?: boolean;
+  /** La preuve d'un constat, donnée avec ses faits, a-t-elle disparu ? Il n'est alors plus vérifié, même si tout paraît conforme. */
+  undermined?: (recordId: string, periodKey: string, facts: Readonly<Record<string, unknown>>) => boolean;
+  /** Le fait qui range les preuves dans l'ordre. Une fois l'alerte close, seule une preuve plus récente en lève une autre. */
+  proof?: 'recordedAt';
 }
+export const judgedKey = (recordId: string, periodKey: string) => `${recordId}/${periodKey}`;
 
 // ————— API —————
 

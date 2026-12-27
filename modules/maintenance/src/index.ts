@@ -51,7 +51,7 @@ export {
   setInspectionLimit,
 } from './measurement-points.js';
 export type { LimitChange, Limits, LimitSettings, MeasurementPoint, MeasurementPointSummary, PointContent } from './measurement-points.js';
-export { discardMeasurement, followedPointsOf, listInspections, measurementsToWatch, recordInspection } from './inspections.js';
+export { discardMeasurement, findMeasurementsAtLimit, followedPointsOf, listInspections, measurementsToWatch, recordInspection } from './inspections.js';
 export type {
   Followed,
   InspectionSummary,

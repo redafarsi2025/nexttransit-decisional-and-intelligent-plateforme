@@ -376,11 +376,25 @@ describe('Données de démonstration', () => {
     // Des alertes de plusieurs domaines, rapprochées, avec un responsable ; un registre vérifié, un verdict déjà noté.
     const alerts = alertsResponse.parse(await get('/alerts'));
     expect(alerts.items.map(({ ruleCode }) => ruleCode)).toEqual(expect.arrayContaining(['HU-OBS-01', 'CN-END-01', 'DC-ACT-01']));
-    expect(alerts.open).toMatchObject({ unowned: 0, overdue: 0 });
+    // Relues ici depuis les valeurs du secteur : ce que la dernière tournée a trouvé à la limite, dans la règle de son système.
+    const limitRule = ({ systemCode }: { systemCode: string | null }) =>
+      ({ BRAKES: 'P0-INS-02', WHEELS_TYRES: 'P0-INS-03' })[systemCode ?? ''] ?? 'P0-INS-04';
+    const atLimit = sector.inspections.flatMap((point) =>
+      Object.entries(point.values).flatMap(([asset, values]) => {
+        const limits = point.own?.asset === asset ? point.own : point;
+        const last = Number(values.at(-1) ?? Number.NaN);
+        const reached = last <= Number(limits.lowLimit ?? Number.NaN) || last >= Number(limits.highLimit ?? Number.NaN);
+        return reached ? [`${limitRule(point)} ${asset}`] : [];
+      }),
+    );
+    expect(atLimit.length).toBeGreaterThan(0);
+    // Levée hier soir : le délai d'une mesure critique, quatre heures, est déjà passé, et la direction la voit.
+    const critical = atLimit.filter((one) => !one.startsWith('P0-INS-04')).length;
+    expect(alerts.open).toMatchObject({ unowned: 0, overdue: critical, critical });
     const complaint = alerts.items.find(({ ruleCode }) => ruleCode === 'HU-OBS-01');
     const { related } = alertResponse.parse(await get(`/alerts/${complaint?.id ?? ''}`));
-    // Au chantier, l'action en retard touche le même lieu.
-    const codes = related.map(({ alert }) => alert.ruleCode).filter((code) => code !== 'DC-ACT-01');
+    // Au chantier, l'action en retard touche le même lieu ; une limite atteinte aussi, selon le site de l'équipement.
+    const codes = related.map(({ alert }) => alert.ruleCode).filter((code) => code !== 'DC-ACT-01' && !code.startsWith('P0-'));
     // Le véhicule à l'arrêt mais utilisé s'y rapproche aussi quand il est du même site que le contrat contesté.
     const vehicle = sector.vehicles.find(({ code }) => code === sector.cast.toSign);
     const sameSite = sector.contracts.find(({ endsIn }) => endsIn < 0)?.site === vehicle?.site;
@@ -396,10 +410,20 @@ describe('Données de démonstration', () => {
       `CX-STP-01 ${sector.cast.toSign}`,
       `CX-WKO-01 ${sector.cast.falseAlarm}`,
     ]);
+    // Les limites du client alertent d'elles-mêmes, chacune sur l'équipement dont la démonstration raconte l'histoire.
+    const reached = exceptions.items.filter(({ ruleCode }) => ruleCode.startsWith('P0-'));
+    expect(reached.map(({ ruleCode, record, alert }) => `${ruleCode} ${record.label} ${alert?.status ?? 'sans alerte'}`).sort()).toEqual(
+      // Un plein plus grand que le réservoir laisse aussi des litres à expliquer : deux constats, un même équipement.
+      [`P0-FUL-01 ${sector.cast.thirsty}`, `P0-FUL-01 ${sector.cast.slot}`, `P0-FUL-02 ${sector.cast.slot}`, ...atLimit].map((one) => `${one} RAISED`).sort(),
+    );
     const used = alerts.items.find(({ ruleCode }) => ruleCode === 'CX-STP-01');
     expect(used).toMatchObject({ severity: 'HIGH', owner: { name: 'Responsable de parc démo (fictif)' }, facts: { fuelEntries: 1 } });
     expect(used?.facts?.kind === 'USED_WHILE_STOPPED' && (used.facts.advancedKm ?? used.facts.advancedHours)).toBeTruthy();
-    expect(exceptions.checks.every(({ awaiting }) => !awaiting)).toBe(true);
+    // Une entreprise qui n'a limité aucun point de freins ou de pneus le voit écrit : la règle attend, elle ne dit pas « rien ».
+    const limited = new Set(sector.inspections.filter(({ lowLimit, highLimit }) => lowLimit ?? highLimit).map(limitRule));
+    expect(exceptions.checks.filter(({ awaiting }) => awaiting).map(({ ruleCode }) => ruleCode).sort()).toEqual(
+      ['P0-INS-02', 'P0-INS-03', 'P0-INS-04'].filter((code) => !limited.has(code)),
+    );
     const { policy, rules } = alertRulesResponse.parse(await get('/alert-rules'));
     expect(policy).not.toBeNull();
     expect(rules.find(({ code }) => code === 'HU-OBS-01')?.verdicts).toEqual({ confirmed: 0, notConfirmed: 1, unknown: 0, open: 1 });
@@ -425,6 +449,18 @@ describe('Données de démonstration', () => {
 
   it('raconte dans l’ordre : les faits datent d’avant le chargement', async () => {
     expect(await misplaced()).toEqual([]);
+  });
+
+  // Après « raconte dans l'ordre » : le dossier s'ouvre maintenant, pas pendant l'histoire.
+  it('« Décider » sur les litres à expliquer, par l’atelier : la consommation entre au dossier, aucun coût', async () => {
+    const [sector] = sectors;
+    if (!sector) throw new Error('aucun secteur');
+    const workshop = await product.logIn(emailOf(sector, 'atelier'), password);
+    const { items } = alertsResponse.parse(await call(product, workshop, 'GET', '/alerts'));
+    const thirsty = items.find(({ ruleCode }) => ruleCode === 'P0-FUL-01');
+    const request = { question: 'Que faire ?', dueAt: '2099-12-31T08:00', related: [], causes: ['Cause possible'], options: [] };
+    const { indicators } = await call<{ indicators: { code: string; state: string }[] }>(product, workshop, 'POST', `/alerts/${thirsty?.id ?? ''}/case`, request);
+    expect(indicators.map(({ code, state }) => `${code} ${state}`).sort()).toEqual(['FL-02 CITED', 'FL-08 NOT_READABLE', 'FL-10 CITED', 'FL-20 NOT_READABLE']);
   });
 
   it('ne se charge pas deux fois', async () => {

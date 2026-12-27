@@ -1856,7 +1856,7 @@
     "back": "Tout le carburant",
     "asset": "Fiche de l'équipement",
     "partial": "Seulement les lieux que vous pouvez lire : un plein écrit ailleurs manquerait à la mesure.",
-    "observation": "En observation : aucune alerte n'est envoyée. Un écart est un fait à vérifier, jamais une faute.",
+    "observation": "Un écart est un fait à vérifier, jamais une faute. Une alerte ne part que si votre entreprise a activé la règle, dans Alertes, « Règles et délais ».",
     "list": {
       "title": "Par équipement",
       "caption": "Équipements, ceux qui demandent un regard d'abord",
@@ -1903,6 +1903,8 @@
       "notCompared": "{count, plural, one {# intervalle non jugé, faute de litres.} other {# intervalles non jugés, faute de litres.}}",
       "worth": "Leur valeur",
       "worthHint": "Au prix moyen payé pour ces mêmes pleins.",
+      "worthHidden": "Non visible",
+      "worthHiddenHint": "Elle demande le droit de lire les dépenses.",
       "estimate": "ESTIMATION",
       "limit": "Votre limite",
       "how": "À chaque plein complet, on ajoute ce qui dépasse la consommation attendue et l'écart admis. Un plein économe fait baisser le cumul, qui ne descend jamais sous zéro.",
@@ -2456,6 +2458,8 @@
     "openIndicator": "Voir le calcul et ses lignes",
     "openFuel": "Voir les dépenses de ces jours",
     "openExpense": "Voir les dépenses de ce jour",
+    "openInspections": "Voir ses inspections",
+    "openConsumption": "Voir son carburant",
     "since": "Depuis le <from></from>",
     "period": "Du <from></from> au <to></to>",
     "formerMember": "Ancien membre",
@@ -2603,6 +2607,26 @@
         "name": "Dossier sans décideur possible",
         "meaning": "Un dossier attend une décision, et seuls ceux qui l’ont préparé ont le droit de la prendre. Les congés ne sont pas connus."
       },
+      "P0-INS-02": {
+        "name": "Freins : limite atteinte",
+        "meaning": "La dernière mesure valable d’un point de freinage atteint la limite que vous avez fixée dans Inspections. Une mesure écartée ou trop ancienne n’est pas jugée."
+      },
+      "P0-INS-03": {
+        "name": "Roues et pneus : limite atteinte",
+        "meaning": "La dernière mesure valable d’un pneu ou d’une roue atteint la limite que vous avez fixée dans Inspections. Une mesure écartée ou trop ancienne n’est pas jugée."
+      },
+      "P0-INS-04": {
+        "name": "Autre mesure : limite atteinte",
+        "meaning": "La dernière mesure valable d’un autre point de contrôle atteint la limite que vous avez fixée dans Inspections. Une mesure écartée ou trop ancienne n’est pas jugée."
+      },
+      "P0-FUL-01": {
+        "name": "Litres à expliquer au-delà de votre limite",
+        "meaning": "Le cumul des litres au-dessus de la consommation attendue et de l’écart admis dépasse la limite réglée pour l’équipement, dans Carburant, onglet « Réglages »."
+      },
+      "P0-FUL-02": {
+        "name": "Plein plus grand que le réservoir",
+        "meaning": "Un plein dépasse la contenance réglée pour l’équipement, dans Carburant, onglet « Réglages ». Un plein sans litres n’est pas jugé."
+      },
       "HU-OBS-01": {
         "name": "Constat d’une personne",
         "meaning": "Une personne a écrit ce qu’elle a vu. Une autre peut le confirmer."
@@ -2625,6 +2649,9 @@
       "USED_WHILE_STOPPED": "Déclaré à l’arrêt depuis le {date}.{fuel, plural, =0 {} one { Un plein est enregistré pendant l’arrêt, le {last}.} other { # pleins sont enregistrés pendant l’arrêt, le dernier le {last}.}}{meter, select, KM { Le compteur a avancé de {km} km pendant l’arrêt, pour une marge de {marginKm} km.} HOURS { Le compteur a avancé de {hours} h pendant l’arrêt, pour une marge de {marginHours} h.} BOTH { Les compteurs ont avancé de {km} km et de {hours} h pendant l’arrêt, pour une marge de {marginKm} km et de {marginHours} h.} other {}}",
       "USED_WITHOUT_FUEL": "Dernier plein enregistré le {date}. Depuis, le compteur a avancé de {meter, select, KM {{km} km (limite fixée : {limitKm} km)} HOURS {{hours} h (limite fixée : {limitHours} h)} other {{km} km et {hours} h (limites fixées : {limitKm} km et {limitHours} h)}}, vu le {seen}.",
       "REPAIR_WITHOUT_ORDER": "{nature, select, PARTS {Pièces} other {Atelier extérieur}} : {amount}, le {date}. Aucun ordre de travail de cet équipement {days, plural, =0 {ce jour-là} one {à # jour près} other {à # jours près}}.",
+      "MEASUREMENT_AT_LIMIT": "{point} : {value}, mesuré le {date}. {side, select, LOW {Limite basse : {low}.} HIGH {Limite haute : {high}.} other {Limites : {low} et {high}.}}{until, select, NONE {} other { Mesure valable jusqu’au {until}.}}",
+      "FUEL_TO_EXPLAIN": "{litres} à expliquer depuis le {date}, pour une limite de {limit}. {compared, plural, one {# intervalle comparé} other {# intervalles comparés}} à la consommation attendue, {reference}, et à l’écart admis, {margin}.{notCompared, plural, =0 {} one { # intervalle non jugé, faute de litres.} other { # intervalles non jugés, faute de litres.}}{otherSites, plural, =0 {} one { # plein compté a été payé sur un autre site.} other { # pleins comptés ont été payés sur un autre site.}}",
+      "FILL_OVER_TANK": "{asset} : un plein de {litres} le {date}, pour un réservoir de {tank}.",
       "CASE_WITHOUT_DECIDER": "Dossier n° {number}, à décider avant le {date} : à part ceux qui l’ont préparé, aucun compte actif n’a le droit de le décider.",
       "ACTION_OVERDUE": "Action {position} du dossier n° {number} : à faire avant le {date}, toujours pas faite.",
       "REVIEW_OVERDUE": "Dossier n° {number} : résultat à revoir le {date}, toujours pas dit."
@@ -2859,6 +2886,107 @@
         "DO_NOTHING": {
           "summary": "Ne rien faire pour l’instant",
           "consequences": "Une personne qui a préparé le dossier peut encore le décider, en écrivant pourquoi. Son échéance peut passer."
+        }
+      },
+      "P0-INS-02": {
+        "question": "Que faire de {subject}, dont une mesure de freins atteint votre limite ?",
+        "cause": {
+          "a": "La pièce est arrivée au bout de son usure",
+          "b": "La mesure est fausse : instrument, unité ou point confondu",
+          "c": "La limite réglée ne convient pas à cet équipement"
+        },
+        "INSPECT": {
+          "summary": "Refaire la mesure avant de décider",
+          "consequences": "Dit si la limite est vraiment atteinte. Demande l’équipement et l’instrument quelques minutes."
+        },
+        "ACT": {
+          "summary": "Signaler une anomalie et faire réparer ou remplacer la pièce",
+          "consequences": "L’équipement repart avec une pièce contrôlée. Demande une pièce, un atelier et un temps d’arrêt."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. L’équipement continue avec une mesure à votre limite."
+        }
+      },
+      "P0-INS-03": {
+        "question": "Que faire de {subject}, dont une mesure de roue ou de pneu atteint votre limite ?",
+        "cause": {
+          "a": "La pièce est arrivée au bout de son usure",
+          "b": "La mesure est fausse : instrument, unité ou point confondu",
+          "c": "La limite réglée ne convient pas à cet équipement"
+        },
+        "INSPECT": {
+          "summary": "Refaire la mesure avant de décider",
+          "consequences": "Dit si la limite est vraiment atteinte. Demande l’équipement et l’instrument quelques minutes."
+        },
+        "ACT": {
+          "summary": "Signaler une anomalie et faire réparer ou remplacer la pièce",
+          "consequences": "L’équipement repart avec une pièce contrôlée. Demande une pièce, un atelier et un temps d’arrêt."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. L’équipement continue avec une mesure à votre limite."
+        }
+      },
+      "P0-INS-04": {
+        "question": "Que faire de {subject}, dont une mesure atteint votre limite ?",
+        "cause": {
+          "a": "La pièce est arrivée au bout de son usure",
+          "b": "La mesure est fausse : instrument, unité ou point confondu",
+          "c": "La limite réglée ne convient pas à cet équipement"
+        },
+        "INSPECT": {
+          "summary": "Refaire la mesure avant de décider",
+          "consequences": "Dit si la limite est vraiment atteinte. Demande l’équipement et l’instrument quelques minutes."
+        },
+        "ACT": {
+          "summary": "Signaler une anomalie et faire réparer ou remplacer la pièce",
+          "consequences": "L’équipement repart avec une pièce contrôlée. Demande une pièce, un atelier et un temps d’arrêt."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. L’équipement continue avec une mesure à votre limite."
+        }
+      },
+      "P0-FUL-01": {
+        "question": "Que faire des litres à expliquer de {subject} ?",
+        "cause": {
+          "a": "Un plein est oublié, écrit deux fois ou pris pour un autre équipement",
+          "b": "Un relevé de compteur est faux",
+          "c": "La charge, le trajet ou le travail ont changé",
+          "d": "L’équipement consomme plus : moteur, pneus ou freins à contrôler"
+        },
+        "INSPECT": {
+          "summary": "Vérifier les pleins et les compteurs depuis cette date, puis faire contrôler l’équipement",
+          "consequences": "Dit si l’écart vient de la saisie, du travail ou de la mécanique. Demande les bons et un passage à l’atelier."
+        },
+        "ACT": {
+          "summary": "Corriger les pleins faux ou manquants, ou la consommation attendue",
+          "consequences": "Le cumul redevient juste. Une nouvelle consommation attendue le fait repartir de zéro."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. L’écart peut continuer à grandir sans être expliqué."
+        }
+      },
+      "P0-FUL-02": {
+        "question": "Que faire du plein plus grand que le réservoir, pour {subject} ?",
+        "cause": {
+          "a": "Les litres sont mal écrits, ou plusieurs pleins sont sur une ligne",
+          "b": "Ce plein a aussi rempli un jerrican, une cuve ou un autre équipement",
+          "c": "La contenance réglée n’est pas la bonne"
+        },
+        "INSPECT": {
+          "summary": "Comparer la dépense au bon ou à la facture",
+          "consequences": "Dit si les litres sont justes. Demande de retrouver le bon."
+        },
+        "ACT": {
+          "summary": "Annuler la dépense fausse et la réécrire, ou corriger la contenance",
+          "consequences": "La consommation redevient juste. Demande la bonne valeur."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. La consommation de l’équipement peut rester fausse."
         }
       },
       "other": {

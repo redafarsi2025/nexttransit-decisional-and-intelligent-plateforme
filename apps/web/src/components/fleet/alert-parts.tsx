@@ -9,6 +9,7 @@ import { Hypothesis } from './availability';
 import { CalendarDate, dateText, decimalText, Instant, instantText, percentText, type Active } from './common';
 import { listHref } from './expense-criteria';
 import { indicatorHref } from './indicator-criteria';
+import { useMeasure, useMeasurementUnits } from './inspection-parts';
 
 /** Une alerte prend la couleur du sujet de sa règle ; sa gravité garde sa pastille et son mot. */
 export const domainTone = {
@@ -35,13 +36,15 @@ export function AlertStatusBadge({ status }: { status: AlertStatus }) {
 }
 
 /** Les faits en une phrase, avec leurs nombres exacts et leurs dates dans le fuseau du client. */
-export function useFactsText(timeZone: string): (facts: RuleFacts) => string {
+export function useFactsText(timeZone: string): (facts: RuleFacts, measure: ReturnType<typeof useMeasure>) => string {
   const locale = useLocale();
   const t = useTranslations('Alerts.facts');
   const names = useTranslations('Indicators.name');
+  const units = useTranslations('Indicators');
   const number = (value: string | null) => (value === null ? '' : decimalText(locale, value));
   const metersOf = (km: string | null, hours: string | null) => (km === null ? (hours === null ? 'NONE' : 'HOURS') : hours === null ? 'KM' : 'BOTH');
-  return (facts) => {
+  const litres = (value: string) => `\u2068${units('litres', { value: decimalText(locale, value) })}\u2069`;
+  return (facts, measure) => {
     switch (facts.kind) {
       case 'INDICATOR_BELOW_TARGET':
         return t(facts.kind, {
@@ -92,6 +95,38 @@ export function useFactsText(timeZone: string): (facts: RuleFacts) => string {
           date: dateText(locale, facts.spentOn),
           days: facts.nearbyDays,
         });
+      case 'MEASUREMENT_AT_LIMIT': {
+        const { point, position, unitCode, lowLimit, highLimit, validUntil } = facts;
+        const limit = (value: string | null) => (value === null ? '' : measure(unitCode, value));
+        return t(facts.kind, {
+          // Le nom du point est écrit par le client, dans sa langue.
+          point: `\u2068${position === null ? point : `${point} (${position})`}\u2069`,
+          value: measure(unitCode, facts.value),
+          date: dateText(locale, facts.measuredOn),
+          side: highLimit === null ? 'LOW' : lowLimit === null ? 'HIGH' : 'BOTH',
+          low: limit(lowLimit),
+          high: limit(highLimit),
+          until: validUntil === null ? 'NONE' : dateText(locale, validUntil),
+        });
+      }
+      case 'FUEL_TO_EXPLAIN':
+        return t(facts.kind, {
+          litres: litres(facts.litres),
+          limit: litres(facts.limitLitres),
+          date: dateText(locale, facts.since),
+          reference: `\u2068${units(`litresPerUse.${facts.meter}`, { value: decimalText(locale, facts.reference) })}\u2069`,
+          margin: percentText(locale, facts.marginPercent),
+          compared: facts.compared,
+          notCompared: facts.notCompared,
+          otherSites: facts.otherSites,
+        });
+      case 'FILL_OVER_TANK':
+        return t(facts.kind, {
+          asset: `\u2068${facts.asset}\u2069`,
+          litres: litres(facts.litres),
+          date: dateText(locale, facts.spentOn),
+          tank: litres(facts.tankLitres),
+        });
       case 'CASE_WITHOUT_DECIDER':
         return t(facts.kind, { number: String(facts.number), date: instantText(locale, facts.dueAt, timeZone) });
     }
@@ -112,15 +147,24 @@ function citedExpenses(facts: RuleFacts, subject: Subject): { text: 'openFuel' |
   return null;
 }
 
+/** La preuve d'une limite atteinte : les inspections de l'équipement, ou ses litres, que l'atelier lit sans les montants. */
+function limitProof(facts: RuleFacts, subject: Subject): { text: 'openInspections' | 'openConsumption'; href: string } | null {
+  if (facts.kind === 'FILL_OVER_TANK') return { text: 'openConsumption', href: `/fuel/${facts.assetId}` };
+  if (subject.kind !== 'ASSET') return null;
+  if (facts.kind === 'FUEL_TO_EXPLAIN') return { text: 'openConsumption', href: `/fuel/${subject.id}` };
+  return facts.kind === 'MEASUREMENT_AT_LIMIT' ? { text: 'openInspections', href: `/assets/${subject.id}?view=care` } : null;
+}
+
 /** Les faits, leur marque d'hypothèse, et le lien vers leur preuve : le calcul d'un indicateur, les dépenses citées, ou le dossier d'une action. */
 export function Facts({ facts, subject, active }: { facts: RuleFacts; subject?: Subject; active: Active }) {
   const t = useTranslations('Alerts');
   const text = useFactsText(active.timeZone);
+  const measure = useMeasure(useMeasurementUnits(facts.kind === 'MEASUREMENT_AT_LIMIT'));
   const cited = facts.kind === 'INDICATOR_BELOW_TARGET' ? facts : null;
-  const expenses = subject === undefined ? null : citedExpenses(facts, subject);
+  const proof = subject === undefined ? null : (citedExpenses(facts, subject) ?? limitProof(facts, subject));
   return (
     <p className="description">
-      {text(facts)}
+      {text(facts, measure)}
       {cited !== null && cited.assumption !== null && <> <Hypothesis /></>}
       {cited !== null && subject !== undefined && (
         <>
@@ -128,10 +172,10 @@ export function Facts({ facts, subject, active }: { facts: RuleFacts; subject?: 
           <Link href={indicatorHref(cited.indicator, { from: cited.firstDay, to: cited.lastDay, node: subject.nodeId })}>{t('openIndicator')}</Link>
         </>
       )}
-      {expenses !== null && (
+      {proof !== null && (
         <>
           {' '}
-          <Link href={expenses.href}>{t(expenses.text)}</Link>
+          <Link href={proof.href}>{t(proof.text)}</Link>
         </>
       )}
       {facts.kind === 'ACTION_OVERDUE' && (

@@ -66,6 +66,8 @@ const drift = z.strictObject({
   notCompared: count,
   /** Ce que valent ces litres au prix moyen payé, estimation ; `null` : aucun litre à expliquer, ou deux devises. */
   worth: z.strictObject({ amount: z.string(), currency: z.string() }).nullable(),
+  /** Cette valeur existe peut-être, mais la personne ne lit pas toutes ces dépenses. */
+  worthHidden: z.boolean(),
 });
 const summary = {
   assetId: id<AssetId>(),

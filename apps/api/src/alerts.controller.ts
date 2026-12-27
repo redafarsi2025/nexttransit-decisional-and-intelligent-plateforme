@@ -116,6 +116,8 @@ export class AlertsController {
       const days = await daysOf(transaction, alert);
       const codes = new Set(impactsOf(target));
       if (alert.facts?.kind === 'INDICATOR_BELOW_TARGET') codes.add(alert.facts.indicator);
+      // Les litres à expliquer se lisent avec la consommation de l'équipement, sans aucun montant.
+      if (alert.facts?.kind === 'FUEL_TO_EXPLAIN') codes.add('FL-10');
       const cited: AlertCaseResponse['indicators'] = [];
       for (const code of codes) {
         try {

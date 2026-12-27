@@ -60,7 +60,7 @@ beforeAll(async () => {
       ('ESSAI_ROLES', 'role.assign'), ('ESSAI_ROLES', 'organization.read'),
       ('ESSAI_ROLES', 'import.read'), ('ESSAI_ROLES', 'import.manage'),
       ('ESSAI_ROLES', 'asset.read'), ('ESSAI_ROLES', 'asset.manage'), ('ESSAI_ROLES', 'meter.record'),
-      ('ESSAI_ROLES', 'expense.read'), ('ESSAI_ROLES', 'downtime_cost.read'), ('ESSAI_ROLES', 'expense.manage'),
+      ('ESSAI_ROLES', 'expense.read'), ('ESSAI_ROLES', 'fuel.read'), ('ESSAI_ROLES', 'downtime_cost.read'), ('ESSAI_ROLES', 'expense.manage'),
       ('ESSAI_ROLES', 'contract.read'), ('ESSAI_ROLES', 'contract.manage'), ('ESSAI_ROLES', 'contract.confirm'),
       ('ESSAI_ROLES', 'defect.report'), ('ESSAI_ROLES', 'downtime.declare'), ('ESSAI_ROLES', 'downtime.plan'),
       ('ESSAI_ROLES', 'work_order.propose'), ('ESSAI_ROLES', 'service_plan.manage'), ('ESSAI_ROLES', 'inspection.record'), ('ESSAI_ROLES', 'inspection_limit.manage'),

@@ -18,6 +18,7 @@ export const permissions = [
   'meter.record',
   'expense.read',
   'expense.manage',
+  'fuel.read',
   'contract.read',
   'contract.manage',
   'contract.confirm',

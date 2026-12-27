@@ -39,6 +39,11 @@ const prefilled: Record<string, readonly string[]> = {
   'CX-FUL-01': ['a', 'b', 'c', 'd'],
   'CX-WKO-01': ['a', 'b', 'c'],
   'CX-DEC-01': ['a', 'b', 'c'],
+  'P0-INS-02': ['a', 'b', 'c'],
+  'P0-INS-03': ['a', 'b', 'c'],
+  'P0-INS-04': ['a', 'b', 'c'],
+  'P0-FUL-01': ['a', 'b', 'c', 'd'],
+  'P0-FUL-02': ['a', 'b', 'c'],
 };
 const option = { summary: expect.any(String) as string, consequences: expect.any(String) as string };
 

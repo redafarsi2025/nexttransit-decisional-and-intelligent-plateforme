@@ -1,6 +1,6 @@
 'use client';
 // Carburant sans boîtier : consommation entre deux pleins complets, pleins plus grands que le réservoir, litres à
-// expliquer. En observation : aucune alerte, aucune cause nommée. Sans réglage du client, l'écran dit « en attente ».
+// expliquer. Aucune cause nommée, aucun montant sans le droit de lire les dépenses. Sans réglage du client, l'écran dit « en attente ».
 import { earliestDay, latestDay, type AssetFuelResponse, type FuelResponse, type IndicatorMeter } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
@@ -70,9 +70,11 @@ export function FuelOverview() {
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')}>
-        <Link className="button secondary" href="/expenses">
-          {t('list.emptyLink')}
-        </Link>
+        {active.permissions.includes('expense.read') && (
+          <Link className="button secondary" href="/expenses">
+            {t('list.emptyLink')}
+          </Link>
+        )}
       </PageHead>
       <PeriodChoice active={active} days={days} onChange={setDays} />
       {loadFailure ? <Failed failure={loadFailure} /> : data ? <FuelList data={data} /> : <Loading />}
@@ -210,16 +212,18 @@ export function AssetFuel({ id }: { id: string }) {
 
 function FuelDetail({ data, active, onChanged }: { data: AssetFuelResponse; active: Active; onChanged: () => Promise<unknown> }) {
   const views = useTranslations('Views');
+  /** Ouvrir une dépense demande de lire les dépenses : l'atelier voit les litres, sans ce lien. */
+  const expenses = active.permissions.includes('expense.read');
   return (
     <Views label={views('sections')} tabs={[{ id: 'summary', label: views('tab.summary') }, { id: 'fills', label: views('tab.fills') }, { id: 'settings', label: views('tab.settings') }]}>
       <View id="summary">
         <Measure data={data} />
         <Drift data={data} />
-        {data.largeFills.length > 0 && <LargeFills data={data} />}
+        {data.largeFills.length > 0 && <LargeFills data={data} expenses={expenses} />}
       </View>
       <View id="fills">
         <Intervals data={data} />
-        {data.unusedFullTanks.length > 0 && <UnusedFullTanks data={data} />}
+        {data.unusedFullTanks.length > 0 && <UnusedFullTanks data={data} expenses={expenses} />}
       </View>
       <View id="settings">
         <Settings data={data} active={active} onChanged={onChanged} />
@@ -298,6 +302,11 @@ function Drift({ data }: { data: AssetFuelResponse }) {
                   {t('drift.worthHint')}
                 </Tile>
               )}
+              {drift.worthHidden && (
+                <Tile label={t('drift.worth')} value={<span className="no-figure">{t('drift.worthHidden')}</span>}>
+                  {t('drift.worthHiddenHint')}
+                </Tile>
+              )}
             </dl>
           )}
           {drift.compared === 0 && drift.notCompared === 0 && <p>{t.rich('drift.nothing', { date: () => <CalendarDate value={drift.since} /> })}</p>}
@@ -312,7 +321,7 @@ function Drift({ data }: { data: AssetFuelResponse }) {
   );
 }
 
-function LargeFills({ data }: { data: AssetFuelResponse }) {
+function LargeFills({ data, expenses }: { data: AssetFuelResponse; expenses: boolean }) {
   const t = useTranslations('Fuel.large');
   return (
     <section {...card('money')} aria-labelledby="fuel-large">
@@ -322,7 +331,7 @@ function LargeFills({ data }: { data: AssetFuelResponse }) {
         {data.largeFills.map(({ expenseId, day, litres, tankLitres }) => (
           <li key={expenseId}>
             <CalendarDate value={day} /> : {t.rich('item', { litres: () => <Litres value={litres} />, tank: () => <Litres value={tankLitres} /> })}{' '}
-            <ExpenseLink day={day} asset={data.assetId} />
+            {expenses && <ExpenseLink day={day} asset={data.assetId} />}
           </li>
         ))}
       </ul>
@@ -407,7 +416,7 @@ function OverLimit() {
   return <> <span className="badge quarantined">{t('over')}</span></>;
 }
 
-function UnusedFullTanks({ data }: { data: AssetFuelResponse }) {
+function UnusedFullTanks({ data, expenses }: { data: AssetFuelResponse; expenses: boolean }) {
   const t = useTranslations('Fuel.unused');
   return (
     <section {...card('evidence')} aria-labelledby="fuel-unused">
@@ -416,7 +425,7 @@ function UnusedFullTanks({ data }: { data: AssetFuelResponse }) {
       <ul>
         {data.unusedFullTanks.map(({ expenseId, day, reason }) => (
           <li key={expenseId}>
-            <CalendarDate value={day} /> : {t(`reason.${reason}`)} <ExpenseLink day={day} asset={data.assetId} />
+            <CalendarDate value={day} /> : {t(`reason.${reason}`)} {expenses && <ExpenseLink day={day} asset={data.assetId} />}
           </li>
         ))}
       </ul>

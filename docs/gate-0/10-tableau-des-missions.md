@@ -55,7 +55,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.20** Tendance d'usure | **Calcul fait, fusionné ; écrans absents** | 3.6, 3.9, 3.10 | Écran des pneus livré avec la 3.10 ; ici, plaquettes et batterie, avec le même calcul | Akram, Redha | P | Pendant |
 | **3.11** La réparation qui n'a pas tenu | À faire | *3.3*, 3.9 | Même système en panne dans le délai réglé : reliée à la précédente, sans fusion des dossiers | Akram | P | Pendant |
 | **3.21** Appoints anormaux | À faire | *3.2*, 3.5 | Comparé à l'équipement lui-même ; aucun nom de personne | Akram | P | Pendant |
-| **3.22** Onze règles du catalogue | À faire | *2.5*, *3.2*, 3.4, 3.6, 3.12 | Cinq cas de référence par règle ; un fait vu par deux règles ne fait qu'une alerte | Akram | M | Pendant |
+| **3.22** Onze règles du catalogue | Quatre règles à fusionner (inspections, gasoil) ; sept à faire | *2.5*, *3.2*, 3.4, 3.6, 3.12 | Cinq cas de référence par règle ; un fait vu par deux règles ne fait qu'une alerte | Akram | M | Pendant |
 | **3.23** Règles croisées, seconde partie | À faire | 3.5, 3.7, 3.12, 3.22 | Utilisé avec un document expiré ; deux entretiens proposés en un seul arrêt | Akram | P | Pendant |
 | **3.38** Ce que les résultats nous apprennent | À faire | *3.3*, 3.10, *3.25*, 3.35 | Taux affiché avec son nombre de cas, selon le dossier 12 ; aucun seuil ne change sans une autre personne | Akram, Redha | M | Pendant |
 | **3.27** Factures clients et retards | À faire, attend O-45 | *3.24*, *3.25* | Créances refaites depuis les lignes ; deux devises jamais additionnées | Akram, Redha | G | Après |

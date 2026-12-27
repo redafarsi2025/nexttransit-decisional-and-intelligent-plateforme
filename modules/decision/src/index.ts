@@ -19,7 +19,7 @@ export type { ActionChange, ActionProof, CaseFollowUp, NewAction, NewOutcome } f
 export type { SubjectState } from './option-costs.js';
 export { findCasesWithoutDecider } from './deciders.js';
 export { listAlerts, observe, readAlert, treatAlert } from './alerts.js';
-export { applyReport, followAlerts, followedPeriods, recordFailure } from './engine.js';
+export { applyReport, followAlerts, followedPeriods, followedRecords, recordFailure } from './engine.js';
 export { findOverdueCases, listExceptions } from './exceptions.js';
 export { listRules, readRuleParameters, setAlertPolicy, setRule } from './rules.js';
 export type { AlertFilter, AlertGesture, NewObservation } from './alerts.js';

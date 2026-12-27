@@ -3,6 +3,8 @@
 // leur saisie. Une limite absente se dit, aucune n'est proposée.
 import { signedMeasurementUnits, validityDaysMaximum, type AssetInspectionsResponse, type InspectionLimits, type InspectionVerdictCode, type MeasurementUnitsResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
+import { get } from '../../lib/api';
 import { CalendarDate, decimalText, Instant, Labeled, type Active } from './common';
 
 export type Units = MeasurementUnitsResponse['items'];
@@ -16,6 +18,23 @@ export const keyboardOf = (unitCode: string, ...known: (string | null | undefine
   signedMeasurementUnits.includes(unitCode) || known.some((value) => value?.startsWith('-')) ? 'text' : 'decimal';
 /** Ce que l'API reçoit : un point décimal. */
 export const measureOf = (typed: string): string => typed.trim().replace(',', '.');
+
+// La liste est commune à tous les clients : une page qui montre dix mesures ne la demande qu'une fois.
+let known: Promise<Units> | null = null;
+/** Les unités pour une phrase ; vides tant que la liste n'est pas lue, le code de l'unité s'affiche alors. */
+export function useMeasurementUnits(needed: boolean): Units {
+  const [units, setUnits] = useState<Units>([]);
+  useEffect(() => {
+    if (!needed) return;
+    known ??= get<MeasurementUnitsResponse>('/measurement-units').then((answer) => {
+      if (answer.ok) return answer.data.items;
+      known = null;
+      return [];
+    });
+    void known.then(setUnits);
+  }, [needed]);
+  return units;
+}
 
 /** Le symbole d'une unité dans la langue de la page. */
 export function useUnitName(units: Units): (code: string) => string {

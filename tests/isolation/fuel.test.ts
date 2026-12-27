@@ -472,7 +472,7 @@ describe('cumul des écarts', () => {
 // ————— Droits et réglages —————
 
 describe('droits et isolation', () => {
-  it('se lit avec les dépenses, se règle avec elles, sur le lieu de l’équipement', async () => {
+  it('se lit avec son droit, se règle avec les dépenses, sur le lieu de l’équipement', async () => {
     const org = await company();
     const [here, there] = [await truck(org, 'CAM-01'), await truck(org, 'CAM-02', org.otherSite)];
     await fill(org, here, day(2), '1000');
@@ -483,11 +483,37 @@ describe('droits et isolation', () => {
     expect(await list(org, reader)).toMatchObject({ assets: [{ code: 'CAM-01' }], withoutFuel: 0, partial: true });
     expect(await refusal(() => read(org, there, october, reader))).toBe('refusé');
     expect((await panel(org, here, 'counted', { member: reader })).gaps).toContainEqual({ code: 'READABLE_PLACES_ONLY' });
-    expect(await refusal(() => read(org, here, october, workshop))).toBe('refusé');
-    expect(await list(org, workshop)).toMatchObject({ assets: [], withoutFuel: 0 });
+    const technician = await memberWith(org, 'TECHNICIAN');
+    expect(await refusal(() => read(org, here, october, technician))).toBe('refusé');
+    expect(await list(org, technician)).toMatchObject({ assets: [], withoutFuel: 0 });
+    expect(await list(org, workshop)).toMatchObject({ assets: [{ code: 'CAM-01' }, { code: 'CAM-02' }], partial: false });
+    expect((await read(org, here, october, workshop)).canManage).toBe(false);
+    expect(await refusal(() => set(org, here, { tankLitres: '1' }, workshop))).toBe('refusé');
     expect((await read(org, here, october, auditor)).canManage).toBe(false);
     expect(await refusal(() => set(org, here, { tankLitres: '1' }, auditor))).toBe('refusé');
     expect((await read(org, here)).canManage).toBe(true);
+  });
+
+  it('montre à l’atelier les litres et la consommation, jamais un montant, et le dit', async () => {
+    const org = await company();
+    const asset = await truck(org, 'CAM-01');
+    await set(org, asset, { reference: km('5'), marginPercent: '0', limitLitres: '10' });
+    await fill(org, asset, day(2), '1000', { amount: '4321' });
+    await fill(org, asset, day(6), '2000', { amount: '4321' });
+    const workshop = await memberWith(org, 'WORKSHOP_MANAGER');
+    const seen = await read(org, asset, october, workshop);
+    expect(seen).toMatchObject({ litres: '200', consumption: { value: '10' }, drift: { total: '50', over: true, worth: null, worthHidden: true } });
+    expect((await list(org, workshop)).assets).toMatchObject([{ drift: { total: '50', worth: null, worthHidden: true } }]);
+    const figure = await panel(org, asset, 'counted', { member: workshop });
+    expect(figure).toMatchObject({ outcome: { value: '10' }, gaps: [] });
+    expect(JSON.stringify([seen, figure])).not.toMatch(/43\.21|4321|DZD/);
+    // La même page, pour qui lit les dépenses.
+    expect(await read(org, asset)).toMatchObject({ drift: { worth: { amount: '2160.5', currency: 'DZD' }, worthHidden: false } });
+    // Un plein payé dans un lieu où la personne ne lit que les litres cache la valeur entière, jamais une partie.
+    await make.role(org.tenant, workshop.id, 'FLEET_MANAGER', org.site);
+    expect(await read(org, asset, october, workshop)).toMatchObject({ drift: { worthHidden: false } });
+    await admin.query('UPDATE assets.expense SET org_node_id = $1 WHERE tenant_id = $2 AND spent_on = $3', [org.otherSite, org.tenant, day(6)]);
+    expect(await read(org, asset, october, workshop)).toMatchObject({ litres: '200', drift: { worth: null, worthHidden: true } });
   });
 
   it('ne compte jamais un plein écrit dans un lieu que la personne ne lit pas', async () => {

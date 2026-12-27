@@ -302,12 +302,15 @@ export interface ExpenseSummary {
   cancelReason: string | null;
 }
 
-/** Ce que compte un critère, écrit une seule fois pour la liste et pour les coûts. `e` : la dépense. */
-export function countedBy(reader: Reader, filter: ExpenseFilter) {
+/**
+ * Ce que compte un critère, écrit une seule fois pour la liste et pour les coûts. `e` : la dépense. Avec `fuel.read`,
+ * l'appelant ne montre que des litres : un montant demande `expense.read` sur le lieu de la dépense.
+ */
+export function countedBy(reader: Reader, filter: ExpenseFilter, permission: 'expense.read' | 'fuel.read' = 'expense.read') {
   const { from, to, currency, categoryId, nodeId, asset, contractCode, setAside, supplierId } = filter;
   return sql.join(
     [
-      sql`e.org_node_id IN ${reader.visibleNodes('expense.read')}`,
+      sql`e.org_node_id IN ${reader.visibleNodes(permission)}`,
       ...(from === undefined ? [] : [sql`e.spent_on >= ${calendarDate(from)}::date`]),
       ...(to === undefined ? [] : [sql`e.spent_on <= ${calendarDate(to)}::date`]),
       ...(currency === undefined ? [] : [sql`e.currency = ${currency}`]),

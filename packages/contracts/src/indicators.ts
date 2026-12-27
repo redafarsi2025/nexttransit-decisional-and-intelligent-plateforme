@@ -40,7 +40,7 @@ export const lineUnitOf = {
 export type IndicatorMeter = (typeof indicatorMeters)[number];
 
 /** Droits que peut demander la lecture d'un indicateur : ceux de ses données, dits par sa définition. */
-export const indicatorPermissions = ['asset.read', 'downtime_cost.read', 'expense.read'] as const;
+export const indicatorPermissions = ['asset.read', 'downtime_cost.read', 'expense.read', 'fuel.read'] as const;
 export type IndicatorPermission = (typeof indicatorPermissions)[number];
 
 /** Ce qui empêche le calcul : une donnée absente n'est jamais zéro. */
