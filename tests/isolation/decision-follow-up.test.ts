@@ -866,7 +866,7 @@ describe('une revue : ce que la base refuse seule', () => {
     expect(await refusal(() => review(org, manager, found.caseId))).toBe('decision.review_not_measured');
     expect(await attempt(await kpi(manager, { entity_id: null, org_node_id: org.site }))).toBe('outcome_indicator');
     expect(await attempt(await kpi(manager, { currency: 'EUR' }))).toBe('outcome_indicator');
-    expect(await attempt(await kpi(manager, { kpi_code: 'FL-20' }))).toBe('outcome_indicator');
+    expect(await attempt(await kpi(manager, { kpi_code: 'FL-20', kpi_version: 2 }))).toBe('outcome_indicator');
     expect(await attempt(await kpi(manager, { per_unit: 'KM' }))).toBe('outcome_indicator');
     expect(await attempt(await kpi(manager, { first_day: dayIn(-45) }))).toBe('outcome_period');
     // Après la décision, mais avant que l'action soit faite : c'est encore l'ancienne situation.

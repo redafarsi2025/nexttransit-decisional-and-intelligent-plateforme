@@ -52,9 +52,9 @@ export async function listTracking(
       e.org_node_id IN ${readable} AS "canOpen", s.starts_at AS "arrivedAt", s.ends_at AS "leftAt",
       CASE WHEN a.activated_at IS NOT NULL THEN greatest(a.activated_at, s.starts_at) END AS "activatedAt", track.until AS "retiredAt",
       greatest(
-        CASE WHEN s.starts_at < ${until} THEN s.starts_at END,
+        CASE WHEN s.starts_at < least(${until}, track.until) THEN s.starts_at END,
         (SELECT max(m.departed_at) FROM assets.asset_movement m
-          WHERE m.tenant_id = a.tenant_id AND m.asset_id = a.id AND m.cancelled_at IS NULL AND m.departed_at < ${until}
+          WHERE m.tenant_id = a.tenant_id AND m.asset_id = a.id AND m.cancelled_at IS NULL AND m.departed_at < least(${until}, track.until)
             AND (s.starts_at IS NULL OR m.departed_at >= s.starts_at) AND (s.ends_at IS NULL OR m.departed_at < s.ends_at)),
         (SELECT max(last.read_at) FROM assets.asset_meter m
           CROSS JOIN LATERAL (

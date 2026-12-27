@@ -4,9 +4,8 @@ import type pg from 'pg';
 /** Un transfert passé, parti la veille : la base refuse d'écrire l'histoire après coup, d'où l'écriture sans déclencheur. */
 export async function pastTransfer(
   admin: pg.Client,
-  { tenant, asset, from, to, by, arrivedAt }: { tenant: TenantId; asset: AssetId; from: OrgNodeId; to: OrgNodeId; by: MembershipId; arrivedAt: Date },
+  { tenant, asset, from, to, by, arrivedAt, departedAt = new Date(arrivedAt.getTime() - 86_400_000) }: { tenant: TenantId; asset: AssetId; from: OrgNodeId; to: OrgNodeId; by: MembershipId; arrivedAt: Date; departedAt?: Date },
 ): Promise<void> {
-  const departedAt = new Date(arrivedAt.getTime() - 86_400_000);
   await admin.query('BEGIN');
   try {
     await admin.query('SET LOCAL session_replication_role = replica');

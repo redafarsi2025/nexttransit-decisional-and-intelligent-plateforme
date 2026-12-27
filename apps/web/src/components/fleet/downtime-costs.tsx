@@ -322,11 +322,18 @@ function StopRow({ stop, chosen, active, money }: { stop: Stop; chosen: Downtime
         </ul>
       </td>
       <td>
-        {stop.workOrders.map(({ id, number }) => (
-          <Link className="block" key={id} href={`/work-orders/${id}`}>
-            {maintenance('workOrders.number', { number: String(number) })}
-          </Link>
-        ))}
+        {stop.workOrders.map(({ id, number }) => {
+          const label = maintenance('workOrders.number', { number: String(number) });
+          return stop.canOpen ? (
+            <Link className="block" key={id} href={`/work-orders/${id}`}>
+              {label}
+            </Link>
+          ) : (
+            <span className="block" key={id}>
+              {label}
+            </span>
+          );
+        })}
       </td>
     </tr>
   );

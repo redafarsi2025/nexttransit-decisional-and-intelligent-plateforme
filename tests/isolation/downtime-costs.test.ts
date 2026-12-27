@@ -258,7 +258,23 @@ describe('transfert pendant un arrêt', () => {
     expect(whole.steps.every(({ stops }) => stops === 1)).toBe(true);
     expect(whole.fleet.unplannedStops).toBe(1);
     expect(await parts(await colleague(org, 'FLEET_MANAGER', asset.site))).toEqual([first]);
-    expect(await parts(await colleague(org, 'FLEET_MANAGER', other.site))).toEqual([last]);
+    const local = await colleague(org, 'FLEET_MANAGER', other.site);
+    expect(await parts(local)).toEqual([last]);
+    // Un arrêt entier d'avant l'arrivée : l'historique de l'équipement suit, son coût aussi ; jamais dans l'autre sens.
+    const stays = (member: Member) =>
+      as(org, member, (transaction) => {
+        const authorization = authorize(transaction, { kind: 'MEMBER', membershipId: member.id });
+        const reader = { can: authorization.can.bind(authorization), visibleNodes: authorization.visibleNodes.bind(authorization) };
+        return listTracking(transaction, reader, { from: october.from, until: october.to, asset: asset.id });
+      });
+    const everything = await stays(org.member);
+    const pastOf = async (member: Member) => {
+      const { stops } = await as(org, member, (transaction, caller) => downtimeCostsOf(transaction, caller, { ...october, tracked: everything }));
+      return { allowed: (await stays(member)).length, stops: stops.map(({ costReadable }) => costReadable) };
+    };
+    expect(await pastOf(local)).toEqual({ allowed: 2, stops: [true, true] });
+    // Séjours transmis par erreur : seule sa part se relit.
+    expect(await pastOf(await colleague(org, 'FLEET_MANAGER', asset.site))).toEqual({ allowed: 0, stops: [true] });
   });
 });
 

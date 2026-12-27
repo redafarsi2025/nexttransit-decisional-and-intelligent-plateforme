@@ -66,20 +66,23 @@ export async function availabilityOf<T extends TrackedAsset>(
   const stopRows = read ?? (await stopsOf(transaction, reader, { from, to, tracked }));
   // Une anomalie rejetée n'est pas un fait ; la signature d'un ordre dit que quelqu'un a vu l'actif. Un fait d'avant
   // l'arrivée ou d'après le départ ne dit rien du temps suivi sur ce site.
+  // Chaque source se lit pour un actif et un séjour : réunies d'abord, elles se reliraient en entier pour chaque actif.
+  const during = sql`f.at < least(${to}, gone.until) AND (s.starts_at IS NULL OR f.at >= s.starts_at)`;
   const { rows: factRows } = await sql<{ stay: number; at: Date }>`
-    SELECT t.stay, max(f.at) AS at FROM ${staysRead(reader, tracked)}
+    SELECT t.stay, last.at FROM ${staysRead(reader, tracked)}
     LEFT JOIN jsonb_to_recordset(${JSON.stringify(
       tracked.flatMap(({ retiredAt }, stay) => (retiredAt ? [{ stay, until: retiredAt.toISOString() }] : [])),
     )}::jsonb) AS gone(stay int, until timestamptz) ON gone.stay = t.stay
-    JOIN (
-      SELECT d.tenant_id, d.asset_id, d.observed_at AS at FROM maintenance.defect d WHERE d.status <> 'REJECTED'
-      UNION ALL SELECT d.tenant_id, d.asset_id, d.started_at FROM maintenance.downtime_event d
-      UNION ALL SELECT d.tenant_id, d.asset_id, d.ended_at FROM maintenance.downtime_event d WHERE d.ended_at IS NOT NULL
-      UNION ALL SELECT w.tenant_id, w.asset_id, r.signed_at FROM maintenance.technical_release r
-        JOIN maintenance.work_order w ON w.tenant_id = r.tenant_id AND w.id = r.work_order_id
-    ) f ON f.tenant_id = a.tenant_id AND f.asset_id = a.id
-    WHERE f.at < least(${to}, gone.until) AND (s.starts_at IS NULL OR f.at >= s.starts_at)
-    GROUP BY t.stay`.execute(transaction);
+    CROSS JOIN LATERAL (SELECT greatest(
+      (SELECT max(f.at) FROM (SELECT d.observed_at AS at FROM maintenance.defect d
+        WHERE d.tenant_id = a.tenant_id AND d.asset_id = a.id AND d.status <> 'REJECTED') f WHERE ${during}),
+      (SELECT max(f.at) FROM (SELECT unnest(ARRAY[d.started_at, d.ended_at]) AS at FROM maintenance.downtime_event d
+        WHERE d.tenant_id = a.tenant_id AND d.asset_id = a.id) f WHERE ${during}),
+      (SELECT max(f.at) FROM (SELECT r.signed_at AS at FROM maintenance.work_order w
+        JOIN maintenance.technical_release r ON r.tenant_id = w.tenant_id AND r.work_order_id = w.id
+        WHERE w.tenant_id = a.tenant_id AND w.asset_id = a.id) f WHERE ${during})
+    ) AS at) last
+    WHERE last.at IS NOT NULL`.execute(transaction);
 
   const stops = new Map<number, Stop[]>();
   for (const row of stopRows) {
