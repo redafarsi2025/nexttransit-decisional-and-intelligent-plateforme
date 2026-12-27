@@ -245,8 +245,8 @@ function Stops({ data, active, money, onStep, onPage }: ReportProps & { money: b
             </tr>
           </thead>
           <tbody>
-            {data.items.map((stop) => (
-              <StopRow key={stop.downtimeId} stop={stop} chosen={data.step} active={active} money={money} />
+            {data.items.map((stop, index) => (
+              <StopRow key={`${stop.downtimeId}-${String(index)}`} stop={stop} chosen={data.step} active={active} money={money} />
             ))}
           </tbody>
         </table>
@@ -277,9 +277,13 @@ function StopRow({ stop, chosen, active, money }: { stop: Stop; chosen: Downtime
   return (
     <tr>
       <th scope="row">
-        <Link href={`/assets/${stop.assetId}`}>
+        {stop.canOpen ? (
+          <Link href={`/assets/${stop.assetId}`}>
+            <bdi>{stop.internalCode}</bdi>
+          </Link>
+        ) : (
           <bdi>{stop.internalCode}</bdi>
-        </Link>
+        )}
         <span className="sub">
           <bdi>{stop.className}</bdi>
         </span>
@@ -301,6 +305,7 @@ function StopRow({ stop, chosen, active, money }: { stop: Stop; chosen: Downtime
       </td>
       <td className="number-cell">
         {inDays(stop.unplanned + stop.planned)}
+        {stop.shared && <span className="sub">{t('shared')}</span>}
         {stop.planned > 0 && <span className="sub">{t('plannedPart', { duration: inDays(stop.planned) })}</span>}
       </td>
       {money && (

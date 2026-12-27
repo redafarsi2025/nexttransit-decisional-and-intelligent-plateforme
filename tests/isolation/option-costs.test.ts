@@ -694,7 +694,7 @@ describe('coût réel à la revue', () => {
     expect(cost).toEqual({ days: '5.00', amount: '77000.75', currency: 'DZD' });
     const report = await as(org, org.boss, async (t, caller) => {
       const period = { from: new Date('2026-09-30T23:00:00Z'), to: new Date('2026-10-31T23:00:00Z') };
-      const tracked = await listTracking(t, caller, { until: period.to });
+      const tracked = await listTracking(t, caller, { from: period.from, until: period.to });
       await availabilityOf(t, caller, { ...period, tracked });
       return downtimeCostsOf(t, caller, { ...period, tracked });
     });

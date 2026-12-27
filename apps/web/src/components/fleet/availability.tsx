@@ -240,19 +240,26 @@ function AssetTable({ data, active, onPage }: { data: AvailabilityResponse; acti
           </thead>
           <tbody>
             {data.items.map((item) => {
-              const state = item.status === 'UNKNOWN' ? 'UNKNOWN' : item.stateAtEnd;
+              const state = item.leftAt !== null ? 'MOVED' : item.status === 'UNKNOWN' ? 'UNKNOWN' : item.stateAtEnd;
               return (
-                <tr key={item.assetId}>
+                <tr key={`${item.assetId}-${item.trackedSince}`}>
                   <th scope="row">
-                    <Link href={`/assets/${item.assetId}`}>
+                    {item.canOpen ? (
+                      <Link href={`/assets/${item.assetId}`}>
+                        <bdi>{item.internalCode}</bdi>
+                      </Link>
+                    ) : (
                       <bdi>{item.internalCode}</bdi>
-                    </Link>
+                    )}
                     <span className="sub">
                       <bdi>{item.className}</bdi>
                     </span>
                   </th>
                   <td>
                     <bdi>{item.siteName}</bdi>
+                    {item.leftAt !== null && (
+                      <span className="sub">{t.rich('leftOn', { date: () => <Instant value={item.leftAt} timeZone={active.timeZone} /> })}</span>
+                    )}
                   </td>
                   <td>
                     <span className={`badge state-${(state ?? 'retired').toLowerCase()}`}>{t(`states.${state ?? 'RETIRED'}`)}</span>

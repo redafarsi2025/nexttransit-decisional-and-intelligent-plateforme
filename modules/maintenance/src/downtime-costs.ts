@@ -77,6 +77,7 @@ interface Defect extends DefectRow {
 type Mark = StopTrack['marks'][number];
 
 export interface CostedDowntime<T extends TrackedAsset> {
+  /** Revient une fois par séjour si l'arrêt est à cheval sur un transfert. */
   id: DowntimeEventId;
   asset: T;
   classId: AssetClassId;
@@ -88,6 +89,8 @@ export interface CostedDowntime<T extends TrackedAsset> {
   defect: { observedAt: Date; reportedAt: Date } | null;
   /** Ordres de travail ouverts pendant l'arrêt. */
   workOrders: { id: WorkOrderId; number: number }[];
+  /** Une part de l'arrêt compte sur un autre site : l'actif y était, ou y est parti, encore à l'arrêt. */
+  shared: boolean;
   /** `false` : la personne voit les jours, pas le coût. */
   costReadable: boolean;
   total: StopTime;
@@ -164,8 +167,10 @@ function tracksOf(stop: StopRow, orders: readonly Order[], defects: readonly Def
   ];
 }
 
-/** Ouvert à un moment de l'arrêt. */
-function during({ startedAt, endedAt }: StopRow, { marks }: Order, to: Date): boolean {
+/** Ouvert à un moment de l'arrêt, pendant ce séjour : un ordre ouvert sur un autre site ne se montre pas ici. */
+function during(stop: StopRow, { arrivedAt, leftAt }: TrackedAsset, { marks }: Order, to: Date): boolean {
+  const startedAt = arrivedAt && arrivedAt > stop.startedAt ? arrivedAt : stop.startedAt;
+  const endedAt = leftAt && (!stop.endedAt || leftAt < stop.endedAt) ? leftAt : stop.endedAt;
   const last = marks.at(-1);
   const over = last && orderStep[last.status] === null ? last.at : null;
   const first = marks[0]?.at;
@@ -173,7 +178,7 @@ function during({ startedAt, endedAt }: StopRow, { marks }: Order, to: Date): bo
 }
 
 /**
- * `tracked` : les actifs que la personne peut lire, comme pour la disponibilité. Les arrêts se relisent avec le même
+ * `tracked` : les séjours que la personne peut lire, comme pour la disponibilité. Les arrêts se relisent avec le même
  * droit (`asset.read`), et leur coût avec `downtime_cost.read` : sans ce droit, les jours se voient, pas l'argent.
  * `stops` : les arrêts déjà lus pour cette période (`stopsOf`).
  */
@@ -183,10 +188,9 @@ export async function downtimeCostsOf<T extends TrackedAsset & { className: stri
   { from, to, tracked, stops: read }: { from: Date; to: Date; tracked: readonly T[]; stops?: readonly StopRow[] },
 ): Promise<DowntimeCostReport<T>> {
   const stopRows = read ?? (await stopsOf(transaction, reader, { from, to, tracked }));
-  const byAsset = new Map(tracked.map((asset) => [asset.id, asset]));
   // Un actif jamais activé n'est pas suivi : ses arrêts ne comptent pas, comme dans FL-02.
   const stops = stopRows.flatMap((stop) => {
-    const asset = byAsset.get(stop.assetId);
+    const asset = tracked[stop.stay];
     return asset?.activatedAt ? [{ stop, asset, trackedFrom: asset.activatedAt }] : [];
   });
 
@@ -273,12 +277,11 @@ export async function downtimeCostsOf<T extends TrackedAsset & { className: stri
     })),
   });
 
-  const known = new Map(stops.map((one) => [one.stop.id, one]));
   let hidden = 0;
   const hiddenSteps = new Map<StopStep, number>();
   const withoutCost = new Map<AssetClassId, DowntimeCostReport<T>['withoutCost'][number]>();
-  const counted = calculated.stops.flatMap(({ id, total, steps }): CostedDowntime<T>[] => {
-    const found = known.get(id);
+  const counted = calculated.stops.flatMap(({ id, index, total, steps }): CostedDowntime<T>[] => {
+    const found = stops[index];
     if (!found) return [];
     const { stop, asset } = found;
     if (!stop.costReadable) {
@@ -301,8 +304,11 @@ export async function downtimeCostsOf<T extends TrackedAsset & { className: stri
         endedAt: stop.endedAt,
         defect: cause ? { observedAt: cause.observedAt, reportedAt: cause.reportedAt } : null,
         workOrders: (ordersOf.get(stop.assetId) ?? [])
-          .filter((order) => during(stop, order, to))
+          .filter((order) => during(stop, asset, order, to))
           .map((order) => ({ id: order.id, number: order.number })),
+        shared:
+          (asset.arrivedAt !== null && stop.startedAt < asset.arrivedAt) ||
+          (asset.leftAt !== null && (stop.endedAt === null || stop.endedAt > asset.leftAt)),
         costReadable: stop.costReadable,
         total,
         steps,

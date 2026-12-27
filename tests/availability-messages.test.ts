@@ -12,7 +12,7 @@ describe('textes de la disponibilité', () => {
 
   it.each(['fr', 'ar', 'en'] as const)('%s : un texte par état, et la marque HYPOTHÈSE (O-03)', (locale) => {
     const section = messages[locale]['Availability'] as Tree;
-    expect(Object.keys(section['states'] as Tree).sort()).toEqual([...availabilityStates, 'UNKNOWN', 'RETIRED'].sort());
+    expect(Object.keys(section['states'] as Tree).sort()).toEqual([...availabilityStates, 'UNKNOWN', 'RETIRED', 'MOVED'].sort());
     expect(section['hypothesis']).toBe(marks[locale]);
     expect(section['hypothesisHint']).toMatch(new RegExp(`^${marks[locale]}.*O-03`));
   });

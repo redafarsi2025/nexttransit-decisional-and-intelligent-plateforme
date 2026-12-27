@@ -44,7 +44,7 @@ export class DowntimeCostsController {
       const report = await downtimeCostsOf(transaction, reader.maintenance, {
         from: period.from,
         to: period.to,
-        tracked: await listTracking(transaction, reader.assets, { until: period.to }),
+        tracked: await listTracking(transaction, reader.assets, { from: period.from, until: period.to }),
       });
       const within = (stop: (typeof report.stops)[number], wanted: StopStep) => {
         const found = stop.steps.find((one) => one.step === wanted);
@@ -53,11 +53,12 @@ export class DowntimeCostsController {
       const chosen = step
         ? report.stops.filter((stop) => within(stop, step) > 0).sort((a, b) => within(b, step) - within(a, step))
         : report.stops;
-      const unplannedStops = report.stops.filter(({ total }) => total.unplanned > 0);
+      // Un arrêt partagé entre deux sites a une ligne pour chacun, mais ne compte qu'une fois.
+      const distinct = (stops: typeof report.stops) => new Set(stops.map(({ id }) => id)).size;
       return {
         formula: report.formula,
         period: { ...period, from: period.from.toISOString(), to: period.to.toISOString() },
-        total: { ...timeOf(report.total, report.hidden), stops: report.stops.length, unplannedStops: unplannedStops.length },
+        total: { ...timeOf(report.total, report.hidden), stops: distinct(report.stops), unplannedStops: distinct(report.stops.filter(({ total }) => total.unplanned > 0)) },
         step: step ?? null,
         steps: report.steps.map((one) => ({
           step: one.step,
@@ -73,6 +74,8 @@ export class DowntimeCostsController {
             internalCode: stop.asset.internalCode,
             className: stop.asset.className,
             siteName: stop.asset.siteName,
+            canOpen: stop.asset.canOpen,
+            shared: stop.shared,
             cause: stop.cause,
             startedAt: stop.startedAt.toISOString(),
             plannedEndAt: stop.plannedEndAt?.toISOString() ?? null,

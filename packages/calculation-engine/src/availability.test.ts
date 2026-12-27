@@ -156,11 +156,24 @@ describe('le parc', () => {
       rate: '72.7',
     });
     expect(result.unknown).toBe(10 * day);
-    expect(result.formula).toEqual({ id: 'FL-01', version: 2 });
+    expect(result.formula).toEqual({ id: 'FL-01', version: 3 });
   });
 
   it('sans rien de mesuré, aucun taux : jamais zéro ni cent', () => {
     expect(fleetAvailability({ period, assets: [] }).fleet.rate).toBeNull();
     expect(fleetAvailability({ period, assets: [asset('A', [], { lastInformationAt: null })] }).fleet.rate).toBeNull();
   });
+});
+
+it('un actif transféré : un séjour par site, et un arrêt à cheval ne fait qu’un dans le total', () => {
+  const stops = [breakdown(at(3), at(6))];
+  const { assets, fleet } = fleetAvailability({
+    period,
+    assets: [asset('A', stops, { retiredAt: at(5) }), asset('A', stops, { activatedAt: at(5) })],
+  });
+  expect(assets).toMatchObject([
+    { totals: { tracked: 4 * day, unplanned: 2 * day, unplannedStops: 1 } },
+    { totals: { tracked: 6 * day, unplanned: day, unplannedStops: 1 } },
+  ]);
+  expect(fleet).toMatchObject({ tracked: 10 * day, unplanned: 3 * day, unplannedStops: 1, rate: '70.0' });
 });

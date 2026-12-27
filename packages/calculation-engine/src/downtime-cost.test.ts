@@ -48,7 +48,7 @@ describe('les étapes', () => {
         ),
       ],
     });
-    expect(result.formula).toEqual({ id: 'FL-20', version: 1 });
+    expect(result.formula).toEqual({ id: 'FL-20', version: 2 });
     expect(result.steps.map(({ step, unplanned, costs }) => [step, unplanned / day, costs[0]?.amount])).toEqual([
       ['TRIAGE', 0.5, '6000.00'],
       ['ORDER', 0.5, '6000.00'],
@@ -175,4 +175,12 @@ describe('le coût d’une journée d’arrêt', () => {
     expect(() => one({ startedAt: at(5), endedAt: at(4) })).toThrow(RangeError);
     expect(() => one({}, { from: at(2), to: at(1) })).toThrow(RangeError);
   });
+});
+
+it('un arrêt partagé entre deux séjours : deux parts, un seul arrêt par étape, et les deux coûts font le total', () => {
+  const shared = { id: 'S', startedAt: at(3), endedAt: at(6), classCosts: [dzd('10000')] };
+  const { total, steps, stops } = downtimeCost({ period: october, stops: [stop({ ...shared, trackedTo: at(5) }), stop({ ...shared, trackedFrom: at(5) })] });
+  expect(stops.map(({ id, index, total: { costs } }) => [id, index, costs[0]?.amount])).toEqual([['S', 0, '20000.00'], ['S', 1, '10000.00']]);
+  expect(steps).toMatchObject([{ stops: 1, unplanned: 3 * day }]);
+  expect(total.costs).toEqual([{ currency: 'DZD', amount: '30000.00' }]);
 });

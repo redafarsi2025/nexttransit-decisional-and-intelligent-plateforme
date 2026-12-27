@@ -30,6 +30,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
+import { pastTransfer } from './transfer.ts';
 import { inTenant } from './two-tenants.ts';
 
 let database: ProductDatabase;
@@ -196,7 +197,7 @@ const costs = (org: Client, member = org.member, { from, to } = october) =>
   as(org, member, async (transaction, caller) => {
     const authorization = authorize(transaction, { kind: 'MEMBER', membershipId: member.id });
     const reader = { can: authorization.can.bind(authorization), visibleNodes: authorization.visibleNodes.bind(authorization) };
-    const tracked = await listTracking(transaction, reader, { until: to });
+    const tracked = await listTracking(transaction, reader, { from, until: to });
     const fleet = await availabilityOf(transaction, caller, { from, to, tracked });
     return { ...(await downtimeCostsOf(transaction, caller, { from, to, tracked })), fleet: fleet.fleet };
   });
@@ -235,6 +236,32 @@ async function refusal(work: () => Promise<unknown>): Promise<string> {
 const days = (steps: readonly { step: string; unplanned: number }[]) =>
   Object.fromEntries(steps.map(({ step, unplanned }) => [step, unplanned / day]));
 
+describe('transfert pendant un arrêt', () => {
+  it('chaque site compte sa part et son coût, et ne montre que ses ordres de travail', async () => {
+    const org = await client();
+    const [asset, other] = [await truck(org), await truck(org)];
+    await rate(org, { classId: asset.classId }, '10000');
+    await stop(org, asset, at(10), at(20));
+    const early = await order(org, asset, [['PROPOSED', at(11)], ['CLOSED', at(13)]]);
+    const late = await order(org, asset, [['PROPOSED', at(17)], ['CLOSED', at(20)]]);
+    await pastTransfer(admin, { tenant: org.tenant, asset: asset.id, from: asset.site, to: other.site, by: org.member.id, arrivedAt: at(16) });
+
+    const parts = async (member?: Member) =>
+      (await costs(org, member)).stops
+        .map(({ asset: { siteId }, total, workOrders, shared }) => [siteId, total.unplanned / day, total.costs[0]?.amount, workOrders.map(({ id }) => id), shared])
+        .sort(([, a], [, b]) => Number(b) - Number(a));
+    const [first, last] = [[asset.site, 6, '60000.00', [early], true], [other.site, 4, '40000.00', [late], true]];
+    expect(await parts()).toEqual([first, last]);
+    const whole = await costs(org);
+    expect(whole.total).toMatchObject({ unplanned: 10 * day, costs: [{ amount: '100000.00' }] });
+    // Un arrêt partagé n'en fait qu'un, étape par étape comme au total.
+    expect(whole.steps.every(({ stops }) => stops === 1)).toBe(true);
+    expect(whole.fleet.unplannedStops).toBe(1);
+    expect(await parts(await colleague(org, 'FLEET_MANAGER', asset.site))).toEqual([first]);
+    expect(await parts(await colleague(org, 'FLEET_MANAGER', other.site))).toEqual([last]);
+  });
+});
+
 describe('étapes', () => {
   it('un arrêt se découpe de la panne à la remise en service, avec le coût de chaque étape', async () => {
     const org = await client();
@@ -251,7 +278,7 @@ describe('étapes', () => {
     });
     await stop(org, asset, at(3), at(18), { defect: cause });
     const report = await costs(org);
-    expect(report.formula).toEqual({ id: 'FL-20', version: 1 });
+    expect(report.formula).toEqual({ id: 'FL-20', version: 2 });
     expect(days(report.steps)).toEqual({ TRIAGE: 1, ORDER: 1, APPROVE: 2, START: 1, PARTS: 6, REPAIR: 2, VERIFY: 1, RELEASE: 1 });
     expect(Object.fromEntries(report.steps.map(({ step, costs: [money] }) => [step, money?.amount]))).toEqual({
       TRIAGE: '10000.00', ORDER: '10000.00', APPROVE: '20000.00', START: '10000.00', PARTS: '60000.00', REPAIR: '20000.00', VERIFY: '10000.00', RELEASE: '10000.00',

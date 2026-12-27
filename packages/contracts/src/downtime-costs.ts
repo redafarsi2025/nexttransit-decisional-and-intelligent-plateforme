@@ -61,7 +61,12 @@ export const downtimeCostsResponse = z.strictObject({
       assetId: id<AssetId>(),
       internalCode: z.string(),
       className: z.string(),
+      /** Le site où cette part de l'arrêt a eu lieu : un arrêt à cheval sur un transfert a une ligne par site. */
       siteName: z.string(),
+      /** `false` : l'actif est parti sur un site que la personne ne lit pas. */
+      canOpen: z.boolean(),
+      /** Une autre part de cet arrêt compte sur un autre site. */
+      shared: z.boolean(),
       cause: z.enum(downtimeCauses),
       /** L'arrêt entier ; seule sa part dans la période, pendant le suivi de l'actif, est comptée. */
       startedAt: instant,

@@ -45,7 +45,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.5** Plans préventifs et échéances | Fusionnée (44) | *3.3* | Le premier seuil atteint, en km, heures ou jours, fixe l'échéance ; relevé absent : « inconnue » ; entretien fait, l'échéance suivante repart | Akram, Redha | G | Avant |
 | **3.6** Inspections mesurées | Fusionnée (48) | *3.3* | Une mesure se compare à la limite du client ; sans limite, elle se garde sans jugement ; une mesure fausse s'écarte avec son motif | Akram, Redha | M | Avant |
 | **3.36** Pièces jointes et photos | À faire, attend O-44 | ADR-009, antivirus | Un fichier piégé est refusé ; position et appareil retirés des photos ; un autre client ne l'ouvre pas, même avec son adresse | Redha | M | Avant |
-| **3.7** Documents, transferts, affectations | À fusionner, sans les fichiers | 3.36 pour les fichiers | « Expiré », « bientôt » et « absent » sont trois états ; un transfert demande une arrivée confirmée ; on sait qui avait l'équipement à une date | Akram, Redha | G | Avant |
+| **3.7** Documents, transferts, affectations | Fusionnée (52), sans les fichiers | 3.36 pour les fichiers | « Expiré », « bientôt » et « absent » sont trois états ; un transfert demande une arrivée confirmée ; on sait qui avait l'équipement à une date | Akram, Redha | G | Avant |
 | **3.4** Gasoil sans boîtier | Fusionnée (51) | *3.2* | Consommation entre deux pleins complets seulement ; plein plus grand que le réservoir signalé ; cumul des écarts en observation | Akram, Redha | M | Avant |
 | **3.12** Six règles CAE et indicateurs | À faire | *3.2* à 3.7, *3.25* | Cinq cas de référence par règle (§33.2) ; FL-03, 04, 07, 14 et 15 refaits à la main | Akram, Redha | G | Avant |
 | **3.8** Saisie hors ligne et code QR | À faire | Contrats de *2.3* à 3.6 | Les neuf essais obligatoires du plan : aucune perte, aucun doublon, conflit montré | Akram, Redha | G | Avant |
@@ -82,7 +82,7 @@ Les dépendances déjà fusionnées sont en italique.
 
 ## 3. Les chemins qui décident de la date
 
-- **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie. La 3.12 n'attend plus que la 3.7 ; c'est le vrai verrou. La 3.8 vient après la 3.6.
+- **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie. La 3.12 n'attend plus aucune mission ; c'est le vrai verrou. La 3.8 vient après la 3.6.
 - **Volet transport et logistique** : le même chemin, plus 3.6 → 3.10.
 - **Contrat expliqué** : 3.27 → 3.26 → 3.28 → 3.29 seconde partie, indépendant du pilote.
 - **Hors du code** : stockage des fichiers (O-44), hébergement et ANPDP (O-04), entreprise volontaire (O-01). Un retard sur l'un d'eux retarde le pilote plus sûrement qu'une mission.

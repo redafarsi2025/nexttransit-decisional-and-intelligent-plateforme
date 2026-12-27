@@ -38,8 +38,13 @@ const assetFacts = {
   assetId: z.uuid() as unknown as z.ZodType<AssetId, string>,
   internalCode: z.string(),
   className: z.string(),
+  /** Le site de cette ligne : un actif transféré a une ligne par site, chacune pour le temps qu'il y a passé. */
   siteName: z.string(),
-  /** Le suivi commence à l'activation de l'actif. */
+  /** `false` : l'actif est parti sur un site que la personne ne lit pas. */
+  canOpen: z.boolean(),
+  /** Transféré vers un autre site avant la fin de la période ; `null` : non. */
+  leftAt: instant.nullable(),
+  /** Le suivi commence à l'activation de l'actif, ou à son arrivée sur ce site. */
   trackedSince: instant,
   /** Dernier fait connu avant la fin de la période ; `null` : aucun. */
   lastInformationAt: instant.nullable(),

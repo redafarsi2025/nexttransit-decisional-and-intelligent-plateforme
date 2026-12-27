@@ -5,8 +5,11 @@
 // Le temps se compte en millisecondes entières et l'argent en millionièmes ; seul le montant rendu est arrondi.
 import { parseInstant, parsePositive } from './quantity.js';
 
-/** Change à chaque modification qui peut changer un résultat. */
-const formula = { id: 'FL-20', version: 1 } as const;
+/**
+ * Change à chaque modification qui peut changer un résultat, y compris chez ceux qui préparent les données.
+ * Version 2, 27/12/2026 : le temps compte sur le site où était l'actif, plus sur son site actuel.
+ */
+const formula = { id: 'FL-20', version: 2 } as const;
 const dayLength = 86_400_000n;
 
 /** Dans l'ordre où un arrêt les traverse. */
@@ -54,6 +57,7 @@ export interface DailyCost {
   readonly cost: { readonly amount: string; readonly currency: string } | null;
 }
 
+/** Un arrêt, ou sa part pendant un séjour de l'actif sur un site : il revient alors une fois par séjour. */
 export interface CostedStop<Id extends string = string> {
   readonly id: Id;
   readonly startedAt: string;
@@ -88,7 +92,7 @@ export interface StopTime {
 
 export interface StepTime extends StopTime {
   readonly step: StopStep;
-  /** Arrêts qui ont du temps dans cette étape. */
+  /** Arrêts qui ont du temps dans cette étape ; un arrêt partagé entre deux séjours n'en fait qu'un. */
   readonly stops: number;
 }
 
@@ -97,15 +101,15 @@ export interface DowntimeCost<Id extends string = string> {
   readonly total: StopTime;
   /** Seulement les étapes qui ont du temps, dans l'ordre de l'arrêt. */
   readonly steps: readonly StepTime[];
-  /** Arrêts qui ont du temps dans la période, dans l'ordre reçu. */
-  readonly stops: readonly { readonly id: Id; readonly total: StopTime; readonly steps: readonly Omit<StepTime, 'stops'>[] }[];
+  /** Arrêts qui ont du temps dans la période, dans l'ordre reçu ; `index` : leur rang parmi ceux reçus. */
+  readonly stops: readonly { readonly id: Id; readonly index: number; readonly total: StopTime; readonly steps: readonly Omit<StepTime, 'stops'>[] }[];
 }
 
 class Tally {
   planned = 0;
   unplanned = 0;
   uncosted = 0;
-  stops = 0;
+  readonly stops = new Set<string>();
   /** Devise → temps × coût journalier, en millisecondes × millionièmes. */
   private readonly costs = new Map<string, bigint>();
 
@@ -179,7 +183,7 @@ export function downtimeCost<Id extends string>(input: {
   const everyStep = new Map<StopStep, Tally>();
   const stops: DowntimeCost<Id>['stops'][number][] = [];
 
-  for (const stop of input.stops) {
+  for (const [index, stop] of input.stops.entries()) {
     const start = parseInstant(stop.startedAt, 'startedAt');
     const end = stop.endedAt === null ? Infinity : parseInstant(stop.endedAt, 'endedAt');
     if (end < start) throw new RangeError(`stops : fin avant le début (${stop.id})`);
@@ -197,8 +201,8 @@ export function downtimeCost<Id extends string>(input: {
 
     const sum = new Tally();
     const steps = new Map<StopStep, Tally>();
-    for (const [index, at] of bounds.slice(0, -1).entries()) {
-      const time = (bounds[index + 1] ?? at) - at;
+    for (const [cut, at] of bounds.slice(0, -1).entries()) {
+      const time = (bounds[cut + 1] ?? at) - at;
       const step = stepAt(tracks, start, at);
       const cost = lastAt(own, at)?.cost ?? lastAt(shared, at)?.cost ?? null;
       const mine = steps.get(step) ?? new Tally();
@@ -207,9 +211,10 @@ export function downtimeCost<Id extends string>(input: {
       everyStep.set(step, all);
       for (const tally of [sum, mine, all, total]) tally.add(time, at < unplannedFrom, cost);
     }
-    for (const step of steps.keys()) (everyStep.get(step) ?? new Tally()).stops += 1;
+    for (const step of steps.keys()) everyStep.get(step)?.stops.add(stop.id);
     stops.push({
       id: stop.id,
+      index,
       total: sum.result(),
       steps: stopSteps.flatMap((step) => {
         const tally = steps.get(step);
@@ -222,7 +227,7 @@ export function downtimeCost<Id extends string>(input: {
     total: total.result(),
     steps: stopSteps.flatMap((step) => {
       const tally = everyStep.get(step);
-      return tally ? [{ step, ...tally.result(), stops: tally.stops }] : [];
+      return tally ? [{ step, ...tally.result(), stops: tally.stops.size }] : [];
     }),
     stops,
   };

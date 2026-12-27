@@ -942,7 +942,7 @@ describe("coût des jours d'arrêt", () => {
       downtimeCostsResponse.parse(await call(product, cookie, 'GET', `/downtime-costs?${wide}${more}`));
 
     const before = await read(controller.cookie);
-    expect(before.formula).toEqual({ id: 'FL-20', version: 1 });
+    expect(before.formula).toEqual({ id: 'FL-20', version: 2 });
     expect(before.total).toMatchObject({ stops: 1, planned: 0, costs: [], uncosted: before.total.unplanned, hidden: 0 });
     expect(before.withoutCost).toMatchObject([{ classId: fleet.classId, className: 'Porteur fictif' }]);
     const settings = downtimeRatesResponse.parse(await call(product, controller.cookie, 'GET', '/downtime-rates'));

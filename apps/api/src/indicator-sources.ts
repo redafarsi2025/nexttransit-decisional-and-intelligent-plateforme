@@ -28,7 +28,11 @@ const onEquipment =
       transaction,
       reader.maintenance,
       question,
-      await listTracking(transaction, reader.assets, { until: question.period.to }),
+      await listTracking(transaction, reader.assets, {
+        from: question.period.from,
+        until: question.period.to,
+        ...(question.subject.kind === 'ASSET' && { asset: question.subject.id as AssetId }),
+      }),
     );
 const onExpenses =
   (code: keyof typeof spendingIndicators): Source =>
