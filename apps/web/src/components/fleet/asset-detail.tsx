@@ -2,6 +2,7 @@
 // Fiche d'un actif : ce qui est connu et ce qui manque, ses compteurs, la saisie d'un relevé et l'historique des
 // relevés. Un relevé en quarantaine reste visible, marqué, et ne compte pas.
 import type {
+  AssetInspectionsResponse,
   AssetServiceDuesResponse,
   AssetSummaryResponse,
   MeterKindCode,
@@ -40,8 +41,9 @@ export function AssetDetail({ id }: { id: string }) {
   const asset = useLoad<AssetSummaryResponse>(active ? `/assets/${id}` : null);
   const readings = useLoad<ReadingsResponse>(active ? `/assets/${id}/readings` : null);
   const services = useLoad<AssetServiceDuesResponse>(active ? `/assets/${id}/service-dues` : null);
+  const inspections = useLoad<AssetInspectionsResponse>(active ? `/assets/${id}/inspections` : null);
   const [activation, setActivation] = useState<Answer<unknown> | null>(null);
-  const problem = failure ?? asset.failure ?? readings.failure ?? services.failure;
+  const problem = failure ?? asset.failure ?? readings.failure ?? services.failure ?? inspections.failure;
   if (problem) {
     return (
       <div className="stack">
@@ -52,12 +54,12 @@ export function AssetDetail({ id }: { id: string }) {
       </div>
     );
   }
-  if (!active || !asset.data || !readings.data || !services.data) return <Loading />;
+  if (!active || !asset.data || !readings.data || !services.data || !inspections.data) return <Loading />;
   const data = asset.data;
   const can = (permission: string) => active.permissions.includes(permission);
   const reload = async () => {
     // Un relevé de plus déplace les échéances d'entretien.
-    await Promise.all([asset.reload(), readings.reload(), services.reload()]);
+    await Promise.all([asset.reload(), readings.reload(), services.reload(), inspections.reload()]);
   };
   const activate = () => {
     setActivation(null);
@@ -186,9 +188,11 @@ export function AssetDetail({ id }: { id: string }) {
         active={active}
         retired={data.lifecycle === 'RETIRED'}
         services={services.data}
+        inspections={inspections.data}
         onChanged={async () => {
           await services.reload();
         }}
+        onInspected={reload}
       />
 
       <section {...card('time')} aria-labelledby="asset-readings">

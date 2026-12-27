@@ -14,8 +14,8 @@ export { listDefects, rejectDefect, reportDefect, triageDefect } from './defects
 export type { DefectChange, DefectSummary, NewDefect, ReportedDefect, Triage } from './defects.js';
 export { declareDowntime, endDowntime, listDowntimes } from './downtimes.js';
 export type { DowntimeEnd, DowntimeSummary, NewDowntime } from './downtimes.js';
-export { listSystems } from './systems.js';
-export type { AssetSystem } from './systems.js';
+export { listMeasurementUnits, listSystems } from './systems.js';
+export type { AssetSystem, ListedCode, MeasurementUnit } from './systems.js';
 export {
   addFinding,
   addPart,
@@ -43,3 +43,21 @@ export type { NewServiceBaseline, NewServicePlan, PlanContent, PlanCriterion, Se
 export { listCompletedServices, serviceDuesOf } from './service-dues.js';
 export type { AssetServiceDue, CompletedService, ServicedAsset } from './service-dues.js';
 export { serviceDueFormula } from '@nexttransit/calculation-engine';
+export {
+  createMeasurementPoint,
+  listMeasurementPoints,
+  retireMeasurementPoint,
+  returnToClassLimits,
+  setInspectionLimit,
+} from './measurement-points.js';
+export type { LimitChange, Limits, LimitSettings, MeasurementPoint, MeasurementPointSummary, PointContent } from './measurement-points.js';
+export { discardMeasurement, followedPointsOf, listInspections, measurementsToWatch, recordInspection } from './inspections.js';
+export type {
+  Followed,
+  InspectionSummary,
+  JudgedMeasurement,
+  MeasurementSummary,
+  MeasurementWatch,
+  NewInspection,
+  WatchedMeasurement,
+} from './inspections.js';

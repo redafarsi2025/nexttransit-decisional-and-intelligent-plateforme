@@ -565,6 +565,45 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "maintenance.measurement_point": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, class_id, system_code, name, position, method, conditions, unit_code, created_by)",
+          "UPDATE (retired_by, retired_at)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.inspection_limit": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, point_id, asset_id, back_to_class, low_limit, low_warning, high_warning, high_limit, reading_error, validity_days, created_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.inspection": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, asset_id, inspected_at, note, recorded_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "maintenance.inspection_measurement": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, inspection_id, asset_id, point_id, value, replaces_id, recorded_by)",
+          "UPDATE (discarded_by, discarded_at, discard_reason)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
     "maintenance.technical_release": {
       "scope": "TENANT_SCOPED",
       "rights": {

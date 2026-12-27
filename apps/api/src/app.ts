@@ -18,6 +18,7 @@ import { ExpensesController } from './expenses.controller.js';
 import { HealthController } from './health.controller.js';
 import { depositRoute, ImportsController } from './imports.controller.js';
 import { IndicatorsController } from './indicators.controller.js';
+import { InspectionsController } from './inspections.controller.js';
 import { LanguagesController } from './languages.controller.js';
 import { MaintenanceController } from './maintenance.controller.js';
 import { Limits } from './limits.js';
@@ -50,6 +51,7 @@ class AppModule {
         AvailabilityController,
         DowntimeCostsController,
         ServicePlansController,
+        InspectionsController,
         IndicatorsController,
       ],
       providers: [

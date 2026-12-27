@@ -19,7 +19,7 @@
   },
   "reads": {
     "packs.taxonomy_item": {
-      "maintenance": "Une anomalie et un constat nomment un système de la liste commune : modules/maintenance la lit pour l'écran, sans l'écrire. Elle ne contient aucune donnée d'un client"
+      "maintenance": "Une anomalie, un constat et un point de mesure nomment un système, et une mesure son unité, pris dans les listes communes : modules/maintenance les lit pour l'écran, sans les écrire. Elles ne contiennent aucune donnée d'un client"
     },
     "maintenance.defect": {
       "decision": "Un dossier de décision naît d'une anomalie triée et la suit : modules/decision lit son état et l'ordre qui la traite, sans les écrire. À remplacer par un contrat de lecture du module Maintenance si Redha le demande"
@@ -38,7 +38,7 @@
     },
     "assets.asset": {
       "decision": "Un dossier de décision vise un actif : modules/decision lit son code, son cycle de vie et son entité, sans les écrire",
-      "maintenance": "Une anomalie, une immobilisation et un ordre de travail visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
+      "maintenance": "Une anomalie, une immobilisation, un ordre de travail et une inspection visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
     },
     "iam.role_permission": {
       "decision": "Un plafond de montant se fixe pour chaque rôle qui décide : modules/decision lit quels rôles ont ce droit, lecture seule du catalogue commun"
@@ -54,14 +54,14 @@
       "assets": "Les dépenses d'un fournisseur se retrouvent par son nom, dans la même forme de comparaison : lecture seule"
     },
     "assets.asset_class": {
-      "maintenance": "Un coût de journée d'arrêt et un plan d'entretien valent pour une classe d'actifs : modules/maintenance vérifie qu'elle existe chez le client et montre son nom, lecture seule"
+      "maintenance": "Un coût de journée d'arrêt, un plan d'entretien et un point de mesure valent pour une classe d'actifs : modules/maintenance vérifie qu'elle existe chez le client et montre son nom, lecture seule"
     },
     "org.operational_entity": {
       "kpi": "Un résultat figé porte sur une entité opérationnelle (équipement, contrat, chantier) : modules/kpi lit son nom et son nœud, pour la portée, sans l'écrire",
       "commercial": "Un contrat est une entité opérationnelle rattachée à un lieu : la fiche lit son nœud pour la portée, sans l'écrire. L'entité est créée et déplacée par packages/database",
       "decision": "Le site de l'actif décide qui peut lire, instruire et décider un dossier : lecture seule de son nœud",
       "assets": "Un actif est une entité opérationnelle rattachée à un site : le registre lit son nœud pour la portée, sans l'écrire. L'entité est créée par packages/database (createOperationalEntity), commune à tous les modules",
-      "maintenance": "Le site d'un actif décide qui peut voir et déclarer ses anomalies, immobilisations et ordres de travail : lecture seule de son nœud"
+      "maintenance": "Le site d'un actif décide qui peut voir et écrire ses anomalies, immobilisations, ordres de travail et inspections : lecture seule de son nœud"
     },
     "org.org_node": {
       "kpi": "Un résultat figé peut porter sur un lieu : modules/kpi lit son nom, sans l'écrire",
@@ -92,10 +92,10 @@
       "decision": "Une alerte montre qui en répond et qui a agi, une règle qui en est responsable : lecture seule du nom affiché des membres du client",
       "kpi": "Le responsable d'un indicateur et l'auteur d'un résultat figé se montrent par leur nom : lecture seule du nom affiché des membres du client",
       "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client",
-      "maintenance": "Un coût de journée d'arrêt et un plan d'entretien montrent qui les a écrits : lecture seule du nom affiché des membres du client"
+      "maintenance": "Un coût de journée d'arrêt, un plan d'entretien, une limite et une mesure montrent qui les a écrits : lecture seule du nom affiché des membres du client"
     },
     "iam.tenant": {
-      "maintenance": "Un coût de journée d'arrêt vaut à partir de minuit chez le client : lecture seule de timezone",
+      "maintenance": "Un coût de journée d'arrêt vaut à partir de minuit chez le client, et une mesure se refait un jour de son calendrier : lecture seule de timezone",
       "ingestion": "Les dates d'un fichier se lisent dans le fuseau du client : lecture seule de timezone"
     }
   }

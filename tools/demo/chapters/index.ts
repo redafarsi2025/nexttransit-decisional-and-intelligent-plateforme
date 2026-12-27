@@ -8,9 +8,10 @@ import { downtime } from './downtime.ts';
 import { expenses } from './expenses.ts';
 import { followUp } from './follow-up.ts';
 import { indicators } from './indicators.ts';
+import { inspections } from './inspections.ts';
 import { park } from './park.ts';
 import { services } from './services.ts';
 import { workshop } from './workshop.ts';
 
 /** `park` d'abord : il crée les lieux et les équipements que les autres nomment. */
-export const chapters: readonly Chapter[] = [park, contracts, expenses, downtime, workshop, decisions, followUp, indicators, alerts, contradictions, services];
+export const chapters: readonly Chapter[] = [park, contracts, expenses, downtime, workshop, decisions, followUp, indicators, alerts, contradictions, services, inspections];

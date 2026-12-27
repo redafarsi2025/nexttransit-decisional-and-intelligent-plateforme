@@ -291,7 +291,16 @@
       "baseline_before_order": "A closed work order already did this service on a later date.",
       "baseline_proven": "A signed work order proves this service: what it recorded cannot be withdrawn or replaced.",
       "service_ordered": "An open order already handles one of these services. Reload the page.",
-      "service_order_kind": "Only a preventive order can handle a scheduled service."
+      "service_order_kind": "Only a preventive order can handle a scheduled service.",
+      "point_name_used": "A measurement point already has this name at this place, for this class.",
+      "point_retired": "This measurement point has been withdrawn: it can no longer be measured or set.",
+      "point_other_class": "This measurement point does not concern the class of this asset. Reload the page.",
+      "unit_unknown": "Choose a unit from the list.",
+      "limits_invalid": "Invalid limits: the low limit is below the high limit, a warning lies between the two and needs its limit. At most three decimals.",
+      "limits_changed": "Someone changed these limits after you opened them. Reload the page, then try again.",
+      "value_invalid": "Invalid measurement: a number, with at most three decimals.",
+      "inspection_empty": "Give at least one measurement.",
+      "measurement_discarded": "This measurement has already been set aside."
     },
     "system": {
       "label": "System affected",
@@ -1179,7 +1188,8 @@
       "expenses": "Expenses",
       "contracts": "Contracts",
       "alerts": "Alerts",
-      "services": "Preventive maintenance"
+      "services": "Preventive maintenance",
+      "inspections": "Inspections"
     },
     "refusal": {
       "code_in_use": "This code is already used by another place."
@@ -2940,6 +2950,146 @@
     "order": {
       "title": "Services handled",
       "reminder": "Before signing, record the meter on the <link>asset's page</link>: the next due point will start from the reading of the signing day, or from the latest known reading."
+    }
+  },
+  "Inspections": {
+    "title": "Measured inspections",
+    "lead": "Measurements taken by hand, compared with the limits your company has set. Without a limit, a measurement is kept without a verdict.",
+    "pointsLink": "Measurement points and limits",
+    "back": "Back to measurements to review",
+    "never": "Never measured",
+    "validUntil": "Valid until <date></date>",
+    "expiredOn": "Was valid until <date></date> only",
+    "limitsChanged": "The limits have changed since this measurement. Verdict on the day it was recorded: {verdict}.",
+    "verdict": {
+      "CRITICAL": "▲ Limit reached",
+      "WARNING": "◆ Close to the limit",
+      "OK": "○ Within limits",
+      "NO_LIMIT": "◇ No verdict"
+    },
+    "redo": {
+      "EXPIRED": "● To redo",
+      "NEVER": "● Never measured"
+    },
+    "watch": {
+      "CRITICAL": "▲ Limit reached",
+      "WARNING": "◆ Close to the limit",
+      "REDO": "● To measure"
+    },
+    "limits": {
+      "none": "No limit set",
+      "low": "Low limit: {value}",
+      "high": "High limit: {value}",
+      "lowWarning": "Warning from {value} downwards",
+      "highWarning": "Warning from {value} upwards",
+      "error": "Instrument error: {value} at most",
+      "validity": "{days, plural, one {A measurement is valid for # day} other {A measurement is valid for # days}}",
+      "own": "Limits specific to this asset"
+    },
+    "list": {
+      "title": "Measurements to review",
+      "filters": "Choose what is shown",
+      "all": "All",
+      "count": "{state}: {count}",
+      "caption": "Measurements to review, limits reached first",
+      "asset": "Asset",
+      "point": "Measurement point",
+      "latest": "Latest measurement",
+      "limits": "Limits",
+      "nothing": "No measurement reaches a limit and none is to be redone.",
+      "none": "Nothing in this list.",
+      "noPoints": "No measurement point yet",
+      "noPointsHint": "First say what you measure: a brake lining thickness, a tyre tread depth, a pressure. No point and no limit is suggested by default: your company provides them.",
+      "previous": "Previous",
+      "next": "Next",
+      "pages": "Page {page} of {pages}"
+    },
+    "points": {
+      "title": "Measurement points and limits",
+      "lead": "What is measured on each asset class, how, and your limits. A limit can also be specific to a single asset, from its page.",
+      "method": "How to measure",
+      "unit": "Unit: {unit}",
+      "change": "Change the limits",
+      "retire": "Withdraw",
+      "add": "Add a measurement point",
+      "saved": "Measurement point saved.",
+      "changed": "Limits saved. Measurements already taken keep their verdict.",
+      "retired": "Point withdrawn. Its measurements stay readable on the asset pages.",
+      "retireHint": "The point will no longer be measured. Its measurements stay readable. Withdrawal is final; another point can take the same name.",
+      "confirmRetire": "Withdraw this point",
+      "changedBy": "Set by <name></name>, <date></date>",
+      "withOwn": "{count, plural, one {# asset has its own limits} other {# assets have their own limits}}"
+    },
+    "form": {
+      "lead": "A point is one single place, measured in one way and in one unit: its measurements can be compared over time. To change any of the three, withdraw the point and create another.",
+      "class": "Asset class",
+      "name": "What is measured",
+      "nameHint": "Example: brake lining thickness.",
+      "position": "Where",
+      "positionHint": "Example: front left. Empty if there is only one place.",
+      "method": "How",
+      "methodHint": "The instrument and the way to do it.",
+      "conditions": "Under which conditions",
+      "conditionsHint": "Example: cold, unloaded. Empty if nothing is required.",
+      "system": "System measured",
+      "systemHint": "It links the measurement to the failures of the same system.",
+      "unit": "Unit",
+      "unitHint": "The unit cannot be changed afterwards.",
+      "unitOption": "{unit} ({examples})",
+      "limits": "Your company's limits",
+      "limitsHint": "Everything is optional. A value equal to the limit reaches it. An empty field means “no limit”, never zero.",
+      "inUnit": "{label} ({unit})",
+      "lowLimit": "Low limit",
+      "lowWarning": "Warning before the low limit",
+      "highWarning": "Warning before the high limit",
+      "highLimit": "High limit",
+      "readingError": "Instrument error",
+      "validityDays": "Validity period (days)",
+      "validityHint": "Beyond it, the measurement is to be redone. Empty: no period.",
+      "changeHint": "These values replace the previous ones for the next measurements. Measurements already taken keep their verdict.",
+      "saveLimits": "Save the limits",
+      "save": "Save the point"
+    },
+    "asset": {
+      "title": "Measured inspections",
+      "none": "No measurement point for the class of this asset.",
+      "report": "Report a defect",
+      "reportText": "{point}: {value}",
+      "giveOwn": "Set limits specific to this asset",
+      "changeOwn": "Change the limits of this asset",
+      "backToClass": "Go back to the class limits",
+      "ownHint": "These limits replace those of the class, for this asset only."
+    },
+    "record": {
+      "title": "Record an inspection",
+      "hint": "Fill in only what you measured. The inspection is saved in one go.",
+      "inspectedAt": "Measured on",
+      "pointAt": "{name}, {position}",
+      "value": "{point} ({unit})",
+      "meters": "Meters read at the same time",
+      "metersHint": "Optional. The reading joins the asset's meter history.",
+      "meter": "{kind} ({unit})",
+      "note": "Remark",
+      "submit": "Save the inspection",
+      "saved": "{count, plural, one {# measurement saved.} other {# measurements saved.}}",
+      "reached": "{count, plural, one {# measurement reaches a limit.} other {# measurements reach a limit.}}",
+      "doubtful": "A meter reading is doubtful: it is kept but does not count until reviewed."
+    },
+    "history": {
+      "title": "Recorded inspections",
+      "none": "No inspection recorded.",
+      "inspection": "Inspection",
+      "measurements": "Measurements",
+      "by": "By <name></name>",
+      "discarded": "✕ Set aside",
+      "discardedBy": "Set aside by <name></name>: <reason></reason>",
+      "correction": "Corrected value",
+      "discard": "Set this measurement aside",
+      "reason": "Why this measurement is wrong",
+      "reasonHint": "The measurement will no longer count; it stays readable with this reason.",
+      "rightValue": "Right value ({unit})",
+      "rightValueHint": "If you know it. Empty: the point must be measured again.",
+      "confirmDiscard": "Set the measurement aside"
     }
   }
 }

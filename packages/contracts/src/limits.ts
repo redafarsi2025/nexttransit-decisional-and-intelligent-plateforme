@@ -53,6 +53,9 @@ export const waitDaysMaximum = 90;
 /** Plus longue période de relevés pour mesurer l'usage moyen, en jours. La durée elle-même est celle du client. */
 export const usageDaysMaximum = 3650;
 
+/** Plus longue durée de validité d'une mesure d'inspection, en jours. La durée elle-même est celle du client. */
+export const validityDaysMaximum = 3650;
+
 /** Délai estimé d'une option, en heures. */
 export const estimatedDelayMaximum = 100_000;
 
@@ -79,6 +82,8 @@ export const listLimits = {
   workOrderDefects: 50,
   /** Entretiens traités par un ordre préventif. */
   workOrderServices: 50,
+  /** Points mesurés pendant une inspection. */
+  inspectionMeasurements: 100,
   /** Lignes de coût d'une option. */
   optionCosts: 20,
   /** Lignes du coût réel relevé à une revue. */

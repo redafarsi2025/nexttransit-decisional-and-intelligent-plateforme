@@ -14,6 +14,7 @@ import {
   triageRequest,
   workOrderMoveRequest,
   workOrderRequest,
+  type MeasurementUnitsResponse,
 } from '@nexttransit/contracts';
 import { tenantLocalTime, type TenantTransaction } from '@nexttransit/database';
 import type { AssetId, DefectId, DowntimeEventId, WorkOrderId } from '@nexttransit/domain';
@@ -26,6 +27,7 @@ import {
   endDowntime,
   listDefects,
   listDowntimes,
+  listMeasurementUnits,
   listSystems,
   listWorkOrders,
   moveWorkOrder,
@@ -63,6 +65,12 @@ export class MaintenanceController {
   @Get('asset-systems')
   async systems(@CurrentSession() session: Session) {
     return { items: await this.backend.inActiveTenant(session, (transaction) => listSystems(transaction)) };
+  }
+
+  /** Liste commune, comme celle des systèmes. */
+  @Get('measurement-units')
+  async units(@CurrentSession() session: Session): Promise<MeasurementUnitsResponse> {
+    return { items: await this.backend.inActiveTenant(session, (transaction) => listMeasurementUnits(transaction)) };
   }
 
   @Get('assets/:id/defects')

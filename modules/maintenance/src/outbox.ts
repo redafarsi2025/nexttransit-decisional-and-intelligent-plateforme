@@ -18,8 +18,9 @@ export interface MaintenanceEvent {
     | 'WorkSubmittedForVerification'
     | 'WorkOrderCancelled'
     | 'WorkOrderClosed'
-    | 'VehicleReleased';
-  aggregateType: 'defect' | 'downtime_event' | 'work_order';
+    | 'VehicleReleased'
+    | 'InspectionCompleted';
+  aggregateType: 'defect' | 'downtime_event' | 'work_order' | 'inspection';
   aggregateId: string;
   aggregateVersion: number;
   payload: NewEvent['payload'];
