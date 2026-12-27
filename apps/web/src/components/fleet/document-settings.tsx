@@ -9,12 +9,14 @@ import { post } from '../../lib/api';
 import { card } from '../card';
 import { Failed, Labeled, Loading, PageHead, RefusalText, useActive, useLoad } from './common';
 import { SubmitButton, useSend } from './fleet-settings';
+import { ShortList, View, Views } from './views';
 
 type Type = DocumentTypesResponse['items'][number];
 const notice = (text: string) => (text === '' ? null : Number(text));
 
 export function DocumentSettings() {
   const t = useTranslations('Documents.settings');
+  const views = useTranslations('Views');
   const { active, failure } = useActive();
   const { data, failure: loadFailure, reload } = useLoad<DocumentTypesResponse>(active ? '/document-types' : null);
   const problem = failure ?? loadFailure;
@@ -28,40 +30,48 @@ export function DocumentSettings() {
         <Link href="/documents">{t('back')}</Link>
       </p>
       <PageHead title={t('title')} lead={t('lead')} />
-      <section {...card('organization')} aria-labelledby="document-types">
-        <h2 id="document-types">{t('typesTitle')}</h2>
-        {open.length === 0 ? (
-          <p className="muted">{t('noTypes')}</p>
-        ) : (
-          <ul className="class-list">
-            {open.map((type) => (
-              <TypeLine key={type.id} type={type} canManage={data.canManage} onChange={reload} />
-            ))}
-          </ul>
-        )}
-        {closed.length > 0 && <p className="hint">{t('closed', { list: closed.map(({ name }) => name).join(' · ') })}</p>}
-        {data.canManage ? <NewType onSaved={reload} /> : <p className="hint">{t('readOnly')}</p>}
-      </section>
-      <section {...card('asset')} aria-labelledby="document-requirements">
-        <h2 id="document-requirements">{t('requiredTitle')}</h2>
-        <p className="hint">{t('requiredLead')}</p>
-        {open.length === 0 || data.classes.length === 0 ? (
-          <p className="muted">{t(data.classes.length === 0 ? 'noClasses' : 'noTypes')}</p>
-        ) : (
-          data.classes.map((one) => (
-            <fieldset key={one.id}>
-              <legend>
-                <bdi>{one.name}</bdi>
-              </legend>
-              <div className="checks">
+      <Views label={views('sections')} tabs={[{ id: 'types', label: views('tab.types') }, { id: 'required', label: views('tab.required') }]}>
+        <View id="types">
+          <section {...card('organization')} aria-labelledby="document-types">
+            <h2 id="document-types">{t('typesTitle')}</h2>
+            {open.length === 0 ? (
+              <p className="muted">{t('noTypes')}</p>
+            ) : (
+              <ul className="class-list">
                 {open.map((type) => (
-                  <Requirement key={type.id} type={type} classId={one.id} canManage={data.canManage} onChange={reload} />
+                  <TypeLine key={type.id} type={type} canManage={data.canManage} onChange={reload} />
                 ))}
-              </div>
-            </fieldset>
-          ))
-        )}
-      </section>
+              </ul>
+            )}
+            {closed.length > 0 && <p className="hint">{t('closed', { list: closed.map(({ name }) => name).join(' · ') })}</p>}
+            {data.canManage ? <NewType onSaved={reload} /> : <p className="hint">{t('readOnly')}</p>}
+          </section>
+        </View>
+        <View id="required">
+          <section {...card('asset')} aria-labelledby="document-requirements">
+            <h2 id="document-requirements">{t('requiredTitle')}</h2>
+            <p className="hint">{t('requiredLead')}</p>
+            {open.length === 0 || data.classes.length === 0 ? (
+              <p className="muted">{t(data.classes.length === 0 ? 'noClasses' : 'noTypes')}</p>
+            ) : (
+              <ShortList items={data.classes} tall text={({ name }) => [name]}>
+                {(shown) => shown.map((one) => (
+                <fieldset key={one.id}>
+                  <legend>
+                    <bdi>{one.name}</bdi>
+                  </legend>
+                  <div className="checks">
+                    {open.map((type) => (
+                      <Requirement key={type.id} type={type} classId={one.id} canManage={data.canManage} onChange={reload} />
+                    ))}
+                  </div>
+                </fieldset>
+                ))}
+              </ShortList>
+            )}
+          </section>
+        </View>
+      </Views>
     </div>
   );
 }

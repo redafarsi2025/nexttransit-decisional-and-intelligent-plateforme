@@ -9,10 +9,14 @@ import { card, type Tone } from '../card';
 import { CalendarDate, decimalText, Failed, Labeled, Loading, MeterValue, Money, PageHead, percentText, useActive, useLoad, type Active } from './common';
 import { listHref, type Criteria } from './expense-criteria';
 import { indicatorHref } from './indicator-criteria';
+import { keepView, ShortList, View, Views } from './views';
 
 type Currency = ExpenseSummaryResponse['currencies'][number];
 type PerUse = Currency['assets'][number]['perUse'][number];
 type MeterProof = NonNullable<PerUse['first']>;
+
+/** Les façons de répartir le total, une par onglet. */
+const breakdowns = ['category', 'month', 'asset', 'node', 'contract'] as const;
 
 /** Douze mois : le mois du jour donné et les onze d'avant. Une période proposée, que la personne change. */
 function lastTwelveMonths(today: string): { from: string; to: string } {
@@ -42,6 +46,7 @@ export function ExpenseLinks({ active, current }: { active: Active; current: 'co
 
 export function ExpenseCosts(asked: { from: string | null; to: string | null }) {
   const t = useTranslations('Expenses.costs');
+  const views = useTranslations('Views');
   const { active, failure } = useActive();
   const settings = useLoad<ExpenseSettingsResponse>(active ? '/expense-settings' : null);
   const today = settings.data?.today;
@@ -63,7 +68,14 @@ export function ExpenseCosts(asked: { from: string | null; to: string | null }) 
       <Period key={`${period.from}/${period.to}`} {...period} today={today} />
       {costs.failure && <Failed failure={costs.failure} />}
       {!summary && !costs.failure && <Loading />}
-      {summary && <Coverage coverage={summary.coverage} period={period} />}
+      {summary && (
+        <div className="grid-2 align-start">
+          {summary.currencies.map((one) => (
+            <Total key={one.currency} costs={one} coverage={summary.coverage} period={period} several={summary.currencies.length > 1} />
+          ))}
+          <Coverage coverage={summary.coverage} period={period} />
+        </div>
+      )}
       {summary?.currencies.length === 0 && (
         <div className="empty">
           <h2>{t('empty')}</h2>
@@ -71,9 +83,17 @@ export function ExpenseCosts(asked: { from: string | null; to: string | null }) 
         </div>
       )}
       {summary && summary.currencies.length > 1 && <p className="hint">{t('currencies')}</p>}
-      {summary?.currencies.map((one) => (
-        <Costs key={one.currency} costs={one} coverage={summary.coverage} period={period} several={summary.currencies.length > 1} />
-      ))}
+      {summary && summary.currencies.length > 0 && (
+        <Views label={views('sections')} tabs={breakdowns.map((by) => ({ id: by, label: views(`tab.${by}`) }))}>
+          {breakdowns.map((by) => (
+            <View key={by} id={by}>
+              {summary.currencies.map((one) => (
+                <Costs key={one.currency} by={by} costs={one} coverage={summary.coverage} period={period} several={summary.currencies.length > 1} />
+              ))}
+            </View>
+          ))}
+        </Views>
+      )}
     </div>
   );
 }
@@ -88,7 +108,7 @@ function Period({ from, to, today }: { from: string; to: string; today: string }
   const show = (event: SyntheticEvent) => {
     event.preventDefault();
     setInvalid(first > last);
-    if (first <= last) router.push(`/expenses?${new URLSearchParams({ from: first, to: last }).toString()}`);
+    if (first <= last) router.push(keepView(`/expenses?${new URLSearchParams({ from: first, to: last }).toString()}`));
   };
   return (
     <form {...card('organization')} aria-labelledby="costs-period" onSubmit={show}>
@@ -141,27 +161,51 @@ function Coverage({
   );
 }
 
-function Costs({
-  costs,
-  coverage,
-  period,
-  several,
-}: {
+interface CostsProps {
   costs: Currency;
   coverage: ExpenseSummaryResponse['coverage'];
   period: { from: string; to: string };
   several: boolean;
-}) {
-  const t = useTranslations('Expenses.costs');
-  const locale = useLocale();
-  const evidence = useTranslations('Indicators');
-  const { currency } = costs;
-  const id = (name: string) => `${name}-${currency}`;
-  const opened = (query: Criteria, amount: string) => (
+}
+
+/** Un montant qui s'ouvre sur les dépenses qu'il compte. */
+function Opened({ query, amount, currency, period }: { query: Criteria; amount: string; currency: string; period: CostsProps['period'] }) {
+  return (
     <Link href={listHref({ ...period, currency, ...query })}>
       <Money amount={amount} currency={currency} />
     </Link>
   );
+}
+
+function Total({ costs, coverage, period, several }: CostsProps) {
+  const t = useTranslations('Expenses.costs');
+  const evidence = useTranslations('Indicators');
+  const { currency } = costs;
+  const id = `total-${currency}`;
+  return (
+    <section {...card('money')} aria-labelledby={id}>
+      <h2 id={id}>{several ? t('totalIn', { currency }) : t('total')}</h2>
+      <p className="total">
+        <Opened query={{}} amount={costs.amount} currency={currency} period={period} />
+      </p>
+      <p className="hint">
+        {t('basis', { count: costs.count, part: costs.months.filter(({ amount }) => amount !== null).length, total: coverage.months })}
+      </p>
+      <p>
+        <Link href={indicatorHref('DP-01', { ...period, currency })}>{evidence('open')}</Link>
+      </p>
+    </section>
+  );
+}
+
+function Costs({ by, costs, coverage, period, several }: CostsProps & { by: (typeof breakdowns)[number] }) {
+  const t = useTranslations('Expenses.costs');
+  const locale = useLocale();
+  const { currency } = costs;
+  const opened = (query: Criteria, amount: string) => <Opened query={query} amount={amount} currency={currency} period={period} />;
+  const id = `${by}-${currency}`;
+  /** Deux devises ne se mêlent jamais : chaque tableau dit la sienne. */
+  const titled = (title: string) => (several ? `${title} · ${currency}` : title);
   const monthName = (month: string) =>
     new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
   // Les bornes d'un mois, sans sortir de la période : le lien ouvre exactement ce que le montant compte.
@@ -174,69 +218,79 @@ function Costs({
   const highest = Math.max(...costs.months.map(({ amount }) => Number(amount ?? 0)));
   // Une colonne de coût n'apparaît que si un équipement a ce compteur.
   const kinds = (['KM', 'HOURS'] as const).filter((kind) => costs.assets.some(({ perUse }) => perUse.some((one) => one.kind === kind)));
-
   const withLitres = costs.categories.some(({ litres }) => litres !== null);
 
-  return (
-    <>
-      <section {...card('money')} aria-labelledby={id('total')}>
-        <h2 id={id('total')}>{several ? t('totalIn', { currency }) : t('total')}</h2>
-        <p className="total">{opened({}, costs.amount)}</p>
-        <p className="hint">
-          {t('basis', { count: costs.count, part: costs.months.filter(({ amount }) => amount !== null).length, total: coverage.months })}
-        </p>
-        <p>
-          <Link href={indicatorHref('DP-01', { ...period, currency })}>{evidence('open')}</Link>
-        </p>
-      </section>
-
-      <Breakdown id={id('category')} tone="money" title={t('byCategory')} heads={[t('category'), t('amount'), t('share'), t('count'), ...(withLitres ? [t('litres')] : [])]}>
-        {costs.categories.map(({ categoryId, name, amount, share, count, litres, litresCount }) => (
-          <tr key={categoryId}>
-            <th scope="row">
-              <bdi>{name}</bdi>
-            </th>
-            <td className="number-cell">{opened({ category: categoryId }, amount)}</td>
-            <td>
-              <Bar percent={Number(share)} />
-              {/* Une part arrondie à zéro n'est pas nulle. */}
-              {Number(share) === 0 ? (
-                t('less', { value: percentText(locale, '0.1') })
-              ) : (
-                <bdi dir="ltr" className="number">{percentText(locale, share)}</bdi>
-              )}
-            </td>
-            <td className="number-cell">{count}</td>
-            {withLitres && (
-              <td>
-                <LitresText litres={litres} count={litresCount} />
-              </td>
-            )}
-          </tr>
-        ))}
-      </Breakdown>
-
-      <Breakdown id={id('month')} tone="time" title={t('byMonth')} heads={[t('month'), t('amount'), t('count')]}>
-        {costs.months.map(({ month, amount, count }) => (
-          <tr key={month}>
-            <th scope="row">{monthName(month)}</th>
-            {amount === null ? (
-              <td className="muted">{t('noExpense')}</td>
-            ) : (
-              <td>
-                <Bar percent={(Number(amount) / highest) * 100} />
-                {opened(monthBounds(month), amount)}
-              </td>
-            )}
-            <td className="number-cell">{amount !== null && count}</td>
-          </tr>
-        ))}
-      </Breakdown>
-
+  if (by === 'category') {
+    return (
       <Breakdown
-        id={id('asset')}
+        id={id}
+        tone="money"
+        title={titled(t('byCategory'))}
+        heads={[t('category'), t('amount'), t('share'), t('count'), ...(withLitres ? [t('litres')] : [])]}
+        rows={costs.categories.map(({ categoryId, name, amount, share, count, litres, litresCount }) => ({
+          key: categoryId,
+          text: [name],
+          cells: (
+            <>
+              <th scope="row">
+                <bdi>{name}</bdi>
+              </th>
+              <td className="number-cell">{opened({ category: categoryId }, amount)}</td>
+              <td>
+                <Bar percent={Number(share)} />
+                {/* Une part arrondie à zéro n'est pas nulle. */}
+                {Number(share) === 0 ? (
+                  t('less', { value: percentText(locale, '0.1') })
+                ) : (
+                  <bdi dir="ltr" className="number">{percentText(locale, share)}</bdi>
+                )}
+              </td>
+              <td className="number-cell">{count}</td>
+              {withLitres && (
+                <td>
+                  <LitresText litres={litres} count={litresCount} />
+                </td>
+              )}
+            </>
+          ),
+        }))}
+      />
+    );
+  }
+  if (by === 'month') {
+    return (
+      <Breakdown
+        id={id}
+        tone="time"
+        title={titled(t('byMonth'))}
+        heads={[t('month'), t('amount'), t('count')]}
+        rows={costs.months.map(({ month, amount, count }) => ({
+          key: month,
+          text: [monthName(month)],
+          cells: (
+            <>
+              <th scope="row">{monthName(month)}</th>
+              {amount === null ? (
+                <td className="muted">{t('noExpense')}</td>
+              ) : (
+                <td>
+                  <Bar percent={(Number(amount) / highest) * 100} />
+                  {opened(monthBounds(month), amount)}
+                </td>
+              )}
+              <td className="number-cell">{amount !== null && count}</td>
+            </>
+          ),
+        }))}
+      />
+    );
+  }
+  if (by === 'asset') {
+    return (
+      <Breakdown
+        id={id}
         tone="asset"
-        title={t('byAsset')}
+        title={titled(t('byAsset'))}
         lead={kinds.length > 0 ? t('perUseHint') : undefined}
         foot={costs.assetsTruncated ? t('assetsTruncated', { count: costs.assets.length }) : undefined}
         heads={[
@@ -246,82 +300,115 @@ function Costs({
           t('monthsFilled'),
           ...kinds.map((kind) => t(kind === 'KM' ? 'perKm' : 'perHour')),
         ]}
-      >
-        {costs.assets.map(({ assetId, assetCode, amount, count, months, perUse }) => (
-          <tr key={assetId}>
-            <th scope="row">
-              <bdi>{assetCode}</bdi>
-            </th>
-            <td className="number-cell">{opened({ asset: assetId }, amount)}</td>
-            <td className="number-cell">{count}</td>
-            <td className="number-cell">{t('ofTotal', { part: months, total: coverage.months })}</td>
-            {kinds.map((kind) => (
-              <td key={kind}>
-                <CostPerUse
-                  use={perUse.find((one) => one.kind === kind)}
-                  currency={currency}
-                  assetId={assetId}
-                  period={period}
-                />
-              </td>
-            ))}
-          </tr>
-        ))}
-        {costs.withoutAsset && (
-          <tr>
-            <th scope="row">
-              {t('withoutAsset')}
-              <p className="hint">{t('withoutAssetHint')}</p>
-            </th>
-            <td className="number-cell">{opened({ asset: 'none' }, costs.withoutAsset.amount)}</td>
-            <td className="number-cell">{costs.withoutAsset.count}</td>
-            <td colSpan={1 + kinds.length} />
-          </tr>
-        )}
-      </Breakdown>
-
-      <Breakdown id={id('node')} tone="organization" title={t('byNode')} heads={[t('node'), t('amount'), t('count'), t('monthsFilled')]}>
-        {costs.nodes.map(({ nodeId, name, amount, count, monthsFilled }) => (
-          <tr key={nodeId}>
-            <th scope="row">
-              <bdi>{name}</bdi>
-            </th>
-            <td className="number-cell">{opened({ node: nodeId }, amount)}</td>
-            <td className="number-cell">{count}</td>
-            <td className="number-cell">{t('ofTotal', { part: monthsFilled, total: coverage.months })}</td>
-          </tr>
-        ))}
-      </Breakdown>
-
-      <Breakdown id={id('contract')} tone="contract" title={t('byContract')} heads={[t('contract'), t('amount'), t('count'), t('monthsFilled')]}>
-        {costs.contracts.map(({ contractCode, contractId, title, amount, count, monthsFilled }) => (
-          <tr key={contractCode ?? ''}>
-            <th scope="row">
-              {contractCode === null ? (
-                t('noContract')
-              ) : contractId === null ? (
-                <bdi>{contractCode}</bdi>
-              ) : (
-                <Link href={`/contracts/${contractId}`}>
-                  <bdi>{contractCode}</bdi>
-                </Link>
-              )}
-              {title !== null && (
-                <span className="sub">
-                  <bdi>{title}</bdi>
-                </span>
-              )}
-            </th>
-            <td className="number-cell">
-              {opened(contractCode === null ? { noContract: '1' } : { contract: contractCode }, amount)}
-            </td>
-            <td className="number-cell">{count}</td>
-            <td className="number-cell">{t('ofTotal', { part: monthsFilled, total: coverage.months })}</td>
-          </tr>
-        ))}
-      </Breakdown>
-    </>
+        tall
+        cut={costs.assetsTruncated}
+        rows={costs.assets.map(({ assetId, assetCode, amount, count, months, perUse }) => ({
+          key: assetId,
+          text: [assetCode],
+          cells: (
+            <>
+              <th scope="row">
+                <bdi>{assetCode}</bdi>
+              </th>
+              <td className="number-cell">{opened({ asset: assetId }, amount)}</td>
+              <td className="number-cell">{count}</td>
+              <td className="number-cell">{t('ofTotal', { part: months, total: coverage.months })}</td>
+              {kinds.map((kind) => (
+                <td key={kind}>
+                  <CostPerUse
+                    use={perUse.find((one) => one.kind === kind)}
+                    currency={currency}
+                    assetId={assetId}
+                    period={period}
+                  />
+                </td>
+              ))}
+            </>
+          ),
+        }))}
+        apart={
+          costs.withoutAsset && (
+            <>
+              <th scope="row">
+                {t('withoutAsset')}
+                <p className="hint">{t('withoutAssetHint')}</p>
+              </th>
+              <td className="number-cell">{opened({ asset: 'none' }, costs.withoutAsset.amount)}</td>
+              <td className="number-cell">{costs.withoutAsset.count}</td>
+              <td colSpan={1 + kinds.length} />
+            </>
+          )
+        }
+      />
+    );
+  }
+  if (by === 'node') {
+    return (
+      <Breakdown
+        id={id}
+        tone="organization"
+        title={titled(t('byNode'))}
+        heads={[t('node'), t('amount'), t('count'), t('monthsFilled')]}
+        rows={costs.nodes.map(({ nodeId, name, amount, count, monthsFilled }) => ({
+          key: nodeId,
+          text: [name],
+          cells: (
+            <>
+              <th scope="row">
+                <bdi>{name}</bdi>
+              </th>
+              <td className="number-cell">{opened({ node: nodeId }, amount)}</td>
+              <td className="number-cell">{count}</td>
+              <td className="number-cell">{t('ofTotal', { part: monthsFilled, total: coverage.months })}</td>
+            </>
+          ),
+        }))}
+      />
+    );
+  }
+  const contractCells = ({ contractCode, contractId, title, amount, count, monthsFilled }: Currency['contracts'][number]) => (
+      <>
+        <th scope="row">
+          {contractCode === null ? (
+            t('noContract')
+          ) : contractId === null ? (
+            <bdi>{contractCode}</bdi>
+          ) : (
+            <Link href={`/contracts/${contractId}`}>
+              <bdi>{contractCode}</bdi>
+            </Link>
+          )}
+          {title !== null && (
+            <span className="sub">
+              <bdi>{title}</bdi>
+            </span>
+          )}
+        </th>
+        <td className="number-cell">
+          {opened(contractCode === null ? { noContract: '1' } : { contract: contractCode }, amount)}
+        </td>
+        <td className="number-cell">{count}</td>
+        <td className="number-cell">{t('ofTotal', { part: monthsFilled, total: coverage.months })}</td>
+      </>
   );
+  const alone = costs.contracts.find(({ contractCode }) => contractCode === null);
+  return (
+    <Breakdown
+      id={id}
+      tone="contract"
+      title={titled(t('byContract'))}
+      heads={[t('contract'), t('amount'), t('count'), t('monthsFilled')]}
+      rows={costs.contracts.flatMap((one) => (one.contractCode === null ? [] : [{ key: one.contractCode, text: [one.contractCode, one.title], cells: contractCells(one) }]))}
+      apart={alone && contractCells(alone)}
+    />
+  );
+}
+
+interface BreakdownRow {
+  key: string;
+  /** Ce que la recherche lit dans la ligne. */
+  text: (string | null)[];
+  cells: ReactNode;
 }
 
 function Breakdown({
@@ -331,7 +418,10 @@ function Breakdown({
   lead,
   foot,
   heads,
-  children,
+  rows,
+  apart,
+  cut = false,
+  tall = false,
 }: {
   id: string;
   tone: Tone;
@@ -339,26 +429,39 @@ function Breakdown({
   lead?: string | undefined;
   foot?: string | undefined;
   heads: string[];
-  children: ReactNode;
+  rows: BreakdownRow[];
+  cut?: boolean;
+  /** Ce qui n'est rattaché à rien : écrit sous chaque page de la liste, jamais relégué à la dernière. */
+  apart?: ReactNode;
+  tall?: boolean;
 }) {
   return (
     <section {...card(tone)} aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       {lead && <p className="hint">{lead}</p>}
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              {heads.map((head) => (
-                <th scope="col" key={head}>
-                  {head}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>{children}</tbody>
-        </table>
-      </div>
+      <ShortList items={rows} tall={tall} cut={cut} text={({ text }) => text}>
+        {(shown) => (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  {heads.map((head) => (
+                    <th scope="col" key={head}>
+                      {head}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map(({ key, cells }) => (
+                  <tr key={key}>{cells}</tr>
+                ))}
+                {apart && <tr>{apart}</tr>}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </ShortList>
       {foot && <p className="hint">{foot}</p>}
     </section>
   );

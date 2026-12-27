@@ -17,9 +17,10 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
 import { card } from '../card';
-import { AlertItem, Pager } from './alert-parts';
+import { AlertItem } from './alert-parts';
 import { Submit, useSubmit } from './asset-maintenance';
 import { Failed, Labeled, Loading, nowIn, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+import { ShortList } from './views';
 
 export function AlertLinks({ current }: { current: 'alerts' | 'exceptions' | 'rules' }) {
   const t = useTranslations('Alerts.nav');
@@ -82,7 +83,7 @@ export function AlertRegister() {
 
       <section {...card('evidence')} aria-labelledby="alerts-summary">
         <h2 id="alerts-summary">{t('summary')}</h2>
-        <dl className="tiles">
+        <dl className="tiles tiles-short">
           {(['total', 'unowned', 'overdue', 'critical', 'mine'] as const).map((name) => (
             <div key={name} className="tile">
               <dt>{t(`count.${name}`)}</dt>
@@ -133,13 +134,16 @@ export function AlertRegister() {
         {data.items.length === 0 ? (
           <p className="muted">{t('empty')}</p>
         ) : (
-          <ul className="defect-list">
-            {data.items.map((alert) => (
-              <AlertItem key={alert.id} alert={alert} active={active} />
-            ))}
-          </ul>
+          <ShortList items={data.items} key={queryOf({ ...choice, page: 1 })} tall rest={{ part: data.page, more: data.truncated, onPart: (page) => { setChoice({ ...choice, page }); } }}>
+            {(shown) => (
+              <ul className="defect-list">
+                {shown.map((alert) => (
+                  <AlertItem key={alert.id} alert={alert} active={active} />
+                ))}
+              </ul>
+            )}
+          </ShortList>
         )}
-        <Pager page={data.page} truncated={data.truncated} onPage={(page) => { setChoice({ ...choice, page }); }} />
       </section>
     </div>
   );

@@ -15,11 +15,12 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Fragment, useState } from 'react';
 import { Link } from '../../i18n/navigation';
 import { card } from '../card';
-import { AlertRecordLink, AlertSeverityBadge, AlertStatusBadge, AlertSubject, domainTone, Facts, Member, Pager, WindowText } from './alert-parts';
+import { AlertRecordLink, AlertSeverityBadge, AlertStatusBadge, AlertSubject, domainTone, Facts, Member, WindowText } from './alert-parts';
 import { AlertLinks, queryOf } from './alerts';
 import { Done, Submit, useSubmit } from './asset-maintenance';
 import { Hypothesis } from './availability';
 import { decimalText, Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+import { ShortList, View, Views } from './views';
 
 // ————— Registre des exceptions —————
 
@@ -32,6 +33,7 @@ interface Choice {
 }
 
 export function ExceptionRegister() {
+  const views = useTranslations('Views');
   const t = useTranslations('Alerts.exceptions');
   const a = useTranslations('Alerts');
   const { active, failure } = useActive();
@@ -41,96 +43,107 @@ export function ExceptionRegister() {
   if (problem) return <Failed failure={problem} />;
   if (!active || !data) return <Loading />;
   const pick = (change: Partial<Choice>) => { setChoice({ ...choice, page: 1, ...change }); };
+  // Une règle qui n'a rien pu dire : « aucune exception » serait trompeur sans cet avertissement.
+  const silent = data.checks.filter(({ succeededAt, failed, awaiting }) => succeededAt === null || failed || awaiting).length;
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')}>
         <AlertLinks current="exceptions" />
       </PageHead>
-      <section {...card('evidence')} aria-labelledby="exceptions-checks">
-        <h2 id="exceptions-checks">{t('checks')}</h2>
-        <p className="hint">{t('checksHint')}</p>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('rule')}</th>
-                <th scope="col">{t('checkedAt')}</th>
-                <th scope="col">{t('insufficient')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.checks.map(({ ruleCode, succeededAt, failed, awaiting, insufficient }) => (
-                <tr key={ruleCode}>
-                  <th scope="row">
-                    {a(`rule.${ruleCode}.name`)}
-                    <span className="sub">{ruleCode}</span>
-                  </th>
-                  <td>
-                    {succeededAt === null ? <span className="muted">{t('never')}</span> : <Instant value={succeededAt} timeZone={active.timeZone} />}
-                    {failed && <span className="reason">{t('failed')}</span>}
-                    {awaiting && <span className="reason">{t('awaiting')}</span>}
-                  </td>
-                  <td className="number-cell">{awaiting ? '–' : insufficient ?? <span className="muted">{a('masked')}</span>}</td>
-                </tr>
+      {silent > 0 && <p className="warning">{t('silentRules', { count: silent })}</p>}
+      <Views label={views('sections')} tabs={[{ id: 'list', label: views('tab.list') }, { id: 'verified', label: views('tab.verified') }]}>
+        <View id="list">
+          <section {...card('organization')} aria-labelledby="exceptions-list">
+            <h2 id="exceptions-list">{t(choice.state === 'open' ? 'open' : 'ended')}</h2>
+            <div className="filters">
+              {(['open', 'ended'] as const).map((state) => (
+                <button key={state} type="button" className="secondary" aria-pressed={choice.state === state} onClick={() => { pick({ state }); }}>
+                  {t(state)}
+                </button>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section {...card('organization')} aria-labelledby="exceptions-list">
-        <h2 id="exceptions-list">{t(choice.state === 'open' ? 'open' : 'ended')}</h2>
-        <div className="filters">
-          {(['open', 'ended'] as const).map((state) => (
-            <button key={state} type="button" className="secondary" aria-pressed={choice.state === state} onClick={() => { pick({ state }); }}>
-              {t(state)}
-            </button>
-          ))}
-        </div>
-        <div className="grid-3">
-          <Labeled id="exceptions-domain" label={a('filter.domain')}>
-            <select id="exceptions-domain" value={choice.domain} onChange={(event) => { pick({ domain: event.target.value as AlertDomain | '' }); }}>
-              <option value="">{a('filter.everyDomain')}</option>
-              {alertDomains.map((one) => (
-                <option key={one} value={one}>
-                  {a(`domain.${one}`)}
-                </option>
-              ))}
-            </select>
-          </Labeled>
-          <Labeled id="exceptions-place" label={t('place')}>
-            <select id="exceptions-place" value={choice.node} onChange={(event) => { pick({ node: event.target.value }); }}>
-              <option value="">{t('everyPlace')}</option>
-              {data.places.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </Labeled>
-          <Labeled id="exceptions-responsible" label={a('owner')}>
-            <select id="exceptions-responsible" value={choice.responsible} onChange={(event) => { pick({ responsible: event.target.value }); }}>
-              <option value="">{t('everyone')}</option>
-              {data.responsibles.map(({ membershipId, name }) => (
-                <option key={membershipId} value={membershipId}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </Labeled>
-        </div>
-        {data.items.length === 0 ? (
-          <p className="muted">{t('empty')}</p>
-        ) : (
-          <ul className="defect-list">
-            {data.items.map((one) => (
-              <ExceptionItem key={one.id} one={one} active={active} />
-            ))}
-          </ul>
-        )}
-        <p className="hint">{t('scopeHint')}</p>
-        <Pager page={data.page} truncated={data.truncated} onPage={(page) => { setChoice({ ...choice, page }); }} />
-      </section>
+            </div>
+            <div className="grid-3">
+              <Labeled id="exceptions-domain" label={a('filter.domain')}>
+                <select id="exceptions-domain" value={choice.domain} onChange={(event) => { pick({ domain: event.target.value as AlertDomain | '' }); }}>
+                  <option value="">{a('filter.everyDomain')}</option>
+                  {alertDomains.map((one) => (
+                    <option key={one} value={one}>
+                      {a(`domain.${one}`)}
+                    </option>
+                  ))}
+                </select>
+              </Labeled>
+              <Labeled id="exceptions-place" label={t('place')}>
+                <select id="exceptions-place" value={choice.node} onChange={(event) => { pick({ node: event.target.value }); }}>
+                  <option value="">{t('everyPlace')}</option>
+                  {data.places.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </Labeled>
+              <Labeled id="exceptions-responsible" label={a('owner')}>
+                <select id="exceptions-responsible" value={choice.responsible} onChange={(event) => { pick({ responsible: event.target.value }); }}>
+                  <option value="">{t('everyone')}</option>
+                  {data.responsibles.map(({ membershipId, name }) => (
+                    <option key={membershipId} value={membershipId}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </Labeled>
+            </div>
+            {data.items.length === 0 ? (
+              <p className="muted">{t('empty')}</p>
+            ) : (
+              <ShortList items={data.items} key={queryOf({ ...choice, page: 1 })} tall rest={{ part: data.page, more: data.truncated, onPart: (page) => { setChoice({ ...choice, page }); } }}>
+                {(shown) => (
+                  <ul className="defect-list">
+                    {shown.map((one) => (
+                      <ExceptionItem key={one.id} one={one} active={active} />
+                    ))}
+                  </ul>
+                )}
+              </ShortList>
+            )}
+            <p className="hint">{t('scopeHint')}</p>
+          </section>
+        </View>
+        <View id="verified" count={silent}>
+          <section {...card('evidence')} aria-labelledby="exceptions-checks">
+            <h2 id="exceptions-checks">{t('checks')}</h2>
+            <p className="hint">{t('checksHint')}</p>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('rule')}</th>
+                    <th scope="col">{t('checkedAt')}</th>
+                    <th scope="col">{t('insufficient')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.checks.map(({ ruleCode, succeededAt, failed, awaiting, insufficient }) => (
+                    <tr key={ruleCode}>
+                      <th scope="row">
+                        {a(`rule.${ruleCode}.name`)}
+                        <span className="sub">{ruleCode}</span>
+                      </th>
+                      <td>
+                        {succeededAt === null ? <span className="muted">{t('never')}</span> : <Instant value={succeededAt} timeZone={active.timeZone} />}
+                        {failed && <span className="reason">{t('failed')}</span>}
+                        {awaiting && <span className="reason">{t('awaiting')}</span>}
+                      </td>
+                      <td className="number-cell">{awaiting ? '–' : insufficient ?? <span className="muted">{a('masked')}</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </View>
+      </Views>
     </div>
   );
 }
@@ -146,7 +159,7 @@ function ExceptionItem({ one, active }: { one: ExceptionsResponse['items'][numbe
       </div>
       <h3>{a(`rule.${one.ruleCode}.name`)}</h3>
       <Facts facts={one.facts} subject={one.subject} active={active} />
-      <dl className="facts">
+      <dl className="facts facts-wide">
         <dt>{a('about')}</dt>
         <dd>
           <AlertSubject subject={one.subject} />
@@ -194,6 +207,7 @@ function ExceptionItem({ one, active }: { one: ExceptionsResponse['items'][numbe
 
 export function AlertRules() {
   const t = useTranslations('Alerts.rules');
+  const views = useTranslations('Views');
   const { active, failure } = useActive();
   const { data, failure: loadFailure, reload } = useLoad<AlertRulesResponse>(active ? '/alert-rules' : null);
   const problem = failure ?? loadFailure;
@@ -207,16 +221,27 @@ export function AlertRules() {
       <PageHead title={t('title')} lead={t('lead')}>
         <AlertLinks current="rules" />
       </PageHead>
-      <Policy data={data} active={active} onChanged={refresh} />
-      <section {...card('evidence')} aria-labelledby="rules-list">
-        <h2 id="rules-list">{t('list')}</h2>
-        <p className="hint">{t('listHint')}</p>
-        <ul className="defect-list">
-          {data.rules.map((one) => (
-            <RuleItem key={one.code} one={one} data={data} active={active} onChanged={refresh} />
-          ))}
-        </ul>
-      </section>
+      {data.policy === null && (
+        <p className="warning">
+          <Hypothesis /> {t('unconfirmed')}
+        </p>
+      )}
+      <Views label={views('sections')} tabs={[{ id: 'rules', label: views('tab.rules') }, { id: 'delays', label: views('tab.delays') }]}>
+        <View id="rules">
+          <section {...card('evidence')} aria-labelledby="rules-list">
+            <h2 id="rules-list">{t('list')}</h2>
+            <p className="hint">{t('listHint')}</p>
+            <ul className="defect-list">
+              {data.rules.map((one) => (
+                <RuleItem key={one.code} one={one} data={data} active={active} onChanged={refresh} />
+              ))}
+            </ul>
+          </section>
+        </View>
+        <View id="delays" count={data.policy === null ? 1 : 0}>
+          <Policy data={data} active={active} onChanged={refresh} />
+        </View>
+      </Views>
     </div>
   );
 }
@@ -245,11 +270,7 @@ function Policy({ data, active, onChanged }: { data: AlertRulesResponse; active:
   return (
     <section {...card('organization')} aria-labelledby="alert-policy">
       <h2 id="alert-policy">{t('policy')}</h2>
-      {policy === null ? (
-        <p className="warning">
-          <Hypothesis /> {t('unconfirmed')}
-        </p>
-      ) : (
+      {policy !== null && (
         <p className="hint">
           {t.rich('confirmedBy', {
             date: () => <Instant value={policy.setAt} timeZone={active.timeZone} />,
@@ -341,61 +362,63 @@ function RuleItem({ one, data, active, onChanged }: { one: Rule; data: AlertRule
   const a = useTranslations('Alerts');
   return (
     <li className={`tone-${domainTone[one.domain]}`}>
-      <div className="defect-head">
-        <span className="badge">{a(`domain.${one.domain}`)}</span>
-        <span className={one.source === 'PERSON' || one.mode === 'ACTIVE' ? 'badge valid' : 'badge draft'}>
-          {t(one.source === 'PERSON' ? 'person' : !one.raises ? 'registerOnly' : one.mode === 'ACTIVE' ? 'active' : 'observation')}
-        </span>
-        {one.severity !== null && <AlertSeverityBadge severity={one.severity} />}
-        {one.awaiting && <span className="badge draft">{t('awaiting')}</span>}
-      </div>
-      <h3>{a(`rule.${one.code}.name`)}</h3>
-      <p className="description">{a(`rule.${one.code}.meaning`)}</p>
-      {one.awaiting && <p className="warning">{t('awaitingHint')}</p>}
-      <dl className="facts">
-        <dt>{a('detail.rule')}</dt>
-        <dd>{a('ruleVersion', { code: one.code, version: String(one.version) })}</dd>
-        {one.parameters.map(({ code, value }) => (
-          <Fragment key={code}>
-            <dt>{t(`parameter.${code}.label`, { currency: data.currency })}</dt>
-            <dd className="number">{value === null ? <span className="muted">{t('notSet')}</span> : <bdi dir="ltr">{decimalText(locale, value)}</bdi>}</dd>
-          </Fragment>
-        ))}
-        {one.source === 'ENGINE' && (
-          <>
-            <dt>{t('openExceptions')}</dt>
-            <dd className="number">{one.openExceptions ?? <span className="muted">{a('masked')}</span>}</dd>
-          </>
+      <details className="fold">
+        <summary>
+          <h3>{a(`rule.${one.code}.name`)}</h3>
+          <span className="badge">{a(`domain.${one.domain}`)}</span>
+          <span className={one.source === 'PERSON' || one.mode === 'ACTIVE' ? 'badge valid' : 'badge draft'}>
+            {t(one.source === 'PERSON' ? 'person' : !one.raises ? 'registerOnly' : one.mode === 'ACTIVE' ? 'active' : 'observation')}
+          </span>
+          {one.severity !== null && <AlertSeverityBadge severity={one.severity} />}
+          {one.awaiting && <span className="badge draft">{t('awaiting')}</span>}
+        </summary>
+        <p className="description">{a(`rule.${one.code}.meaning`)}</p>
+        {one.awaiting && <p className="warning">{t('awaitingHint')}</p>}
+        <dl className="facts">
+          <dt>{a('detail.rule')}</dt>
+          <dd>{a('ruleVersion', { code: one.code, version: String(one.version) })}</dd>
+          {one.parameters.map(({ code, value }) => (
+            <Fragment key={code}>
+              <dt>{t(`parameter.${code}.label`, { currency: data.currency })}</dt>
+              <dd className="number">{value === null ? <span className="muted">{t('notSet')}</span> : <bdi dir="ltr">{decimalText(locale, value)}</bdi>}</dd>
+            </Fragment>
+          ))}
+          {one.source === 'ENGINE' && (
+            <>
+              <dt>{t('openExceptions')}</dt>
+              <dd className="number">{one.openExceptions ?? <span className="muted">{a('masked')}</span>}</dd>
+            </>
+          )}
+          {one.source === 'ENGINE' && one.raises && (
+            <>
+              <dt>{a('owner')}</dt>
+              <dd>
+                <Member one={one.responsible} none={t('nobody')} />
+              </dd>
+              <dt>{a('detail.escalation')}</dt>
+              <dd>{one.escalation === null ? <span className="muted">{t('nobody')}</span> : <Member one={one.escalation} none="" />}</dd>
+            </>
+          )}
+          {one.raises && (
+            <>
+              <dt>{t('verdicts')}</dt>
+              <dd>
+                {one.verdicts === null ? <span className="muted">{a('masked')}</span> : t('verdictCounts', one.verdicts)}
+                <span className="sub">{t('verdictHint')}</span>
+              </dd>
+            </>
+          )}
+        </dl>
+        {one.setBy !== null && (
+          <p className="hint">
+            {t.rich('setBy', {
+              date: () => <Instant value={one.setBy?.at ?? null} timeZone={active.timeZone} />,
+              name: () => (one.setBy?.name == null ? t('someone') : <bdi>{one.setBy.name}</bdi>),
+            })}
+          </p>
         )}
-        {one.source === 'ENGINE' && one.raises && (
-          <>
-            <dt>{a('owner')}</dt>
-            <dd>
-              <Member one={one.responsible} none={t('nobody')} />
-            </dd>
-            <dt>{a('detail.escalation')}</dt>
-            <dd>{one.escalation === null ? <span className="muted">{t('nobody')}</span> : <Member one={one.escalation} none="" />}</dd>
-          </>
-        )}
-        {one.raises && (
-          <>
-            <dt>{t('verdicts')}</dt>
-            <dd>
-              {one.verdicts === null ? <span className="muted">{a('masked')}</span> : t('verdictCounts', one.verdicts)}
-              <span className="sub">{t('verdictHint')}</span>
-            </dd>
-          </>
-        )}
-      </dl>
-      {one.setBy !== null && (
-        <p className="hint">
-          {t.rich('setBy', {
-            date: () => <Instant value={one.setBy?.at ?? null} timeZone={active.timeZone} />,
-            name: () => (one.setBy?.name == null ? t('someone') : <bdi>{one.setBy.name}</bdi>),
-          })}
-        </p>
-      )}
-      {data.canManage && one.source === 'ENGINE' && one.raises && <RuleForm one={one} data={data} onChanged={onChanged} />}
+        {data.canManage && one.source === 'ENGINE' && one.raises && <RuleForm one={one} data={data} onChanged={onChanged} />}
+      </details>
     </li>
   );
 }

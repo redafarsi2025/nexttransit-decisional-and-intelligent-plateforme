@@ -50,6 +50,7 @@ import { Hypothesis } from './availability';
 import { ActionFields, BaselineText, CaseFollowUp, DecisionLinks, emptyAction, limitOn, tomorrowIn } from './decision-follow-up';
 import { CostFields, costsOf, draftOf, emptyCosts, OptionsCompared, useOptionName } from './option-costs';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
+import { ShortList, View, Views } from './views';
 
 type Detail = DecisionCaseResponse;
 type Evidence = Detail['evidence'][number];
@@ -101,41 +102,45 @@ function CasesTable({ list, active, withSubject }: { list: DecisionCasesResponse
   const t = useTranslations('Decision.cases');
   return (
     <>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">{t('case')}</th>
-              {withSubject && <th scope="col">{t('subject')}</th>}
-              <th scope="col">{t('status')}</th>
-              <th scope="col">{t('dueAt')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.items.map((one) => (
-              <tr key={one.id}>
-                <td>
-                  <Link href={`/decision-cases/${one.id}`}>{t('number', { number: one.number })}</Link>
-                  <p className="hint">
-                    <bdi>{one.question}</bdi>
-                  </p>
-                </td>
-                {withSubject && (
-                  <td>
-                    <Subject one={one} />
-                  </td>
-                )}
-                <td>
-                  <StatusBadge status={one.status} />
-                </td>
-                <td>
-                  <Due dueAt={one.dueAt} status={one.status} active={active} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ShortList items={list.items} cut={list.truncated} text={({ number, question, assetCode }) => [String(number), question, assetCode]}>
+        {(shown) => (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{t('case')}</th>
+                  {withSubject && <th scope="col">{t('subject')}</th>}
+                  <th scope="col">{t('status')}</th>
+                  <th scope="col">{t('dueAt')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((one) => (
+                  <tr key={one.id}>
+                    <td>
+                      <Link href={`/decision-cases/${one.id}`}>{t('number', { number: one.number })}</Link>
+                      <p className="hint">
+                        <bdi>{one.question}</bdi>
+                      </p>
+                    </td>
+                    {withSubject && (
+                      <td>
+                        <Subject one={one} />
+                      </td>
+                    )}
+                    <td>
+                      <StatusBadge status={one.status} />
+                    </td>
+                    <td>
+                      <Due dueAt={one.dueAt} status={one.status} active={active} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </ShortList>
       {list.truncated && <p className="hint">{t('truncated', { count: list.items.length })}</p>}
     </>
   );
@@ -342,6 +347,7 @@ export function DecisionCaseDetail({ id }: { id: string }) {
 }
 
 function CasePage({ id, active }: { id: string; active: Active }) {
+  const views = useTranslations('Views');
   const t = useTranslations('Decision.case');
   const d = useTranslations('Decision');
   const m = useTranslations('Maintenance');
@@ -356,7 +362,14 @@ function CasePage({ id, active }: { id: string; active: Active }) {
     await loaded.reload();
   };
   const canPrepare = data.status === 'OPEN' && can('decision_case.prepare');
-  const options = <OptionsPanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />;
+  // Le premier onglet est celui du moment : instruire avec les preuves, comparer les choix, puis suivre la décision.
+  const followed = data.followUp !== null;
+  const order = [
+    ...(followed ? (['follow'] as const) : []),
+    ...(data.status === 'OPEN' ? (['evidence', 'options'] as const) : (['options', 'evidence'] as const)),
+    'decision',
+    'history',
+  ] as const;
   return (
     <div className="stack">
       <p>
@@ -427,37 +440,45 @@ function CasePage({ id, active }: { id: string; active: Active }) {
         </dl>
       </section>
 
-      <CaseFollowUp data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
-      {/* Les preuves d'abord tant qu'on instruit ; ensuite, ce que coûte chaque choix. */}
-      {data.status !== 'OPEN' && options}
-      <div className="grid-2 align-start">
-        <EvidencePanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />
-        <Hypotheses data={data} active={active} canAdd={canPrepare} onChanged={reload} />
-      </div>
-      {data.status === 'OPEN' && options}
-      <div className="grid-2 align-start">
-        <DecisionPanel data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
-        <section {...card('time')} aria-labelledby="case-history">
-          <h2 id="case-history">{t('history')}</h2>
-          <ul className="history">
-            {data.history.map((change) => (
-              <li key={change.at + change.toStatus}>
-                <Instant value={change.at} timeZone={active.timeZone} />{' '}
-                {change.fromStatus === null
-                  ? t('created')
-                  : t('change', { from: d(`status.${change.fromStatus}`), to: d(`status.${change.toStatus}`) })}
-                {change.byMe && <> · {t('byMe')}</>}
-                {change.reason !== null && (
-                  <>
-                    {' · '}
-                    <bdi>{change.reason}</bdi>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <Views label={views('sections')} tabs={order.map((id) => ({ id, label: views(`tab.${id}`) }))}>
+        {followed && (
+          <View id="follow" count={data.followUp?.actions.filter(({ overdue }) => overdue).length ?? 0}>
+            <CaseFollowUp data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
+          </View>
+        )}
+        <View id="options">
+          <OptionsPanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />
+        </View>
+        <View id="evidence">
+          <EvidencePanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />
+          <Hypotheses data={data} active={active} canAdd={canPrepare} onChanged={reload} />
+        </View>
+        <View id="decision">
+          <DecisionPanel data={data} active={active} canDecide={can('decision_case.decide')} canPrepare={can('decision_case.prepare')} onChanged={reload} />
+        </View>
+        <View id="history">
+          <section {...card('time')} aria-labelledby="case-history">
+            <h2 id="case-history">{t('history')}</h2>
+            <ul className="history">
+              {data.history.map((change) => (
+                <li key={change.at + change.toStatus}>
+                  <Instant value={change.at} timeZone={active.timeZone} />{' '}
+                  {change.fromStatus === null
+                    ? t('created')
+                    : t('change', { from: d(`status.${change.fromStatus}`), to: d(`status.${change.toStatus}`) })}
+                  {change.byMe && <> · {t('byMe')}</>}
+                  {change.reason !== null && (
+                    <>
+                      {' · '}
+                      <bdi>{change.reason}</bdi>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </View>
+      </Views>
     </div>
   );
 }
@@ -656,11 +677,15 @@ function EvidencePanel({ data, active, canAdd, onChanged }: { data: Detail; acti
     <section {...card('evidence')} aria-labelledby="evidence-title">
       <h2 id="evidence-title">{t('evidence')}</h2>
       <p className="hint">{t('evidenceHint')}</p>
-      <ul className="defect-list">
-        {data.evidence.map((one) => (
-          <EvidenceItem key={one.id} one={one} active={active} />
-        ))}
-      </ul>
+      <ShortList items={data.evidence} tall>
+        {(shown) => (
+          <ul className="defect-list">
+            {shown.map((one) => (
+              <EvidenceItem key={one.id} one={one} active={active} />
+            ))}
+          </ul>
+        )}
+      </ShortList>
       {canAdd && <EvidenceForm data={data} active={active} onChanged={onChanged} />}
     </section>
   );

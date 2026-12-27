@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { Failed, Loading, MeterValue, PageHead, useActive, useLoad } from './common';
+import { ShortList } from './views';
 
 const shownMeters: MeterKindCode[] = ['KM', 'HOURS'];
 
@@ -45,53 +46,57 @@ export function AssetRegister() {
       ) : (
         <section {...card('asset')} aria-labelledby="assets-title">
           <h2 id="assets-title">{t('caption')}</h2>
-          <div className="table-wrap">
-            <table aria-labelledby="assets-title">
-              <thead>
-                <tr>
-                  <th scope="col">{t('internalCode')}</th>
-                  <th scope="col">{t('class')}</th>
-                  <th scope="col">{t('site')}</th>
-                  <th scope="col">{t('lifecycle')}</th>
-                  {shownMeters.map((kind) => (
-                    <th scope="col" key={kind}>
-                      {assets(`meterKind.${kind}`)}
-                    </th>
-                  ))}
-                  <th scope="col">{t('missing')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((asset) => (
-                  <tr key={asset.id}>
-                    <th scope="row">
-                      <Link href={`/assets/${asset.id}`}>
-                        <bdi>{asset.internalCode}</bdi>
-                      </Link>
-                    </th>
-                    <td>
-                      <bdi>{asset.className}</bdi>
-                    </td>
-                    <td>
-                      <bdi>{asset.siteName}</bdi>
-                    </td>
-                    <td>
-                      <span className={`badge ${asset.lifecycle.toLowerCase()}`}>{assets(`lifecycle.${asset.lifecycle}`)}</span>
-                    </td>
-                    {shownMeters.map((kind) => {
-                      const meter = asset.meters.find((one) => one.kind === kind);
-                      return (
-                        <td key={kind} className="number-cell">
-                          {meter ? <MeterValue value={meter.lastValue} unitCode={meter.unitCode} /> : <span className="muted">{t('noMeter')}</span>}
+          <ShortList items={data.items} cut={data.truncated} text={({ internalCode, className, siteName }) => [internalCode, className, siteName]}>
+            {(shown) => (
+              <div className="table-wrap">
+                <table aria-labelledby="assets-title">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('internalCode')}</th>
+                      <th scope="col">{t('class')}</th>
+                      <th scope="col">{t('site')}</th>
+                      <th scope="col">{t('lifecycle')}</th>
+                      {shownMeters.map((kind) => (
+                        <th scope="col" key={kind}>
+                          {assets(`meterKind.${kind}`)}
+                        </th>
+                      ))}
+                      <th scope="col">{t('missing')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((asset) => (
+                      <tr key={asset.id}>
+                        <th scope="row">
+                          <Link href={`/assets/${asset.id}`}>
+                            <bdi>{asset.internalCode}</bdi>
+                          </Link>
+                        </th>
+                        <td>
+                          <bdi>{asset.className}</bdi>
                         </td>
-                      );
-                    })}
-                    <td>{asset.missing.length === 0 ? <span className="muted">{t('complete')}</span> : t('missingCount', { count: asset.missing.length })}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        <td>
+                          <bdi>{asset.siteName}</bdi>
+                        </td>
+                        <td>
+                          <span className={`badge ${asset.lifecycle.toLowerCase()}`}>{assets(`lifecycle.${asset.lifecycle}`)}</span>
+                        </td>
+                        {shownMeters.map((kind) => {
+                          const meter = asset.meters.find((one) => one.kind === kind);
+                          return (
+                            <td key={kind} className="number-cell">
+                              {meter ? <MeterValue value={meter.lastValue} unitCode={meter.unitCode} /> : <span className="muted">{t('noMeter')}</span>}
+                            </td>
+                          );
+                        })}
+                        <td>{asset.missing.length === 0 ? <span className="muted">{t('complete')}</span> : t('missingCount', { count: asset.missing.length })}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </ShortList>
           {data.truncated && <p className="hint">{t('truncated', { count: data.items.length })}</p>}
         </section>
       )}

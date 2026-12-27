@@ -17,6 +17,7 @@ import { Done, Submit, useSubmit } from './asset-maintenance';
 import { CalendarDate, Labeled, RefusalText, type Active } from './common';
 import { DueDetail, DueText, Method, StateBadge, useServiceAmount, useServiceUnit, type Systems } from './service-parts';
 import { ServicePlanForm } from './service-plan-form';
+import { ShortList } from './views';
 
 interface Props {
   assetId: string;
@@ -38,11 +39,15 @@ export function AssetServices({ assetId, active, data, systems, onChanged }: Pro
       ) : data.items.length === 0 ? (
         <p className="muted">{t('asset.none')}</p>
       ) : (
-        <ul className="defect-list">
-          {data.items.map((due) => (
-            <DueCard key={due.plan.id} assetId={assetId} due={due} data={data} onChanged={onChanged} />
-          ))}
-        </ul>
+        <ShortList items={data.items} tall text={({ plan }) => [plan.name]}>
+          {(shown) => (
+            <ul className="defect-list">
+              {shown.map((due) => (
+                <DueCard key={due.plan.id} assetId={assetId} due={due} data={data} onChanged={onChanged} />
+              ))}
+            </ul>
+          )}
+        </ShortList>
       )}
       {data.items.length > 0 && active.permissions.includes('work_order.propose') && <ProposeServices assetId={assetId} free={free} onChanged={onChanged} />}
       {data.canManage && <OwnPlan assetId={assetId} data={data} systems={systems} onChanged={onChanged} />}
@@ -281,48 +286,52 @@ function History({ data }: { data: AssetServiceDuesResponse }) {
       {data.history.length === 0 ? (
         <p className="muted">{t('asset.noHistory')}</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t('list.service')}</th>
-                <th scope="col">{t('asset.done')}</th>
-                <th scope="col">{t('asset.meters')}</th>
-                <th scope="col">{t('asset.onTime')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.history.map((one) => (
-                <tr key={`${one.workOrder.id} ${one.planId}`}>
-                  <th scope="row">
-                    <bdi>{one.planName}</bdi>
-                    <span className="sub">
-                      <Link href={`/work-orders/${one.workOrder.id}`}>{maintenance('workOrders.number', { number: String(one.workOrder.number) })}</Link>
-                    </span>
-                  </th>
-                  <td>
-                    <CalendarDate value={one.doneOn} />
-                  </td>
-                  <td>
-                    {one.meters.length === 0 && <span className="muted">{t('asset.noMeter')}</span>}
-                    {one.meters.map(({ kind, on, value }) => (
-                      <span className="block" key={kind}>
-                        {t.rich('asset.meterOn', { value: () => <bdi>{amount(kind, value)}</bdi>, date: () => <CalendarDate value={on} /> })}
-                      </span>
-                    ))}
-                  </td>
-                  <td>
-                    {one.withinTolerance === null ? (
-                      <span className="muted">{t('asset.notKnown')}</span>
-                    ) : (
-                      <span className={`badge ${one.withinTolerance ? 'valid' : 'quarantined'}`}>{t(one.withinTolerance ? 'asset.within' : 'asset.beyond')}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ShortList items={data.history} tall>
+          {(shown) => (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('list.service')}</th>
+                    <th scope="col">{t('asset.done')}</th>
+                    <th scope="col">{t('asset.meters')}</th>
+                    <th scope="col">{t('asset.onTime')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((one) => (
+                    <tr key={`${one.workOrder.id} ${one.planId}`}>
+                      <th scope="row">
+                        <bdi>{one.planName}</bdi>
+                        <span className="sub">
+                          <Link href={`/work-orders/${one.workOrder.id}`}>{maintenance('workOrders.number', { number: String(one.workOrder.number) })}</Link>
+                        </span>
+                      </th>
+                      <td>
+                        <CalendarDate value={one.doneOn} />
+                      </td>
+                      <td>
+                        {one.meters.length === 0 && <span className="muted">{t('asset.noMeter')}</span>}
+                        {one.meters.map(({ kind, on, value }) => (
+                          <span className="block" key={kind}>
+                            {t.rich('asset.meterOn', { value: () => <bdi>{amount(kind, value)}</bdi>, date: () => <CalendarDate value={on} /> })}
+                          </span>
+                        ))}
+                      </td>
+                      <td>
+                        {one.withinTolerance === null ? (
+                          <span className="muted">{t('asset.notKnown')}</span>
+                        ) : (
+                          <span className={`badge ${one.withinTolerance ? 'valid' : 'quarantined'}`}>{t(one.withinTolerance ? 'asset.within' : 'asset.beyond')}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
       {data.truncated && <p className="hint">{fleet('truncated', { count: data.history.length })}</p>}
     </>

@@ -12,6 +12,7 @@ import { CalendarDate, Failed, Instant, Labeled, Loading, Money, PageHead, perce
 import { listHref } from './expense-criteria';
 import { indicatorHref } from './indicator-criteria';
 import { Litres, LitresPerUse, twelveMonths, Usage } from './indicators';
+import { ShortList, View, Views } from './views';
 
 type Facts = FuelResponse['assets'][number];
 type Setting = AssetFuelResponse['settings'][number];
@@ -91,25 +92,29 @@ function FuelList({ data }: { data: FuelResponse }) {
           <p className="hint">{t('list.emptyLead')}</p>
         </>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <caption className="visually-hidden">{t('list.caption')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('list.equipment')}</th>
-                <th scope="col">{t('list.consumption')}</th>
-                <th scope="col">{t('list.toExplain')}</th>
-                <th scope="col">{t('list.tank')}</th>
-                <th scope="col">{t('list.fills')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.assets.map((one) => (
-                <FuelRow key={one.assetId} one={one} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ShortList items={data.assets} cut={data.truncated} tall text={({ code, className, place }) => [code, className, place]}>
+          {(shown) => (
+            <div className="table-wrap">
+              <table>
+                <caption className="visually-hidden">{t('list.caption')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('list.equipment')}</th>
+                    <th scope="col">{t('list.consumption')}</th>
+                    <th scope="col">{t('list.toExplain')}</th>
+                    <th scope="col">{t('list.tank')}</th>
+                    <th scope="col">{t('list.fills')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((one) => (
+                    <FuelRow key={one.assetId} one={one} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
       {data.truncated && <p className="hint">{t('list.truncated', { count: data.assets.length })}</p>}
       {data.withoutFuel > 0 && <p className="hint">{t('list.withoutFuel', { count: data.withoutFuel })}</p>}
@@ -204,15 +209,22 @@ export function AssetFuel({ id }: { id: string }) {
 }
 
 function FuelDetail({ data, active, onChanged }: { data: AssetFuelResponse; active: Active; onChanged: () => Promise<unknown> }) {
+  const views = useTranslations('Views');
   return (
-    <>
-      <Measure data={data} />
-      <Drift data={data} />
-      {data.largeFills.length > 0 && <LargeFills data={data} />}
-      <Intervals data={data} />
-      {data.unusedFullTanks.length > 0 && <UnusedFullTanks data={data} />}
-      <Settings data={data} active={active} onChanged={onChanged} />
-    </>
+    <Views label={views('sections')} tabs={[{ id: 'summary', label: views('tab.summary') }, { id: 'fills', label: views('tab.fills') }, { id: 'settings', label: views('tab.settings') }]}>
+      <View id="summary">
+        <Measure data={data} />
+        <Drift data={data} />
+        {data.largeFills.length > 0 && <LargeFills data={data} />}
+      </View>
+      <View id="fills">
+        <Intervals data={data} />
+        {data.unusedFullTanks.length > 0 && <UnusedFullTanks data={data} />}
+      </View>
+      <View id="settings">
+        <Settings data={data} active={active} onChanged={onChanged} />
+      </View>
+    </Views>
   );
 }
 
@@ -335,52 +347,56 @@ function Intervals({ data }: { data: AssetFuelResponse }) {
       {data.intervals.length === 0 ? (
         <p>{t('empty')}</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <caption className="visually-hidden">{t('caption')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('period')}</th>
-                <th scope="col">{t('usage')}</th>
-                <th scope="col">{t('litres')}</th>
-                <th scope="col">{t('value')}</th>
-                {compared && <th scope="col">{t('gap')}</th>}
-                {cumulated && <th scope="col">{t('total')}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {data.intervals.map((one) => (
-                <tr key={`${one.to.day}-${one.to.meter}`}>
-                  <th scope="row">
-                    {t.rich('range', { from: () => <CalendarDate value={one.from.day} />, to: () => <CalendarDate value={one.to.day} /> })}
-                    {!one.inPeriod && <span className="sub">{t('outside')}</span>}
-                  </th>
-                  <td className="number-cell">
-                    <Usage value={one.usage} meter={meter} />
-                  </td>
-                  {one.litres === null ? (
-                    <td colSpan={2} className="muted">{t('notMeasured')}</td>
-                  ) : (
-                    <>
+        <ShortList items={data.intervals}>
+          {(shown) => (
+            <div className="table-wrap">
+              <table>
+                <caption className="visually-hidden">{t('caption')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('period')}</th>
+                    <th scope="col">{t('usage')}</th>
+                    <th scope="col">{t('litres')}</th>
+                    <th scope="col">{t('value')}</th>
+                    {compared && <th scope="col">{t('gap')}</th>}
+                    {cumulated && <th scope="col">{t('total')}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((one) => (
+                    <tr key={`${one.to.day}-${one.to.meter}`}>
+                      <th scope="row">
+                        {t.rich('range', { from: () => <CalendarDate value={one.from.day} />, to: () => <CalendarDate value={one.to.day} /> })}
+                        {!one.inPeriod && <span className="sub">{t('outside')}</span>}
+                      </th>
                       <td className="number-cell">
-                        <Litres value={one.litres} />
-                        <span className="sub">{t('fills', { count: one.fills })}</span>
+                        <Usage value={one.usage} meter={meter} />
                       </td>
-                      <td className="number-cell">{one.value === null ? none : <LitresPerUse value={one.value} meter={meter} />}</td>
-                    </>
-                  )}
-                  {compared && <td className="number-cell">{one.gap === null ? none : <Litres value={one.gap.litres} signed />}</td>}
-                  {cumulated && (
-                    <td className="number-cell">
-                      {one.gap?.total == null ? none : <Litres value={one.gap.total} />}
-                      {one.gap?.over === true && <OverLimit />}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      {one.litres === null ? (
+                        <td colSpan={2} className="muted">{t('notMeasured')}</td>
+                      ) : (
+                        <>
+                          <td className="number-cell">
+                            <Litres value={one.litres} />
+                            <span className="sub">{t('fills', { count: one.fills })}</span>
+                          </td>
+                          <td className="number-cell">{one.value === null ? none : <LitresPerUse value={one.value} meter={meter} />}</td>
+                        </>
+                      )}
+                      {compared && <td className="number-cell">{one.gap === null ? none : <Litres value={one.gap.litres} signed />}</td>}
+                      {cumulated && (
+                        <td className="number-cell">
+                          {one.gap?.total == null ? none : <Litres value={one.gap.total} />}
+                          {one.gap?.over === true && <OverLimit />}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </ShortList>
       )}
     </section>
   );

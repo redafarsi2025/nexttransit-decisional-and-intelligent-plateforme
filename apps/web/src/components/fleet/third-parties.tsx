@@ -16,9 +16,10 @@ import { Link, useRouter } from '../../i18n/navigation';
 import { post } from '../../lib/api';
 import { card } from '../card';
 import { Failed, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
-import { Closing, CommercialLinks, ContractsTable, MoreButton, SpentPanel } from './contracts';
+import { Closing, CommercialLinks, ContractsTable, SpentPanel } from './contracts';
 import { SubmitButton, useSend } from './fleet-settings';
 import { usePages } from './pages';
+import { ShortList } from './views';
 
 type ThirdParty = ThirdPartyResponse;
 
@@ -54,40 +55,43 @@ export function ThirdPartyRegister() {
       {rows !== null && rows.length > 0 && (
         <section {...card('contract')} aria-labelledby="parties-title">
           <h2 id="parties-title">{t('records')}</h2>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t('name')}</th>
-                  <th scope="col">{t('code')}</th>
-                  <th scope="col">{t('roles')}</th>
-                  <th scope="col">{t('nature')}</th>
-                  <th scope="col">{t('state')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((one) => (
-                  <tr key={one.id}>
-                    <th scope="row">
-                      <Link href={`/third-parties/${one.id}`}>
-                        <bdi>{one.name}</bdi>
-                      </Link>
-                      {one.sameName > 0 && <span className="reason">{t('sameName', { count: one.sameName })}</span>}
-                    </th>
-                    <td>
-                      <bdi>{one.code}</bdi>
-                    </td>
-                    <td>
-                      <Roles party={one} />
-                    </td>
-                    <td>{c(`legalNature.${one.legalNature ?? 'UNSAID'}`)}</td>
-                    <td>{one.closed ? <span className="badge retired">{c('closed')}</span> : t('open')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {truncated && <MoreButton onMore={next} />}
+          <ShortList items={rows} key={role} text={({ name, code }) => [name, code]} rest={{ more: truncated, onMore: next }}>
+            {(shown) => (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('name')}</th>
+                      <th scope="col">{t('code')}</th>
+                      <th scope="col">{t('roles')}</th>
+                      <th scope="col">{t('nature')}</th>
+                      <th scope="col">{t('state')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((one) => (
+                      <tr key={one.id}>
+                        <th scope="row">
+                          <Link href={`/third-parties/${one.id}`}>
+                            <bdi>{one.name}</bdi>
+                          </Link>
+                          {one.sameName > 0 && <span className="reason">{t('sameName', { count: one.sameName })}</span>}
+                        </th>
+                        <td>
+                          <bdi>{one.code}</bdi>
+                        </td>
+                        <td>
+                          <Roles party={one} />
+                        </td>
+                        <td>{c(`legalNature.${one.legalNature ?? 'UNSAID'}`)}</td>
+                        <td>{one.closed ? <span className="badge retired">{c('closed')}</span> : t('open')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </ShortList>
         </section>
       )}
     </div>
@@ -271,8 +275,7 @@ function ThirdPartyPage({ id, active }: { id: string; active: Active }) {
         <h2 id="party-contracts">{t('contracts')}</h2>
         <RefusalText answer={contracts.refusal} />
         {contracts.rows?.length === 0 && <p className="muted">{t('noContract')}</p>}
-        {contracts.rows !== null && contracts.rows.length > 0 && <ContractsTable rows={contracts.rows} withParty={false} />}
-        {contracts.truncated && <MoreButton onMore={contracts.next} />}
+        {contracts.rows !== null && contracts.rows.length > 0 && <ContractsTable rows={contracts.rows} withParty={false} more={contracts.truncated} onMore={contracts.next} />}
       </section>
       {data.supplier && can('expense.read') && (
         <SpentPanel

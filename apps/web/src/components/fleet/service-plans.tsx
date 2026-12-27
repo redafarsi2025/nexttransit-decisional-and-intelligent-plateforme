@@ -11,6 +11,7 @@ import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, us
 import { SubmitButton, useSend } from './fleet-settings';
 import { IntervalText, type Systems } from './service-parts';
 import { ServicePlanForm, type Plan } from './service-plan-form';
+import { ShortList, View, Views } from './views';
 
 interface Common {
   active: Active;
@@ -21,6 +22,7 @@ interface Common {
 
 export function ServicePlans() {
   const t = useTranslations('Services');
+  const views = useTranslations('Views');
   const { active, failure } = useActive();
   const plans = useLoad<ServicePlansResponse>(active ? '/service-plans' : null);
   const classes = useLoad<AssetClassesResponse>(active ? '/asset-classes' : null);
@@ -53,18 +55,26 @@ export function ServicePlans() {
           {done}
         </p>
       )}
-      <section {...card('workshop')} aria-labelledby="plans-classes">
-        <h2 id="plans-classes">{t('plans.classes')}</h2>
-        <p className="hint">{t('plans.classesLead')}</p>
-        {shared.length === 0 ? <p className="muted">{t('plans.noClasses')}</p> : <PlanTable {...common} plans={shared} />}
-        {canManageClasses && <NewClassPlan {...common} />}
-      </section>
-      <section {...card('asset')} aria-labelledby="plans-assets">
-        <h2 id="plans-assets">{t('plans.assets')}</h2>
-        <p className="hint">{t('plans.assetsLead')}</p>
-        {own.length === 0 ? <p className="muted">{t('plans.noAssets')}</p> : <PlanTable {...common} plans={own} />}
-      </section>
-      <Setting active={active} setting={setting} canManage={canManageClasses} onSaved={common.onSaved} />
+      <Views label={views('sections')} tabs={[{ id: 'classes', label: views('tab.classes') }, { id: 'own', label: views('tab.own') }, { id: 'settings', label: views('tab.settings') }]}>
+        <View id="classes">
+          <section {...card('workshop')} aria-labelledby="plans-classes">
+            <h2 id="plans-classes">{t('plans.classes')}</h2>
+            <p className="hint">{t('plans.classesLead')}</p>
+            {shared.length === 0 ? <p className="muted">{t('plans.noClasses')}</p> : <PlanTable {...common} plans={shared} />}
+            {canManageClasses && <NewClassPlan {...common} />}
+          </section>
+        </View>
+        <View id="own">
+          <section {...card('asset')} aria-labelledby="plans-assets">
+            <h2 id="plans-assets">{t('plans.assets')}</h2>
+            <p className="hint">{t('plans.assetsLead')}</p>
+            {own.length === 0 ? <p className="muted">{t('plans.noAssets')}</p> : <PlanTable {...common} plans={own} />}
+          </section>
+        </View>
+        <View id="settings">
+          <Setting active={active} setting={setting} canManage={canManageClasses} onSaved={common.onSaved} />
+        </View>
+      </Views>
     </div>
   );
 }
@@ -72,22 +82,26 @@ export function ServicePlans() {
 function PlanTable({ plans, ...common }: Common & { plans: Plan[] }) {
   const t = useTranslations('Services.plans');
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{t('plan')}</th>
-            <th scope="col">{t('target')}</th>
-            <th scope="col">{t('interval')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {plans.map((plan) => (
-            <PlanRow key={plan.id} plan={plan} {...common} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ShortList items={plans} text={({ name, className }) => [name, className]}>
+      {(shown) => (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{t('plan')}</th>
+                <th scope="col">{t('target')}</th>
+                <th scope="col">{t('interval')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((plan) => (
+                <PlanRow key={plan.id} plan={plan} {...common} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </ShortList>
   );
 }
 
