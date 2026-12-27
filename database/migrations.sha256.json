@@ -30,5 +30,6 @@
   "database/migrations/socle/20261226090000_entretiens_preventifs.sql": "378786f9d8ef8dcac2bea5476dc4b8de2a6e8abdb86ca721940a116f62e05d1c",
   "database/migrations/socle/20261226150000_prix_de_l_attente.sql": "8ed54637e720d4c19e45113ec0dde0afd6b591463929c0af62521f51ba0b91c3",
   "database/migrations/socle/20261227090000_inspections_mesurees.sql": "348a344435d538c148f90c827fb4129b75f98e32acec86fcf6293adcac6e61f3",
-  "database/migrations/socle/20261227150000_gasoil_sans_boitier.sql": "1802f11674beb5bf57273e0be6a498332ad149850f9548e90bf1fecad6205c5e"
+  "database/migrations/socle/20261227150000_gasoil_sans_boitier.sql": "1802f11674beb5bf57273e0be6a498332ad149850f9548e90bf1fecad6205c5e",
+  "database/migrations/socle/20261227200000_documents_et_affectations.sql": "0d9c1abad358f27b530fb5b5e82c887c27778aae10189a1255bd61593c82d515"
 }

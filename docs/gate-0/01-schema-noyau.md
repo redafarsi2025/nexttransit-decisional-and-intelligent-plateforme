@@ -117,6 +117,7 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `org.legal_entity` | C | `org_node_id`, `legal_form`, `nif`, `nis`, `rc` | Identifiants fiscaux facultatifs au départ |
 | `org.operational_entity` | C | `entity_type`, `org_node_id`, `label` | Un seul rattachement de responsabilité (ARB-19) |
 | `org.person` | C | `display_name`, `kind`, `employer`, `membership_id` | Salarié, conducteur ou prestataire, **avec ou sans compte** (ARB-15) |
+| `org.person_policy` | C | `allowed`, `legal_reference`, `set_by` | Ajout seul. Fermé au départ : nommer une personne demande la référence de la formalité ANPDP (3.7) |
 | `org.entity_relation` | C | `from_id`, `to_id`, `relation_type`, `valid_from`, `valid_to` | Deux entités du même client |
 | `packs.pack`, `packs.pack_version` | V | `code`, `kind`, `version`, `content`, `content_hash`, `published_at` | Version immuable après publication |
 | `packs.pack_activation` | C | `pack_version_id`, `activated_at`, `activated_by` | Plusieurs packs actifs possibles |
@@ -149,11 +150,12 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `assets.asset_meter` | C | `asset_id`, `kind`, `unit_code`, `active` | Un compteur par type et par actif |
 | `assets.asset` | C | `entity_id`, `class_id`, `internal_code`, `lifecycle`, `make`, `model`, `model_year`, `commissioned_on` | `UNIQUE (tenant_id, internal_code)` ; cycle de vie de l'annexe D |
 | `assets.asset_identifier` | C | `asset_id`, `kind`, `value_normalized`, `valid_to` | Unique par client et par type tant qu'il est actif |
-| `assets.asset_assignment` | C | `asset_id`, `org_node_id`, `custodian_id`, `from`, `to` | Une seule affectation ouverte ; `custodian_id` vise `org.person` |
-| `assets.asset_movement` | C | `asset_id`, `from_node_id`, `to_node_id`, `at`, `approved_by` | Ne change pas le cycle de vie |
+| `assets.asset_assignment` | C | `asset_id`, `person_id` ou `team_node_id`, `starts_at`, `ends_at`, `voided_at` | Une personne ou une équipe, jamais deux à la fois ; une erreur s'annule avec son motif (3.7) |
+| `assets.asset_movement` | C | `asset_id`, `from_node_id`, `to_node_id`, `departed_at`, `arrived_at`, `received_by` | Ne change pas le cycle de vie ; le site ne change qu'à l'arrivée confirmée (3.7) |
 | `assets.meter_reading` | C | `asset_meter_id`, `source_id`, `value`, `unit_code`, `read_at`, `source_level`, `quality`, `corrects_id`, `evidence_id` | Ajout seul ; une correction est un nouveau relevé |
 | `assets.meter_reading_review` | C | `reading_id`, `verdict`, `reason`, `reviewed_by`, `reviewed_at` | Ajout seul : accepte ou rejette un relevé en quarantaine sans le modifier |
-| `assets.asset_document` | C | `asset_id`, `kind`, `file_id`, `issued_on`, `expires_on` | « Expiré » et « absent » distincts |
+| `assets.asset_document` | C | `asset_id`, `type_id`, `reference`, `valid_from`, `expires_on`, `without_expiry` | « Expiré » et « absent » distincts ; le fichier attend la 3.36 |
+| `assets.document_type`, `assets.document_requirement` | C | `nature`, `name`, `notice_days` ; `class_id`, `type_id` | Réglages du client, aucune valeur proposée (3.7) |
 | `assets.duplicate_candidate` | C | `existing_asset_id`, `proposed`, `source_record_id`, `other_asset_id`, `reason`, `resolution`, `resolved_by` | Le second terme est une ligne d'import, une saisie proposée ou un autre actif. L'actif refusé n'est pas créé. Jamais de fusion automatique |
 | `maintenance.service_plan` | C | `asset_id` ou `class_id`, `name`, `version`, `status` | Contient un ou plusieurs critères ; le premier atteint déclenche |
 | `maintenance.service_plan_criterion` | C | `plan_id`, `kind`, `interval`, `unit_code`, `notice`, `tolerance` | `kind` : `KM`, `HOURS`, `CYCLES`, `DAYS`. Préavis et tolérance séparés (ARB-39) |

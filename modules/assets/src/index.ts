@@ -2,6 +2,20 @@ export { assetRefusals } from './caller.js';
 export type { AssetPermission, AssetRefusal, Caller, NodePermission, Reader } from './caller.js';
 export { createClass, listClasses, setDailyMaximum } from './classes.js';
 export type { ClassSummary, NewClass, NewClassMeter } from './classes.js';
+export {
+  addDocument,
+  addDocumentType,
+  closeDocumentType,
+  listDocuments,
+  listDocumentTypes,
+  readAssetDocuments,
+  requireDocument,
+  setDocumentNotice,
+  withdrawDocument,
+} from './documents.js';
+export { cancelMovement, confirmArrival, startMovement } from './movements.js';
+export { assignAsset, endAssignment, voidAssignment } from './assignments.js';
+export { listCustody, readAssetCustody } from './custody.js';
 export { readCosts } from './expense-costs.js';
 export type { AssetCost, CostSummary, CurrencyCosts } from './expense-costs.js';
 export {

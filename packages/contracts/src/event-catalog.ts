@@ -107,6 +107,23 @@ export const eventPayloads = {
       correctsId: uuid.nullable(),
     }),
   },
+  AssetDocumentAdded: {
+    1: z.strictObject({ documentId: uuid, typeId: uuid, nature: code, validFrom: z.iso.date().nullable(), expiresOn: z.iso.date().nullable() }),
+  },
+  /** Le départ, l'arrivée confirmée ou l'annulation : l'équipement n'a changé de site qu'à l'arrivée. */
+  AssetTransferred: {
+    1: z.strictObject({
+      movementId: uuid,
+      step: z.enum(['DEPARTED', 'ARRIVED', 'CANCELLED']),
+      fromSiteId: uuid,
+      toSiteId: uuid,
+      at: utc,
+    }),
+  },
+  /** Jamais qui : l'événement dit seulement si c'est une personne ou une équipe (loi 18-07). */
+  AssetAssigned: {
+    1: z.strictObject({ assignmentId: uuid, step: z.enum(['STARTED', 'ENDED', 'VOIDED']), holderKind: z.enum(['PERSON', 'TEAM']), at: utc }),
+  },
   AssetLifecycleChanged: {
     1: z.strictObject({ from: code, to: code }),
   },

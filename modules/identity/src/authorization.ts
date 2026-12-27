@@ -45,6 +45,9 @@ export const permissions = [
   'alert.read',
   'alert.treat',
   'alert_rule.manage',
+  'assignment.read',
+  'assignment.manage',
+  'assignment.authorize',
 ] as const;
 export type Permission = (typeof permissions)[number];
 

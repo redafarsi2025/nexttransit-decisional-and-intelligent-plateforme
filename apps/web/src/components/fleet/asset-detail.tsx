@@ -15,6 +15,8 @@ import { Link } from '../../i18n/navigation';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
 import { AssetMaintenance } from './asset-maintenance';
+import { AssetCustody } from './custody';
+import { AssetDocuments } from './documents';
 import {
   CalendarDate,
   Failed,
@@ -185,6 +187,11 @@ export function AssetDetail({ id }: { id: string }) {
             />
           )}
         </section>
+      </div>
+
+      <div className="grid-2 align-start">
+        <AssetCustody assetId={id} active={active} onMoved={asset.reload} />
+        <AssetDocuments assetId={id} active={active} />
       </div>
 
       {data.lifecycle !== 'DRAFT' && <SubjectIndicators subject={{ asset: id }} active={active} />}

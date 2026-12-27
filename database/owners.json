@@ -18,6 +18,9 @@
     "org.operational_entity": "socle"
   },
   "reads": {
+    "org.person": {
+      "assets": "Une affectation nomme une personne : modules/assets vérifie qu'elle existe chez le client et montre son nom à qui a le droit assignment.read, avec une ligne au carnet, sans l'écrire"
+    },
     "packs.taxonomy_item": {
       "maintenance": "Une anomalie, un constat et un point de mesure nomment un système, et une mesure son unité, pris dans les listes communes : modules/maintenance les lit pour l'écran, sans les écrire. Elles ne contiennent aucune donnée d'un client"
     },

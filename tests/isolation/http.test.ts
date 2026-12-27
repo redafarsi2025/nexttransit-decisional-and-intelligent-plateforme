@@ -212,7 +212,7 @@ describe('toutes les routes', () => {
     const tenantId = (await me(victim.cookie)).active?.tenantId;
     // Un parc chez chacun : l'intrus a ses propres droits d'administrateur, sur son client seulement.
     const fleet = await fleetOf(product, victim.cookie);
-    const { site: intruderNode } = await fleetOf(product, intruder.cookie);
+    const { site: intruderNode, assetId: intruderAsset } = await fleetOf(product, intruder.cookie);
     // Activé et immobilisé : il compte dans la disponibilité de la victime, jamais dans celle de l'intrus.
     await call(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
     const { defectId, downtimeId } = await call<{ defectId: string; downtimeId: string }>(
@@ -273,6 +273,30 @@ describe('toutes les routes', () => {
     // Un réglage de carburant de la victime, sans référence : son équipement peut n'avoir que des heures.
     const fuelSetting = { validFrom: '2026-12-01', tankLitres: '412.75', reference: null, marginPercent: null, limitLitres: null };
     await call(product, victim.cookie, 'POST', `/fuel/${fleet.assetId}/settings`, fuelSetting);
+    // Les documents de la victime, un transfert en route, une équipe et une personne nommée sous une formalité fictive.
+    const { typeId } = await call<{ typeId: string }>(product, victim.cookie, 'POST', '/document-types', {
+      nature: 'INSURANCE',
+      name: 'DOCUMENT-VICTIME',
+      noticeDays: 17,
+    });
+    const requirement = { classId: fleet.classId, typeId, required: true };
+    await call(product, victim.cookie, 'POST', '/document-requirements', requirement);
+    const paper = { typeId, reference: 'POLICE-VICTIME', issuer: null, validFrom: null, expiresOn: '2027-01-01', withoutExpiry: false };
+    const { documentId } = await call<{ documentId: string }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/documents`, paper);
+    const team = { parentId: fleet.site, code: 'EQUIPE-VICTIME', name: 'Équipe de la victime' };
+    const { nodeId: teamId } = await call<{ nodeId: string }>(product, victim.cookie, 'POST', '/organization/teams', team);
+    await call(product, victim.cookie, 'POST', '/people-policy', { allowed: true, legalReference: 'FORMALITE-VICTIME' });
+    const person = { name: 'PERSONNE-VICTIME', kind: 'DRIVER', employer: null };
+    const { personId } = await call<{ personId: string }>(product, victim.cookie, 'POST', '/people', person);
+    const assignment = { holder: { kind: 'PERSON', id: personId }, startsAt: '2026-12-02T08:00', endsAt: null };
+    const { assignmentId: custodyId } = await call<{ assignmentId: string }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/assignments`, assignment);
+    const { nodeId: secondSite } = await call<{ nodeId: string }>(product, victim.cookie, 'POST', '/organization/sites', {
+      parentId: fleet.entity.nodeId,
+      code: 'SITE-VICTIME',
+      name: 'Second site de la victime',
+    });
+    const departure = { toSiteId: secondSite, departedAt: '2026-12-03T08:00', reason: 'MOTIF-VICTIME' };
+    const { movementId } = await call<{ movementId: string }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/movements`, departure);
     // Un client de la victime et son contrat, avec un dossier de décision ouvert.
     const party = { code: 'CL-VICTIME', name: 'Client de la victime', customer: true, supplier: false, legalNature: null };
     const { thirdPartyId: partyId } = await call<{ thirdPartyId: string }>(product, victim.cookie, 'POST', '/third-parties', party);
@@ -422,6 +446,12 @@ describe('toutes les routes', () => {
       await call(product, victim.cookie, 'GET', `/expense-summary${december}`),
       await call(product, victim.cookie, 'GET', `/fuel${december}`),
       await call(product, victim.cookie, 'GET', `/fuel/${fleet.assetId}${december}`),
+      await call(product, victim.cookie, 'GET', '/documents'),
+      await call(product, victim.cookie, 'GET', '/document-types'),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/documents`),
+      await call(product, victim.cookie, 'GET', '/custody'),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/custody?at=2026-12-04T08:00`),
+      await call(product, victim.cookie, 'GET', '/people'),
       await call(product, victim.cookie, 'GET', '/assets'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/readings`),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/defects`),
@@ -462,6 +492,20 @@ describe('toutes les routes', () => {
       planId,
       pointId,
       measurementId,
+      typeId,
+      documentId,
+      teamId,
+      personId,
+      custodyId,
+      secondSite,
+      movementId,
+      'DOCUMENT-VICTIME',
+      'POLICE-VICTIME',
+      'EQUIPE-VICTIME',
+      'PERSONNE-VICTIME',
+      'FORMALITE-VICTIME',
+      'SITE-VICTIME',
+      'MOTIF-VICTIME',
       'POINT-VICTIME',
       'NOTE-INSPECTION-VICTIME',
       'PLAN-VICTIME',
@@ -560,6 +604,37 @@ describe('toutes les routes', () => {
       'GET /fuel': () => own(`/fuel${december}`),
       'GET /fuel/:assetId': () => peek(`/fuel/${fleet.assetId}${december}`),
       'POST /fuel/:assetId/settings': () => attempt(`/fuel/${fleet.assetId}/settings`, fuelSetting),
+      'GET /documents': () => own('/documents'),
+      'GET /document-types': () => own('/document-types'),
+      'POST /document-types': nothingToReach,
+      'POST /document-types/:id/notice': () => attempt(`/document-types/${typeId}/notice`, { noticeDays: 1 }),
+      'POST /document-types/:id/closure': () => attempt(`/document-types/${typeId}/closure`),
+      'POST /document-requirements': () => attempt('/document-requirements', { ...requirement, required: false }),
+      'GET /assets/:id/documents': () => peek(`/assets/${fleet.assetId}/documents`),
+      'POST /assets/:id/documents': () => attempt(`/assets/${fleet.assetId}/documents`, paper),
+      'POST /documents/:id/withdrawal': () => attempt(`/documents/${documentId}/withdrawal`, { reason: 'Intrus' }),
+      'GET /custody': () => own('/custody'),
+      'GET /assets/:id/custody': () => peek(`/assets/${fleet.assetId}/custody`),
+      'POST /assets/:id/movements': async () => {
+        await attempt(`/assets/${fleet.assetId}/movements`, departure);
+        // Depuis son propre équipement, il n'atteint pas non plus un site de la victime.
+        await attempt(`/assets/${intruderAsset}/movements`, departure);
+      },
+      'POST /movements/:id/arrival': () => attempt(`/movements/${movementId}/arrival`, { arrivedAt: '2026-12-04T08:00' }),
+      'POST /movements/:id/cancellation': () => attempt(`/movements/${movementId}/cancellation`, { reason: 'Intrus' }),
+      'POST /assets/:id/assignments': async () => {
+        await attempt(`/assets/${fleet.assetId}/assignments`, assignment);
+        await attempt(`/assets/${intruderAsset}/assignments`, assignment);
+        await attempt(`/assets/${intruderAsset}/assignments`, { ...assignment, holder: { kind: 'TEAM', id: teamId } });
+      },
+      'POST /assignments/:id/end': () => attempt(`/assignments/${custodyId}/end`, { endsAt: '2026-12-04T08:00' }),
+      'POST /assignments/:id/void': () => attempt(`/assignments/${custodyId}/void`, { reason: 'Intrus' }),
+      'GET /people': () => own('/people'),
+      'POST /people': nothingToReach,
+      'POST /people/:id': () => attempt(`/people/${personId}`, { ...person, name: 'Intrus' }),
+      'POST /people/:id/departure': () => attempt(`/people/${personId}/departure`),
+      'POST /people-policy': nothingToReach,
+      'POST /organization/teams': () => attempt('/organization/teams', { ...team, code: 'INTRUS' }),
       'POST /expense-categories/:id/close': () => attempt(`/expense-categories/${categoryId}/close`),
       'POST /expense-categories/:id/reference-price': () =>
         attempt(`/expense-categories/${categoryId}/reference-price`, {
@@ -810,7 +885,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(91);
+    expect(writes).toHaveLength(108);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {
