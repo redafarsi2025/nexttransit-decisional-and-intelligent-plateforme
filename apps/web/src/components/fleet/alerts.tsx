@@ -134,7 +134,7 @@ export function AlertRegister() {
         {data.items.length === 0 ? (
           <p className="muted">{t('empty')}</p>
         ) : (
-          <ShortList items={data.items} key={queryOf({ ...choice, page: 1 })} perPage={5} rest={{ part: data.page, last: !data.truncated, onPart: (page) => { setChoice({ ...choice, page }); } }}>
+          <ShortList items={data.items} key={queryOf({ ...choice, page: 1 })} tall rest={{ part: data.page, more: data.truncated, onPart: (page) => { setChoice({ ...choice, page }); } }}>
             {(shown) => (
               <ul className="defect-list">
                 {shown.map((alert) => (

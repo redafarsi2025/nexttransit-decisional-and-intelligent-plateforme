@@ -82,7 +82,7 @@ export function AlertDetail({ id }: { id: string }) {
             )}
           </View>
         )}
-        <View id="related" count={data.related.length}>
+        <View id="related" count={data.related.filter(({ alert }) => alert.status !== 'CLOSED').length}>
           <section {...card('evidence')} aria-labelledby="alert-related">
             <h2 id="alert-related">{t('detail.related')}</h2>
             <p className="hint">{t('detail.relatedHint')}</p>

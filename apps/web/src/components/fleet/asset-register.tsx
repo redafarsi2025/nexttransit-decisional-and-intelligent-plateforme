@@ -46,7 +46,7 @@ export function AssetRegister() {
       ) : (
         <section {...card('asset')} aria-labelledby="assets-title">
           <h2 id="assets-title">{t('caption')}</h2>
-          <ShortList items={data.items} text={({ internalCode, className, siteName }) => [internalCode, className, siteName]}>
+          <ShortList items={data.items} cut={data.truncated} text={({ internalCode, className, siteName }) => [internalCode, className, siteName]}>
             {(shown) => (
               <div className="table-wrap">
                 <table aria-labelledby="assets-title">

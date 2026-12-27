@@ -221,7 +221,7 @@ function Classes({
       {classes.length === 0 ? (
         <p className="muted">{t('noClasses')}</p>
       ) : (
-        <ShortList items={classes} perPage={5} text={({ name, code }) => [name, code]}>
+        <ShortList items={classes} tall text={({ name, code }) => [name, code]}>
           {(shown) => (
             <ul className="class-list">
               {shown.map((one) => (

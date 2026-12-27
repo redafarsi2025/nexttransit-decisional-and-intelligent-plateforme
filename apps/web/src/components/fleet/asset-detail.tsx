@@ -218,7 +218,7 @@ export function AssetDetail({ id }: { id: string }) {
             {readings.data.items.length === 0 ? (
               <p className="muted">{t('noReadings')}</p>
             ) : (
-              <ShortList items={readings.data.items}>
+              <ShortList items={readings.data.items} cut={readings.data.truncated}>
                 {(shown) => (
                   <div className="table-wrap">
                     <table>

@@ -61,7 +61,7 @@ export function WorkOrdersPanel({
       {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
       ) : (
-        <ShortList items={list.items} perPage={5}>
+        <ShortList items={list.items} tall>
           {(shown) => (
             <div className="table-wrap">
               <table>

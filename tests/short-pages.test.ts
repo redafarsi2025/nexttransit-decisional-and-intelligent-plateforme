@@ -2,13 +2,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { matches, pageOf } from '../apps/web/src/lib/short-list.js';
+import { matches, pageOf, rowsPerPage } from '../apps/web/src/lib/short-list.js';
 
 const web = join(import.meta.dirname, '../apps/web');
 
 describe('pages des listes', () => {
   it('montre chaque ligne une fois et une seule, de la première à la dernière page', () => {
-    for (const perPage of [5, 10] as const) {
+    for (const perPage of Object.values(rowsPerPage)) {
       for (let length = 0; length <= 60; length += 1) {
         const { pages } = pageOf(length, perPage, 0);
         const seen = Array.from({ length: pages }, (_, page) => pageOf(length, perPage, page)).flatMap(({ from, to }) =>
@@ -47,19 +47,24 @@ describe('recherche dans une liste', () => {
 
 describe('onglets', () => {
   const folder = join(web, 'src/components/fleet');
-  const sources = readdirSync(folder)
-    .filter((name) => name.endsWith('.tsx') && name !== 'views.tsx')
-    .map((name) => readFileSync(join(folder, name), 'utf8'));
+  const names = readdirSync(folder).filter((name) => name.endsWith('.tsx') && name !== 'views.tsx');
+  const read = (name: string) => readFileSync(join(folder, name), 'utf8');
+  const sources = names.map(read);
   const all = sources.join('\n');
-  const announced = new Set([...all.matchAll(/\{ id: '(\w+)', label: views\('tab\.\1'\) \}/g)].map(([, id]) => id ?? ''));
-  const filled = new Set([...all.matchAll(/<View id="(\w+)"/g)].map(([, id]) => id ?? ''));
+  const ids = (source: string, form: RegExp) => [...source.matchAll(form)].map(([, id]) => id ?? '').sort();
+  /** La fiche d'un actif annonce des onglets que l'écran de sa maintenance remplit. */
+  const filledBy: Record<string, string> = { 'asset-detail.tsx': 'asset-maintenance.tsx' };
 
-  it('chaque onglet annoncé a un contenu, et chaque contenu son onglet', () => {
-    expect(announced.size).toBeGreaterThan(20);
-    // Les onglets d'un dossier de décision changent d'ordre selon son état : ils viennent d'une liste.
-    const ordered = new Set(['follow', 'evidence', 'options', 'decision', 'history']);
-    expect([...announced].filter((id) => !filled.has(id))).toEqual([]);
-    expect([...filled].filter((id) => !announced.has(id) && !ordered.has(id))).toEqual([]);
+  it('dans chaque écran, un onglet annoncé a un contenu, et un contenu son onglet', () => {
+    const screens = names.filter((name) => read(name).includes('<Views'));
+    expect(screens.length).toBeGreaterThan(10);
+    for (const name of screens) {
+      const source = read(name) + (filledBy[name] === undefined ? '' : read(filledBy[name]));
+      // Les onglets d'un dossier de décision changent d'ordre selon son état : ils viennent d'une liste.
+      const ordered = name === 'decision-cases.tsx' ? ['follow', 'evidence', 'options', 'decision', 'history'] : [];
+      const announced = new Set([...ordered, ...ids(source, /\{ id: '(\w+)', label: views\('tab\.\1'\) \}/g)]);
+      expect([name, ...new Set(ids(source, /<View id="(\w+)"/g))]).toEqual([name, ...[...announced].sort()]);
+    }
   });
 
   it('un écran ne pose qu’un seul jeu d’onglets par page', () => {

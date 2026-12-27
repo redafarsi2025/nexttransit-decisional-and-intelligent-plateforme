@@ -23,7 +23,7 @@ import { Hypothesis, PeriodChoice, Tile, useDays } from './availability';
 import { CalendarDate, decimalText, Failed, Instant, Labeled, Loading, Money, nowIn, PageHead, RefusalText, useActive, useDynamic, useLoad, type Active } from './common';
 import { listHref } from './expense-criteria';
 import { indicatorHref, type IndicatorCriteria } from './indicator-criteria';
-import { ShortList, View, Views } from './views';
+import { keepView, ShortList, View, Views } from './views';
 
 type Definition = IndicatorsResponse['indicators'][number];
 type Marks = Pick<Definition, 'assumption' | 'nature'>;
@@ -380,7 +380,7 @@ export function IndicatorEvidence({ code, criteria }: { code: IndicatorCode; cri
   /** Un autre choix repart de la première page des lignes comptées. */
   const choose = (changed: { [K in keyof IndicatorCriteria]: string | undefined }) => {
     const next = Object.entries({ ...criteria, page: undefined, part: undefined, ...changed }).filter((entry): entry is [string, string] => entry[1] !== undefined);
-    router.push(indicatorHref(code, Object.fromEntries(next)));
+    router.push(keepView(indicatorHref(code, Object.fromEntries(next))));
   };
   return (
     <div className="stack">
@@ -469,7 +469,7 @@ function Choices({
   );
 }
 
-type HrefOf = (more: IndicatorCriteria) => string;
+type HrefOf = (more: IndicatorCriteria & { view?: string }) => string;
 
 function Panel({ data, active, hrefOf }: { data: IndicatorResponse; active: Active; hrefOf: HrefOf }) {
   const views = useTranslations('Views');
@@ -630,6 +630,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function Lines({ data, active, hrefOf }: { data: IndicatorResponse; active: Active; hrefOf: HrefOf }) {
   const t = useTranslations('Indicators.panel');
+  const router = useRouter();
   const { counts, part, rounding, page, pages } = data;
   const based = data.aggregation === 'RATIO' && part === 'counted';
   return (
@@ -637,7 +638,7 @@ function Lines({ data, active, hrefOf }: { data: IndicatorResponse; active: Acti
       <h2 id="indicator-lines">{t('lines')}</h2>
       <nav className="filters" aria-label={t('lines')}>
         {(['counted', 'excluded'] as const).map((one) => (
-          <Link key={one} className="button secondary" href={hrefOf({ part: one, page: '1' })} scroll={false} aria-current={part === one ? 'true' : undefined}>
+          <Link key={one} className="button secondary" href={hrefOf({ part: one, page: '1', view: 'lines' })} scroll={false} aria-current={part === one ? 'true' : undefined}>
             {t(one === 'counted' ? 'countedLines' : 'excludedLines', { count: String(counts[one]) })}
           </Link>
         ))}
@@ -650,7 +651,11 @@ function Lines({ data, active, hrefOf }: { data: IndicatorResponse; active: Acti
       {data.lines.length === 0 ? (
         <p className="muted">{t(part === 'counted' ? 'noCounted' : 'noExcluded')}</p>
       ) : (
-        <ShortList items={data.lines} key={`${part} ${String(page)}`}>
+        <ShortList
+          items={data.lines}
+          key={part}
+          rest={{ part: page, parts: pages, more: page < pages, onPart: (to) => { router.push(hrefOf({ part, page: String(to), view: 'lines' }), { scroll: false }); } }}
+        >
           {(shown) => (
             <div className="table-wrap">
               <table>
@@ -674,21 +679,6 @@ function Lines({ data, active, hrefOf }: { data: IndicatorResponse; active: Acti
             </div>
           )}
         </ShortList>
-      )}
-      {pages > 1 && (
-        <nav className="filters" aria-label={t('pages', { page: String(page), pages: String(pages) })}>
-          {page > 1 && (
-            <Link className="button secondary" href={hrefOf({ part, page: String(page - 1) })} scroll={false}>
-              {t('previousPage')}
-            </Link>
-          )}
-          {page < pages && (
-            <Link className="button secondary" href={hrefOf({ part, page: String(page + 1) })} scroll={false}>
-              {t('nextPage')}
-            </Link>
-          )}
-          <p className="hint">{t('pages', { page: String(page), pages: String(pages) })}</p>
-        </nav>
       )}
     </section>
   );

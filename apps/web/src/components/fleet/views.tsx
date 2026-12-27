@@ -3,7 +3,7 @@
 // pour ses listes. Un onglet caché reste en place : une saisie commencée n'est jamais perdue.
 import { useTranslations } from 'next-intl';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { matches, pageOf, type RowsPerPage } from '../../lib/short-list';
+import { matches, pageOf, rowsPerPage } from '../../lib/short-list';
 
 // ————— Onglets —————
 
@@ -123,20 +123,24 @@ type Rest =
   /** Les lignes suivantes s'ajoutent à celles reçues. */
   | { more: boolean; onMore: () => void }
   /** Chaque part remplace la précédente. */
-  | { part: number; last: boolean; onPart: (part: number) => void };
+  | { part: number; parts?: number; more: boolean; onPart: (part: number) => void };
 
 export function ShortList<T>({
   items,
   text,
-  perPage = 10,
+  tall = false,
   rest,
+  cut = false,
   children,
 }: {
   items: readonly T[];
   /** Ce que la recherche lit dans une ligne ; sans lui, pas de recherche. */
   text?: (item: T) => (string | null)[];
-  perPage?: RowsPerPage;
+  /** Chaque ligne est haute : moins de lignes par page. */
+  tall?: boolean;
   rest?: Rest;
+  /** L'API a coupé la liste et n'en rend pas la suite : la recherche ne lit que ce qui est reçu. */
+  cut?: boolean;
   children: (shown: readonly T[]) => ReactNode;
 }) {
   const t = useTranslations('Views');
@@ -144,11 +148,22 @@ export function ShortList<T>({
   const [search, setSearch] = useState('');
   const [at, setAt] = useState(0);
   const [whole, setWhole] = useState(false);
-  const found = text && search.trim() !== '' ? items.filter((item) => matches(text(item), search.trim())) : items;
+  const perPage = rowsPerPage[tall ? 'tall' : 'simple'];
+  const searching = text !== undefined && search.trim() !== '';
+  const found = searching ? items.filter((item) => matches(text(item), search.trim())) : items;
   const long = pageOf(items.length, perPage, 0).pages > 1;
   const { page, pages, from, to } = pageOf(found.length, perPage, at);
-  const more = rest !== undefined && ('part' in rest ? !rest.last : rest.more);
+  const more = rest?.more ?? false;
   const part = rest !== undefined && 'part' in rest ? rest.part : 1;
+  const parts = rest !== undefined && 'part' in rest ? rest.parts : undefined;
+  /** Il existe des lignes que cette page n'a pas reçues : la recherche et les nombres le disent. */
+  const partial = more || cut || part > 1;
+  const status = () => {
+    const seen = { from: whole ? 1 : from + 1, to: whole ? found.length : to, count: found.length };
+    if (searching && partial) return t('foundReceived', { ...seen, received: items.length });
+    if (whole) return t(more || cut ? 'allReceived' : 'allLines', { count: found.length });
+    return t(more || cut ? 'linesMore' : 'lines', seen);
+  };
   const next = () => {
     if (!whole && page + 1 < pages) setAt(page + 1);
     else if (rest !== undefined && 'part' in rest) {
@@ -168,9 +183,9 @@ export function ShortList<T>({
   };
   return (
     <>
-      {text && long && (
+      {text && (long || searching) && (
         <div className="field list-search">
-          <label htmlFor={field}>{more || part > 1 ? t('searchReceived', { count: items.length }) : t('search')}</label>
+          <label htmlFor={field}>{partial ? t('searchReceived', { count: items.length }) : t('search')}</label>
           <input
             id={field}
             type="search"
@@ -186,7 +201,7 @@ export function ShortList<T>({
       )}
       {found.length === 0 && items.length > 0 ? (
         <p className="muted" role="status">
-          {t('noMatch')}
+          {partial ? t('noMatchReceived', { count: items.length }) : t('noMatch')}
         </p>
       ) : (
         children(whole ? found : found.slice(from, to))
@@ -194,8 +209,8 @@ export function ShortList<T>({
       {(long || more || part > 1) && found.length > 0 && (
         <div className="pager">
           <p className="hint" role="status">
-            {whole ? t('allLines', { count: found.length }) : t(more ? 'linesMore' : 'lines', { from: from + 1, to, count: found.length })}
-            {rest !== undefined && 'part' in rest && (more || part > 1) && <> · {t('part', { part })}</>}
+            {status()}
+            {rest !== undefined && 'part' in rest && (more || part > 1) && <> · {parts === undefined ? t('part', { part }) : t('partOf', { part, parts })}</>}
           </p>
           <div className="filters">
             <button type="button" className="secondary" disabled={(whole || page === 0) && part <= 1} onClick={previous}>
@@ -206,7 +221,7 @@ export function ShortList<T>({
             </button>
             {(whole || pages > 1) && (
               <button type="button" className="link" onClick={() => { setWhole(!whole); }}>
-                {t(whole ? 'short' : 'whole', { count: whole ? perPage : found.length })}
+                {whole ? t('short', { count: perPage }) : t(partial ? 'wholeReceived' : 'whole', { count: found.length })}
               </button>
             )}
           </div>

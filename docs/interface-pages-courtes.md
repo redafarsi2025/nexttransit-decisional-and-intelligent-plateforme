@@ -12,7 +12,7 @@ Pièces communes : `apps/web/src/components/fleet/views.tsx`. Un nouvel écran s
   - L'onglet ouvert est dans l'adresse (`?view=…`) : le retour du navigateur et un lien envoyé le retrouvent.
   - Un onglet fermé reste en place : une saisie commencée n'est pas perdue. Un geste qui mène à un autre onglet passe par `useShowView`.
   - Au clavier : flèches, Début et Fin, dans le sens de lecture de la langue. Au téléphone, tous les onglets restent visibles, sur deux colonnes.
-- **Des listes courtes** : `<ShortList>`. Dix lignes par page, ou cinq quand chaque ligne est haute (`perPage={5}`). Une liste à peine plus longue reste entière. Le nombre de lignes est toujours écrit, et « Tout afficher » rend la liste complète.
+- **Des listes courtes** : `<ShortList>`. Dix lignes par page, ou cinq quand chaque ligne est haute (`tall`). Une liste à peine plus longue reste entière. Le nombre de lignes est toujours écrit, et « Tout afficher » rend la liste complète.
   - `text` ajoute une recherche, sans tenir compte des accents ni des majuscules. Elle ne lit que les lignes reçues, et le dit quand la liste continue.
   - `rest` relie la liste aux parts de 200 lignes que rend l'API.
 - **Le détail à la demande** : un bloc repliable (`fold`, `gesture`) pour ce qui se lit une fois. Une réserve, une donnée manquante, une annulation ou une HYPOTHÈSE ne se replie jamais seule : le bloc s'ouvre d'office, ou l'avertissement reste dehors.

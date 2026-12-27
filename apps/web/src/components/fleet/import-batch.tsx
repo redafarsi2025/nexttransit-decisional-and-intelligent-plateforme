@@ -350,7 +350,7 @@ function Records({
       {rows.length === 0 ? (
         <p className="muted">{t('noRows')}</p>
       ) : (
-        <ShortList items={rows} key={filter} perPage={5} rest={{ more, onMore: next }}>
+        <ShortList items={rows} key={filter} tall rest={{ more, onMore: next }}>
           {(shown) => (
             <div className="table-wrap">
               <table className="records">

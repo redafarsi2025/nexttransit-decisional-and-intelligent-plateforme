@@ -69,7 +69,7 @@ function Report({ data, onState, onPage }: { data: ServiceDuesResponse; onState:
         {data.items.length === 0 ? (
           <p className="muted">{t(total === 0 ? 'list.noAssets' : 'list.none')}</p>
         ) : (
-          <ShortList items={data.items} key={data.state ?? ''} perPage={5} text={({ asset, plan }) => [asset.internalCode, asset.className, asset.siteName, plan.name]} rest={{ part: data.page, last: data.page >= data.pages, onPart: onPage }}>
+          <ShortList items={data.items} key={data.state ?? ''} tall text={({ asset, plan }) => [asset.internalCode, asset.className, asset.siteName, plan.name]} rest={{ part: data.page, parts: data.pages, more: data.page < data.pages, onPart: onPage }}>
             {(shown) => (
               <div className="table-wrap">
                 <table className="dues">

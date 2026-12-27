@@ -245,7 +245,7 @@ function Stops({ data, active, money, onStep, onPage }: ReportProps & { money: b
           {t('all')}
         </button>
       )}
-      <ShortList items={data.items} key={data.step ?? ''} perPage={5} text={({ internalCode, className, siteName }) => [internalCode, className, siteName]} rest={{ part: data.page, last: data.page >= data.pages, onPart: onPage }}>
+      <ShortList items={data.items} key={data.step ?? ''} tall text={({ internalCode, className, siteName }) => [internalCode, className, siteName]} rest={{ part: data.page, parts: data.pages, more: data.page < data.pages, onPart: onPage }}>
         {(shown) => (
           <div className="table-wrap">
             <table>

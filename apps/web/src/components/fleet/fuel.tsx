@@ -92,7 +92,7 @@ function FuelList({ data }: { data: FuelResponse }) {
           <p className="hint">{t('list.emptyLead')}</p>
         </>
       ) : (
-        <ShortList items={data.assets} perPage={5} text={({ code, className, place }) => [code, className, place]}>
+        <ShortList items={data.assets} cut={data.truncated} tall text={({ code, className, place }) => [code, className, place]}>
           {(shown) => (
             <div className="table-wrap">
               <table>

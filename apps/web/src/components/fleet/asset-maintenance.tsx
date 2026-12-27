@@ -26,7 +26,7 @@ import { AssetServices } from './asset-services';
 import { SystemBadge, systemAnswer, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useCitedBounds, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
-import { useMeasure, type FollowedPoint } from './inspection-parts';
+import { limitReached, useMeasure, type FollowedPoint } from './inspection-parts';
 import { WorkOrdersPanel } from './work-orders';
 import { ShortList, useShowView, View } from './views';
 
@@ -186,7 +186,7 @@ export function AssetMaintenance({
   const canReport = !retired && can('defect.report');
   // Ce qui attend un geste se lit sur l'onglet, même fermé.
   const toTreat = defects.data.items.filter(({ status }) => status === 'REPORTED' || status === 'TRIAGED').length + (open === null ? 0 : 1);
-  const toService = services.items.filter(({ state }) => state === 'OVERDUE' || state === 'DUE').length;
+  const toService = services.items.filter(({ state }) => state === 'OVERDUE' || state === 'DUE').length + inspections.points.filter(limitReached).length;
   const ongoing = orders.data.items.filter(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED').length;
   return (
     <>
@@ -325,7 +325,7 @@ function DowntimePanel({
       {history.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
       ) : (
-        <ShortList items={history.items} perPage={5}>
+        <ShortList items={history.items} cut={history.truncated} tall>
           {(shown) => (
             <div className="table-wrap">
               <table>
@@ -504,7 +504,7 @@ function DefectsPanel({
       {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
       ) : (
-        <ShortList items={list.items} perPage={5}>
+        <ShortList items={list.items} cut={list.truncated} tall>
           {(shown) => (
             <ul className="defect-list">
               {shown.map((defect) => (
@@ -553,6 +553,7 @@ function ReportForm({
   const [observedAt, setObservedAt] = useState('');
   const [immobilize, setImmobilize] = useState(false);
   const { busy, refusal, done, send } = useSubmit();
+  const block = useRef<HTMLDetailsElement>(null);
   const severityField = useRef<HTMLSelectElement>(null);
   const [prepared, setPrepared] = useState<Draft | null>(null);
   if (draft !== prepared) {
@@ -566,7 +567,9 @@ function ReportForm({
   }
   // Venu d'une mesure : la gravité est la seule réponse qui manque.
   useEffect(() => {
-    if (draft) severityField.current?.focus();
+    if (!draft) return;
+    if (block.current) block.current.open = true;
+    severityField.current?.focus();
   }, [draft]);
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -583,7 +586,7 @@ function ReportForm({
     });
   };
   return (
-    <details className="gesture" open={draft !== null}>
+    <details className="gesture" ref={block}>
       <summary id="report-title">{t('report')}</summary>
       <form onSubmit={submit} aria-labelledby="report-title">
         <Labeled id="defect-severity" label={t('severity')} hint={t('severityHint')}>

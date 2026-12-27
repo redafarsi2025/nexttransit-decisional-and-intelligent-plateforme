@@ -16,7 +16,7 @@ import { Done, Submit, TimeField, useSubmit } from './asset-maintenance';
 import { SystemBadge, type Systems } from './asset-systems';
 import { Instant, Labeled, MeterValue, RefusalText, type Active } from './common';
 import { useSend } from './fleet-settings';
-import { keyboardOf, LatestText, LimitsText, measureOf, measurePattern, PointName, useMeasure, useUnitName, VerdictBadge, type FollowedPoint, type Units } from './inspection-parts';
+import { keyboardOf, LatestText, limitReached, LimitsText, measureOf, measurePattern, PointName, useMeasure, useUnitName, VerdictBadge, type FollowedPoint, type Units } from './inspection-parts';
 import { LimitForm } from './measurement-points';
 import { ShortList } from './views';
 
@@ -36,6 +36,9 @@ interface Props {
 export function AssetInspections(props: Props) {
   const { assetId, active, data, units, onChanged } = props;
   const t = useTranslations('Inspections');
+  // Une limite atteinte se lit d'abord, jamais à la deuxième page.
+  const rank = (point: FollowedPoint) => (point.latest?.verdict === 'CRITICAL' ? 0 : limitReached(point) ? 1 : 2);
+  const points = data.points.toSorted((one, other) => rank(one) - rank(other));
   return (
     <section {...card('workshop')} aria-labelledby="asset-inspections">
       <h2 id="asset-inspections">{t('asset.title')}</h2>
@@ -44,7 +47,7 @@ export function AssetInspections(props: Props) {
           {t('asset.none')} <Link href="/inspections/points">{t('pointsLink')}</Link>
         </p>
       ) : (
-        <ShortList items={data.points} perPage={5} text={({ name, position }) => [name, position]}>
+        <ShortList items={points} tall text={({ name, position }) => [name, position]}>
           {(shown) => (
             <ul className="defect-list">
               {shown.map((point) => (
@@ -66,7 +69,7 @@ function PointCard({ point, assetId, active, data, systems, units, onReport, onC
   const [editing, setEditing] = useState(false);
   const { busy, refusal, send } = useSend();
   const own = point.limits?.own === true ? point.limits : null;
-  const reached = point.latest !== null && (point.latest.verdict === 'CRITICAL' || point.latest.verdict === 'WARNING');
+  const reached = limitReached(point);
   return (
     <li>
       <div className="defect-head">
@@ -240,7 +243,7 @@ function History({ active, data, units, onChanged }: Pick<Props, 'active' | 'dat
         <p className="muted">{t('history.none')}</p>
       ) : (
         <div className="table-wrap">
-          <ShortList items={data.inspections} perPage={5}>
+          <ShortList items={data.inspections} tall>
             {(shown) => (
               <table className="stacked">
                 <thead>

@@ -39,7 +39,7 @@ export function AssetServices({ assetId, active, data, systems, onChanged }: Pro
       ) : data.items.length === 0 ? (
         <p className="muted">{t('asset.none')}</p>
       ) : (
-        <ShortList items={data.items} perPage={5} text={({ plan }) => [plan.name]}>
+        <ShortList items={data.items} tall text={({ plan }) => [plan.name]}>
           {(shown) => (
             <ul className="defect-list">
               {shown.map((due) => (
@@ -286,7 +286,7 @@ function History({ data }: { data: AssetServiceDuesResponse }) {
       {data.history.length === 0 ? (
         <p className="muted">{t('asset.noHistory')}</p>
       ) : (
-        <ShortList items={data.history} perPage={5}>
+        <ShortList items={data.history} tall>
           {(shown) => (
             <div className="table-wrap">
               <table>

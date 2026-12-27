@@ -181,7 +181,7 @@ function Categories({
       {categories.length === 0 ? (
         <p className="muted">{t('noCategories')}</p>
       ) : (
-        <ShortList items={categories} perPage={5} text={({ name, nature }) => [name, natures(nature)]}>
+        <ShortList items={categories} tall text={({ name, nature }) => [name, natures(nature)]}>
           {(shown) => (
             <div className="table-wrap">
               <table>

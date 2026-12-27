@@ -234,7 +234,8 @@ function AssetTable({ data, active, onPage }: { data: AvailabilityResponse; acti
   return (
     <section {...card('asset')} aria-labelledby="availability-assets">
       <h2 id="availability-assets">{t('assets')}</h2>
-      <ShortList items={data.items} perPage={5} text={({ internalCode, className, siteName }) => [internalCode, className, siteName]} rest={{ part: data.page, last: data.page >= data.pages, onPart: onPage }}>
+      {(data.pages > 1 || data.items.some(({ status }) => status === 'UNKNOWN')) && <p className="hint">{t('unknownLast')}</p>}
+      <ShortList items={data.items} tall text={({ internalCode, className, siteName }) => [internalCode, className, siteName]} rest={{ part: data.page, parts: data.pages, more: data.page < data.pages, onPart: onPage }}>
         {(shown) => (
           <div className="table-wrap">
             <table>

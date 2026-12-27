@@ -216,7 +216,7 @@ function Unregistered({ codes, canManage }: { codes: UnregisteredContractsRespon
     <section {...card('evidence')} aria-labelledby="codes-title">
       <h2 id="codes-title">{t('unregistered')}</h2>
       <p className="hint">{t('unregisteredHint')}</p>
-      <ShortList items={codes.items}>
+      <ShortList items={codes.items} cut={codes.truncated}>
         {(shown) => (
           <div className="table-wrap">
             <table>

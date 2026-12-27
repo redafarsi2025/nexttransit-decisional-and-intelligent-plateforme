@@ -102,7 +102,7 @@ function CasesTable({ list, active, withSubject }: { list: DecisionCasesResponse
   const t = useTranslations('Decision.cases');
   return (
     <>
-      <ShortList items={list.items} text={({ number, question, assetCode }) => [String(number), question, assetCode]}>
+      <ShortList items={list.items} cut={list.truncated} text={({ number, question, assetCode }) => [String(number), question, assetCode]}>
         {(shown) => (
           <div className="table-wrap">
             <table>
@@ -677,7 +677,7 @@ function EvidencePanel({ data, active, canAdd, onChanged }: { data: Detail; acti
     <section {...card('evidence')} aria-labelledby="evidence-title">
       <h2 id="evidence-title">{t('evidence')}</h2>
       <p className="hint">{t('evidenceHint')}</p>
-      <ShortList items={data.evidence} perPage={5}>
+      <ShortList items={data.evidence} tall>
         {(shown) => (
           <ul className="defect-list">
             {shown.map((one) => (

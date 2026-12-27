@@ -300,9 +300,9 @@ function Costs({ by, costs, coverage, period, several }: CostsProps & { by: (typ
           t('monthsFilled'),
           ...kinds.map((kind) => t(kind === 'KM' ? 'perKm' : 'perHour')),
         ]}
-        perPage={5}
-        rows={[
-          ...costs.assets.map(({ assetId, assetCode, amount, count, months, perUse }) => ({
+        tall
+        cut={costs.assetsTruncated}
+        rows={costs.assets.map(({ assetId, assetCode, amount, count, months, perUse }) => ({
           key: assetId,
           text: [assetCode],
           cells: (
@@ -325,27 +325,20 @@ function Costs({ by, costs, coverage, period, several }: CostsProps & { by: (typ
               ))}
             </>
           ),
-        })),
-          ...(costs.withoutAsset === null
-            ? []
-            : [
-                {
-                  key: 'none',
-                  text: [t('withoutAsset')],
-                  cells: (
-                    <>
-                      <th scope="row">
-                        {t('withoutAsset')}
-                        <p className="hint">{t('withoutAssetHint')}</p>
-                      </th>
-                      <td className="number-cell">{opened({ asset: 'none' }, costs.withoutAsset.amount)}</td>
-                      <td className="number-cell">{costs.withoutAsset.count}</td>
-                      <td colSpan={1 + kinds.length} />
-                    </>
-                  ),
-                },
-              ]),
-        ]}
+        }))}
+        apart={
+          costs.withoutAsset && (
+            <>
+              <th scope="row">
+                {t('withoutAsset')}
+                <p className="hint">{t('withoutAssetHint')}</p>
+              </th>
+              <td className="number-cell">{opened({ asset: 'none' }, costs.withoutAsset.amount)}</td>
+              <td className="number-cell">{costs.withoutAsset.count}</td>
+              <td colSpan={1 + kinds.length} />
+            </>
+          )
+        }
       />
     );
   }
@@ -373,41 +366,40 @@ function Costs({ by, costs, coverage, period, several }: CostsProps & { by: (typ
       />
     );
   }
+  const contractCells = ({ contractCode, contractId, title, amount, count, monthsFilled }: ExpenseCostsResponse['contracts'][number]) => (
+      <>
+        <th scope="row">
+          {contractCode === null ? (
+            t('noContract')
+          ) : contractId === null ? (
+            <bdi>{contractCode}</bdi>
+          ) : (
+            <Link href={`/contracts/${contractId}`}>
+              <bdi>{contractCode}</bdi>
+            </Link>
+          )}
+          {title !== null && (
+            <span className="sub">
+              <bdi>{title}</bdi>
+            </span>
+          )}
+        </th>
+        <td className="number-cell">
+          {opened(contractCode === null ? { noContract: '1' } : { contract: contractCode }, amount)}
+        </td>
+        <td className="number-cell">{count}</td>
+        <td className="number-cell">{t('ofTotal', { part: monthsFilled, total: coverage.months })}</td>
+      </>
+  );
+  const alone = costs.contracts.find(({ contractCode }) => contractCode === null);
   return (
     <Breakdown
       id={id}
       tone="contract"
       title={titled(t('byContract'))}
       heads={[t('contract'), t('amount'), t('count'), t('monthsFilled')]}
-      rows={costs.contracts.map(({ contractCode, contractId, title, amount, count, monthsFilled }) => ({
-        key: contractCode ?? '',
-        text: [contractCode, title],
-        cells: (
-          <>
-            <th scope="row">
-              {contractCode === null ? (
-                t('noContract')
-              ) : contractId === null ? (
-                <bdi>{contractCode}</bdi>
-              ) : (
-                <Link href={`/contracts/${contractId}`}>
-                  <bdi>{contractCode}</bdi>
-                </Link>
-              )}
-              {title !== null && (
-                <span className="sub">
-                  <bdi>{title}</bdi>
-                </span>
-              )}
-            </th>
-            <td className="number-cell">
-              {opened(contractCode === null ? { noContract: '1' } : { contract: contractCode }, amount)}
-            </td>
-            <td className="number-cell">{count}</td>
-            <td className="number-cell">{t('ofTotal', { part: monthsFilled, total: coverage.months })}</td>
-          </>
-        ),
-      }))}
+      rows={costs.contracts.flatMap((one) => (one.contractCode === null ? [] : [{ key: one.contractCode, text: [one.contractCode, one.title], cells: contractCells(one) }]))}
+      apart={alone && contractCells(alone)}
     />
   );
 }
@@ -427,7 +419,9 @@ function Breakdown({
   foot,
   heads,
   rows,
-  perPage,
+  apart,
+  cut = false,
+  tall = false,
 }: {
   id: string;
   tone: Tone;
@@ -436,13 +430,16 @@ function Breakdown({
   foot?: string | undefined;
   heads: string[];
   rows: BreakdownRow[];
-  perPage?: 5;
+  cut?: boolean;
+  /** Ce qui n'est rattaché à rien : écrit sous chaque page de la liste, jamais relégué à la dernière. */
+  apart?: ReactNode;
+  tall?: boolean;
 }) {
   return (
     <section {...card(tone)} aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
       {lead && <p className="hint">{lead}</p>}
-      <ShortList items={rows} {...(perPage && { perPage })} text={({ text }) => text}>
+      <ShortList items={rows} tall={tall} cut={cut} text={({ text }) => text}>
         {(shown) => (
           <div className="table-wrap">
             <table>
@@ -459,6 +456,7 @@ function Breakdown({
                 {shown.map(({ key, cells }) => (
                   <tr key={key}>{cells}</tr>
                 ))}
+                {apart && <tr>{apart}</tr>}
               </tbody>
             </table>
           </div>

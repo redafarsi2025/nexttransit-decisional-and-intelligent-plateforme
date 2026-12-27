@@ -43,11 +43,14 @@ export function ExceptionRegister() {
   if (problem) return <Failed failure={problem} />;
   if (!active || !data) return <Loading />;
   const pick = (change: Partial<Choice>) => { setChoice({ ...choice, page: 1, ...change }); };
+  // Une règle qui n'a rien pu dire : « aucune exception » serait trompeur sans cet avertissement.
+  const silent = data.checks.filter(({ succeededAt, failed, awaiting }) => succeededAt === null || failed || awaiting).length;
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')}>
         <AlertLinks current="exceptions" />
       </PageHead>
+      {silent > 0 && <p className="warning">{t('silentRules', { count: silent })}</p>}
       <Views label={views('sections')} tabs={[{ id: 'list', label: views('tab.list') }, { id: 'verified', label: views('tab.verified') }]}>
         <View id="list">
           <section {...card('organization')} aria-labelledby="exceptions-list">
@@ -94,7 +97,7 @@ export function ExceptionRegister() {
             {data.items.length === 0 ? (
               <p className="muted">{t('empty')}</p>
             ) : (
-              <ShortList items={data.items} key={queryOf({ ...choice, page: 1 })} perPage={5} rest={{ part: data.page, last: !data.truncated, onPart: (page) => { setChoice({ ...choice, page }); } }}>
+              <ShortList items={data.items} key={queryOf({ ...choice, page: 1 })} tall rest={{ part: data.page, more: data.truncated, onPart: (page) => { setChoice({ ...choice, page }); } }}>
                 {(shown) => (
                   <ul className="defect-list">
                     {shown.map((one) => (
@@ -107,7 +110,7 @@ export function ExceptionRegister() {
             <p className="hint">{t('scopeHint')}</p>
           </section>
         </View>
-        <View id="verified">
+        <View id="verified" count={silent}>
           <section {...card('evidence')} aria-labelledby="exceptions-checks">
             <h2 id="exceptions-checks">{t('checks')}</h2>
             <p className="hint">{t('checksHint')}</p>
@@ -218,6 +221,11 @@ export function AlertRules() {
       <PageHead title={t('title')} lead={t('lead')}>
         <AlertLinks current="rules" />
       </PageHead>
+      {data.policy === null && (
+        <p className="warning">
+          <Hypothesis /> {t('unconfirmed')}
+        </p>
+      )}
       <Views label={views('sections')} tabs={[{ id: 'rules', label: views('tab.rules') }, { id: 'delays', label: views('tab.delays') }]}>
         <View id="rules">
           <section {...card('evidence')} aria-labelledby="rules-list">
@@ -230,7 +238,7 @@ export function AlertRules() {
             </ul>
           </section>
         </View>
-        <View id="delays">
+        <View id="delays" count={data.policy === null ? 1 : 0}>
           <Policy data={data} active={active} onChanged={refresh} />
         </View>
       </Views>
@@ -262,11 +270,7 @@ function Policy({ data, active, onChanged }: { data: AlertRulesResponse; active:
   return (
     <section {...card('organization')} aria-labelledby="alert-policy">
       <h2 id="alert-policy">{t('policy')}</h2>
-      {policy === null ? (
-        <p className="warning">
-          <Hypothesis /> {t('unconfirmed')}
-        </p>
-      ) : (
+      {policy !== null && (
         <p className="hint">
           {t.rich('confirmedBy', {
             date: () => <Instant value={policy.setAt} timeZone={active.timeZone} />,

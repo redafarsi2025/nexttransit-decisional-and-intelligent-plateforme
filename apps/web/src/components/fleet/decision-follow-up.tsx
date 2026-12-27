@@ -900,7 +900,7 @@ export function FollowUpRegister() {
             {data.actions.length === 0 ? (
               <p className="muted">{t('noOpenAction')}</p>
             ) : (
-              <ShortList items={data.actions} text={({ summary, owner }) => [summary, owner.name]}>
+              <ShortList items={data.actions} cut={data.truncated.actions} text={({ summary, owner }) => [summary, owner.name]}>
                 {(shown) => (
                   <div className="table-wrap">
                     <table>
@@ -945,7 +945,7 @@ export function FollowUpRegister() {
             {data.reviews.length === 0 ? (
               <p className="muted">{t('noReview')}</p>
             ) : (
-              <ShortList items={data.reviews}>
+              <ShortList items={data.reviews} cut={data.truncated.reviews}>
                 {(shown) => (
                   <div className="table-wrap">
                     <table>
@@ -993,7 +993,7 @@ export function FollowUpRegister() {
             {data.lessons.length === 0 ? (
               <p className="muted">{t('noLesson')}</p>
             ) : (
-              <ShortList items={data.lessons} perPage={5} text={({ lesson }) => [lesson]}>
+              <ShortList items={data.lessons} tall text={({ lesson }) => [lesson]}>
                 {(shown) => (
                   <ul className="defect-list">
                     {shown.map((one) => (

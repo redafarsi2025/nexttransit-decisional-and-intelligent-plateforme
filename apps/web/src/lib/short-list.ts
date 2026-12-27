@@ -1,7 +1,8 @@
 // Une longue liste se lit par petites pages, sans défiler. Rien n'est caché : le nombre total reste écrit.
 
-/** Lignes par page : dix lignes simples, ou cinq quand chaque ligne est haute. */
-export type RowsPerPage = 5 | 10;
+/** Lignes par page : lignes simples, ou lignes hautes. Un choix de mise en page, comme une taille de texte. */
+export const rowsPerPage = { simple: 10, tall: 5 } as const;
+export type RowsPerPage = (typeof rowsPerPage)[keyof typeof rowsPerPage];
 
 /** Où l'on en est dans la liste. Une liste un peu plus longue qu'une page reste entière : une page de deux lignes n'aide pas. */
 export function pageOf(length: number, perPage: RowsPerPage, asked: number): { page: number; pages: number; from: number; to: number } {

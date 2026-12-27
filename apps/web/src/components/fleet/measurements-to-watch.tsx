@@ -87,7 +87,7 @@ function Report({
       {data.items.length === 0 ? (
         <p className="muted">{t(total === 0 ? 'list.nothing' : 'list.none')}</p>
       ) : (
-        <ShortList items={data.items} key={data.watch ?? ''} perPage={5} text={({ asset, point }) => [asset.internalCode, asset.className, asset.siteName, point.name]} rest={{ part: data.page, last: data.page >= data.pages, onPart: onPage }}>
+        <ShortList items={data.items} key={data.watch ?? ''} tall text={({ asset, point }) => [asset.internalCode, asset.className, asset.siteName, point.name]} rest={{ part: data.page, parts: data.pages, more: data.page < data.pages, onPart: onPage }}>
           {(shown) => (
             <div className="table-wrap">
               <table className="stacked">
