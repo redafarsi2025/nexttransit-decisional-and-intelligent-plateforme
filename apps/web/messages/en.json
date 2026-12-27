@@ -561,8 +561,10 @@
       "PLANNED": "Planned downtime",
       "UNPLANNED": "Unplanned downtime",
       "UNKNOWN": "Unknown",
+      "MOVED": "Transferred",
       "RETIRED": "Retired"
     },
+    "leftOn": "Transferred on <date></date>",
     "unknownRow": "No information in the period between its activation and any exit: neither available nor down.",
     "trackedSince": "tracked since <date></date>",
     "unknownLast": "Unknown assets are at the end of the list.",
@@ -630,6 +632,7 @@
     "detailItem": "{step}: {duration}",
     "workOrders": "Work orders",
     "plannedPart": "of which planned: {duration}",
+    "shared": "The rest counts at another site",
     "reportDelay": "Observed {duration} before being reported, not counted",
     "method": "The step comes from the time each change was recorded in NextTransit, not from the actual time of the action. When several jobs are open, the defect that caused the stop decides the step, then the most advanced job. The sum of the steps may differ from the total by a few cents.",
     "rate": {
@@ -2212,6 +2215,15 @@
         "missing": "With no reading, defect or downtime in the period, equipment is “unknown”, never “available”.",
         "rounding": "Rate rounded down to one decimal."
       },
+      "FL-01-v3": {
+        "text": "Available time divided by tracked time. Every hour counts at the site where the equipment was. It changes site when its arrival is confirmed; on the way, it still counts at the site it left.",
+        "source": "Equipment register (activation, departure), declared downtime, and latest known facts: transfers, readings, defects, returns to service.",
+        "numerator": "Available time: tracked time, less every stop",
+        "denominator": "Tracked time, around the clock, from each activation until the equipment leaves",
+        "excluded": "Equipment never activated, activated after the period, retired before it, or without any information in the period.",
+        "missing": "With no transfer, reading, defect or downtime in the period, equipment is “unknown”, never “available”.",
+        "rounding": "Rate rounded down to one decimal."
+      },
       "FL-02-v2": {
         "text": "Sum of unplanned downtime.",
         "source": "Declared downtime and the equipment register.",
@@ -2220,8 +2232,24 @@
         "missing": "Zero means equipment was tracked and no unplanned stop occurred. With nothing tracked, there is no figure.",
         "rounding": "Exact duration, shown in days."
       },
+      "FL-02-v3": {
+        "text": "Sum of unplanned downtime. Every hour counts at the site where the equipment was. It changes site when its arrival is confirmed; on the way, it still counts at the site it left.",
+        "source": "Declared downtime and the equipment register.",
+        "numerator": "Unplanned downtime",
+        "excluded": "Planned stops, up to their planned end, and equipment without information in the period.",
+        "missing": "Zero means equipment was tracked and no unplanned stop occurred. With nothing tracked, there is no figure.",
+        "rounding": "Exact duration, shown in days."
+      },
       "FL-20-v1": {
         "text": "Unplanned downtime × the cost of a 24-hour day of downtime.",
+        "source": "Declared downtime, and the cost of a day of downtime given by your company.",
+        "numerator": "Cost of the unplanned time of each stop",
+        "excluded": "Planned stops, and stops with no cost given.",
+        "missing": "A stop with no cost given stays apart, with its duration. It never counts as zero.",
+        "rounding": "The total and each stop are rounded to two decimals."
+      },
+      "FL-20-v2": {
+        "text": "Unplanned downtime × the cost of a 24-hour day of downtime. Every hour counts at the site where the equipment was. It changes site when its arrival is confirmed; on the way, it still counts at the site it left.",
         "source": "Declared downtime, and the cost of a day of downtime given by your company.",
         "numerator": "Cost of the unplanned time of each stop",
         "excluded": "Planned stops, and stops with no cost given.",

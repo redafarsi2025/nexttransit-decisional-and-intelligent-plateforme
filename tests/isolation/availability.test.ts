@@ -1,7 +1,7 @@
 // Disponibilité du parc (mission 2.6) avec la vraie base : suivi posé par la base, arrêts et faits lus dans la
 // période, au calendrier du client, droits par nœud et isolation entre clients.
 import { listTracking } from '@nexttransit/assets';
-import { openDatabase, tenantPeriod, withTenant, type Database } from '@nexttransit/database';
+import { openDatabase, sql, tenantPeriod, withTenant, type Database } from '@nexttransit/database';
 import type { AssetId, MembershipId, OrgNodeId, TenantId } from '@nexttransit/domain';
 import { authorize } from '@nexttransit/identity';
 import { availabilityOf } from '@nexttransit/maintenance';
@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { root } from '../../tools/database.ts';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
+import { pastTransfer } from './transfer.ts';
 import { inTenant } from './two-tenants.ts';
 
 let database: ProductDatabase;
@@ -110,7 +111,7 @@ function availability(tenant: TenantId, membershipId: MembershipId, { from, to }
         visibleNodes: authorization.visibleNodes.bind(authorization),
         self: membershipId,
       };
-      const assets = await listTracking(transaction, reader, { until: to });
+      const assets = await listTracking(transaction, reader, { from, until: to });
       return availabilityOf(transaction, reader, { from, to, tracked: assets });
     },
     actor,
@@ -155,7 +156,7 @@ describe('calcul sur les enregistrements', () => {
       [silent.id, 'UNKNOWN'],
     ]);
     expect(report.rows[0]?.lastInformationAt).toEqual(at(10, 12));
-    expect(report.excluded).toEqual({ draft: 1, outside: 1 });
+    expect(report.excluded.map(({ activatedAt }) => activatedAt === null).sort()).toEqual([false, true]);
     expect(report.unknown).toBe(31 * day);
   });
 
@@ -281,7 +282,7 @@ describe('actif sorti du parc', () => {
     await exited(never.id, '2026-10-05', at(25));
     const { rows, excluded, fleet } = await availability(tenant, member);
     expect(rows).toEqual([]);
-    expect(excluded).toEqual({ draft: 0, outside: 2 });
+    expect(excluded.map(({ activatedAt }) => activatedAt === null)).toEqual([false, false]);
     expect(fleet.rate).toBeNull();
   });
 });
@@ -311,30 +312,176 @@ describe('droits et isolation', () => {
   });
 });
 
-describe('actif déplacé', () => {
-  it('suit son site actuel : le nouveau site lit tout son passé, l’ancien ne le lit plus', async () => {
+describe('actif transféré', () => {
+  /** Parti le 14, arrivé le 15 ; en panne du 2 au 3, puis du 10 au 20. */
+  async function transfer() {
     const { tenant, member } = await client();
     const moved = await assetSince(tenant, at(-60));
-    const destination = await assetSince(tenant, null);
-    await stop(tenant, member, moved.id, at(1), null, at(2));
+    const { site: destination } = await assetSince(tenant, null);
+    await stop(tenant, member, moved.id, at(2), null, at(3));
+    await stop(tenant, member, moved.id, at(10), null, at(20));
+    await pastTransfer(admin, { tenant, asset: moved.id, from: moved.site, to: destination, by: member, arrivedAt: at(15) });
     const readerOf = async (site: OrgNodeId) => {
       const { id } = await make.member(tenant);
       await make.role(tenant, id, 'WORKSHOP_MANAGER', site);
       return id;
     };
-    const [before, after] = [await readerOf(moved.site), await readerOf(destination.site)];
-    const seen = async (as: MembershipId) => {
-      const { rows, excluded } = await availability(tenant, as);
-      return { ids: rows.map(({ asset }) => asset.id), excluded };
-    };
-    expect(await seen(before)).toEqual({ ids: [moved.id], excluded: { draft: 0, outside: 0 } });
-    expect(await seen(after)).toEqual({ ids: [], excluded: { draft: 1, outside: 0 } });
+    return { tenant, member, moved, destination, before: await readerOf(moved.site), after: await readerOf(destination) };
+  }
+  const days = ({ fleet }: Awaited<ReturnType<typeof availability>>) => [fleet.tracked / day, fleet.unplanned / day, fleet.unplannedStops, fleet.rate];
+
+  it('chaque site garde le temps et les arrêts qu’il a eus, et leur somme est le total de l’entreprise', async () => {
+    const { tenant, member, moved, destination, before, after } = await transfer();
+    // Refait à la main : 14 jours et 1 + 5 jours d'arrêt d'un côté, 17 et 5 de l'autre. L'arrêt partagé n'en fait qu'un.
+    expect(days(await availability(tenant, before))).toEqual([14, 6, 2, '57.1']);
+    expect(days(await availability(tenant, after))).toEqual([17, 5, 1, '70.5']);
+    const all = await availability(tenant, member);
+    expect(days(all)).toEqual([31, 11, 2, '64.5']);
+    expect(all.rows.map(({ asset, trackedSince }) => [asset.siteId, trackedSince])).toEqual([
+      [moved.site, at(-60)],
+      [destination, at(15)],
+    ]);
+    // Le brouillon du second site se dit une fois ; l'équipement transféré n'est jamais « hors du calcul ».
+    expect(all.excluded).toHaveLength(1);
+  });
+
+  it('un site ne lit que son temps : ni ce qui a suivi, ni ce qui a précédé, ni les mois où l’équipement n’y était pas', async () => {
+    const { tenant, moved, destination, before, after } = await transfer();
+    await reading(tenant, moved.id, at(25), 'VALID');
+    const [mine] = (await availability(tenant, before)).rows;
+    expect(mine).toMatchObject({ asset: { siteId: moved.site, canOpen: false, leftAt: at(15), retiredAt: at(15) }, lastInformationAt: at(14) });
+    const [theirs] = (await availability(tenant, after)).rows;
+    expect(theirs).toMatchObject({ asset: { siteId: destination, canOpen: true, arrivedAt: at(15) }, lastInformationAt: at(25) });
+    const november = { from: at(32), to: at(62) };
+    expect((await availability(tenant, before, november)).rows).toEqual([]);
+    const september = { from: at(-29), to: at(1) };
+    const past = await availability(tenant, after, september);
+    expect([past.rows, past.excluded.filter(({ activatedAt }) => activatedAt !== null)]).toEqual([[], []]);
+  });
+
+  it('une arrivée est un fait : l’équipement reçu n’est pas « inconnu »', async () => {
+    const { tenant, member } = await client();
+    const quiet = await assetSince(tenant, at(-60));
+    const { site: destination } = await assetSince(tenant, null);
+    await pastTransfer(admin, { tenant, asset: quiet.id, from: quiet.site, to: destination, by: member, arrivedAt: at(5) });
+    expect((await availability(tenant, member)).rows.map(({ result }) => result.status)).toEqual(['MEASURED', 'MEASURED']);
+    // Le mois suivant, plus personne n'en dit rien.
+    expect((await availability(tenant, member, { from: at(32), to: at(62) })).rows.map(({ result }) => result.status)).toEqual(['UNKNOWN']);
+  });
+
+  it('un fait ne vaut que pendant son séjour et son suivi : ni avant l’arrivée, ni après la sortie, ni par un transfert annulé', async () => {
+    const { tenant, member } = await client();
+    const { site: destination } = await assetSince(tenant, null);
+    const status = async (id: AssetId, period = october) =>
+      (await availability(tenant, member, period)).rows.filter(({ asset }) => asset.id === id).map(({ result, lastInformationAt }) => [result.status, lastInformationAt]);
+    const move = (asset: { id: AssetId; site: OrgNodeId }, arrivedAt: Date, departedAt?: Date) =>
+      pastTransfer(admin, { tenant, asset: asset.id, from: asset.site, to: destination, by: member, arrivedAt, ...(departedAt && { departedAt }) });
+
+    // Sorti le 10 selon le client, parti le 12 : ce départ ne dit rien du temps suivi.
+    const gone = await assetSince(tenant, at(-60));
+    await move(gone, at(15), at(12));
+    await history("UPDATE assets.asset SET lifecycle = 'RETIRED', retired_at = $2, exited_on = '2026-10-10' WHERE id = $1", [gone.id, at(20)]);
+    expect(await status(gone.id)).toEqual([['UNKNOWN', null]]);
+
+    // Relevé et anomalie d'avant l'arrivée : le nouveau site ne connaît que l'arrivée, l'ancien que le dernier d'entre eux.
+    const read = await assetSince(tenant, at(-60));
+    await reading(tenant, read.id, at(-20), 'VALID');
+    await defect(tenant, member, read.id, at(-18), 'TRIAGED');
+    await move(read, at(-10), at(-19));
+    expect(await status(read.id, { from: at(-30), to: at(-5) })).toEqual([['MEASURED', at(-18)], ['MEASURED', at(-10)]]);
+    expect(await status(read.id)).toEqual([['UNKNOWN', at(-10)]]);
+
+    // Un départ annulé n'a pas eu lieu ; un départ suivant n'informe pas le séjour d'avant.
+    const kept = await assetSince(tenant, at(-60));
     await history(
-      'UPDATE org.operational_entity SET org_node_id = $2 WHERE id = (SELECT entity_id FROM assets.asset WHERE id = $1)',
-      [moved.id, destination.site],
+      `INSERT INTO assets.asset_movement (tenant_id, asset_id, from_node_id, to_node_id, departed_at, created_by, cancelled_at, cancelled_by, cancel_reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $5, $6, 'Motif fictif')`,
+      [tenant, kept.id, kept.site, destination, at(5), member],
     );
-    expect(await seen(before)).toEqual({ ids: [], excluded: { draft: 0, outside: 0 } });
-    expect(await seen(after)).toEqual({ ids: [moved.id], excluded: { draft: 1, outside: 0 } });
+    expect(await status(kept.id)).toEqual([['UNKNOWN', null]]);
+    const twice = await assetSince(tenant, at(-60));
+    await move(twice, at(5), at(-10));
+    await pastTransfer(admin, { tenant, asset: twice.id, from: destination, to: twice.site, by: member, arrivedAt: at(20) });
+    expect(await status(twice.id)).toContainEqual(['UNKNOWN', at(-10)]);
+
+    // Un brouillon transféré se dit une fois ; un séjour fini avant l'activation, jamais.
+    const draft = await assetSince(tenant, null);
+    await move(draft, at(5));
+    const late = await assetSince(tenant, at(10));
+    await move(late, at(5));
+    const { rows, excluded } = await availability(tenant, member);
+    expect(excluded.filter(({ id }) => id === draft.id).map(({ siteId }) => siteId)).toEqual([destination]);
+    expect(rows.filter(({ asset }) => asset.id === late.id).map(({ asset }) => asset.siteId)).toEqual([destination]);
+    expect(excluded.filter(({ id }) => id === late.id)).toEqual([]);
+  });
+
+  it('deux arrivées à la même heure se suivent dans l’ordre des départs, sans trou', async () => {
+    const { tenant, member } = await client();
+    const moved = await assetSince(tenant, at(-60));
+    const [second, third] = [(await assetSince(tenant, null)).site, (await assetSince(tenant, null)).site];
+    // Écrit à l'envers : l'ordre d'écriture ne décide de rien.
+    await pastTransfer(admin, { tenant, asset: moved.id, from: second, to: third, by: member, arrivedAt: at(9), departedAt: at(9) });
+    await pastTransfer(admin, { tenant, asset: moved.id, from: moved.site, to: second, by: member, arrivedAt: at(9), departedAt: at(8) });
+    await history('UPDATE org.operational_entity SET org_node_id = $2 WHERE id = (SELECT entity_id FROM assets.asset WHERE id = $1)', [moved.id, third]);
+    const { rows } = await availability(tenant, member);
+    expect(rows.map(({ asset, result }) => [asset.siteId, result.status === 'MEASURED' && result.totals.tracked / day]).sort(([, a], [, b]) => Number(a) - Number(b)))
+      .toEqual([[moved.site, 8], [third, 23]]);
+  });
+
+  it('un grand parc se calcule en un instant, transferts compris', async () => {
+    const { tenant, member } = await client();
+    const { id, site } = await assetSince(tenant, at(-60));
+    const { site: destination } = await assetSince(tenant, null);
+    await history(
+      `WITH model AS (SELECT * FROM assets.asset WHERE id = $1), e AS (
+         INSERT INTO org.operational_entity (tenant_id, entity_type, org_node_id, label, created_by)
+         SELECT $2, 'ASSET', $3, 'V-' || n, $4 FROM generate_series(1, 2000) n RETURNING id, label)
+       INSERT INTO assets.asset (tenant_id, entity_id, class_id, internal_code, lifecycle, activated_at, created_by)
+       SELECT $2, e.id, model.class_id, e.label, 'ACTIVE', $5, $4 FROM e, model`,
+      [id, tenant, destination, member, at(-60)],
+    );
+    await history(
+      `INSERT INTO assets.asset_movement (tenant_id, asset_id, from_node_id, to_node_id, departed_at, created_by, arrived_at, received_at, received_by)
+       SELECT $1, id, $2, $3, $4, $5, $4, $4, $5 FROM assets.asset WHERE tenant_id = $1 AND internal_code LIKE 'V-%'`,
+      [tenant, site, destination, at(12), member],
+    );
+    await history(
+      `INSERT INTO maintenance.downtime_event (tenant_id, asset_id, cause, started_at, ended_at, note, declared_by, ended_by)
+       SELECT $1, a.id, 'BREAKDOWN', $2::timestamptz + n * interval '7 days', $2::timestamptz + n * interval '7 days' + interval '1 day', 'Motif fictif', $3, $3
+       FROM assets.asset a, generate_series(0, 3) n WHERE a.tenant_id = $1 AND a.internal_code LIKE 'V-%'`,
+      [tenant, at(1), member],
+    );
+    await admin.query('ANALYZE assets.asset, assets.asset_movement, org.operational_entity, maintenance.downtime_event');
+    const started = performance.now();
+    const { fleet } = await availability(tenant, member);
+    // Large pour une machine chargée ; relire tous les faits pour chaque actif prenait plus de dix secondes.
+    expect(performance.now() - started).toBeLessThan(5_000);
+    expect(fleet).toMatchObject({ tracked: 2000 * 31 * day, unplanned: 2000 * 4 * day });
+  });
+
+  it('les séjours ne montrent que ceux du client actif', async () => {
+    const [one, two] = [await transfer(), await transfer()];
+    const stays = (tenant: TenantId) =>
+      withTenant(api, tenant, async (transaction) => {
+        const { rows } = await sql<{ asset: AssetId; site: OrgNodeId; from: Date | null; until: Date | null }>`
+          SELECT asset_id AS asset, org_node_id AS site, starts_at AS "from", ends_at AS until FROM assets.asset_stay
+          WHERE asset_id = ANY(${[one.moved.id, two.moved.id]}::uuid[]) ORDER BY starts_at NULLS FIRST`.execute(transaction);
+        return rows;
+      });
+    for (const { tenant, moved, destination } of [one, two]) {
+      expect(await stays(tenant)).toEqual([
+        { asset: moved.id, site: moved.site, from: null, until: at(15) },
+        { asset: moved.id, site: destination, from: at(15), until: null },
+      ]);
+    }
+    const { rows: options } = await admin.query<{ reloptions: string[] }>("SELECT reloptions FROM pg_class WHERE oid = 'assets.asset_stay'::regclass");
+    expect(options).toEqual([{ reloptions: ['security_invoker=true'] }]);
+    // Un séjour d'un autre client, glissé dans la demande, ne rend aucun arrêt.
+    const reader = { self: null, can: () => Promise.resolve(true), visibleNodes: () => sql<OrgNodeId>`(SELECT n.id FROM org.org_node n)` };
+    const [foreign] = (await availability(one.tenant, one.member)).rows.map(({ asset }) => asset).filter(({ leftBy }) => leftBy === null);
+    if (!foreign) throw new Error('séjour attendu');
+    const stolen = await withTenant(api, two.tenant, (transaction) => availabilityOf(transaction, reader, { ...october, tracked: [foreign] }));
+    expect(stolen.fleet).toMatchObject({ unplanned: 0, planned: 0 });
   });
 });
 

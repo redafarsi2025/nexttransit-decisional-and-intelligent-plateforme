@@ -27,7 +27,7 @@ export class AvailabilityController {
       const reader = readers(transaction, actor);
       const period = await tenantPeriod(transaction, from === undefined || to === undefined ? null : { from, to });
       if (!period) throw new Refusal(400, 'invalid_request', ['from']);
-      const assets = await listTracking(transaction, reader.assets, { until: period.to });
+      const assets = await listTracking(transaction, reader.assets, { from: period.from, until: period.to });
       const { formula, fleet, rows, excluded } = await availabilityOf(transaction, reader.maintenance, {
         from: period.from,
         to: period.to,
@@ -40,6 +40,8 @@ export class AvailabilityController {
           internalCode: asset.internalCode,
           className: asset.className,
           siteName: asset.siteName,
+          canOpen: asset.canOpen,
+          leftAt: asset.leftAt && asset.leftAt <= period.to ? asset.leftAt.toISOString() : null,
           trackedSince: trackedSince.toISOString(),
           lastInformationAt: lastInformationAt?.toISOString() ?? null,
         };
@@ -47,12 +49,15 @@ export class AvailabilityController {
           ? { ...facts, status: result.status, totals: result.totals, stateAtEnd: result.stateAtEnd }
           : { ...facts, status: result.status };
       });
-      const measured = rows.filter(({ result }) => result.status === 'MEASURED').length;
+      // Un équipement transféré a une ligne par site, mais ne compte qu'une fois.
+      const followed = new Set(rows.map(({ asset }) => asset.id)).size;
+      const measured = new Set(rows.filter(({ result }) => result.status === 'MEASURED').map(({ asset }) => asset.id)).size;
+      const draft = excluded.filter(({ activatedAt }) => activatedAt === null).length;
       return {
         formula,
         period: { ...period, from: period.from.toISOString(), to: period.to.toISOString() },
         fleet,
-        counts: { measured, unknown: rows.length - measured, ...excluded },
+        counts: { measured, unknown: followed - measured, draft, outside: excluded.length - draft },
         items,
         page,
         pages: Math.max(1, Math.ceil(rows.length / pageSize)),

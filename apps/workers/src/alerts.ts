@@ -147,7 +147,7 @@ async function judgeMonth(
   if (!source || !period) return;
   const periodKey = `${target.code}:${month}`;
   report.periods.push(periodKey);
-  const tracked = await listTracking(transaction, everything, { until: period.to });
+  const tracked = await listTracking(transaction, everything, { from: period.from, until: period.to });
   const currency = await tenantCurrency(transaction);
   for (const [siteId, label] of new Map(tracked.map((asset) => [asset.siteId, asset.siteName]))) {
     const question: IndicatorQuestion = { subject: { kind: 'NODE', id: siteId, nodes: [siteId] }, period, currency, meter: null };

@@ -43,6 +43,9 @@
       "decision": "Un dossier de décision vise un actif : modules/decision lit son code, son cycle de vie et son entité, sans les écrire",
       "maintenance": "Une anomalie, une immobilisation, un ordre de travail et une inspection visent un actif : modules/maintenance lit son code, son cycle de vie et son entité, sans les écrire. À remplacer par un contrat de lecture du module Actifs si Redha le demande"
     },
+    "assets.asset_stay": {
+      "maintenance": "Un arrêt compte sur le site où il a eu lieu : modules/maintenance lit sur quel site était l'équipement à ce moment, sans l'écrire"
+    },
     "iam.role_permission": {
       "decision": "Un plafond de montant se fixe pour chaque rôle qui décide : modules/decision lit quels rôles ont ce droit, lecture seule du catalogue commun"
     },

@@ -152,6 +152,7 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `assets.asset_identifier` | C | `asset_id`, `kind`, `value_normalized`, `valid_to` | Unique par client et par type tant qu'il est actif |
 | `assets.asset_assignment` | C | `asset_id`, `person_id` ou `team_node_id`, `starts_at`, `ends_at`, `voided_at` | Une personne ou une équipe, jamais deux à la fois ; une erreur s'annule avec son motif (3.7) |
 | `assets.asset_movement` | C | `asset_id`, `from_node_id`, `to_node_id`, `departed_at`, `arrived_at`, `received_by` | Ne change pas le cycle de vie ; le site ne change qu'à l'arrivée confirmée (3.7) |
+| `assets.asset_stay` (vue) | C | `asset_id`, `left_by`, `org_node_id`, `starts_at`, `ends_at` | Sur quel site était l'actif, et de quand à quand ; lue des arrivées confirmées, rien n'est recopié (3.7b) |
 | `assets.meter_reading` | C | `asset_meter_id`, `source_id`, `value`, `unit_code`, `read_at`, `source_level`, `quality`, `corrects_id`, `evidence_id` | Ajout seul ; une correction est un nouveau relevé |
 | `assets.meter_reading_review` | C | `reading_id`, `verdict`, `reason`, `reviewed_by`, `reviewed_at` | Ajout seul : accepte ou rejette un relevé en quarantaine sans le modifier |
 | `assets.asset_document` | C | `asset_id`, `type_id`, `reference`, `valid_from`, `expires_on`, `without_expiry` | « Expiré » et « absent » distincts ; le fichier attend la 3.36 |

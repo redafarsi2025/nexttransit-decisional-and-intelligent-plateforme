@@ -261,8 +261,8 @@ function Stops({ data, active, money, onStep, onPage }: ReportProps & { money: b
                 </tr>
               </thead>
               <tbody>
-                {shown.map((stop) => (
-                  <StopRow key={stop.downtimeId} stop={stop} chosen={data.step} active={active} money={money} />
+                {shown.map((stop, index) => (
+                  <StopRow key={`${stop.downtimeId}-${String(index)}`} stop={stop} chosen={data.step} active={active} money={money} />
                 ))}
               </tbody>
             </table>
@@ -284,9 +284,13 @@ function StopRow({ stop, chosen, active, money }: { stop: Stop; chosen: Downtime
   return (
     <tr>
       <th scope="row">
-        <Link href={`/assets/${stop.assetId}`}>
+        {stop.canOpen ? (
+          <Link href={`/assets/${stop.assetId}`}>
+            <bdi>{stop.internalCode}</bdi>
+          </Link>
+        ) : (
           <bdi>{stop.internalCode}</bdi>
-        </Link>
+        )}
         <span className="sub">
           <bdi>{stop.className}</bdi>
         </span>
@@ -308,6 +312,7 @@ function StopRow({ stop, chosen, active, money }: { stop: Stop; chosen: Downtime
       </td>
       <td className="number-cell">
         {inDays(stop.unplanned + stop.planned)}
+        {stop.shared && <span className="sub">{t('shared')}</span>}
         {stop.planned > 0 && <span className="sub">{t('plannedPart', { duration: inDays(stop.planned) })}</span>}
       </td>
       {money && (
@@ -324,11 +329,18 @@ function StopRow({ stop, chosen, active, money }: { stop: Stop; chosen: Downtime
         </ul>
       </td>
       <td>
-        {stop.workOrders.map(({ id, number }) => (
-          <Link className="block" key={id} href={`/work-orders/${id}`}>
-            {maintenance('workOrders.number', { number: String(number) })}
-          </Link>
-        ))}
+        {stop.workOrders.map(({ id, number }) => {
+          const label = maintenance('workOrders.number', { number: String(number) });
+          return stop.canOpen ? (
+            <Link className="block" key={id} href={`/work-orders/${id}`}>
+              {label}
+            </Link>
+          ) : (
+            <span className="block" key={id}>
+              {label}
+            </span>
+          );
+        })}
       </td>
     </tr>
   );

@@ -55,6 +55,7 @@ import {
 } from '../../packages/calculation-engine/dist/index.js';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
+import { pastTransfer } from './transfer.ts';
 import { inTenant } from './two-tenants.ts';
 
 let database: ProductDatabase;
@@ -500,7 +501,7 @@ describe('disponibilité et arrêts (FL-01, FL-02, FL-20)', () => {
       }
     });
     const screens = await as(org, org.admin, async (t, read) => {
-      const tracked = await listTracking(t, read.assets, { until: at(32) });
+      const tracked = await listTracking(t, read.assets, { from: at(1), until: at(32) });
       const period = { from: at(1), to: at(32), tracked };
       return { fleet: (await availabilityOf(t, read.maintenance, period)).fleet, costs: (await downtimeCostsOf(t, read.maintenance, period)).total };
     });
@@ -548,6 +549,29 @@ describe('disponibilité et arrêts (FL-01, FL-02, FL-20)', () => {
     expect(one).toMatchObject({ subject: { kind: 'ASSET', id: broken.id, label: broken.code }, counts: { counted: 1, excluded: 0 } });
     expect(valueOf(one)).toBe(String(2 * 24 * hour));
     expect(one.lines[0]).toMatchObject({ recordType: 'DOWNTIME', parentId: broken.id, startedAt: at(10).toISOString() });
+  });
+
+  it('un transfert ne déplace pas le passé : chaque site garde ses arrêts, l’équipement garde tout son historique', async () => {
+    const { org, broken } = await park();
+    const [first, last] = [org.site, org.otherSite];
+    const before = await Promise.all([first, last].map(async (node) => Number(valueOf(await panel(org, 'FL-02', { node })))));
+    const total = valueOf(await panel(org, 'FL-02'));
+    // En panne du 10 au 12, reçu le 11 : un jour pour chacun.
+    await pastTransfer(admin, { tenant: org.tenant, asset: broken.id, from: first, to: last, by: org.admin.id, arrivedAt: at(11) });
+    const after = await Promise.all([first, last].map(async (node) => Number(valueOf(await panel(org, 'FL-02', { node })))));
+    expect(after).toEqual([(before[0] ?? 0) - 24 * hour, (before[1] ?? 0) + 24 * hour]);
+    expect(valueOf(await panel(org, 'FL-02'))).toBe(total);
+    const one = await panel(org, 'FL-02', { asset: broken.id });
+    expect(valueOf(one)).toBe(String(2 * 24 * hour));
+    expect(one.lines.map(({ quantity }) => quantity)).toEqual([String(24 * hour), String(24 * hour)]); // une ligne par site
+    // Qui ne lit que le nouveau site lit tout l'historique de l'équipement, mais ne compte que sa part dans son site.
+    const local = await memberWith(org, 'WORKSHOP_MANAGER', last);
+    expect(valueOf(await panel(org, 'FL-02', { asset: broken.id }, { member: local }))).toBe(String(2 * 24 * hour));
+    expect(valueOf(await panel(org, 'FL-02', {}, { member: local }))).toBe(String(after[1]));
+    // Qui ne lit que l'ancien garde sa part, et n'ouvre plus l'équipement.
+    const former = await memberWith(org, 'WORKSHOP_MANAGER', first);
+    expect(valueOf(await panel(org, 'FL-02', {}, { member: former }))).toBe(String(after[0]));
+    await expect(panel(org, 'FL-02', { asset: broken.id }, { member: former })).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it('une donnée absente n’est jamais zéro, et zéro n’est jamais une donnée absente', async () => {

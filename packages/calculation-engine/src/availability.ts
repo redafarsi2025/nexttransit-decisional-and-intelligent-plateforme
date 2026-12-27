@@ -8,10 +8,11 @@ import { parseInstant } from './quantity.js';
 /**
  * Change à chaque modification qui peut changer un résultat, y compris chez ceux qui préparent les données.
  * Version 2, 23/12/2026 : le suivi s'arrête au jour de sortie dit par le client, plus à son enregistrement.
+ * Version 3, 27/12/2026 : le temps compte sur le site où était l'actif, plus sur son site actuel.
  */
-const formula = { id: 'FL-01', version: 2 } as const;
+const formula = { id: 'FL-01', version: 3 } as const;
 /** FL-02 est le temps non planifié du même calcul : les deux changent de version ensemble. */
-export const unplannedFormula = { id: 'FL-02', version: 2 } as const;
+export const unplannedFormula = { id: 'FL-02', version: 3 } as const;
 
 export interface Stop {
   readonly startedAt: string;
@@ -21,6 +22,7 @@ export interface Stop {
   readonly plannedEndAt: string | null;
 }
 
+/** Un actif suivi, ou l'un de ses séjours sur un site : il revient alors une fois par séjour, sans chevauchement. */
 export interface TrackedAsset<Id extends string = string> {
   readonly id: Id;
   /** `null` : jamais activé. */
@@ -45,7 +47,7 @@ export interface AvailabilityTotals {
   readonly available: number;
   readonly planned: number;
   readonly unplanned: number;
-  /** Arrêts qui ont du temps non planifié dans la période. */
+  /** Arrêts qui ont du temps non planifié dans la période ; à cheval sur deux séjours, un arrêt ne fait qu'un dans le total. */
   readonly unplannedStops: number;
   /** Pourcentage au dixième, arrondi vers le bas : 100.0 veut dire aucun arrêt. `null` : rien de mesuré. */
   readonly rate: string | null;
@@ -113,7 +115,8 @@ function readStops({ id, stops }: TrackedAsset): ReadStop[] {
   return read;
 }
 
-function measure<Id extends string>(asset: TrackedAsset<Id>, period: Span): AssetAvailability<Id> {
+/** `unplannedKeys` reçoit chaque arrêt non planifié compté : ceux d'un actif ne se chevauchent pas, son début le désigne. */
+function measure<Id extends string>(asset: TrackedAsset<Id>, period: Span, unplannedKeys: Set<string>): AssetAvailability<Id> {
   const { id } = asset;
   const stops = readStops(asset);
   if (asset.activatedAt === null) return { id, status: 'NOT_TRACKED' };
@@ -134,7 +137,10 @@ function measure<Id extends string>(asset: TrackedAsset<Id>, period: Span): Asse
     planned += overlap({ start, end: Math.min(end, unplannedFrom) }, span);
     const over = overlap({ start: unplannedFrom, end }, span);
     unplanned += over;
-    if (over > 0) unplannedStops += 1;
+    if (over > 0) {
+      unplannedStops += 1;
+      unplannedKeys.add(`${id}|${String(start)}`);
+    }
   }
   const current = stops.find(({ start, end }) => start < period.end && period.end < end);
   const state = !current ? 'AVAILABLE' : period.end < current.unplannedFrom ? 'PLANNED' : 'UNPLANNED';
@@ -149,15 +155,15 @@ function measure<Id extends string>(asset: TrackedAsset<Id>, period: Span): Asse
 export function fleetAvailability<Id extends string>(input: AvailabilityInput<Id>): Availability<Id> {
   const period = { start: parseInstant(input.period.from, 'from'), end: parseInstant(input.period.to, 'to') };
   if (period.end < period.start) throw new RangeError('period : fin avant le début');
-  const assets = input.assets.map((asset) => measure(asset, period));
-  let [tracked, planned, unplanned, stops, unknown] = [0, 0, 0, 0, 0];
+  const unplannedKeys = new Set<string>();
+  const assets = input.assets.map((asset) => measure(asset, period, unplannedKeys));
+  let [tracked, planned, unplanned, unknown] = [0, 0, 0, 0];
   for (const asset of assets) {
     if (asset.status === 'UNKNOWN') unknown += asset.tracked;
     if (asset.status !== 'MEASURED') continue;
     tracked += asset.totals.tracked;
     planned += asset.totals.planned;
     unplanned += asset.totals.unplanned;
-    stops += asset.totals.unplannedStops;
   }
-  return { formula, assets, fleet: totalsOf(tracked, planned, unplanned, stops), unknown };
+  return { formula, assets, fleet: totalsOf(tracked, planned, unplanned, unplannedKeys.size), unknown };
 }

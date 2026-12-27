@@ -561,8 +561,10 @@
       "PLANNED": "Arrêt planifié",
       "UNPLANNED": "Arrêt non planifié",
       "UNKNOWN": "Inconnu",
+      "MOVED": "Transféré",
       "RETIRED": "Sorti du parc"
     },
+    "leftOn": "Transféré le <date></date>",
     "unknownRow": "Aucune information dans la période, entre son activation et sa sortie éventuelle : ni disponible, ni arrêté.",
     "trackedSince": "suivi depuis le <date></date>",
     "unknownLast": "Les actifs inconnus sont à la fin de la liste.",
@@ -630,6 +632,7 @@
     "detailItem": "{step} : {duration}",
     "workOrders": "Ordres de travail",
     "plannedPart": "dont planifié : {duration}",
+    "shared": "Le reste compte sur un autre site",
     "reportDelay": "Constaté {duration} avant d'être signalé, non compté",
     "method": "L'étape vient de l'heure où chaque changement a été enregistré dans NextTransit, pas de l'heure réelle du geste. Quand plusieurs travaux sont ouverts, l'anomalie qui a causé l'arrêt décide de l'étape, puis le travail le plus avancé. La somme des étapes peut différer du total de quelques centimes.",
     "rate": {
@@ -2212,6 +2215,15 @@
         "missing": "Sans relevé, anomalie ni immobilisation dans la période, un équipement est « inconnu », jamais « disponible ».",
         "rounding": "Taux arrondi vers le bas, au dixième."
       },
+      "FL-01-v3": {
+        "text": "Temps disponible divisé par temps suivi. Chaque heure compte sur le site où était l'équipement. Il change de site à son arrivée confirmée ; en route, il compte encore sur son site de départ.",
+        "source": "Registre des équipements (activation, sortie), arrêts déclarés, et derniers faits connus : transferts, relevés, anomalies, remises en service.",
+        "numerator": "Temps disponible : le temps suivi, moins tous les arrêts",
+        "denominator": "Temps suivi, 24 heures sur 24, depuis l'activation de chaque équipement et jusqu'à sa sortie",
+        "excluded": "Les équipements jamais activés, activés après la période, sortis avant, ou sans aucune information dans la période.",
+        "missing": "Sans transfert, relevé, anomalie ni immobilisation dans la période, un équipement est « inconnu », jamais « disponible ».",
+        "rounding": "Taux arrondi vers le bas, au dixième."
+      },
       "FL-02-v2": {
         "text": "Somme du temps d'arrêt non planifié.",
         "source": "Arrêts déclarés et registre des équipements.",
@@ -2220,8 +2232,24 @@
         "missing": "Zéro veut dire : des équipements suivis, et aucun arrêt non planifié. Sans équipement suivi, aucun chiffre.",
         "rounding": "Durée exacte, affichée en jours."
       },
+      "FL-02-v3": {
+        "text": "Somme du temps d'arrêt non planifié. Chaque heure compte sur le site où était l'équipement. Il change de site à son arrivée confirmée ; en route, il compte encore sur son site de départ.",
+        "source": "Arrêts déclarés et registre des équipements.",
+        "numerator": "Temps d'arrêt non planifié",
+        "excluded": "Les arrêts planifiés, jusqu'à leur fin prévue, et les équipements sans information dans la période.",
+        "missing": "Zéro veut dire : des équipements suivis, et aucun arrêt non planifié. Sans équipement suivi, aucun chiffre.",
+        "rounding": "Durée exacte, affichée en jours."
+      },
       "FL-20-v1": {
         "text": "Temps d'arrêt non planifié × coût d'une journée d'arrêt de 24 heures.",
+        "source": "Arrêts déclarés, et coût d'une journée d'arrêt donné par votre entreprise.",
+        "numerator": "Coût du temps non planifié de chaque arrêt",
+        "excluded": "Les arrêts planifiés, et les arrêts sans coût donné.",
+        "missing": "Un arrêt sans coût donné reste à côté, avec sa durée. Il ne compte jamais pour zéro.",
+        "rounding": "Le total et chaque arrêt sont arrondis au centième."
+      },
+      "FL-20-v2": {
+        "text": "Temps d'arrêt non planifié × coût d'une journée d'arrêt de 24 heures. Chaque heure compte sur le site où était l'équipement. Il change de site à son arrivée confirmée ; en route, il compte encore sur son site de départ.",
         "source": "Arrêts déclarés, et coût d'une journée d'arrêt donné par votre entreprise.",
         "numerator": "Coût du temps non planifié de chaque arrêt",
         "excluded": "Les arrêts planifiés, et les arrêts sans coût donné.",

@@ -936,6 +936,11 @@
     }
   },
   "views": {
+    "assets.asset_stay": {
+      "readers": ["nt_app", "nt_worker"],
+      "reason": "Sur quel site était chaque équipement, et de quand à quand : lecture avec les droits et la RLS de qui la lit",
+      "test": "les séjours ne montrent que ceux du client actif"
+    },
     "iam.tenant_member_view": {
       "readers": ["nt_app"],
       "reason": "Nom et adresse des membres du client actif, sans aucun droit sur iam.user_identity",
