@@ -31,7 +31,7 @@ export interface NewDowntime {
 /**
  * Écrit une période ouverte, après les contrôles de droits faits par l'appelant. Une heure saisie passe d'abord par
  * `pastInstant` ; celle que la base vient de poser n'y passe pas : si l'horloge de la base avance un peu sur celle de
- * l'application, elle semblerait future. La base refuse de toute façon un début futur (`downtime_event_future`).
+ * l'application, elle semblerait future. La base refuse aussi un début futur, selon sa propre horloge.
  */
 export async function openDowntime(
   transaction: TenantTransaction,

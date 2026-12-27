@@ -237,6 +237,14 @@ describe('signalement sans télématique', () => {
       expect(await refusal(() => report(org, org.admin, defectOf(assetId, { observedAt: new Date(late + 1000) })))).toBe(
         'maintenance.date_future',
       );
+      const declare = (startedAt: Date) =>
+        refusal(() =>
+          as(org, org.admin, (transaction, caller) =>
+            declareDowntime(transaction, caller, { assetId, cause: 'BREAKDOWN', startedAt, plannedEndAt: null, note: 'Panne' }),
+          ),
+        );
+      expect(await declare(new Date(late + 1000))).toBe('maintenance.date_future');
+      expect(await declare(new Date(Number.NaN))).toBe('maintenance.date_invalid');
     } finally {
       clock.mockRestore();
     }
