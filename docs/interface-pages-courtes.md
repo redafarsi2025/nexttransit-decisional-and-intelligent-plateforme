@@ -8,13 +8,14 @@ Pièces communes : `apps/web/src/components/fleet/views.tsx`. Un nouvel écran s
 
 - **Des onglets par sujet** : `<Views>` et `<View>`, un seul `Views` par page. En haut restent le titre, l'état et ce qui vaut pour toute la page (période, total, question à trancher).
   - Le premier onglet est celui du moment. Un dossier à instruire s'ouvre sur ses preuves, un dossier à décider sur le prix des choix, un dossier décidé sur ses actions.
-  - `count` : ce qui attend un geste (anomalie ouverte, entretien en retard). Il se lit sur l'onglet fermé. Ce n'est jamais le nombre total de lignes.
+  - `count` : ce qui attend un geste (anomalie ouverte, entretien en retard). Il se lit sur l'onglet fermé. Une carte qui charge ses propres données passe par `useToHandle`. Ce n'est jamais le nombre total de lignes.
   - L'onglet ouvert est dans l'adresse (`?view=…`) : le retour du navigateur et un lien envoyé le retrouvent.
   - Un onglet fermé reste en place : une saisie commencée n'est pas perdue. Un geste qui mène à un autre onglet passe par `useShowView`.
   - Au clavier : flèches, Début et Fin, dans le sens de lecture de la langue. Au téléphone, tous les onglets restent visibles, sur deux colonnes.
-- **Des listes courtes** : `<ShortList>`. Dix lignes par page, ou cinq quand chaque ligne est haute (`tall`). Une liste à peine plus longue reste entière. Le nombre de lignes est toujours écrit, et « Tout afficher » rend la liste complète.
+- **Des listes courtes** : `<ShortList>`. Dix lignes par page, ou cinq quand chaque ligne est haute (`tall`) ; les deux nombres sont à un seul endroit, `rowsPerPage` dans `apps/web/src/lib/short-list.ts`. Une liste à peine plus longue reste entière. Le nombre de lignes est toujours écrit, et « Tout afficher » rend la liste complète.
   - `text` ajoute une recherche, sans tenir compte des accents ni des majuscules. Elle ne lit que les lignes reçues, et le dit quand la liste continue.
-  - `rest` relie la liste aux parts de 200 lignes que rend l'API.
+  - `rest` relie la liste aux parts de 200 lignes que rend l'API ; `cut` dit qu'elle est coupée, sans suite à demander.
+  - Une ligne à part (« Rattachées à aucun équipement ») reste sous chaque page, jamais à la fin de la liste.
 - **Le détail à la demande** : un bloc repliable (`fold`, `gesture`) pour ce qui se lit une fois. Une réserve, une donnée manquante, une annulation ou une HYPOTHÈSE ne se replie jamais seule : le bloc s'ouvre d'office, ou l'avertissement reste dehors.
 
 ## Hauteur des pages
@@ -36,8 +37,13 @@ Mesurée dans Chromium avec la démonstration Transport, compte `direction`, à 
 | Alertes | 2,3 | 2,2 | 3,7 | 3,5 |
 | Suivi des décisions | 2,2 | 1,0 | 3,4 | 1,1 |
 | Contrat ou chantier | 1,9 | 1,0 | 2,9 | 1,5 |
+| Fiche d'un équipement, avec la 3.7 | – | 1,0 | – | 1,6 |
+| Affectations | – | 1,4 | – | 1,7 |
+| Documents | – | 1,6 | – | 2,6 |
 
 Le dossier de décision reste plus long que les autres : ses choix se comparent côte à côte, les couper en pages empêcherait de choisir. La page des alertes montre dix alertes d'un coup, ce qui explique sa hauteur au téléphone.
+
+« – » : pas mesuré avant, l'écran venait d'arriver avec la mission 3.7.
 
 ## Contrôle
 

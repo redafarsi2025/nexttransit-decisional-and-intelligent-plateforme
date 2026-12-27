@@ -109,8 +109,8 @@ function Report({ data, active, onStep, onPage }: ReportProps) {
         </div>
       ) : (
         <>
-          <Views label={views('sections')} tabs={[{ id: 'fleet', label: views('tab.summary') }, { id: 'steps', label: views('tab.steps') }, { id: 'stops', label: views('tab.stops') }]}>
-            <View id="fleet">
+          <Views label={views('sections')} tabs={[{ id: 'summary', label: views('tab.summary') }, { id: 'steps', label: views('tab.steps') }, { id: 'stops', label: views('tab.stops') }]}>
+            <View id="summary">
               <section {...card('money')} aria-labelledby="downtime-total">
                 <h2 id="downtime-total">{t('total')}</h2>
                 <dl className="tiles">
