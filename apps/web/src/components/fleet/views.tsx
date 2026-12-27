@@ -11,7 +11,7 @@ interface Shown {
   prefix: string;
   current: string;
   show: (id: string) => void;
-  setCount: (id: string, count: number) => void;
+  setCount: (id: string, source: string, count: number) => void;
 }
 const Current = createContext<Shown | null>(null);
 /** L'onglet ouvert est dans l'adresse : le bouton « retour » du navigateur et un lien envoyé le retrouvent. */
@@ -42,7 +42,7 @@ export function Views({ label, tabs, initial, children }: { label: string; tabs:
   const prefix = useId();
   const bar = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState(asked);
-  const [counts, setCounts] = useState<Partial<Record<string, number>>>({});
+  const [counts, setCounts] = useState<Partial<Record<string, Partial<Record<string, number>>>>>({});
   const offered = tabs.filter((one) => one !== false);
   const current = (offered.find(({ id }) => id === chosen) ?? offered.find(({ id }) => id === initial) ?? offered[0])?.id ?? '';
   const show = useCallback((id: string) => {
@@ -53,7 +53,9 @@ export function Views({ label, tabs, initial, children }: { label: string; tabs:
     // Au milieu d'une longue section, la suivante commence par son début.
     if (bar.current && bar.current.getBoundingClientRect().top <= 0) bar.current.parentElement?.scrollIntoView();
   }, []);
-  const setCount = useCallback((id: string, count: number) => { setCounts((known) => (known[id] === count ? known : { ...known, [id]: count })); }, []);
+  const setCount = useCallback((id: string, source: string, count: number) => {
+    setCounts((known) => ((known[id]?.[source] ?? 0) === count ? known : { ...known, [id]: { ...known[id], [source]: count } }));
+  }, []);
   const shown = useMemo(() => ({ prefix, current, show, setCount }), [prefix, current, show, setCount]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const at = offered.findIndex(({ id }) => id === current);
@@ -71,7 +73,7 @@ export function Views({ label, tabs, initial, children }: { label: string; tabs:
       <div className="stack views">
         <div className="tabs" role="tablist" aria-label={label} hidden={offered.length < 2} ref={bar} onKeyDown={onKeyDown}>
           {offered.map(({ id, label: name }) => {
-            const count = counts[id] ?? 0;
+            const count = Object.values(counts[id] ?? {}).reduce<number>((sum, one) => sum + (one ?? 0), 0);
             return (
               <button
                 key={id}
@@ -100,14 +102,20 @@ export function Views({ label, tabs, initial, children }: { label: string; tabs:
   );
 }
 
+/** Ce qui attend un geste dans l'onglet `id`, quand la carte qui le sait charge ses propres données. */
+export function useToHandle(id: string, count: number) {
+  const source = useId();
+  const setCount = useContext(Current)?.setCount;
+  useEffect(() => {
+    setCount?.(id, source, count);
+    return () => { setCount?.(id, source, 0); };
+  }, [setCount, id, source, count]);
+}
+
 /** Le contenu d'un onglet. `count` : ce qui attend un geste ici, écrit sur l'onglet même fermé. */
 export function View({ id, count = 0, children }: { id: string; count?: number; children: ReactNode }) {
   const shown = useContext(Current);
-  const setCount = shown?.setCount;
-  useEffect(() => {
-    setCount?.(id, count);
-    return () => { setCount?.(id, 0); };
-  }, [setCount, id, count]);
+  useToHandle(id, count);
   if (!shown) return children;
   return (
     <div className="stack" role="tabpanel" id={`${shown.prefix}-view-${id}`} aria-labelledby={`${shown.prefix}-tab-${id}`} hidden={shown.current !== id}>

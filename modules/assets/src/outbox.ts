@@ -14,8 +14,15 @@ export type Provenance =
     };
 
 export interface AssetEvent {
-  type: 'AssetCreated' | 'AssetImported' | 'AssetLifecycleChanged' | 'MeterReadingRecorded';
-  aggregateType: 'asset' | 'meter_reading';
+  type:
+    | 'AssetCreated'
+    | 'AssetImported'
+    | 'AssetLifecycleChanged'
+    | 'MeterReadingRecorded'
+    | 'AssetDocumentAdded'
+    | 'AssetTransferred'
+    | 'AssetAssigned';
+  aggregateType: 'asset' | 'meter_reading' | 'asset_document' | 'asset_movement' | 'asset_assignment';
   aggregateId: string;
   aggregateVersion: number;
   payload: NewEvent['payload'];

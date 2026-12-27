@@ -7,7 +7,14 @@ import {
 } from '@nexttransit/domain';
 import type { Expression } from '@nexttransit/database';
 
-export type AssetPermission = 'asset.read' | 'asset.manage' | 'meter.record' | 'expense.read' | 'expense.manage';
+export type AssetPermission =
+  | 'asset.read'
+  | 'asset.manage'
+  | 'meter.record'
+  | 'expense.read'
+  | 'expense.manage'
+  | 'assignment.read'
+  | 'assignment.manage';
 /** Une dépense cite un contrat : sa fiche se montre à qui peut la lire. */
 export type NodePermission = AssetPermission | 'contract.read';
 
@@ -55,6 +62,25 @@ export const assetRefusals = [
   'assets.expense_reason_required',
   'assets.fuel_meter_absent',
   'assets.fuel_setting_incomplete',
+  'assets.document_type_exists',
+  'assets.document_type_closed',
+  'assets.document_withdrawn',
+  'assets.exit_custody',
+  'assets.custody_future',
+  'assets.site_closed',
+  'assets.movement_open',
+  'assets.movement_same_site',
+  'assets.movement_order',
+  'assets.arrival_before_return',
+  'assets.movement_ended',
+  'assets.arrival_order',
+  'assets.assignment_overlap',
+  'assets.assignment_movement',
+  'assets.assignment_ended',
+  'assets.assignment_order',
+  'assets.not_a_team',
+  'assets.person_not_allowed',
+  'assets.person_closed',
 ] as const;
 export type AssetRefusal = (typeof assetRefusals)[number];
 

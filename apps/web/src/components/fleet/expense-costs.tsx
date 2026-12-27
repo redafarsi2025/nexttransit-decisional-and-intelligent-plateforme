@@ -366,7 +366,7 @@ function Costs({ by, costs, coverage, period, several }: CostsProps & { by: (typ
       />
     );
   }
-  const contractCells = ({ contractCode, contractId, title, amount, count, monthsFilled }: ExpenseCostsResponse['contracts'][number]) => (
+  const contractCells = ({ contractCode, contractId, title, amount, count, monthsFilled }: Currency['contracts'][number]) => (
       <>
         <th scope="row">
           {contractCode === null ? (

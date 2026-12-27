@@ -175,7 +175,7 @@ export async function registerAsset(
   return { assetId: created.id };
 }
 
-/** Brouillon → Actif (annexe D). Les autres passages viennent avec le module Actifs (transfert, sortie). */
+/** Brouillon → Actif (annexe D). Un transfert, lui, ne change pas le cycle de vie (M-02). */
 export async function activateAsset(transaction: TenantTransaction, caller: Caller, assetId: AssetId): Promise<void> {
   const asset = await assetPlace(transaction, assetId, true);
   if (!(await caller.can('asset.manage', asset.site))) throw new AccessDenied();
@@ -227,6 +227,7 @@ export async function retireAsset(
       asset_exit_future: 'assets.exit_future',
       asset_exit_before_commissioning: 'assets.exit_before_commissioning',
       asset_exit_unfinished: 'assets.exit_unfinished',
+      asset_exit_custody: 'assets.exit_custody',
     },
   );
   const place = await placeOf(transaction, asset.site);

@@ -214,7 +214,17 @@
         "nt_app": [
           "SELECT",
           "INSERT",
-          "UPDATE (display_name, kind, employer, membership_id, version)"
+          "UPDATE (display_name, kind, employer, membership_id, version, closed_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "org.person_policy": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, people_allowed, legal_reference, created_by)"
         ],
         "nt_worker": ["SELECT"]
       }
@@ -348,6 +358,60 @@
           "UPDATE (unit_price, tolerance_percent, version)"
         ],
         "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.document_type": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, nature, name, notice_days, created_by)",
+          "UPDATE (notice_days, closed_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.document_requirement": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, class_id, type_id, created_by)",
+          "UPDATE (ended_by)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.asset_document": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, type_id, reference, issuer, valid_from, expires_on, without_expiry, created_by)",
+          "UPDATE (withdrawn_by, withdrawn_reason)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.asset_movement": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, from_node_id, to_node_id, departed_at, reason, created_by)",
+          "UPDATE (arrived_at, received_by, cancelled_by, cancel_reason)"
+        ],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "assets.asset_assignment": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, person_id, team_node_id, starts_at, ends_at, ended_by, created_by)",
+          "UPDATE (ends_at, ended_by, voided_by, void_reason)"
+        ]
       }
     },
     "assets.fuel_setting": {

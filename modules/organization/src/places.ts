@@ -4,7 +4,12 @@ import { AccessDenied, RuleViolation, type LegalEntityId, type OrgNodeId } from 
 import { createNode, type Caller } from './nodes.js';
 
 /** Refus de l'organisation, par un code stable traduit à l'écran (section `Fleet.refusal`). */
-export const organizationRefusals = ['organization.code_in_use'] as const;
+export const organizationRefusals = [
+  'organization.code_in_use',
+  'organization.person_not_allowed',
+  'organization.person_closed',
+  'organization.person_holds_asset',
+] as const;
 
 /** Un code de nœud est unique chez le client, terminé ou non : il désigne un lieu dans les imports et les rapports. */
 async function requireFreeCode(transaction: TenantTransaction, code: string): Promise<void> {
@@ -34,10 +39,11 @@ export async function createLegalEntity(
   return { nodeId, legalEntityId: id };
 }
 
-/** Crée un site sous une entité juridique ou une unité. Le droit se lit sur le parent. */
-export async function createSite(
+/** Crée un site ou une équipe sous un lieu ; la base refuse un ordre de niveaux impossible. Le droit se lit sur le parent. */
+async function createUnder(
   transaction: TenantTransaction,
   caller: Caller,
+  type: 'SITE' | 'TEAM',
   { parent, code, name }: { parent: OrgNodeId; code: string; name: string },
 ): Promise<OrgNodeId> {
   await lockTenant(transaction);
@@ -45,8 +51,14 @@ export async function createSite(
   if (!found) throw new AccessDenied();
   if (!(await caller.can('organization.manage', parent))) throw new AccessDenied();
   await requireFreeCode(transaction, code);
-  return createNode(transaction, caller, { type: 'SITE', parent, code, name });
+  return createNode(transaction, caller, { type, parent, code, name });
 }
+
+type NewPlace = { parent: OrgNodeId; code: string; name: string };
+/** Un site se place sous une entité juridique ou une unité. */
+export const createSite = (transaction: TenantTransaction, caller: Caller, site: NewPlace) => createUnder(transaction, caller, 'SITE', site);
+/** Une équipe se place aussi sous un site. Elle peut avoir des équipements, sans nommer personne. */
+export const createTeam = (transaction: TenantTransaction, caller: Caller, team: NewPlace) => createUnder(transaction, caller, 'TEAM', team);
 
 export interface PlaceSummary {
   id: OrgNodeId;

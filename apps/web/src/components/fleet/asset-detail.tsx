@@ -15,6 +15,8 @@ import { Link } from '../../i18n/navigation';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
 import { AssetMaintenance } from './asset-maintenance';
+import { AssetCustody } from './custody';
+import { AssetDocuments } from './documents';
 import {
   CalendarDate,
   Failed,
@@ -110,7 +112,7 @@ export function AssetDetail({ id }: { id: string }) {
       <RefusalText answer={activation} />
       {data.lifecycle === 'DRAFT' && <p className="hint">{t('draftHint')}</p>}
 
-      <Views label={views('sections')} tabs={[{ id: 'summary', label: views('tab.summary') }, { id: 'state', label: views('tab.state') }, { id: 'care', label: views('tab.care') }, { id: 'orders', label: views('tab.orders') }, data.lifecycle !== 'DRAFT' && { id: 'figures', label: views('tab.figures') }, { id: 'readings', label: views('tab.readings') }]}>
+      <Views label={views('sections')} tabs={[{ id: 'summary', label: views('tab.summary') }, { id: 'state', label: views('tab.state') }, { id: 'care', label: views('tab.care') }, { id: 'orders', label: views('tab.orders') }, { id: 'custody', label: views('tab.custody') }, data.lifecycle !== 'DRAFT' && { id: 'figures', label: views('tab.figures') }, { id: 'readings', label: views('tab.readings') }]}>
         <View id="summary">
           <div className="grid-2 align-start">
             <section {...card('asset')} aria-labelledby="asset-facts">
@@ -211,6 +213,13 @@ export function AssetDetail({ id }: { id: string }) {
           }}
           onInspected={reload}
         />
+
+        <View id="custody">
+          <div className="grid-2 align-start">
+            <AssetCustody assetId={id} active={active} onMoved={asset.reload} />
+            <AssetDocuments assetId={id} active={active} />
+          </div>
+        </View>
 
         <View id="readings">
           <section {...card('time')} aria-labelledby="asset-readings">

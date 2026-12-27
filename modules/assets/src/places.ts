@@ -1,6 +1,7 @@
 // Où se trouve un actif : son site, et l'entité juridique qui le porte. Lecture de l'arbre d'organisation seulement.
 import { sql, type AssetLifecycle, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type AssetClassId, type AssetId, type LegalEntityId, type OrgNodeId } from '@nexttransit/domain';
+import type { Reader } from './caller.js';
 
 /** L'entité juridique au-dessus d'un nœud, et le type du nœud. Rien si le nœud n'existe pas chez ce client. */
 export async function placeOf(
@@ -20,6 +21,25 @@ export async function placeOf(
     WHERE EXISTS (SELECT FROM line)`.execute(transaction);
   const found = rows[0];
   return found && { type: found.type, legalEntityId: found.legal_entity_id };
+}
+
+/** Le lieu visé, s'il est lisible par la personne : son type, et s'il est fermé, lui ou un lieu qui le contient. */
+export async function visiblePlace(
+  transaction: TenantTransaction,
+  caller: Reader,
+  node: OrgNodeId,
+): Promise<{ type: string; closed: boolean }> {
+  const { rows } = await sql<{ type: string; closed: boolean }>`
+    WITH RECURSIVE line AS (
+      SELECT n.tenant_id, n.parent_id, n.valid_to FROM org.org_node n WHERE n.id = ${node}
+      UNION ALL
+      SELECT n.tenant_id, n.parent_id, n.valid_to
+      FROM line JOIN org.org_node n ON n.tenant_id = line.tenant_id AND n.id = line.parent_id
+    )
+    SELECT n.type, EXISTS (SELECT FROM line WHERE valid_to <= statement_timestamp()) AS closed
+    FROM org.org_node n WHERE n.id = ${node} AND n.id IN ${caller.visibleNodes('asset.read')}`.execute(transaction);
+  if (!rows[0]) throw new AccessDenied();
+  return rows[0];
 }
 
 export interface AssetPlace {

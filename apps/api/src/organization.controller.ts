@@ -1,7 +1,7 @@
-// Lieux du client : les entités juridiques et les sites où vivent les actifs. Les règles sont dans modules/organization.
-import { legalEntityRequest, placesQuery, siteRequest } from '@nexttransit/contracts';
+// Lieux du client : les entités juridiques, les sites où vivent les actifs et les équipes. Les règles sont dans modules/organization.
+import { legalEntityRequest, placesQuery, siteRequest, teamRequest } from '@nexttransit/contracts';
 import type { Session } from '@nexttransit/identity';
-import { createLegalEntity, createSite, listPlaces } from '@nexttransit/organization';
+import { createLegalEntity, createSite, createTeam, listPlaces } from '@nexttransit/organization';
 import { Body, Controller, Get, Inject, Post, Query } from '@nestjs/common';
 import type { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
@@ -35,6 +35,18 @@ export class OrganizationController {
   async site(@CurrentSession() session: Session, @Body(new Valid(siteRequest)) body: z.infer<typeof siteRequest>) {
     const nodeId = await this.backend.inActiveTenant(session, (transaction, actor) =>
       createSite(transaction, writers(transaction, actor, session).organization, {
+        parent: body.parentId,
+        code: body.code,
+        name: body.name,
+      }),
+    );
+    return { nodeId };
+  }
+
+  @Post('organization/teams')
+  async team(@CurrentSession() session: Session, @Body(new Valid(teamRequest)) body: z.infer<typeof teamRequest>) {
+    const nodeId = await this.backend.inActiveTenant(session, (transaction, actor) =>
+      createTeam(transaction, writers(transaction, actor, session).organization, {
         parent: body.parentId,
         code: body.code,
         name: body.name,

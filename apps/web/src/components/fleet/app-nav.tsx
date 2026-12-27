@@ -4,11 +4,13 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
 
-export type Section = 'alerts' | 'assets' | 'services' | 'inspections' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'fuel' | 'contracts' | 'decisions' | 'settings' | 'imports';
+export type Section = 'alerts' | 'assets' | 'custody' | 'documents' | 'services' | 'inspections' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'fuel' | 'contracts' | 'decisions' | 'settings' | 'imports';
 
 const links: { section: Section | 'account'; href: string }[] = [
   { section: 'alerts', href: '/alerts' },
   { section: 'assets', href: '/assets' },
+  { section: 'custody', href: '/custody' },
+  { section: 'documents', href: '/documents' },
   { section: 'services', href: '/preventive' },
   { section: 'inspections', href: '/inspections' },
   { section: 'availability', href: '/availability' },

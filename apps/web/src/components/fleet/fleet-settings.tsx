@@ -1,5 +1,5 @@
 'use client';
-// Réglages du parc : les lieux (entités juridiques et sites) et les classes d'actifs, avec leurs compteurs et
+// Réglages du parc : les lieux (entités juridiques, sites et équipes) et les classes d'actifs, avec leurs compteurs et
 // l'usage quotidien maximal donné par le client. Aucune classe ni limite n'est proposée d'office.
 import {
   textLimits,
@@ -193,7 +193,59 @@ function Places({
           </form>
         </div>
       )}
+      {canManage && <NewTeam places={places} onSaved={onChange} />}
     </section>
+  );
+}
+
+/** Une équipe reçoit des équipements sans nommer personne (mission 3.7). */
+function NewTeam({ places, onSaved }: { places: PlacesResponse; onSaved: () => Promise<unknown> }) {
+  const t = useTranslations('Fleet.settings');
+  const fleet = useTranslations('Fleet');
+  const [parentId, setParent] = useState('');
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const { busy, refusal, send } = useSend();
+  const parents = places.filter(({ type, closed }) => type !== 'TEAM' && !closed);
+  if (parents.length === 0) return null;
+  return (
+    <details className="gesture">
+      <summary>{t('newTeam')}</summary>
+      <form
+        onSubmit={send(
+          () => post('/organization/teams', { parentId, code, name }),
+          async () => {
+            setCode('');
+            setName('');
+            await onSaved();
+          },
+        )}
+      >
+        <p className="hint">{t('teamLead')}</p>
+        <div className="grid-2">
+          <Labeled id="team-parent" label={t('placeParent')}>
+            <select id="team-parent" required value={parentId} onChange={(event) => { setParent(event.target.value); }}>
+              <option value="">{fleet('choose')}</option>
+              {parents.map((place) => (
+                <option key={place.id} value={place.id}>
+                  {place.name} ({place.code})
+                </option>
+              ))}
+            </select>
+          </Labeled>
+          <Labeled id="team-name" label={t('placeName')}>
+            <input id="team-name" required maxLength={textLimits.name} dir="auto" value={name} onChange={(event) => { setName(event.target.value); }} />
+          </Labeled>
+          <Labeled id="team-code" label={t('placeCode')} hint={t('codeHint')}>
+            <input id="team-code" required maxLength={textLimits.shortCode} dir="ltr" autoComplete="off" value={code} onChange={(event) => { setCode(event.target.value); }} />
+          </Labeled>
+        </div>
+        <RefusalText answer={refusal} />
+        <div className="actions">
+          <SubmitButton busy={busy} label={t('createTeam')} />
+        </div>
+      </form>
+    </details>
   );
 }
 
