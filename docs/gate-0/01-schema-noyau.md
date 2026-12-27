@@ -70,6 +70,10 @@ erDiagram
   asset ||--o{ asset_document : "justifie"
   asset ||--o{ service_plan : "suit"
   service_plan ||--|{ service_plan_criterion : "se déclenche sur"
+  asset ||--o{ inspection : "contrôle"
+  inspection ||--|{ inspection_measurement : "mesure"
+  measurement_point ||--o{ inspection_measurement : "situe"
+  measurement_point ||--o{ inspection_limit : "se compare à"
   asset ||--o{ defect : "signale"
   asset ||--o{ work_order : "reçoit"
   asset ||--o{ downtime_event : "immobilise"
@@ -157,7 +161,10 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `maintenance.due_item` | C | `plan_id`, `asset_id`, `criterion_id`, `due_value`, `due_on`, `projected`, `status`, `work_order_id`, `completed_at`, `within_tolerance` | L'échéance ouverte se reconstruit ; l'échéance faite est conservée pour FL-03 |
 | `maintenance.work_order_service` | C | `work_order_id`, `asset_id`, `plan_id`, `plan_version`, `plan_name`, `plan_work` | Entretiens traités par un ordre préventif (3.5) ; un seul ordre ouvert par entretien. Version et texte du plan figés par la base le jour de l'ordre |
 | `maintenance.service_setting` | C | `usage_days`, `created_by`, `created_at` | Ajout seul (3.5) : jours de relevés pour l'usage moyen ; vide, il se mesure depuis le dernier entretien |
-| `maintenance.inspection`, `maintenance.inspection_result` | C | `asset_id`, `template`, `measure`, `limit_value`, `passed` | Limite fixée par le client, jamais par défaut |
+| `maintenance.measurement_point` | C | `class_id`, `system_code`, `name`, `position`, `method`, `conditions`, `unit_code`, `retired_at` | Quoi mesurer, où et comment (3.6). Ne se modifie pas : se retire. Unité dans la liste commune `MEASUREMENT_UNIT` |
+| `maintenance.inspection_limit` | C | `point_id`, `asset_id`, `back_to_class`, `low_limit`, `low_warning`, `high_warning`, `high_limit`, `reading_error`, `validity_days` | Ajout seul (3.6). Limites fixées par le client, jamais par défaut ; celles d'un actif l'emportent sur celles de sa classe |
+| `maintenance.inspection` | C | `asset_id`, `inspected_at`, `note`, `recorded_by` | Un passage devant l'actif ; ses mesures s'écrivent en une fois |
+| `maintenance.inspection_measurement` | C | `inspection_id`, `point_id`, `value`, `limit_id`, `verdict`, `replaces_id`, `discarded_at`, `discard_reason` | Limite et jugement posés par la base, figés ; une mesure fausse s'écarte avec son motif |
 | `maintenance.defect` | C | `asset_id`, `severity`, `system_code`, `reported_by`, `reported_at`, `status`, `work_order_id` | Le déclarant ne baisse pas la gravité. `system_code` se corrige au tri, puis se fige au rattachement (3.3) |
 | `maintenance.work_order` | C | `number`, `asset_id`, `type`, `origin`, `planned`, `status`, `priority`, `assigned_to`, `no_parts_reason`, `previous_work_order_id` | États de l'annexe D ; « aucune pièce nécessaire » est déclaré (M-07) ; lien vers la réparation précédente (M-09) |
 | `maintenance.work_order_transition` | C | `work_order_id`, `from`, `to`, `actor_id`, `at`, `reason` | Ajout seul |

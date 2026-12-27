@@ -1,0 +1,60 @@
+# Serveur d'essai
+
+Pour essayer l'application sur un vrai serveur, par Internet. **Données fictives seulement** : trois clients de démonstration. Ce n'est pas la mise en service.
+
+> ⛔ Aucune donnée réelle ici, pas même un nom ou une adresse e-mail. Un serveur hors d'Algérie demande une autorisation (loi 18-07, art. 44 et 45) ; l'hébergement et les formalités (O-04) restent ouverts. Liste complète : `docs/gate-0/13-avant-donnees-reelles.md`.
+
+## Ce qui tourne
+
+| Élément | Où | Ouvert à Internet |
+|---|---|---|
+| Relais Caddy : certificat, https, porte d'entrée | Docker, `compose.yaml` | Oui, 80 et 443 |
+| Site, API, service de fond | Services `nexttransit-web`, `-api`, `-workers` | Non, 127.0.0.1 |
+| PostgreSQL, Valkey, boîte d'e-mails d'essai | Docker, `infra/compose/compose.yaml` | Non, 127.0.0.1 |
+
+- **Porte d'entrée** : un nom et un mot de passe communs, demandés avant l'application. Sans elle, n'importe qui pourrait s'inscrire et laisser ses données sur ce serveur.
+- **Aucun e-mail ne part** : Mailpit les garde.
+- **Limites de tentatives** : le relais écrit lui-même l'adresse du visiteur, et `TRUST_PROXY` vaut `127.0.0.1` (`docs/security/matrice-isolation.md`).
+- Les services tournent sous un compte sans droits, qui ne reçoit ni le mot de passe du superutilisateur ni celui du propriétaire de la base.
+
+## Installer
+
+Serveur Ubuntu neuf, 4 Go de mémoire et 10 Go de disque libres. Une adresse (nom de domaine, ou nom donné par l'hébergeur) qui désigne ce serveur.
+
+```bash
+# 1. Regarder, sans rien changer
+ssh SERVEUR 'sudo bash -s' < infra/trial/inspect.sh
+# 2. Docker, sur le serveur
+sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2
+# 3. Le code, sans donner au serveur d'accès à GitHub
+git archive --format=tar.gz -o nexttransit.tar.gz origin/main
+scp nexttransit.tar.gz infra/trial/install.sh SERVEUR:
+# 4. Sur le serveur
+sudo bash install.sh nexttransit.tar.gz https://ADRESSE
+cd /opt/nexttransit/app && sudo /opt/nexttransit/node/bin/node tools/demo.ts reset
+```
+
+`install.sh` s'arrête sans rien changer si un port nécessaire sert déjà. Il ne dit « Installé » qu'après avoir reçu, par l'adresse publique, la réponse de la porte d'entrée. Interrompu, il se relance. Les mots de passe se lisent sur le serveur, en root : porte d'entrée dans `/root/nexttransit-acces.txt`, comptes de démonstration dans `/opt/nexttransit/app/comptes-demo.txt`. **Ne pas les recopier dans une conversation.**
+
+## Ensuite
+
+| Besoin | Commande, en root sur le serveur |
+|---|---|
+| Mettre à jour | Refaire les étapes 3 et 4 : mots de passe et base sont gardés, le site s'arrête quelques minutes |
+| Remettre la démonstration à la date du jour | `node tools/demo.ts reset`, comme à l'étape 4 |
+| Voir une erreur | `journalctl -u 'nexttransit-*' -n 100` |
+| Lire les e-mails d'essai | Depuis le PC : `ssh -L 8026:127.0.0.1:8026 SERVEUR`, puis http://127.0.0.1:8026 |
+| Tout arrêter | `systemctl stop nexttransit-web nexttransit-api nexttransit-workers`, puis `docker stop nexttransit-relay-relay-1` |
+
+La dernière version installée jusqu'au bout reste dans `/opt/nexttransit/app.previous`. Les mots de passe du serveur sont dans `/opt/nexttransit/.env`, hors du code. Une migration déjà appliquée ne se défait pas : pour revenir en arrière, repartir d'une base neuve et recharger la démonstration.
+
+## À essayer sur le vrai serveur
+
+1. Sans la porte d'entrée : 401. Les ports 3100, 3101, 5442, 6392 et 8026 ne répondent pas depuis Internet.
+2. Onze mots de passe faux pour le même compte, chacun avec un `X-Forwarded-For` inventé : le onzième répond 429.
+3. Deux connexions Internet différentes sont comptées à part.
+4. Redémarrer le serveur : tout revient seul.
+
+## Limites
+
+Pas de sauvegarde, pas de surveillance, pas d'essai de charge : inutiles pour des données fictives, obligatoires avant un vrai client.

@@ -85,6 +85,8 @@ const summary = {
   reference: setting.reference,
   /** Pleins de la période plus grands que le réservoir dit ce jour-là. */
   overTank: count,
+  /** Pleins de la période comparés au réservoir ; les autres ne disent pas leurs litres, ou datent d'avant la contenance. */
+  tankCompared: count,
   missingSettings: z.array(z.enum(fuelSettingsMissing)),
   /** `null` : aucune référence en vigueur. */
   drift: drift.nullable(),

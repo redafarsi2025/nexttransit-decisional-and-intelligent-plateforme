@@ -15,6 +15,7 @@ import {
   recordExpense,
   recordReading,
   registerAsset,
+  setFuelSetting,
   retireAsset,
   setExpenseSettings,
   setReferencePrice,
@@ -707,6 +708,19 @@ describe('règle 9 : prix au litre anormal', () => {
     expect(await set(org.categories.fuel, { unitPrice: '0' })).toBe('assets.value_invalid');
     expect(await set(org.categories.fuel, { validFrom: '2026-02-30' })).toBe('assets.date_invalid');
     expect(await set(org.categories.fuel)).toBe('accepté');
+  });
+});
+
+describe('plein plus grand que le réservoir', () => {
+  it('se signale aussi dans un fichier, au-dessus de la contenance dite ce jour-là', async () => {
+    const org = await company();
+    const assetId = await truck(org, 'CAM-01');
+    await as(org, org.admin, (t, { assets }) =>
+      setFuelSetting(t, assets, assetId, { tankLitres: '300', reference: null, marginPercent: null, limitLitres: null, validFrom: '2026-03-01' }),
+    );
+    const fill = (spent_on: string, litres: string, amount: string) => ({ spent_on, category: 'Gasoil', amount, litres, asset_code: 'CAM-01' });
+    const { records } = await prepared(org, [fill('28/02/2026', '900', '27000'), fill('05/03/2026', '300', '9000'), fill('12/03/2026', '300,5', '9015')]);
+    expect(records.map(({ issues }) => issues.map(({ code, details }) => [code, details]))).toEqual([[], [], [['FUEL_OVER_TANK', { tank: '300' }]]]);
   });
 });
 

@@ -29,6 +29,10 @@ import type {
   ExpenseCategoryId,
   ExpenseId,
   IngestionBatchId,
+  InspectionId,
+  InspectionLimitId,
+  InspectionMeasurementId,
+  MeasurementPointId,
   KpiResultId,
   LegalEntityId,
   MembershipId,
@@ -102,6 +106,8 @@ export const downtimeCauses = ['BREAKDOWN', 'WORKSHOP_SLOT', 'LEGAL_INSPECTION']
 export type DowntimeCause = (typeof downtimeCauses)[number];
 export const workOrderKinds = ['CORRECTIVE', 'PREVENTIVE'] as const;
 export type WorkOrderKind = (typeof workOrderKinds)[number];
+/** Posé par la base : limite atteinte, seuil d'alerte atteint, dans les limites, aucune limite. */
+export type InspectionVerdict = 'NO_LIMIT' | 'OK' | 'WARNING' | 'CRITICAL';
 /** Ce qu'un plan d'entretien suit : un compteur, ou le calendrier. */
 export type ServiceCriterionKind = MeterKind | 'DAYS';
 export const workOrderStatuses = [
@@ -618,6 +624,70 @@ export interface Schema {
     currency: Once<string | null>;
     created_at: Fixed<Date>;
     created_by: Once<MembershipId>;
+  };
+  /** Ce que le client mesure sur une classe d'actifs : un endroit, une façon, une unité. */
+  'maintenance.measurement_point': {
+    id: Fixed<MeasurementPointId>;
+    tenant_id: Once<TenantId>;
+    class_id: Once<AssetClassId>;
+    system_code: Once<string | null>;
+    system_taxonomy: Fixed<'ASSET_SYSTEM'>;
+    name: Once<string>;
+    position: Once<string | null>;
+    method: Once<string>;
+    conditions: Once<string | null>;
+    unit_code: Once<string>;
+    unit_taxonomy: Fixed<'MEASUREMENT_UNIT'>;
+    created_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+    retired_by: ColumnType<MembershipId | null, never, MembershipId>;
+    retired_at: ColumnType<Date | null, never, Date>;
+  };
+  /** Réglage d'un point, en ajout seul : la dernière ligne écrite vaut. Sans actif : toute la classe. */
+  'maintenance.inspection_limit': {
+    id: Fixed<InspectionLimitId>;
+    tenant_id: Once<TenantId>;
+    point_id: Once<MeasurementPointId>;
+    asset_id: Once<AssetId | null>;
+    /** Cet actif reprend les limites de sa classe. */
+    back_to_class: Once<boolean>;
+    /** Décimales exactes, en texte, dans l'unité du point. */
+    low_limit: Once<string | null>;
+    low_warning: Once<string | null>;
+    high_warning: Once<string | null>;
+    high_limit: Once<string | null>;
+    reading_error: Once<string | null>;
+    validity_days: Once<number | null>;
+    created_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+  };
+  'maintenance.inspection': {
+    id: Fixed<InspectionId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    inspected_at: Once<Date>;
+    note: Once<string | null>;
+    recorded_by: Once<MembershipId>;
+    recorded_at: Fixed<Date>;
+  };
+  'maintenance.inspection_measurement': {
+    id: Fixed<InspectionMeasurementId>;
+    tenant_id: Once<TenantId>;
+    inspection_id: Once<InspectionId>;
+    asset_id: Once<AssetId>;
+    point_id: Once<MeasurementPointId>;
+    value: Once<string>;
+    /** La mesure écartée que celle-ci corrige. */
+    replaces_id: Once<InspectionMeasurementId | null>;
+    /** Posés par la base : l'heure de l'inspection, la limite en vigueur et le jugement. */
+    measured_at: Fixed<Date>;
+    limit_id: Fixed<InspectionLimitId | null>;
+    verdict: Fixed<InspectionVerdict>;
+    recorded_by: Once<MembershipId>;
+    recorded_at: Fixed<Date>;
+    discarded_by: ColumnType<MembershipId | null, never, MembershipId>;
+    discarded_at: ColumnType<Date | null, never, Date>;
+    discard_reason: ColumnType<string | null, never, string>;
   };
   'maintenance.work_order': {
     id: Fixed<WorkOrderId>;

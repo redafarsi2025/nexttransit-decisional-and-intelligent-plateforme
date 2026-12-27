@@ -4,6 +4,7 @@ import {
   alertRulesResponse,
   alertsResponse,
   approvalLimitsResponse,
+  assetInspectionsResponse,
   availabilityResponse,
   decisionCaseResponse,
   decisionCasesResponse,
@@ -21,6 +22,8 @@ import {
   downtimeSteps,
   exceptionsResponse,
   followUpResponse,
+  measurementPointsResponse,
+  measurementWatchResponse,
   expenseSummaryResponse,
   fuelResponse,
   serviceDuesResponse,
@@ -105,6 +108,10 @@ async function misplaced(): Promise<unknown[]> {
        WHERE b.done_on > (b.created_at AT TIME ZONE 'Africa/Algiers')::date OR b.created_at > now() - interval '3 days'
      UNION ALL SELECT 'échéance traitée ' || d.kind FROM maintenance.due_item d
        WHERE d.done_on <> (d.completed_at AT TIME ZONE 'Africa/Algiers')::date OR d.completed_at > now() - interval '30 days'
+     UNION ALL SELECT 'inspection ' || i.asset_id FROM maintenance.inspection i
+       JOIN maintenance.inspection_measurement m ON m.tenant_id = i.tenant_id AND m.inspection_id = i.id
+       WHERE i.inspected_at > i.recorded_at OR i.recorded_at > now() - interval '3 days' OR m.measured_at <> i.inspected_at
+         OR m.discarded_at < i.recorded_at OR i.recorded_at - i.inspected_at > interval '1 day'
      UNION ALL SELECT 'réglage du gasoil ' || asset_id FROM assets.fuel_setting WHERE created_at > now() - interval '30 days'
      UNION ALL SELECT 'coût d’arrêt ' || daily_cost FROM maintenance.downtime_rate WHERE created_at > now() - interval '30 days'`,
   );
@@ -248,6 +255,24 @@ describe('Données de démonstration', () => {
     const planned = assetServiceDuesResponse.parse(await get(`/assets/${idOf(sector.cast.slot)}/service-dues`));
     expect(planned.history).toMatchObject([{ planName: sector.services[0]?.name, withinTolerance: true }]);
     expect(planned.history[0]?.meters.length).toBeGreaterThan(0);
+
+    // Une limite atteinte, d'autres mesures proches ou à refaire, une corrigée, et une sans limite donc sans jugement.
+    const points = measurementPointsResponse.parse(await get('/measurement-points'));
+    expect(points.items).toHaveLength(sector.inspections.length);
+    expect(points.items.reduce((sum, { assetsWithOwn }) => sum + assetsWithOwn, 0)).toBe(1);
+    const watched = measurementWatchResponse.parse(await get('/measurements-to-watch'));
+    expect(watched.counts.CRITICAL).toBe(1);
+    expect(watched.counts.WARNING).toBeGreaterThan(1);
+    expect(new Set(watched.items.flatMap(({ redo }) => redo ?? []))).toEqual(new Set(['EXPIRED', 'NEVER']));
+    const misread = sector.inspections.find((point) => point.misread)?.misread;
+    const inspectionsOf = async (code: string) => assetInspectionsResponse.parse(await get(`/assets/${idOf(code)}/inspections`));
+    const corrected = (await inspectionsOf(misread?.asset ?? '')).inspections[0]?.measurements ?? [];
+    expect(corrected.filter(({ discarded }) => discarded !== null)).toMatchObject([{ value: misread?.typed, discarded: { reason: misread?.reason } }]);
+    expect(corrected.filter(({ correction }) => correction)).toHaveLength(1);
+    const unjudged = sector.inspections.find(({ lowLimit, highLimit }) => lowLimit === undefined && highLimit === undefined);
+    const [measuredOne] = Object.keys(unjudged?.values ?? {});
+    expect((await inspectionsOf(measuredOne ?? '')).points.map(({ latest }) => latest?.verdict)).toContain('NO_LIMIT');
+    expect((await inspectionsOf(sector.cast.slot)).inspections[0]?.readings).toMatchObject([{ quality: 'VALID' }]);
 
     // Le gasoil : un seul équipement dérive un peu à chaque plein, un seul plein dépasse le réservoir, un seul n'a pas de réglage.
     const fuel = fuelResponse.parse(await get(`/fuel?from=${from}&to=${to}`));
@@ -447,7 +472,7 @@ describe('Données de démonstration', () => {
     expect(await removeDemo(target.adminDatabaseUrl)).toBe(1);
   });
 
-  it('ne se charge que sur la base d’un poste', () => {
+  it('ne se charge que sur la base d’un poste ou d’un serveur déclaré d’essai', () => {
     const local = { WEB_ORIGIN: 'http://127.0.0.1:3100', DATABASE_URL_APP: 'postgresql://nt_app@127.0.0.1:5442/nexttransit' };
     expect(targetFaults(local)).toEqual([]);
     expect(targetFaults({})).toHaveLength(1);
@@ -456,5 +481,10 @@ describe('Données de démonstration', () => {
     const remote = targetFaults({ ...local, DATABASE_URL_APP: `postgresql://nt_app:${password}@db.invalid/nexttransit` });
     expect(remote).toEqual(['DATABASE_URL_APP ne désigne pas ce poste.']);
     expect(targetFaults({ ...local, DATABASE_URL_APP: `${local.DATABASE_URL_APP}?host=db.invalid` })).toEqual(remote);
+    const trial = { ...local, WEB_ORIGIN: 'https://essai.invalid', TRIAL_SITE_ORIGIN: 'https://essai.invalid' };
+    expect(targetFaults(trial)).toEqual([]);
+    expect(targetFaults({ ...trial, TRIAL_SITE_ORIGIN: 'https://autre.invalid' })).toEqual(['WEB_ORIGIN ne désigne pas ce poste.']);
+    // Déclarer un serveur d'essai n'ouvre jamais une base distante.
+    expect(targetFaults({ ...trial, DATABASE_URL_APP: `postgresql://nt_app:${password}@db.invalid/nexttransit` })).toEqual(remote);
   });
 });

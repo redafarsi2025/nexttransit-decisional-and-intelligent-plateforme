@@ -43,6 +43,36 @@ export interface DemoServicePlan {
   criteria: { kind: 'KM' | 'HOURS' | 'DAYS'; interval: string; notice: string; tolerance: string }[];
 }
 
+/** Limites d'exemple de l'entreprise fictive ; une limite absente ne s'écrit pas. */
+export interface DemoLimits {
+  lowLimit?: string;
+  lowWarning?: string;
+  highWarning?: string;
+  highLimit?: string;
+  readingError?: string;
+  validityDays?: number;
+}
+
+/** Un point de mesure et ses mesures, prises tous les quinze jours. */
+export interface DemoMeasurementPoint extends DemoLimits {
+  classCode: string;
+  systemCode: string | null;
+  name: string;
+  position: string | null;
+  method: string;
+  conditions: string | null;
+  unitCode: string;
+  /**
+   * Par équipement, de la plus ancienne à la plus récente, faite il y a six jours ; `null` : pas mesuré ce jour-là. Un
+   * équipement de la classe qui n'y est pas n'a jamais été mesuré : l'écran le dit.
+   */
+  values: Record<string, (string | null)[]>;
+  /** Un seul équipement suivi de plus près que sa classe. */
+  own?: DemoLimits & { asset: string };
+  /** La dernière valeur d'un équipement, d'abord mal notée, puis écartée et corrigée. */
+  misread?: { asset: string; typed: string; reason: string };
+}
+
 export interface DemoSector {
   slug: string;
   tenantName: string;
@@ -67,6 +97,7 @@ export interface DemoSector {
   services: DemoServicePlan[];
   /** Jours de relevés sur lesquels l'entreprise mesure son usage moyen. */
   usageDays: number;
+  inspections: DemoMeasurementPoint[];
   customers: { code: string; name: string }[];
   /** Le premier fait l'objet d'un dossier de décision ; le dernier attend sa confirmation devant le prospect. */
   contracts: DemoContract[];
@@ -204,6 +235,81 @@ export const transport: DemoSector = {
     },
   ],
   usageDays: 60,
+  // Points et limites d'exemple, estimation à confirmer par Akram.
+  inspections: [
+    {
+      classCode: 'TRACTEUR',
+      systemCode: 'BRAKES',
+      name: 'Épaisseur de garniture',
+      position: 'Essieu avant, gauche',
+      method: 'Jauge d’épaisseur, par la fenêtre de contrôle.',
+      conditions: 'Freins froids',
+      unitCode: 'MILLIMETRE',
+      lowLimit: '4',
+      lowWarning: '6',
+      readingError: '0.5',
+      validityDays: 30,
+      values: {
+        'DEMO-TR-01': ['14.5', '14', '13.5', '13', '12.5', '12'],
+        'DEMO-TR-02': ['12', '11.5', '11', '10.5', '10', '9.5'],
+        'DEMO-TR-03': ['9', '8.4', '7.8', '7.2', '6.6', '6.1'],
+        'DEMO-TR-04': ['7.6', '6.9', '6.2', '5.4', '4.7', '3.9'],
+        'DEMO-TR-05': ['13.5', '13', '12.5', '12', '11.5', '11'],
+      },
+      own: { asset: 'DEMO-TR-03', lowLimit: '5', lowWarning: '7', readingError: '0.5', validityDays: 15 },
+      misread: { asset: 'DEMO-TR-05', typed: '1.1', reason: 'Virgule mal placée, relue sur la fiche papier.' },
+    },
+    {
+      classCode: 'TRACTEUR',
+      systemCode: 'WHEELS_TYRES',
+      name: 'Profondeur de sculpture',
+      position: 'Essieu moteur, extérieur gauche',
+      method: 'Jauge de profondeur, au point le plus usé.',
+      conditions: null,
+      unitCode: 'MILLIMETRE',
+      lowLimit: '3',
+      lowWarning: '5',
+      validityDays: 30,
+      values: {
+        'DEMO-TR-01': ['11.8', '11.1', '10.4', '9.7', '9', '8.3'],
+        'DEMO-TR-02': ['6.4', '5.6', '4.8', '4.1', null, null],
+        'DEMO-TR-03': ['10.2', '9.6', '9', '8.4', '7.8', '7.2'],
+        'DEMO-TR-04': ['12.5', '11.8', '11.1', '10.4', '9.7', '9'],
+        'DEMO-TR-05': ['8.6', '8', '7.3', '6.7', '6', '5.4'],
+      },
+    },
+    {
+      classCode: 'PORTEUR',
+      systemCode: 'BRAKES',
+      name: 'Épaisseur de garniture',
+      position: 'Essieu avant, gauche',
+      method: 'Jauge d’épaisseur, par la fenêtre de contrôle.',
+      conditions: 'Freins froids',
+      unitCode: 'MILLIMETRE',
+      lowLimit: '4',
+      lowWarning: '6',
+      validityDays: 30,
+      values: {
+        'DEMO-PT-01': ['12.4', '12', '11.6', '11.1', '10.7', '10.3'],
+        'DEMO-PT-02': ['9', '8.1', '7.3', '6.4', '5.5', '4.6'],
+        'DEMO-PT-03': ['11.2', '10.9', '10.5', '10.2', '9.8', '9.5'],
+      },
+    },
+    {
+      classCode: 'PORTEUR',
+      systemCode: 'ELECTRICAL',
+      name: 'Tension de la batterie',
+      position: null,
+      method: 'Voltmètre aux bornes.',
+      conditions: 'Moteur arrêté depuis une heure',
+      unitCode: 'VOLT',
+      values: {
+        'DEMO-PT-01': ['25.4', '25.4', '25.3', '25.3', '25.2', '25.2'],
+        'DEMO-PT-02': ['25.3', '25.2', '25.2', '25.1', '25', '25'],
+        'DEMO-PT-03': ['25.1', '25', '24.9', '24.9', '24.8', '24.7'],
+      },
+    },
+  ],
   customers: [
     { code: 'DEMO-CL-01', name: 'Cimenterie démo (fictif)' },
     { code: 'DEMO-CL-02', name: 'Armateur démo (fictif)' },
@@ -350,6 +456,75 @@ export const logistics: DemoSector = {
     },
   ],
   usageDays: 60,
+  // Points et limites d'exemple, estimation à confirmer par Akram.
+  inspections: [
+    {
+      classCode: 'PORTEUR_FRIGO',
+      systemCode: 'WORK_EQUIPMENT',
+      name: 'Température de la caisse',
+      position: 'Milieu de la caisse',
+      method: 'Thermomètre à sonde, porte fermée.',
+      conditions: 'À vide, après une heure de froid',
+      unitCode: 'CELSIUS',
+      highWarning: '2',
+      highLimit: '4',
+      readingError: '0.5',
+      validityDays: 30,
+      values: {
+        'DEMO-PF-01': ['-1.5', '-1.4', '-1.5', '-1.2', '-1.1', '-1'],
+        'DEMO-PF-02': ['0.5', '1.2', '0.8', '1.9', '2.6', '4.8'],
+        'DEMO-PF-03': ['0', '0.2', '0.1', '0.3', '0.4', '0.4'],
+      },
+    },
+    {
+      classCode: 'UTILITAIRE',
+      systemCode: 'WHEELS_TYRES',
+      name: 'Profondeur de sculpture',
+      position: 'Essieu avant, gauche',
+      method: 'Jauge de profondeur, au point le plus usé.',
+      conditions: null,
+      unitCode: 'MILLIMETRE',
+      lowLimit: '3',
+      lowWarning: '4',
+      validityDays: 30,
+      values: {
+        'DEMO-VU-01': ['7.6', '7.4', '7.2', '7', '6.8', '6.6'],
+        'DEMO-VU-03': ['5.4', '4.7', '4', '3.4', null, null],
+      },
+      misread: { asset: 'DEMO-VU-01', typed: '66', reason: 'Virgule oubliée, relue sur la fiche papier.' },
+    },
+    {
+      classCode: 'CHARIOT',
+      systemCode: 'WORK_EQUIPMENT',
+      name: 'Allongement de la chaîne de levage',
+      position: 'Brin gauche',
+      method: 'Réglet, sur la partie la plus usée.',
+      conditions: 'Fourches au sol, à vide',
+      unitCode: 'PERCENT',
+      highWarning: '2',
+      highLimit: '3',
+      validityDays: 30,
+      values: {
+        'DEMO-CH-01': ['0.8', '0.9', '1', '1.1', '1.2', '1.3'],
+        'DEMO-CH-02': ['1.4', '1.6', '1.7', '1.9', '2', '2.1'],
+        'DEMO-CH-03': ['1', '1.1', null, null, null, null],
+      },
+      own: { asset: 'DEMO-CH-01', highWarning: '1.5', highLimit: '2', validityDays: 30 },
+    },
+    {
+      classCode: 'CHARIOT',
+      systemCode: 'ELECTRICAL',
+      name: 'Tension de la batterie',
+      position: null,
+      method: 'Voltmètre aux bornes.',
+      conditions: 'Moteur arrêté depuis une heure',
+      unitCode: 'VOLT',
+      values: {
+        'DEMO-CH-01': ['12.7', '12.7', '12.6', '12.6', '12.6', '12.5'],
+        'DEMO-CH-02': ['12.6', '12.6', '12.5', '12.5', '12.4', '12.4'],
+      },
+    },
+  ],
   customers: [
     { code: 'DEMO-CL-01', name: 'Produits frais démo (fictif)' },
     { code: 'DEMO-CL-02', name: 'Vente en ligne démo (fictif)' },
@@ -505,6 +680,68 @@ export const construction: DemoSector = {
     },
   ],
   usageDays: 60,
+  // Points et limites d'exemple, estimation à confirmer par Akram.
+  inspections: [
+    {
+      classCode: 'PELLE',
+      systemCode: 'UNDERCARRIAGE',
+      name: 'Hauteur des crampons',
+      position: 'Chenille gauche',
+      method: 'Jauge de profondeur, moyenne de trois patins.',
+      conditions: 'Chenille nettoyée',
+      unitCode: 'MILLIMETRE',
+      lowLimit: '12',
+      lowWarning: '15',
+      readingError: '0.5',
+      validityDays: 30,
+      values: {
+        'DEMO-PE-01': ['24', '23.4', '22.8', '22.3', '21.7', '21.1'],
+        'DEMO-PE-02': ['17.4', '16.8', '16.1', '15.4', '14.7', '14'],
+        'DEMO-PE-03': ['14.2', '13.6', '13', '12.3', null, null],
+      },
+    },
+    {
+      classCode: 'CHARGEUSE',
+      systemCode: 'WORK_EQUIPMENT',
+      name: 'Épaisseur de la lame du godet',
+      position: 'Milieu de la lame',
+      method: 'Pied à coulisse, au point le plus usé.',
+      conditions: 'Godet posé au sol',
+      unitCode: 'MILLIMETRE',
+      lowLimit: '15',
+      lowWarning: '20',
+      validityDays: 30,
+      values: { 'DEMO-CG-01': ['27', '25.2', '23', '20.6', '17.5', '14.8'] },
+    },
+    {
+      classCode: 'CAMION_BENNE',
+      systemCode: 'WHEELS_TYRES',
+      name: 'Profondeur de sculpture',
+      position: 'Essieu arrière, extérieur gauche',
+      method: 'Jauge de profondeur, au point le plus usé.',
+      conditions: null,
+      unitCode: 'MILLIMETRE',
+      lowLimit: '4',
+      lowWarning: '6',
+      validityDays: 30,
+      values: {
+        'DEMO-CB-01': ['13.1', '12.5', '11.9', '11.3', '10.7', '10.1'],
+        'DEMO-CB-02': ['12.6', '12', '11.5', '10.9', '10.4', '9.8'],
+      },
+      own: { asset: 'DEMO-CB-01', lowLimit: '5', lowWarning: '7', validityDays: 15 },
+      misread: { asset: 'DEMO-CB-02', typed: '98', reason: 'Virgule oubliée, relue sur la fiche papier.' },
+    },
+    {
+      classCode: 'GROUPE_ELEC',
+      systemCode: 'ELECTRICAL',
+      name: 'Tension de la batterie',
+      position: null,
+      method: 'Voltmètre aux bornes.',
+      conditions: 'Moteur arrêté depuis une heure',
+      unitCode: 'VOLT',
+      values: { 'DEMO-GE-01': ['12.7', '12.6', null, null, null, null] },
+    },
+  ],
   customers: [
     { code: 'DEMO-CL-01', name: 'Maître d’ouvrage route démo (fictif)' },
     { code: 'DEMO-CL-02', name: 'Régie des eaux démo (fictif)' },

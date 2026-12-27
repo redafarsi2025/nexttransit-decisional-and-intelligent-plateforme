@@ -4,6 +4,7 @@ import local from '../../infra/local-addresses.json' with { type: 'json' };
 
 // L'API reçoit les requêtes du site par /api, sur la même origine : le cookie de session « __Host- » et le
 // contrôle d'origine de l'API restent valables. En production, le relais placé devant décide de l'adresse.
+// Next recopie « X-Forwarded-For » sans y ajouter l'adresse de la personne : voir TRUST_PROXY dans apps/api/src/config.ts.
 // Lues à la construction : une autre adresse que celle du poste se donne à « pnpm build » par API_ORIGIN et WEB_ORIGIN.
 const apiOrigin = process.env['API_ORIGIN'] || local.api;
 const site = new URL(process.env['WEB_ORIGIN'] || local.web);

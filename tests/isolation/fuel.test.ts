@@ -9,6 +9,7 @@ import {
   recordExpense,
   recordReading,
   registerAsset,
+  retireAsset,
   listFuel,
   readAssetFuel,
   setFuelSetting,
@@ -211,9 +212,12 @@ describe('consommation entre deux pleins complets', () => {
     await fill(org, asset, day(4), '1200', { fullTank: null });
     expect(await read(org, asset)).toMatchObject({ notSaid: 1, consumption: { status: 'INSUFFICIENT_DATA', missing: 'TWO_FULL_TANKS' } });
     expect(await panel(org, asset)).toMatchObject({ outcome: { missing: 'TWO_FULL_TANKS' }, counts: { counted: 0, excluded: 2 }, gaps: [{ code: 'FULL_TANK_NOT_SAID', count: 1 }] });
+    const reasons = async () => (await panel(org, asset, 'excluded')).lines.map(({ reason }) => reason);
+    // Un plein écrit après la seule borne vient après elle, même sans intervalle.
+    expect(await reasons()).toEqual(['AFTER_FULL_TANK', 'BEFORE_FULL_TANK']);
     await fill(org, asset, day(6), '1400', { litres: null });
     expect(await read(org, asset)).toMatchObject({ withoutLitres: 1, consumption: { missing: 'LITRES' }, intervals: [{ litres: null, value: null, usage: '400' }] });
-    expect((await panel(org, asset, 'excluded')).lines.map(({ reason }) => reason)).toEqual(['NOT_MEASURED', 'NOT_MEASURED', 'BEFORE_FULL_TANK']);
+    expect(await reasons()).toEqual(['NOT_MEASURED', 'NOT_MEASURED', 'BEFORE_FULL_TANK']);
   });
 
   it('ne prend pas un compteur écarté ou contredit pour une borne ; ses litres comptent', async () => {
@@ -250,6 +254,29 @@ describe('consommation entre deux pleins complets', () => {
     expect(seen.intervals).toEqual([]);
     expect(seen.unusedFullTanks).toMatchObject([{ reason: 'CONTRADICTED' }]);
     expect(seen.unusedFullTanks[0]?.expenseId).not.toBe(first);
+  });
+
+  it('écarte une borne qu’un relevé tardif de la veille contredit, en baisse comme en saut', async () => {
+    for (const [value, before] of [['1500', '1800'], ['9000', '1100']] as const) {
+      const org = await company();
+      const asset = await truck(org, 'CAM-01');
+      await fill(org, asset, day(2), '1000');
+      const last = await fill(org, asset, day(20), value);
+      expect((await read(org, asset)).intervals).toHaveLength(1);
+      await as(org, org.admin, (t, _, write) => recordReading(t, write.assets, { assetId: asset.id, kind: 'KM', value: before, readAt: new Date('2026-10-19T10:00:00Z') }));
+      await admin.query("UPDATE assets.meter_reading SET quality = 'VALID' WHERE tenant_id = $1", [org.tenant]);
+      expect(await read(org, asset), value).toMatchObject({ intervals: [], unusedFullTanks: [{ expenseId: last, reason: 'CONTRADICTED' }] });
+    }
+  });
+
+  it('écarte une borne quand le jour suivant saute trop loin', async () => {
+    const org = await company();
+    const asset = await truck(org, 'CAM-01');
+    await fill(org, asset, day(2), '1000');
+    const last = await fill(org, asset, day(6), '1500');
+    await as(org, org.admin, (t, _, write) => recordReading(t, write.assets, { assetId: asset.id, kind: 'KM', value: '9000', readAt: new Date('2026-10-07T10:00:00Z') }));
+    await admin.query("UPDATE assets.meter_reading SET quality = 'VALID' WHERE tenant_id = $1", [org.tenant]);
+    expect((await read(org, asset)).unusedFullTanks).toMatchObject([{ expenseId: last, reason: 'CONTRADICTED' }]);
   });
 
   it('compte un engin en heures, et ne mélange jamais les deux compteurs', async () => {
@@ -291,6 +318,19 @@ describe('consommation entre deux pleins complets', () => {
 // ————— Réservoir —————
 
 describe('plein plus grand que le réservoir', () => {
+  it('dit combien de pleins ont été comparés au réservoir : rien à comparer n’est pas « aucun »', async () => {
+    const org = await company();
+    const asset = await truck(org, 'CAM-01');
+    await fill(org, asset, day(2), '1000', { litres: '900' });
+    expect(await read(org, asset)).toMatchObject({ fills: 1, overTank: 0, tankCompared: 0, missingSettings: expect.arrayContaining(['TANK']) as unknown });
+    await set(org, asset, { tankLitres: '300', validFrom: day(5) });
+    expect((await list(org)).assets).toMatchObject([{ fills: 1, overTank: 0, tankCompared: 0 }]); // avant la contenance dite
+    await fill(org, asset, day(6), '1200', { litres: null });
+    expect(await read(org, asset)).toMatchObject({ fills: 2, overTank: 0, tankCompared: 0 });
+    await fill(org, asset, day(8), '1400');
+    expect(await read(org, asset)).toMatchObject({ fills: 3, overTank: 0, tankCompared: 1 });
+  });
+
   it('prévient à la saisie, au-dessus de la contenance seulement, et garde l’accord de la personne', async () => {
     const org = await company();
     const asset = await truck(org, 'CAM-01');
@@ -362,6 +402,29 @@ describe('cumul des écarts', () => {
     expect((await read(org, asset)).drift).toBeNull();
   });
 
+  it('repart de zéro avec un autre écart admis, ou un autre compteur', async () => {
+    const { org, asset } = await drifting();
+    await set(org, asset, { reference: km('30'), marginPercent: '5' });
+    await set(org, asset, { reference: km('30'), marginPercent: '4', validFrom: day(8) });
+    expect(await read(org, asset)).toMatchObject({ drift: { since: day(8), total: '18', compared: 1 } });
+
+    const both = await company([{ kind: 'KM', maxDailyUsage: null }, { kind: 'HOURS', maxDailyUsage: null }]);
+    const mixer = await truck(both, 'TOU-01');
+    for (const [index, on] of [2, 6, 10, 14].entries()) await fill(both, mixer, day(on), String(1000 * (index + 1)), { hoursValue: String(10 * (index + 1)) });
+    await set(both, mixer, { reference: km('5'), marginPercent: '0' });
+    await set(both, mixer, { reference: { meter: 'HOURS', value: '5' }, marginPercent: '0', validFrom: day(8) });
+    expect(await read(both, mixer)).toMatchObject({ meter: 'HOURS', drift: { since: day(8), total: '50', compared: 1 } });
+  });
+
+  it('chiffre au prix des seuls pleins comparés', async () => {
+    const { org, asset } = await drifting();
+    // Le premier plein, et celui qui suit la dernière borne, n'ont servi à aucun intervalle comparé.
+    await fill(org, asset, day(1), '500', { litres: '10', amount: '90000' });
+    await fill(org, asset, day(16), null, { litres: '10', amount: '90000', fullTank: false });
+    await set(org, asset, { reference: km('30'), marginPercent: '5', validFrom: day(2) });
+    expect(await read(org, asset)).toMatchObject({ drift: { total: '45', worth: { amount: '1350', currency: 'DZD' } } });
+  });
+
   it('suit la référence au-delà de la période regardée', async () => {
     const { org, asset } = await drifting();
     await set(org, asset, { reference: km('30'), marginPercent: '5' });
@@ -388,9 +451,21 @@ describe('cumul des écarts', () => {
     expect(seen.assets.map(({ code }) => code)).toEqual(['CAM-01', 'BBB-01', 'AAA-01']);
     expect(seen).toMatchObject({ withoutFuel: 1, partial: false, truncated: false, formula: { id: 'FL-10', version: 1 } });
     expect(await list(org, org.admin, 2)).toMatchObject({ truncated: true, assets: [{}, {}], withoutFuel: 1 });
+    // Sorti ou pas encore en service, un équipement ne manque pas ; un plein annulé ne compte plus.
+    const gone = await truck(org, 'DDD-01');
+    expect((await list(org)).withoutFuel).toBe(2);
+    await as(org, org.admin, (t, _, write) => retireAsset(t, write.assets, gone.id, day(20)));
+    await as(org, org.admin, (t, _, write) => registerAsset(t, write.assets, { siteNodeId: org.site, classId: org.classId, internalCode: 'EEE-01', identifiers: {}, commissionedOn: '2026-01-01', readings: [] }));
+    expect((await list(org)).withoutFuel).toBe(1);
+    const cancelled = await truck(org, 'FFF-01');
+    const mistake = await fill(org, cancelled, day(3), '10');
+    await as(org, org.admin, (t, _, write) => cancelExpense(t, write.assets, mistake, 'erreur de saisie'));
+    const after = await list(org);
+    expect(after.assets.map(({ code }) => code)).not.toContain('FFF-01');
+    expect(after.withoutFuel).toBe(2);
     // Un équipement réglé se montre même sans plein.
     await set(org, silent, { tankLitres: '600' });
-    expect(await list(org)).toMatchObject({ withoutFuel: 1, assets: [{}, {}, {}, { code: 'CCC-01', fills: 0, litres: null }] });
+    expect(await list(org)).toMatchObject({ withoutFuel: 2, assets: [{}, {}, {}, { code: 'CCC-01', fills: 0, litres: null }] });
   });
 });
 
@@ -413,6 +488,22 @@ describe('droits et isolation', () => {
     expect((await read(org, here, october, auditor)).canManage).toBe(false);
     expect(await refusal(() => set(org, here, { tankLitres: '1' }, auditor))).toBe('refusé');
     expect((await read(org, here)).canManage).toBe(true);
+  });
+
+  it('ne compte jamais un plein écrit dans un lieu que la personne ne lit pas', async () => {
+    const org = await company();
+    const asset = await truck(org, 'CAM-01');
+    await fill(org, asset, day(2), '1000');
+    await fill(org, asset, day(4), '1500', { litres: '111', fullTank: false });
+    await fill(org, asset, day(6), '2000');
+    await admin.query('UPDATE assets.expense SET org_node_id = $1 WHERE tenant_id = $2 AND spent_on = $3', [org.otherSite, org.tenant, day(4)]);
+    const reader = await memberWith(org, 'FLEET_MANAGER', org.site);
+    expect(await read(org, asset)).toMatchObject({ fills: 3, litres: '311', intervals: [{ litres: '211' }], partial: false });
+    expect(await read(org, asset, october, reader)).toMatchObject({ fills: 2, litres: '200', intervals: [{ fills: 1, litres: '100' }], partial: true });
+    expect((await list(org, reader)).assets).toMatchObject([{ fills: 2, litres: '200' }]);
+    const seen = await panel(org, asset, 'counted', { member: reader });
+    expect(seen).toMatchObject({ counts: { counted: 1, excluded: 1 }, outcome: { value: '10' } });
+    expect(JSON.stringify(seen)).not.toContain('111');
   });
 
   it('refuse un réglage qui ne peut rien comparer', async () => {

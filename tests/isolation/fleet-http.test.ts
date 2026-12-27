@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   assetClassesResponse,
+  assetInspectionsResponse,
   assetsResponse,
   assetSystemsResponse,
   assetSummary,
@@ -17,7 +18,12 @@ import {
   downtimeRatesResponse,
   downtimeResponse,
   downtimesResponse,
+  discardMeasurementResponse,
   errorResponse,
+  inspectionRecordedResponse,
+  measurementPointsResponse,
+  measurementUnitsResponse,
+  measurementWatchResponse,
   meResponse,
   placesResponse,
   publicationResponse,
@@ -1028,5 +1034,89 @@ describe("coût des jours d'arrêt", () => {
     ] as const) {
       expect(errorOf(await send(cookie, 'GET', `/downtime-costs?${query}`)), query).toBe(refusal);
     }
+  });
+});
+
+describe('inspections mesurées', () => {
+  const blank = { lowLimit: null, lowWarning: null, highWarning: null, highLimit: null, readingError: null, validityDays: null };
+  const lining = { systemCode: 'BRAKES', name: 'Épaisseur de garniture', position: '', method: 'Jauge', conditions: null, unitCode: 'MILLIMETRE', ...blank };
+  const pointOf = async (cookie: string, classId: string, more: Record<string, unknown> = {}) =>
+    (await call<{ pointId: string }>(product, cookie, 'POST', '/measurement-points', { classId, ...lining, ...more })).pointId;
+  const sheet = async (cookie: string, assetId: string) => assetInspectionsResponse.parse(await call(product, cookie, 'GET', `/assets/${assetId}/inspections`));
+
+  it("du point à la mesure corrigée par l'API : le responsable règle, le technicien mesure et relève le compteur", async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    const chief = await product.colleague(admin, 'FLEET_MANAGER');
+    const technician = await product.colleague(admin, 'TECHNICIAN');
+    const { items: units } = measurementUnitsResponse.parse(await call(product, technician.cookie, 'GET', '/measurement-units'));
+    expect(units.find(({ code }) => code === 'MILLIMETRE')?.label).toEqual({ fr: 'mm', ar: 'مم', en: 'mm' });
+    const pointId = await pointOf(chief.cookie, fleet.classId, { lowLimit: '3', lowWarning: '5', validityDays: 3650 });
+    const { items, canManage } = measurementPointsResponse.parse(await call(product, technician.cookie, 'GET', '/measurement-points'));
+    // Une ligne vide n'est pas un emplacement.
+    expect([canManage, items]).toMatchObject([false, [{ id: pointId, position: null, limits: { own: false, lowLimit: '3' } }]]);
+    expect(await sheet(technician.cookie, fleet.assetId)).toMatchObject({ canRecord: true, canManage: false, inspections: [], points: [{ redo: 'NEVER' }] });
+    expect((await sheet(technician.cookie, fleet.assetId)).meters.sort()).toEqual(['HOURS', 'KM']);
+
+    const url = `/assets/${fleet.assetId}/inspections`;
+    const recorded = inspectionRecordedResponse.parse(
+      await call(product, technician.cookie, 'POST', url, {
+        inspectedAt: '2026-12-05T10:30',
+        note: 'Roue déposée',
+        measurements: [{ pointId, value: '0.4' }],
+        readings: [{ kind: 'KM', value: '1500' }, { kind: 'HOURS', value: '120' }],
+      }),
+    );
+    expect(recorded).toMatchObject({ measurements: [{ pointId, verdict: 'CRITICAL' }], readings: [{ quality: 'VALID' }, { quality: 'VALID' }] });
+    const read = await sheet(technician.cookie, fleet.assetId);
+    expect(read.inspections).toMatchObject([
+      { inspectedAt: '2026-12-05T09:30:00.000Z', note: 'Roue déposée', measurements: [{ value: '0.4', verdict: 'CRITICAL', canDiscard: true, limits: { lowLimit: '3' } }] },
+    ]);
+    expect(read.inspections[0]?.readings.map(({ kind, value }) => `${kind} ${value}`).sort()).toEqual(['HOURS 120', 'KM 1500']);
+    expect(measurementWatchResponse.parse(await call(product, chief.cookie, 'GET', '/measurements-to-watch?watch=CRITICAL')).counts).toEqual({ CRITICAL: 0, WARNING: 0, REDO: 0 });
+    await call(product, admin.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
+    expect(measurementWatchResponse.parse(await call(product, chief.cookie, 'GET', '/measurements-to-watch?watch=CRITICAL')).items).toMatchObject([{ asset: { id: fleet.assetId } }]);
+
+    const discard = `/inspection-measurements/${recorded.measurements[0]?.id ?? ''}/discard`;
+    expect(errorOf(await send(technician.cookie, 'POST', discard, { reason: ' ', value: null }))).toBe('400 invalid_request reason');
+    const { corrected } = discardMeasurementResponse.parse(await call(product, technician.cookie, 'POST', discard, { reason: 'Virgule mal lue', value: '4' }));
+    expect(corrected?.verdict).toBe('WARNING');
+    expect(errorOf(await send(technician.cookie, 'POST', discard, { reason: 'Encore', value: null }))).toBe('422 rule_violated maintenance.measurement_discarded');
+    expect((await sheet(chief.cookie, fleet.assetId)).points).toMatchObject([{ latest: { value: '4', verdict: 'WARNING' }, redo: null }]);
+
+    // Le réglage d'un seul actif, puis son retour à celui de la classe.
+    const seen = (await sheet(chief.cookie, fleet.assetId)).points[0]?.limits?.id;
+    await call(product, chief.cookie, 'POST', `/measurement-points/${pointId}/limits`, { assetId: fleet.assetId, seenId: seen, ...blank, lowLimit: '6' });
+    const own = (await sheet(chief.cookie, fleet.assetId)).points[0]?.limits;
+    expect(own).toMatchObject({ own: true, lowLimit: '6', lowWarning: null });
+    await call(product, chief.cookie, 'POST', `/measurement-points/${pointId}/limits/return`, { assetId: fleet.assetId, seenId: own?.id });
+    expect((await sheet(chief.cookie, fleet.assetId)).points[0]?.limits).toMatchObject({ own: false, lowLimit: '3' });
+    expect(errorOf(await send(technician.cookie, 'POST', `/measurement-points/${pointId}/retire`))).toBe('403 access_denied');
+    await call(product, chief.cookie, 'POST', `/measurement-points/${pointId}/retire`);
+    expect(measurementPointsResponse.parse(await call(product, chief.cookie, 'GET', '/measurement-points')).items).toEqual([]);
+  });
+
+  it('un relevé douteux reste marqué et la mesure est gardée ; un relevé refusé annule toute l’inspection', async () => {
+    const { cookie } = await product.signUp();
+    const fleet = await fleetOf(product, cookie);
+    const pointId = await pointOf(cookie, fleet.classId);
+    const url = `/assets/${fleet.assetId}/inspections`;
+    const inspection = { inspectedAt: '2026-12-05T10:30', note: null, measurements: [{ pointId, value: '-1.5' }], readings: [{ kind: 'KM', value: '900' }] };
+    const recorded = inspectionRecordedResponse.parse(await call(product, cookie, 'POST', url, inspection));
+    expect(recorded).toMatchObject({ measurements: [{ verdict: 'NO_LIMIT' }], readings: [{ kind: 'KM', quality: 'QUARANTINED' }] });
+    const before = await sheet(cookie, fleet.assetId);
+    expect(before.inspections).toMatchObject([{ measurements: [{ value: '-1.5', limits: null }], readings: [{ value: '900', quality: 'QUARANTINED' }] }]);
+    // Un relevé de ce compteur existe déjà à cette heure.
+    expect(errorOf(await send(cookie, 'POST', url, inspection))).toMatch(/ assets\.reading_exists$/);
+    const refused: [Record<string, unknown>, string][] = [
+      [{ measurements: [] }, '400 invalid_request measurements'],
+      [{ measurements: [{ pointId, value: '1,5' }] }, '400 invalid_request measurements.0.value'],
+      [{ measurements: [{ pointId, value: '1' }, { pointId, value: '2' }] }, '400 invalid_request measurements'],
+      [{ verdict: 'OK' }, '400 invalid_request'],
+      [{ inspectedAt: '2026-02-30T10:00' }, '400 invalid_request inspectedAt'],
+      [{ inspectedAt: '2099-01-01T10:00' }, '422 rule_violated maintenance.date_future'],
+    ];
+    for (const [more, refusal] of refused) expect(errorOf(await send(cookie, 'POST', url, { ...inspection, readings: [], ...more })), JSON.stringify(more)).toBe(refusal);
+    expect(await sheet(cookie, fleet.assetId)).toEqual(before);
   });
 });

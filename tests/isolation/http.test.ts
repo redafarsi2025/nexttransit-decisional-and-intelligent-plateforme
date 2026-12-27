@@ -14,7 +14,7 @@ import { ErrorsFilter } from '../../apps/api/dist/errors.filter.js';
 import { networkOf, quotas } from '../../apps/api/dist/limits.js';
 import { runMailJob } from '../../apps/workers/dist/mail-job.js';
 import { call, csv, fleetOf } from './fleet.ts';
-import { eventually, newEmail, newNetwork, newSecret, startProduct, tokenIn, webOrigin, type Product } from './product.ts';
+import { eventually, newEmail, newNetwork, newSecret, startProduct, tokenIn, trustedRelay, webOrigin, type Product } from './product.ts';
 
 let product: Product;
 /** Tout ce que l'API et le worker écrivent pendant les essais. */
@@ -376,7 +376,25 @@ describe('toutes les routes', () => {
     await call(product, victim.cookie, 'POST', '/service-settings', { usageDays: 45 });
     const lastService = { planId, doneOn: '2026-12-01', meters: [] };
     await call(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/service-baselines`, lastService);
+    // Un point de mesure de la victime, sa limite, et une mesure prise sur son actif.
+    const pointText = { name: 'POINT-VICTIME', position: 'Avant', method: 'Pied à coulisse de la victime', conditions: null };
+    const noLimits = { lowLimit: null, lowWarning: null, highWarning: null, highLimit: null, readingError: null, validityDays: null };
+    const measurementPoint = { ...pointText, systemCode: null, unitCode: 'MILLIMETRE', ...noLimits };
+    const { pointId } = await call<{ pointId: string }>(product, victim.cookie, 'POST', '/measurement-points', {
+      classId: fleet.classId,
+      ...measurementPoint,
+      lowLimit: '3',
+    });
+    const inspection = { inspectedAt: '2026-12-02T08:00', note: 'NOTE-INSPECTION-VICTIME', readings: [] };
+    const inspected = await call<{ measurements: { id: string }[] }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/inspections`, {
+      ...inspection,
+      measurements: [{ pointId, value: '2.5' }],
+    });
+    const measurementId = inspected.measurements[0]?.id ?? '';
     const fleetBefore = async () => [
+      await call(product, victim.cookie, 'GET', '/measurement-points'),
+      await call(product, victim.cookie, 'GET', '/measurements-to-watch'),
+      await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/inspections`),
       await call(product, victim.cookie, 'GET', `/decision-cases/${decidedCase}`),
       await call(product, victim.cookie, 'GET', '/decision-follow-up'),
       await call(product, victim.cookie, 'GET', '/approval-limits'),
@@ -442,6 +460,10 @@ describe('toutes les routes', () => {
       alertId,
       alertCaseId,
       planId,
+      pointId,
+      measurementId,
+      'POINT-VICTIME',
+      'NOTE-INSPECTION-VICTIME',
       'PLAN-VICTIME',
       'CONSTAT-VICTIME',
       '96.5',
@@ -623,6 +645,22 @@ describe('toutes les routes', () => {
         attempt(`/work-orders/${workOrderId}/findings`, { cause: 'Intrus', confidence: 'UNKNOWN' }),
       'POST /work-orders/:id/release': () =>
         attempt(`/work-orders/${workOrderId}/release`, { exceptionReason: null, note: 'Intrus' }),
+      'GET /measurement-units': () => own('/measurement-units'),
+      'GET /measurement-points': () => own('/measurement-points'),
+      'GET /measurements-to-watch': () => own('/measurements-to-watch'),
+      'GET /assets/:id/inspections': () => peek(`/assets/${fleet.assetId}/inspections`),
+      'POST /assets/:id/inspections': () =>
+        attempt(`/assets/${fleet.assetId}/inspections`, { ...inspection, measurements: [{ pointId, value: '9' }] }),
+      'POST /measurement-points': () => attempt('/measurement-points', { classId: fleet.classId, ...measurementPoint }),
+      'POST /measurement-points/:id/limits': async () => {
+        await attempt(`/measurement-points/${pointId}/limits`, { assetId: null, seenId: null, ...noLimits });
+        await attempt(`/measurement-points/${pointId}/limits`, { assetId: fleet.assetId, seenId: null, ...noLimits });
+      },
+      'POST /measurement-points/:id/limits/return': () =>
+        attempt(`/measurement-points/${pointId}/limits/return`, { assetId: fleet.assetId, seenId: pointId }),
+      'POST /measurement-points/:id/retire': () => attempt(`/measurement-points/${pointId}/retire`),
+      'POST /inspection-measurements/:id/discard': () =>
+        attempt(`/inspection-measurements/${measurementId}/discard`, { reason: 'Essai', value: null }),
       'GET /service-plans': () => own('/service-plans'),
       'GET /service-dues': () => own('/service-dues'),
       'GET /assets/:id/service-dues': () => peek(`/assets/${fleet.assetId}/service-dues`),
@@ -772,7 +810,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(85);
+    expect(writes).toHaveLength(91);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {
@@ -956,10 +994,28 @@ describe('limites de tentatives', () => {
       expect(errorOf(await attempt(newSecret()))).toBe('401 invalid_credentials');
     }
     expect(errorOf(await attempt(person.password))).toBe('429 too_many_requests');
-    // Un en-tête ne change pas de réseau.
+    // Hors du relais de confiance, un en-tête ne change pas de réseau.
     const forged = await attempt(person.password, ip, { 'x-forwarded-for': newNetwork() });
     expect(errorOf(forged)).toBe('429 too_many_requests');
     expect((await attempt(person.password, newNetwork())).status).toBe(202); // mot de passe accepté
+  });
+
+  it('derrière le relais de confiance, deux réseaux sont comptés à part pour le même compte', async () => {
+    const person = await product.signUp();
+    const [crowded, calm] = [newNetwork(), newNetwork()];
+    const attempt = (password: string, forwarded: string) =>
+      product.send('POST', '/session/open', {
+        body: { email: person.email, password },
+        ip: trustedRelay,
+        headers: { 'x-forwarded-for': forwarded },
+      });
+    for (let count = 0; count < 10; count += 1) {
+      expect(errorOf(await attempt(newSecret(), crowded))).toBe('401 invalid_credentials');
+    }
+    expect(errorOf(await attempt(person.password, crowded))).toBe('429 too_many_requests');
+    // Une adresse inventée devant celle que le relais ajoute ne change rien.
+    expect(errorOf(await attempt(person.password, `${newNetwork()}, ${crowded}`))).toBe('429 too_many_requests');
+    expect((await attempt(person.password, calm)).status).toBe(202); // mot de passe accepté
   });
 
   it('se connecter avec succès ne compte pas', async () => {

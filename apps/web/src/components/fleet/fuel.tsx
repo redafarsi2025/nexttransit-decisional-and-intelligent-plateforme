@@ -151,12 +151,27 @@ function FuelRow({ one }: { one: Facts }) {
           </>
         )}
       </td>
-      <td>{one.overTank > 0 ? <span className="badge quarantined">{t('overTank', { count: one.overTank })}</span> : missingSettings.includes('TANK') ? pending : t('tankFine')}</td>
+      <td>
+        {one.overTank > 0 && <span className="badge quarantined">{t('overTank', { count: one.overTank })}</span>}
+        <TankCompared {...one} />
+      </td>
       <td>
         {one.litres === null ? <span className="muted">{t('noLitres')}</span> : <Litres value={one.litres} />}
         <span className="sub">{t('litresFrom', { count: one.fills })}</span>
       </td>
     </tr>
+  );
+}
+
+/** Ce qui a pu être comparé au réservoir : sans aucune comparaison, jamais « aucun ». */
+function TankCompared({ fills, overTank, tankCompared, missingSettings }: Pick<AssetFuelResponse, 'fills' | 'overTank' | 'tankCompared' | 'missingSettings'>) {
+  const t = useTranslations('Fuel');
+  if (tankCompared === 0) return <span className="muted">{t(missingSettings.includes('TANK') ? 'pending' : 'tankNothing')}</span>;
+  return (
+    <>
+      {overTank === 0 && t('tankFine')}
+      {tankCompared < fills && <span className="sub">{t('tankNotCompared', { count: fills - tankCompared })}</span>}
+    </>
   );
 }
 
@@ -220,8 +235,8 @@ function Measure({ data }: { data: AssetFuelResponse }) {
         <Tile label={t('measure.written')} value={data.litres === null ? <span className="no-figure">{t('noLitres')}</span> : <Litres value={data.litres} />}>
           {t('litresFrom', { count: data.fills })}
         </Tile>
-        <Tile label={t('measure.tank')} value={data.missingSettings.includes('TANK') && data.overTank === 0 ? <span className="no-figure">{t('pending')}</span> : data.overTank}>
-          {data.overTank > 0 ? t('overTank', { count: data.overTank }) : !data.missingSettings.includes('TANK') && t('tankFine')}
+        <Tile label={t('measure.tank')} value={data.tankCompared > 0 ? data.overTank : <TankCompared {...data} />}>
+          {data.overTank > 0 && t('overTank', { count: data.overTank })} {data.tankCompared > 0 && <TankCompared {...data} />}
         </Tile>
       </dl>
       {blind.length > 0 && (
@@ -273,7 +288,7 @@ function Drift({ data }: { data: AssetFuelResponse }) {
               )}
             </dl>
           )}
-          {drift.compared === 0 && <p>{t.rich('drift.nothing', { date: () => <CalendarDate value={drift.since} /> })}</p>}
+          {drift.compared === 0 && drift.notCompared === 0 && <p>{t.rich('drift.nothing', { date: () => <CalendarDate value={drift.since} /> })}</p>}
           {data.missingSettings.includes('MARGIN') && <p>{t('drift.marginMissing')}</p>}
           {drift.notCompared > 0 && <p>{t('drift.notCompared', { count: drift.notCompared })}</p>}
           <p className="hint">{t.rich('drift.since', { date: () => <CalendarDate value={drift.since} /> })}</p>

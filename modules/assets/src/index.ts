@@ -21,8 +21,8 @@ export type { RepairExpense, Stop, UseSinceFuel, UseWhileStopped } from './cross
 export { fuelMeterOf, listFuel, litresPerUse, readAssetFuel, setFuelSetting } from './fuel.js';
 export { assetImportRegistry } from './import-registry.js';
 export { spendingIndicators, usageMeterOf } from './indicators.js';
-export { listReadings, recordReading } from './readings.js';
-export type { ManualReading, ReadingSummary, RecordedReading } from './readings.js';
+export { listReadings, readingsAt, recordReading } from './readings.js';
+export type { ManualReading, ReadingAt, ReadingSummary, RecordedReading } from './readings.js';
 export { activateAsset, listAssets, readAsset, registerAsset, retireAsset } from './register.js';
 export type { AssetSummary, MissingField, NewAsset, Registration } from './register.js';
 export { listTracking } from './tracking.js';

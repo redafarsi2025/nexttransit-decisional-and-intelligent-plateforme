@@ -199,3 +199,36 @@ export async function listReadings(
     qualityReason: row.quality_reason,
   }));
 }
+
+export interface ReadingAt {
+  kind: MeterKind;
+  value: string;
+  readAt: Date;
+  quality: ReadingQuality;
+}
+
+/** Relevés d'un actif pris exactement à ces heures : le compteur du moment où une inspection a été faite. */
+export async function readingsAt(
+  transaction: TenantTransaction,
+  reader: Reader,
+  assetId: AssetId,
+  instants: readonly Date[],
+): Promise<ReadingAt[]> {
+  if (instants.length === 0) return [];
+  const rows = await transaction
+    .selectFrom('assets.meter_reading as r')
+    .innerJoin('assets.asset_meter as m', (join) =>
+      join.onRef('m.tenant_id', '=', 'r.tenant_id').onRef('m.id', '=', 'r.asset_meter_id'),
+    )
+    .innerJoin('assets.asset as a', (join) => join.onRef('a.tenant_id', '=', 'm.tenant_id').onRef('a.id', '=', 'm.asset_id'))
+    .innerJoin('org.operational_entity as e', (join) =>
+      join.onRef('e.tenant_id', '=', 'a.tenant_id').onRef('e.id', '=', 'a.entity_id'),
+    )
+    .select(['m.kind', 'r.value', 'r.read_at', 'r.quality'])
+    .where('a.id', '=', assetId)
+    .where('e.org_node_id', 'in', reader.visibleNodes('asset.read'))
+    .where('r.read_at', 'in', [...new Set(instants)])
+    .orderBy('m.kind', 'desc')
+    .execute();
+  return rows.map(({ kind, value, read_at, quality }) => ({ kind, value, readAt: read_at, quality }));
+}

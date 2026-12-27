@@ -5,6 +5,7 @@ import {
   textLimits,
   defectSeverities,
   downtimeCauses,
+  type AssetInspectionsResponse,
   type AssetServiceDuesResponse,
   type AssetSystemsResponse,
   type DecisionCasesResponse,
@@ -12,21 +13,31 @@ import {
   type DefectsResponse,
   type DowntimeCauseCode,
   type DowntimesResponse,
+  type MeasurementUnitsResponse,
   type ReportedDefectResponse,
   type WorkOrdersResponse,
 } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { post, type Answer } from '../../lib/api';
 import { card } from '../card';
+import { AssetInspections } from './asset-inspections';
 import { AssetServices } from './asset-services';
 import { SystemBadge, systemAnswer, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useCitedBounds, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
+import { useMeasure, type FollowedPoint } from './inspection-parts';
 import { WorkOrdersPanel } from './work-orders';
 
 type Defect = DefectsResponse['items'][number];
 type Downtime = DowntimesResponse['items'][number];
+
+/** Un signalement préparé depuis une mesure : la personne le relit, choisit la gravité, puis l'envoie. */
+interface Draft {
+  system: string;
+  description: string;
+  observedAt: string;
+}
 
 const rank: Record<DefectSeverityCode, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
 
@@ -120,23 +131,32 @@ export function AssetMaintenance({
   active,
   retired,
   services,
+  inspections,
   onChanged,
+  onInspected,
 }: {
   assetId: string;
   active: Active;
   retired: boolean;
   services: AssetServiceDuesResponse;
+  inspections: AssetInspectionsResponse;
   onChanged: () => Promise<void>;
+  /** Une inspection relève aussi des compteurs : toute la fiche se relit. */
+  onInspected: () => Promise<void>;
 }) {
   const defects = useLoad<DefectsResponse>(`/assets/${assetId}/defects`);
   const downtimes = useLoad<DowntimesResponse>(`/assets/${assetId}/downtimes`);
   const orders = useLoad<WorkOrdersResponse>(`/assets/${assetId}/work-orders`);
   const systems = useLoad<AssetSystemsResponse>('/asset-systems');
+  const units = useLoad<MeasurementUnitsResponse>('/measurement-units');
+  const inspection = useTranslations('Inspections');
+  const measure = useMeasure(units.data?.items ?? []);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const readsCases = active.permissions.includes('decision_case.read');
   const cases = useLoad<DecisionCasesResponse>(readsCases ? `/assets/${assetId}/decision-cases` : null);
-  const problem = defects.failure ?? downtimes.failure ?? orders.failure ?? systems.failure ?? cases.failure;
+  const problem = defects.failure ?? downtimes.failure ?? orders.failure ?? systems.failure ?? units.failure ?? cases.failure;
   if (problem) return <Failed failure={problem} />;
-  if (!defects.data || !downtimes.data || !orders.data || !systems.data || (readsCases && !cases.data)) return <Loading />;
+  if (!defects.data || !downtimes.data || !orders.data || !systems.data || !units.data || (readsCases && !cases.data)) return <Loading />;
   // Un ordre de travail ouvert : la remise en service passe par sa signature (M-10), pas par la fin directe.
   const orderOpen = orders.data.items.some(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED');
   const can = (permission: string) => active.permissions.includes(permission);
@@ -144,6 +164,23 @@ export function AssetMaintenance({
   const reload = async () => {
     await Promise.all([defects.reload(), downtimes.reload(), orders.reload(), cases.reload(), onChanged()]);
   };
+  const report = ({ name, position, systemCode, unitCode, latest, limits }: FollowedPoint) => {
+    if (!latest) return;
+    const near = (value: string | null | undefined, text: 'low' | 'high') => (value == null ? [] : [inspection(`limits.${text}`, { value: measure(unitCode, value) })]);
+    setDraft({
+      system: systemAnswer(systemCode),
+      description: [
+        inspection('asset.reportText', { point: position === null ? name : inspection('record.pointAt', { name, position }), value: measure(unitCode, latest.value) }),
+        ...near(limits?.lowLimit, 'low'),
+        ...near(limits?.highLimit, 'high'),
+      ]
+        .join('\n')
+        // Les marques de sens de lecture servent à l'écran, pas à un texte enregistré.
+        .replace(/[\u2068\u2069]/g, ''),
+      observedAt: nowIn(active.timeZone, new Date(latest.measuredAt)),
+    });
+  };
+  const canReport = !retired && can('defect.report');
   return (
     <>
     <div className="grid-2 align-start">
@@ -162,12 +199,22 @@ export function AssetMaintenance({
         active={active}
         list={defects.data}
         systems={systems.data.items}
-        canReport={!retired && can('defect.report')}
+        draft={draft}
+        canReport={canReport}
         canImmobilize={!retired && open === null && can('downtime.declare')}
         canTriage={can('defect.triage')}
         onChanged={reload}
       />
     </div>
+    <AssetInspections
+      assetId={assetId}
+      active={active}
+      data={inspections}
+      systems={systems.data.items}
+      units={units.data.items}
+      onReport={canReport ? report : null}
+      onChanged={onInspected}
+    />
     <AssetServices assetId={assetId} active={active} data={services} systems={systems.data.items} onChanged={reload} />
     <WorkOrdersPanel
       active={active}
@@ -411,6 +458,7 @@ function DefectsPanel({
   active,
   list,
   systems,
+  draft,
   canReport,
   canImmobilize,
   canTriage,
@@ -420,6 +468,7 @@ function DefectsPanel({
   active: Active;
   list: DefectsResponse;
   systems: Systems;
+  draft: Draft | null;
   canReport: boolean;
   canImmobilize: boolean;
   canTriage: boolean;
@@ -431,7 +480,7 @@ function DefectsPanel({
     <section {...card('workshop')} aria-labelledby="defects-title">
       <h2 id="defects-title">{t('title')}</h2>
       {canReport && (
-        <ReportForm assetId={assetId} active={active} systems={systems} canImmobilize={canImmobilize} onChanged={onChanged} />
+        <ReportForm draft={draft} assetId={assetId} active={active} systems={systems} canImmobilize={canImmobilize} onChanged={onChanged} />
       )}
       {list.items.length === 0 ? (
         <p className="muted">{t('none')}</p>
@@ -455,12 +504,14 @@ function DefectsPanel({
 }
 
 function ReportForm({
+  draft,
   assetId,
   active,
   systems,
   canImmobilize,
   onChanged,
 }: {
+  draft: Draft | null;
   assetId: string;
   active: Active;
   systems: Systems;
@@ -479,6 +530,21 @@ function ReportForm({
   const [observedAt, setObservedAt] = useState('');
   const [immobilize, setImmobilize] = useState(false);
   const { busy, refusal, done, send } = useSubmit();
+  const severityField = useRef<HTMLSelectElement>(null);
+  const [prepared, setPrepared] = useState<Draft | null>(null);
+  if (draft !== prepared) {
+    setPrepared(draft);
+    if (draft) {
+      // Un signalement déjà commencé reste : la mesure s'ajoute à la suite, sans remplacer aucune réponse.
+      if (!description.includes(draft.description)) setDescription(description.trim() === '' ? draft.description : `${description.trimEnd()}\n${draft.description}`);
+      if (system === '') setSystem(draft.system);
+      if (observedAt === '') setObservedAt(draft.observedAt);
+    }
+  }
+  // Venu d'une mesure : la gravité est la seule réponse qui manque.
+  useEffect(() => {
+    if (draft) severityField.current?.focus();
+  }, [draft]);
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     const body = { severity, systemCode: systemCodeOf(system), description, observedAt, immobilize: canImmobilize && immobilize };
@@ -500,6 +566,7 @@ function ReportForm({
         <select
           id="defect-severity"
           required
+          ref={severityField}
           aria-describedby="defect-severity-hint"
           value={severity}
           onChange={(event) => { setSeverity(event.target.value as DefectSeverityCode); }}

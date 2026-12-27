@@ -13,13 +13,13 @@ export async function AppShell({ section, children }: { section: Section; childr
     getMessages(),
   ]);
   // Le navigateur ne reçoit que les textes des écrans du produit et les messages d'erreur communs.
-  const { Fleet, Assets, Expenses, Fuel, Contracts, Import, Maintenance, Services, Availability, Downtime, Indicators, Decision, Alerts } = messages;
+  const { Fleet, Assets, Expenses, Fuel, Contracts, Import, Maintenance, Services, Inspections, Availability, Downtime, Indicators, Decision, Alerts } = messages;
   const { errors } = messages.Auth;
   return (
     <IntlClient
       locale={locale}
       timeZone={timeZone}
-      messages={{ Fleet, Assets, Expenses, Fuel, Contracts, Import, Maintenance, Services, Availability, Downtime, Indicators, Decision, Alerts, Auth: { errors } }}
+      messages={{ Fleet, Assets, Expenses, Fuel, Contracts, Import, Maintenance, Services, Inspections, Availability, Downtime, Indicators, Decision, Alerts, Auth: { errors } }}
       fallback={fallback('missing')}
     >
       <div className="app-layout">

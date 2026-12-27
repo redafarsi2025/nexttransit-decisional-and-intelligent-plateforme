@@ -220,10 +220,11 @@ function readFills(fills: readonly Fill[], settings: readonly Setting[], meter: 
     return { amount: atAveragePrice(total, price), currency };
   };
 
-  const large = during.flatMap(({ id, day, litres: filled }) => {
+  const held = during.flatMap(({ id, day, litres: filled }) => {
     const tank = inForce(settings, day)?.tankLitres ?? null;
-    return filled !== null && tank !== null && compareExact(filled, tank) > 0 ? [{ expenseId: id, day, litres: filled, tankLitres: tank }] : [];
+    return filled !== null && tank !== null ? [{ expenseId: id, day, litres: filled, tankLitres: tank }] : [];
   });
+  const large = held.filter((one) => compareExact(one.litres, one.tankLitres) > 0);
   const missingSettings: FuelSettingMissing[] = [
     ...(current?.tankLitres ? [] : (['TANK'] as const)),
     ...(current?.reference ? [] : (['REFERENCE'] as const)),
@@ -247,6 +248,7 @@ function readFills(fills: readonly Fill[], settings: readonly Setting[], meter: 
       consumption: fuelConsumption(meter, intervals.filter(inPeriod)).outcome,
       reference: current?.reference ?? null,
       overTank: large.length,
+      tankCompared: held.length,
       missingSettings,
       drift:
         drift === null || since === null
@@ -410,11 +412,13 @@ export async function litresPerUse(transaction: TenantTransaction, reader: Reade
   const { formula: used, outcome } = fuelConsumption(meter, intervals);
   const computed = outcome.status === 'COMPUTED';
   const intervalOf = new Map(intervals.flatMap((interval) => interval.fills.map((id) => [id, interval] as const)));
-  const last = intervals.at(-1)?.to.day;
-  const verdict = ({ id, day, cancelled }: Fill): { reason: IndicatorLine['reason']; counted: boolean; base: string | null } => {
+  // Les pleins sont rangés dans l'ordre où ils ont été lus : même sans intervalle, un plein vient avant ou après la dernière borne.
+  const order = [...roles.keys()];
+  const last = order.findLastIndex((id) => roles.get(id) === 'BOUNDARY');
+  const verdict = ({ id, cancelled }: Fill): { reason: IndicatorLine['reason']; counted: boolean; base: string | null } => {
     const interval = intervalOf.get(id);
     if (cancelled) return { reason: 'CANCELLED', counted: false, base: null };
-    if (!interval) return { reason: last !== undefined && day >= last ? 'AFTER_FULL_TANK' : 'BEFORE_FULL_TANK', counted: false, base: null };
+    if (!interval) return { reason: last >= 0 && order.indexOf(id) > last ? 'AFTER_FULL_TANK' : 'BEFORE_FULL_TANK', counted: false, base: null };
     if (interval.litres === null) return { reason: 'NOT_MEASURED', counted: false, base: null };
     if (!computed) return { reason: 'NO_USAGE', counted: false, base: null };
     return { reason: 'FUEL_USED', counted: true, base: interval.to.id === id ? interval.usage : null };
