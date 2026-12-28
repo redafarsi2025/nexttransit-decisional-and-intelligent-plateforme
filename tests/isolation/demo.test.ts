@@ -16,6 +16,9 @@ import {
   indicatorResponse,
   indicatorsResponse,
   mapResponse,
+  positionsResponse,
+  trackResponse,
+  devicesResponse,
   assetFuelResponse,
   assetsResponse,
   assetServiceDuesResponse,
@@ -42,9 +45,11 @@ import {
 } from '@nexttransit/contracts';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { routes } from '../../tools/demo/routes.ts';
 import { sectors } from '../../tools/demo/sectors.ts';
 import type { DemoTarget } from '../../tools/demo/session.ts';
 import { emailOf, loadDemo, persons, removeDemo, targetFaults } from '../../tools/demo/tenants.ts';
+import { setPlatformMode } from '../../tools/telemetry-settings.ts';
 import { startStorageOnly } from './files.ts';
 import { call, fleetOf } from './fleet.ts';
 import { newSecondFactorKey, newSecret, startProduct, webOrigin, type Product } from './product.ts';
@@ -157,6 +162,7 @@ beforeAll(async () => {
     workerDatabaseUrl: database.urlOf('nt_worker'),
     adminDatabaseUrl: database.urlOf('postgres'),
   };
+  await setPlatformMode(admin, 'TEST_ONLY', { by: 'Essai', reason: 'Essai automatique' });
   before = await fingerprints(true);
   await loadDemo(target, password);
   during = await fingerprints(false);
@@ -340,6 +346,24 @@ describe('Données de démonstration', () => {
     expect(sites.map(({ code, position }) => [code, position !== null]).sort()).toEqual(sector.sites.map(({ code, position }) => [code, position !== null]).sort());
     expect(sites.every(({ canPlace, alerts }) => canPlace && alerts !== null)).toBe(true);
     expect(sites.reduce((sum, { equipment }) => sum + equipment.inTransfer, 0)).toBe(1);
+
+    // Les positions GPS, toutes en essai : un véhicule en route, un boîtier qui s'est tu, un boîtier passé d'un équipement
+    // à l'autre, et un dernier que rien ne porte encore.
+    const route = routes[sector.slug];
+    const gps = positionsResponse.parse(await get('/positions'));
+    expect(gps.mode).toBe('TEST_ONLY');
+    expect(gps.vehicles.map(({ code }) => code).sort()).toEqual([route?.travelling.asset, route?.silent.asset, route?.moved.from, route?.moved.to].sort());
+    expect(gps.vehicles.every(({ position }) => position?.trial)).toBe(true);
+    expect(gps.vehicles.filter(({ detachedAt }) => detachedAt !== null).map(({ code }) => code)).toEqual([route?.moved.from]);
+    const travelling = gps.vehicles.find(({ code }) => code === route?.travelling.asset);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(new Date());
+    const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+    const [last, whole] = (await Promise.all([today, yesterday].map((day) => get(`/positions/assets/${travelling?.assetId ?? ''}/track?day=${day}`)))).map((one) => trackResponse.parse(one));
+    expect(last?.received).toBeGreaterThan(0);
+    // Hier : un aller et un retour, séparés par une halte sans signal.
+    expect(whole?.points.filter(({ afterGap }) => afterGap).length).toBeGreaterThan(0);
+    const { devices } = devicesResponse.parse(await get('/devices'));
+    expect(devices.map(({ periods }) => periods.length).sort()).toEqual([0, 1, 1, 2]);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'DECIDED', 'DECIDED', 'DECIDED', 'PREPARED', 'PREPARED']);

@@ -50,6 +50,23 @@
     "workOrders": 500
   },
   "map": { "tileDays": 30 },
+  "telemetry": {
+    "readEverySeconds": 30,
+    "overlapMinutes": 5,
+    "catchUpEveryMinutes": 60,
+    "catchUpHours": 24,
+    "pageMessages": 1000,
+    "maxPages": 50,
+    "requestTimeoutSeconds": 20,
+    "responseMaxMebibytes": 10,
+    "clockToleranceMinutes": 5,
+    "rawKeepDays": 30,
+    "positionKeepDays": 90,
+    "silenceMinutes": 5,
+    "refreshSeconds": 30,
+    "readLogMinutes": 15,
+    "trackPoints": 2000
+  },
   "worker": { "databaseConnections": 5 },
   "indicators": { "minimumFailures": 5 },
   "proposals": {

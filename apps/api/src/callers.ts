@@ -10,6 +10,7 @@ import type { Caller as ImportCaller, Reader as ImportReader } from '@nexttransi
 import type { Caller as IndicatorCaller, Reader as IndicatorReader } from '@nexttransit/kpi';
 import type { Caller as MaintenanceCaller, Reader as MaintenanceReader } from '@nexttransit/maintenance';
 import type { Caller as OrganizationCaller, PeopleCaller, PositionCaller } from '@nexttransit/organization';
+import type { Caller as TelemetryCaller, Reader as TelemetryReader } from '@nexttransit/telemetry';
 import { Refusal } from './refusal.js';
 
 /** Une écriture est signée par une appartenance : un accès support lit, il n'écrit pas chez le client. */
@@ -45,7 +46,11 @@ export function readers(transaction: TenantTransaction, actor: Actor) {
     can: (permission, node) => authorization.can(permission, node),
     somewhere: async () => new Set(await authorization.somewhere()),
   };
-  return { authorization, assets, imports, maintenance, decisions, contracts, indicators };
+  const telemetry: TelemetryReader = {
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+    can: (permission, node) => authorization.can(permission, node),
+  };
+  return { authorization, assets, imports, maintenance, decisions, contracts, indicators, telemetry };
 }
 
 export function writers(transaction: TenantTransaction, actor: Actor, session: Session) {
@@ -94,5 +99,10 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
     can: (permission, node) => authorization.can(permission, node),
     somewhere: async () => new Set(await authorization.somewhere()),
   };
-  return { assets, imports, organization, people, positions, maintenance, decisions, contracts, indicators, uploads: { membershipId } };
+  const telemetry: TelemetryCaller = {
+    membershipId,
+    can: (permission, node) => authorization.can(permission, node),
+    visibleNodes: (permission) => authorization.visibleNodes(permission),
+  };
+  return { assets, imports, organization, people, positions, maintenance, decisions, contracts, indicators, telemetry, uploads: { membershipId } };
 }

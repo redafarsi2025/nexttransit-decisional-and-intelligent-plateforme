@@ -45,6 +45,7 @@ sudo /opt/nexttransit/node/bin/node tools/map-fetch.ts && sudo systemctl restart
 | Mettre à jour | Refaire les étapes 3 et 4 : mots de passe et base sont gardés, le site s'arrête quelques minutes |
 | Remettre la démonstration à la date du jour | `node tools/demo.ts reset`, comme à l'étape 4 |
 | Mettre à jour le fond de carte | Refaire l'étape 5. Le serveur doit joindre `build.protomaps.com` ; sans fond, l'écran « Carte » montre la liste des sites |
+| Recevoir des positions GPS d'essai | `infra/gps/README.md` ; `node tools/gps.ts status` dit ce qui est réglé. Le serveur doit joindre `flespi.io` |
 | Voir une erreur | `journalctl -u 'nexttransit-*' -n 100` |
 | Lire les e-mails d'essai | Depuis le PC : `ssh -L 8026:127.0.0.1:8026 SERVEUR`, puis http://127.0.0.1:8026 |
 | Tout arrêter | `systemctl stop nexttransit-web nexttransit-api nexttransit-workers`, puis `docker stop nexttransit-relay-relay-1` |

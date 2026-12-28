@@ -55,6 +55,23 @@
     "workOrders": [1, 5000]
   },
   "map": { "tileDays": [1, 365] },
+  "telemetry": {
+    "readEverySeconds": [10, 3600],
+    "overlapMinutes": [1, 60],
+    "catchUpEveryMinutes": [10, 1440],
+    "catchUpHours": [1, 168],
+    "pageMessages": [10, 5000],
+    "maxPages": [1, 500],
+    "requestTimeoutSeconds": [1, 120],
+    "responseMaxMebibytes": [1, 50],
+    "clockToleranceMinutes": [1, 60],
+    "rawKeepDays": [1, 30],
+    "positionKeepDays": [30, 365],
+    "silenceMinutes": [1, 1440],
+    "refreshSeconds": [10, 600],
+    "readLogMinutes": [1, 60],
+    "trackPoints": [100, 20000]
+  },
   "worker": { "databaseConnections": [1, 100] },
   "indicators": { "minimumFailures": [2, 100] },
   "proposals": {

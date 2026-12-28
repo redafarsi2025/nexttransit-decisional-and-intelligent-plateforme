@@ -13,8 +13,12 @@ import { settings } from '@nexttransit/settings';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ErrorsFilter } from '../../apps/api/dist/errors.filter.js';
 import { networkOf, quotas } from '../../apps/api/dist/limits.js';
+import { openFlespi } from '../../apps/workers/dist/flespi.js';
 import { runMailJob } from '../../apps/workers/dist/mail-job.js';
+import { readPositions } from '../../apps/workers/dist/positions.js';
+import { assignDevice, setPlatformMode, setTenantMode } from '../../tools/telemetry-settings.ts';
 import { call, csv, fleetOf } from './fleet.ts';
+import { fakeMessage, startFakeFlespi } from './flespi.ts';
 import { pdfWith, startStorageOnly } from './files.ts';
 import { eventually, newEmail, newNetwork, newSecret, startProduct, tokenIn, trustedRelay, webOrigin, type Product } from './product.ts';
 
@@ -220,7 +224,7 @@ describe('toutes les routes', () => {
     const tenantId = (await me(victim.cookie)).active?.tenantId;
     // Un parc chez chacun : l'intrus a ses propres droits d'administrateur, sur son client seulement.
     const fleet = await fleetOf(product, victim.cookie);
-    const { site: intruderNode, assetId: intruderAsset } = await fleetOf(product, intruder.cookie);
+    const { site: intruderNode, assetId: intruderAsset, internalCode: intruderCode } = await fleetOf(product, intruder.cookie);
     // Activé et immobilisé : il compte dans la disponibilité de la victime, jamais dans celle de l'intrus.
     await call(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/activate`);
     const { defectId, downtimeId } = await call<{ defectId: string; downtimeId: string }>(
@@ -325,6 +329,25 @@ describe('toutes les routes', () => {
     const { movementId } = await call<{ movementId: string }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/movements`, departure);
     // Un site de la victime placé sur la carte.
     await call(product, victim.cookie, 'POST', `/map/sites/${fleet.site}/position`, { position: { latitude: 35.123457, longitude: 1.765432 } });
+    // Un boîtier GPS de la victime, posé sur son équipement, avec une position reçue d'un faux Flespi. L'intrus reçoit aussi.
+    const ident = 'BOITIER-VICTIME';
+    const exploitant = { by: 'Exploitant fictif', reason: 'Essai automatique' };
+    const owner = await product.database.connect();
+    await setPlatformMode(owner, 'TEST_ONLY', exploitant);
+    const intruderTenant = String((await me(intruder.cookie)).active?.tenantId);
+    for (const tenant of [String(tenantId), intruderTenant])
+      await setTenantMode(owner, tenant, { ...exploitant, fictitious: true, mode: 'TEST_ONLY' });
+    const deviceId = await assignDevice(owner, String(tenantId), ident, exploitant);
+    const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 16);
+    const mounted = { assetCode: fleet.internalCode, from: today };
+    const { mappingId } = await call<{ mappingId: string }>(product, victim.cookie, 'POST', `/devices/${deviceId}/mappings`, mounted);
+    const source = await startFakeFlespi('JetonFictifPourLesEssais');
+    source.device(ident).messages.push(fakeMessage(ident, new Date(), { latitude: 35.654321, longitude: 1.234567 }));
+    const flespi = openFlespi({ url: source.url, token: source.token });
+    if (!flespi) throw new Error('Flespi non ouvert');
+    await readPositions(product.services.jobs, flespi, { catchUp: false });
+    await source.stop();
+    const trackUrl = `/positions/assets/${fleet.assetId}/track?day=${today.slice(0, 10)}`;
     // Un client de la victime et son contrat, avec un dossier de décision ouvert.
     const party = { code: 'CL-VICTIME', name: 'Client de la victime', customer: true, supplier: false, legalNature: null };
     const { thirdPartyId: partyId } = await call<{ thirdPartyId: string }>(product, victim.cookie, 'POST', '/third-parties', party);
@@ -508,6 +531,10 @@ describe('toutes les routes', () => {
       await call(product, victim.cookie, 'GET', '/custody'),
       await call(product, victim.cookie, 'GET', '/map'),
       await call(product, victim.cookie, 'GET', `/map/sites/${fleet.site}`),
+      // Sans l'heure du serveur, seule à changer d'une lecture à l'autre.
+      { ...(await call<Record<string, unknown>>(product, victim.cookie, 'GET', '/positions')), now: null },
+      await call(product, victim.cookie, 'GET', trackUrl),
+      await call(product, victim.cookie, 'GET', '/devices'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/custody?at=2026-12-04T08:00`),
       await call(product, victim.cookie, 'GET', '/people'),
       await call(product, victim.cookie, 'GET', '/assets'),
@@ -566,6 +593,10 @@ describe('toutes les routes', () => {
       'FORMALITE-VICTIME',
       'SITE-VICTIME',
       '35.123457',
+      deviceId,
+      mappingId,
+      ident,
+      '35.654321',
       'MOTIF-VICTIME',
       'POINT-VICTIME',
       'NOTE-INSPECTION-VICTIME',
@@ -699,6 +730,14 @@ describe('toutes les routes', () => {
       'POST /map/sites/:id/position': async () => {
         await attempt(`/map/sites/${fleet.site}/position`, { position: { latitude: 30, longitude: 3 } });
         await attempt(`/map/sites/${fleet.site}/position`, { position: null });
+      },
+      'GET /positions': () => own('/positions'),
+      'GET /positions/assets/:id/track': () => peek(trackUrl),
+      'GET /devices': () => own('/devices'),
+      'POST /devices/:id/mappings': () => attempt(`/devices/${deviceId}/mappings`, { assetCode: intruderCode, from: today }),
+      'POST /device-mappings/:id/end': async () => {
+        await attempt(`/device-mappings/${mappingId}/end`, { at: today });
+        await attempt(`/device-mappings/${mappingId}/end`, { at: null });
       },
       // Le fond de carte est le même pour tous ; ces essais n'en ont pas.
       'GET /map/tiles/:version/:zoom/:column/:row': async () => {
@@ -991,7 +1030,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(115);
+    expect(writes).toHaveLength(117);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

@@ -121,6 +121,8 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 
 **Pièces jointes (3.36).** `chapters/attachments.ts`, et des gestes dans `workshop.ts`, `decisions.ts` et `follow-up.ts`. Les fichiers sont fabriqués par `tools/demo/files.ts`, marqués DEMO : une facture, un contrat signé, un devis, un relevé signé et deux photos. `pnpm demo:load` attend l'antivirus jusqu'à trois minutes ; s'il ne répond pas, ou si ses signatures ont plus de 7 jours, la démonstration se charge sans fichiers et le dit. `pnpm demo:remove` retire aussi les fichiers du stockage.
 
+**Positions GPS (3.44).** `chapters/positions.ts` et `routes.ts`. Un véhicule vient de finir un trajet, avec un trou ; un boîtier s'est tu ce matin ; un autre a changé d'équipement ; un dernier attend d'être posé devant le client. Tout porte la marque « essai ». Les positions s'arrêtent à l'heure du chargement : le signal devient ancien après cinq minutes, ce qui est exact. Pour un véhicule qui bouge en direct : `infra/gps/README.md`. Un boîtier réel se réattribue après `demo:reset`.
+
 **Carte (3.40).** `chapters/map.ts`. Les sites sont fictifs, posés sur des villes réelles ; leurs positions, dans `sectors.ts`, sont approchées et ne désignent aucune entreprise. Au BTPH, le « Parc matériel Boumerdès » n'est pas placé exprès : il attend dans « À placer », pour montrer le geste.
 
 **Plafond.** Les 200 000 DA du responsable de parc sont un exemple de réglage : le produit n'en propose aucun.

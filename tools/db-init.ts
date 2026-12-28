@@ -16,7 +16,7 @@ if (foreign.length > 0) {
 
 /** Adresses du poste : les seules écrites dans le dépôt, avec les ports de infra/compose/compose.yaml. */
 const addresses = JSON.parse(readFileSync(join(root, 'infra/local-addresses.json'), 'utf8')) as Record<
-  'web' | 'api' | 'smtp' | 'mailbox' | 'postgres' | 'valkey' | 'files' | 'antivirus',
+  'web' | 'api' | 'smtp' | 'mailbox' | 'postgres' | 'valkey' | 'files' | 'antivirus' | 'flespi',
   string
 >;
 const api = new URL(addresses.api);
@@ -36,6 +36,8 @@ const localSettings = {
   IMPORT_MAX_ROWS: '10000',
   FILES_URL: addresses.files,
   ANTIVIRUS_ADDRESS: addresses.antivirus,
+  // Le jeton, lui, se saisit par « pnpm gps token » ; sans jeton, Flespi n'est jamais appelée.
+  FLESPI_URL: addresses.flespi,
 };
 
 if (existsSync(envFile)) {

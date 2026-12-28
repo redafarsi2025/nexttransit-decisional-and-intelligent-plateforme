@@ -33,6 +33,8 @@ export interface Stage {
   watch: OpenTenant['watch'];
   /** Joint un fichier fictif ; `null` si l'antivirus n'est pas prêt : l'histoire se raconte alors sans lui. */
   attach: (person: Person, target: { target: AttachmentTargetKind; targetId: string }, file: DemoFile) => Promise<string | null>;
+  /** Les boîtiers GPS du client fictif. */
+  gps: OpenTenant['gps'];
   ids: {
     entity: { nodeId: string; legalEntityId: string };
     source: string;

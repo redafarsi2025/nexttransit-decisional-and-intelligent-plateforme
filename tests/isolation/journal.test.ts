@@ -329,6 +329,8 @@ describe("journal d'audit", () => {
       'decision.rule_evaluation': 'en ajout seul, écrite par la base',
       'decision.alert_event': "l'historique d'une alerte, en ajout seul, écrit par la base",
       'decision.alert_link': 'en ajout seul, écrit par la base',
+      'telemetry.telemetry_inbox': 'message brut reçu, effacé après quelques jours ; le copier au journal le garderait',
+      'telemetry.gps_position': "position reçue, jamais modifiée, effacée à la fin de sa durée : le journal ne doit pas en garder de copie. L'effacement et les lectures sont au carnet",
     };
     const { tables } = readDeclaration(root);
     const tenantTables = Object.entries(tables)

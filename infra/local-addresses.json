@@ -6,5 +6,6 @@
   "postgres": "127.0.0.1:5442",
   "valkey": "127.0.0.1:6392",
   "files": "http://127.0.0.1:8343",
-  "antivirus": "127.0.0.1:3320"
+  "antivirus": "127.0.0.1:3320",
+  "flespi": "https://flespi.io"
 }

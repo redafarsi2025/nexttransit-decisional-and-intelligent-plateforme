@@ -135,7 +135,7 @@ Critère de fin, ajouté par le porteur le 28/12/2026 : **l'isolation est testé
 | Le journal d'audit suit chaque donnée sensible et ne se réécrit pas | `journal.test.ts` | En place |
 | Une saisie hors ligne n'est ni perdue, ni doublée | `field-entries.test.ts` | En place |
 | Isolation sur trois clients | L'essai décrit plus haut | **À écrire** |
-| Un boîtier inconnu, déplacé ou en retard ne fausse rien | Critères de la 3.44 | **À faire** |
+| Un boîtier inconnu, déplacé ou en retard ne fausse rien | Critères de la 3.44 | Première partie écrite : `tests/isolation/positions.test.ts`. Reste : retour de Flespi vers Traccar |
 | Tout ensemble | `pnpm verify` sur le dernier commit de `main` | À chaque fusion |
 
 Les droits des personnes, le suivi par client et la restauration n'y sont pas : ils relèvent de l'étape 5, choix du porteur.

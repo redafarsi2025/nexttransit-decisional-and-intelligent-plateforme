@@ -16,6 +16,7 @@ import type {
   FieldConflictOutcome,
   FieldMove,
   PersonKind,
+  PositionSource,
   RuleParameterCode,
   RuleParameters,
   RuleParameterUnit,
@@ -37,6 +38,8 @@ import type {
   DecisionOutcomeId,
   DefectDoubleId,
   DefectId,
+  DeviceId,
+  DeviceMappingId,
   DocumentTypeId,
   DowntimeEventId,
   EventId,
@@ -1212,6 +1215,52 @@ export interface Schema {
     withdrawn_at: ByDatabase<Date | null>;
     withdrawn_by: ColumnType<MembershipId | null, never, MembershipId>;
     withdrawn_reason: ColumnType<string | null, never, string>;
+  };
+  /** Un boîtier que l'exploitant a attribué au client ; `ident` : son IMEI. Écrit seulement par `pnpm gps`. */
+  'telemetry.device': {
+    id: Fixed<DeviceId>;
+    tenant_id: Fixed<TenantId>;
+    ident: Fixed<string>;
+    assigned_at: Fixed<Date>;
+    released_at: Fixed<Date | null>;
+  };
+  /** Le véhicule qui porte le boîtier, de `valid_from` à `valid_to` exclu. */
+  'telemetry.device_mapping': {
+    id: Fixed<DeviceMappingId>;
+    tenant_id: Once<TenantId>;
+    device_id: Once<DeviceId>;
+    asset_id: Once<AssetId>;
+    valid_from: Once<Date>;
+    valid_to: ColumnType<Date | null, never, Date>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+    ended_by: ColumnType<MembershipId | null, never, MembershipId>;
+  };
+  /** Boîte de réception : le message reçu, avant d'être jugé. */
+  'telemetry.telemetry_inbox': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    device_id: Once<DeviceId>;
+    source: Once<PositionSource>;
+    measured_at: Once<Date>;
+    received_at: Once<Date | null>;
+    ingested_at: Fixed<Date>;
+    payload: Once<unknown>;
+    state: ColumnType<'PENDING' | 'DONE' | 'REJECTED', never, 'DONE' | 'REJECTED'>;
+    rejection: ColumnType<'FUTURE' | 'UNREADABLE' | 'CLOSED' | null, never, 'FUTURE' | 'UNREADABLE' | 'CLOSED' | null>;
+  };
+  /** Une position reçue ; sans coordonnées : un signe de vie seulement. Le véhicule se lit dans `device_mapping`. */
+  'telemetry.gps_position': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    device_id: Once<DeviceId>;
+    source: Once<PositionSource>;
+    trial: Fixed<boolean>;
+    measured_at: Once<Date>;
+    received_at: Once<Date | null>;
+    ingested_at: Fixed<Date>;
+    latitude: Once<string | null>;
+    longitude: Once<string | null>;
   };
   'decision.control_case': {
     id: Fixed<DecisionCaseId>;

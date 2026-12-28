@@ -3,6 +3,8 @@
 
 /** Longueur maximale d'un texte, en caractères. */
 export const textLimits = {
+  /** Numéro d'un boîtier GPS : un IMEI a 15 chiffres, d'autres marques en ont davantage. */
+  deviceIdent: 64,
   /** Code ISO d'une devise. */
   currency: 3,
   /** Code d'une classe, d'un lieu ou d'un système. */

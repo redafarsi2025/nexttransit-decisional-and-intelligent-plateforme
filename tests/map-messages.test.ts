@@ -8,7 +8,7 @@ import { root } from '../tools/database.ts';
 
 type Tree = { [key: string]: string | Tree };
 const messages = readMessages(root, 'apps/web/messages');
-const code = ['site-map.tsx', 'map-canvas.tsx'].map((file) => readFileSync(join(root, 'apps/web/src/components/fleet', file), 'utf8')).join('\n');
+const code = ['site-map.tsx', 'map-canvas.tsx', 'vehicle-positions.tsx'].map((file) => readFileSync(join(root, 'apps/web/src/components/fleet', file), 'utf8')).join('\n');
 
 describe.each(['fr', 'ar', 'en'] as const)('textes de la carte, %s', (locale) => {
   const map = messages[locale]['Map'] as Tree;

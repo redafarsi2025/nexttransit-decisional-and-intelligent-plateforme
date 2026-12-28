@@ -28,6 +28,7 @@ import { InspectionsController } from './inspections.controller.js';
 import { LanguagesController } from './languages.controller.js';
 import { MaintenanceController } from './maintenance.controller.js';
 import { MapController } from './map.controller.js';
+import { PositionsController } from './positions.controller.js';
 import { Limits } from './limits.js';
 import { MembersController } from './members.controller.js';
 import { OrganizationController } from './organization.controller.js';
@@ -66,6 +67,7 @@ class AppModule {
         FieldController,
         AttachmentsController,
         MapController,
+        PositionsController,
       ],
       providers: [
         { provide: Backend, useValue: backend },

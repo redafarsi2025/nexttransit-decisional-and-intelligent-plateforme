@@ -46,6 +46,9 @@ Mesurée dans Chromium avec la démonstration Transport, compte `direction`, à 
 | Étiquettes QR, avec la 3.8 | – | 1,5 | – | 1,4 |
 | Carte, avec la 3.40 | – | 1,3 | – | 1,6 |
 | Carte, un site ouvert | – | 1,5 | – | 2,2 |
+| Carte avec la 3.44, liste des boîtiers comprise | – | 1,6 | – | – |
+| Carte, un équipement et son trajet du jour | – | 1,5 | – | 2,2 |
+| Carte, onglet « Boîtiers GPS » | – | 1,6 | – | – |
 
 Le dossier de décision reste plus long que les autres : ses choix se comparent côte à côte, les couper en pages empêcherait de choisir. La page des alertes montre dix alertes d'un coup, ce qui explique sa hauteur au téléphone.
 

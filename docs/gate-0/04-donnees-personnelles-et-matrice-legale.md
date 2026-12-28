@@ -21,9 +21,10 @@
 | D-14 | Adresse d'un invité | Invités | `iam.invitation`, `ops.guest_link` | Invitation | Client | Courante |
 | D-15 | Contacts chez un fournisseur ou un garage | Tiers | `maintenance` | Réparation | Client | Courante |
 | D-16 | Code et nom d'un client ou d'un fournisseur, s'il est une personne physique | Clients et fournisseurs particuliers | `commercial.third_party` ; copies dans `ingest` et dans le fournisseur écrit sur une dépense (`assets.expense`) | Rattacher contrats et dépenses | Client | Courante ; ni coordonnées, ni numéro fiscal ; lecture au carnet |
+| D-17 | Dernière position et trajet d'un équipement qui porte un boîtier | Personne qui conduit, jamais nommée | `telemetry.gps_position`, `telemetry.telemetry_inbox` | Localiser un équipement | Client ; essais fictifs seulement | **Forte** : droit à part, lecture au carnet, 30 jours brut et 90 jours (à confirmer) ; ni vitesse, ni nom |
 | D-11 | Identifiants fiscaux d'une entreprise individuelle | Entrepreneurs | `org.legal_entity` | Identification | Client | Courante |
 
-**Position d'un véhicule (3.44).** Donnée personnelle dès qu'une personne conduit : **déplacements, profilage possible**. Positions fictives seulement ; éteinte pour un vrai client sans récépissé ANPDP, information des conducteurs et durée de conservation. Flespi est un service tiers, au lieu d'hébergement à établir : analyse de transfert d'abord (O-34). Ligne à ajouter au tableau avec la mission.
+**Position d'un véhicule (3.44).** Donnée personnelle dès qu'une personne conduit : **déplacements, profilage possible**. Positions fictives seulement ; éteinte pour un vrai client sans récépissé ANPDP, information des conducteurs et durée de conservation. Flespi est un service tiers, au lieu d'hébergement à établir : analyse de transfert d'abord (O-34).
 
 **Absent du premier lot :** biométrie, santé, permis de conduire, note individuelle de conduite ou de travail.
 
@@ -43,7 +44,7 @@
 |---|---|---|
 | Code et documents vers GitHub | Noms des deux valideurs dans le document maître | Dépôt privé |
 | Travail des agents Claude sur le code | Aucune donnée de client ; jeux fictifs | À maintenir |
-| Essais de positions par Flespi et TrackBox (3.44) | Aucune : positions fictives, véhicules fictifs | À ouvrir avec la 3.44 |
+| Essais de positions par Flespi et TrackBox (3.44) | Aucune chez un client : positions et véhicules fictifs. Un boîtier du porteur envoie un lieu réel : véhicule garé, à lui | Ouvert avec la 3.44 ; la plateforme lit chez Flespi, elle ne lui envoie rien |
 | E-mails, sauvegardes, supervision | Aucun tant qu'aucun serveur n'est choisi | Dépend d'O-04 |
 
 ## 4. Matrice légale
