@@ -13,6 +13,7 @@ export const maxFileBytes = 256 * 1024;
 interface ComposeService {
   command?: string[];
   environment?: Record<string, string>;
+  healthcheck?: { test: string[] };
 }
 /** Ce que compose.yaml donne à un service : un essai avec d'autres réglages ne prouverait rien. */
 function composeService(name: 'files' | 'antivirus'): ComposeService {
@@ -69,6 +70,16 @@ async function startAntivirus() {
     .withStartupTimeout(180_000)
     .start();
   return { container, host: '127.0.0.1', port: container.getMappedPort(3310) };
+}
+
+/** L'antivirus au tout début de son démarrage, et la commande de compose.yaml qui le déclare prêt. */
+export async function startingAntivirus() {
+  const { environment = {}, healthcheck } = composeService('antivirus');
+  const container = await new GenericContainer(imageOf('clamav/clamav'))
+    .withEnvironment({ ...environment, CLAMAV_NO_FRESHCLAMD: 'true' })
+    .withWaitStrategy(Wait.forLogMessage('Starting ClamAV'))
+    .start();
+  return { container, ready: healthcheck?.test[1] ?? '' };
 }
 
 /** Le vrai stockage et le vrai antivirus. */
