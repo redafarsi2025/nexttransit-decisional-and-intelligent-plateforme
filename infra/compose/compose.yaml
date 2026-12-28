@@ -91,7 +91,9 @@ services:
     volumes:
       - signatures:/var/lib/clamav
     healthcheck:
-      test: ['CMD', 'clamdcheck.sh']
+      # Des signatures arrivées pendant le démarrage ne lui sont pas signalées : il garderait les anciennes et tout fichier
+      # serait refusé. Il les relit donc une fois après chaque démarrage, avant d'être déclaré prêt.
+      test: ['CMD-SHELL', 'clamdcheck.sh && { { [ -e /tmp/reloaded ] && ! [ /tmp/clamd.sock -nt /tmp/reloaded ]; } || { clamdscan --reload && touch /tmp/reloaded; }; }']
       interval: 5s
       timeout: 10s
       retries: 60
