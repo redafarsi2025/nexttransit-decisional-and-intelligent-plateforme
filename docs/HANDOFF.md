@@ -44,7 +44,7 @@
 
 **Critère de fin : isolation testée sur trois clients fictifs.** Un essai lancé par `pnpm verify`, sur un vrai PostgreSQL (Testcontainers), charge les trois clients de `demo:load` et prouve qu'aucun n'atteint les deux autres, sur chaque table, chaque route et chaque tâche de fond. À écrire avant la version pilote. Pas encore atteint au 28/12/2026 : les attaques se font aujourd'hui entre deux clients. Texte complet : `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`, « Quand l'étape 3 est finie ». Hors de l'étape 3, à faire avant le premier client réel : droits des personnes et suivi par client (même document, étape 5).
 
-**Accepté par le porteur le 28/12/2026, après l'avis d'un expert**, sans mission nouvelle : la page des preuves de fin de l'étape 3, et cinq travaux avant le premier client réel (journaux complets, e-mails sans perte, menu en quatre groupes, import Excel, rapport de préparation). Rien n'est codé. Contenu : plan, « Quand l'étape 3 est finie » et étape 5.
+**Accepté par le porteur le 28/12/2026, après l'avis d'un expert**, sans mission nouvelle : la page des preuves de fin de l'étape 3, deux cas d'essai d'isolation (tâches simultanées, tâche relancée), le boîtier déplacé dans les critères de la 3.44, et cinq travaux avant le premier client réel (journaux complets, e-mails et événements sans perte, menu en quatre groupes, import Excel, rapport de préparation). Rien n'est codé. Contenu : plan, « Quand l'étape 3 est finie » et étape 5.
 
 ## Ce qu'apporte la 1.3b
 

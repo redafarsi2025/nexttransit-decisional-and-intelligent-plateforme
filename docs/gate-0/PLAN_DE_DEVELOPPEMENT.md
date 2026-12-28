@@ -118,8 +118,8 @@ Critère de fin, ajouté par le porteur le 28/12/2026 : **l'isolation est testé
 1. il démarre un vrai PostgreSQL avec Testcontainers et y charge les trois clients de `pnpm demo:load` (transport, logistique, BTPH) ;
 2. il ajoute une ligne chez chacun dans toute table que la démonstration laisse vide ; puis, depuis chacun, sur chaque table d'un client, chaque route et chaque tâche de fond, il vise un enregistrement existant des deux autres, en lecture, en modification et en suppression. L'accès est refusé ou ne touche aucune ligne, aucune réponse ne contient un identifiant des deux autres, et leurs données n'ont pas changé ;
 3. il échoue si une table, une route ou une tâche manque à sa liste ; il retire lui-même la règle d'isolation d'une table, dans une transaction annulée, et constate la fuite ;
-4. il lance **en même temps** des tâches des trois clients, avec autant de tâches simultanées et de connexions que le produit : chacune n'écrit que chez son client ;
-5. il fait échouer une tâche au milieu, pendant que celles des deux autres avancent, puis la file la **relance** : elle s'exécute chez le même client, une seule fois, et ne laisse rien chez les autres.
+4. il lance **en même temps** des tâches des trois clients, avec autant de tâches simultanées et de connexions que le produit : chacune ne lit et n'écrit que chez son client, et l'essai prouve qu'elles se sont chevauchées ;
+5. il fait échouer une tâche au milieu, pendant que celles des deux autres avancent, puis la file la **relance** : elle reprend chez le même client, son effet n'est écrit qu'une fois, et rien ne reste chez les autres.
 
 **État au 28/12/2026 : pas encore atteint.** Les attaques, table par table et route par route, se font entre deux clients (`tables.test.ts`, `http.test.ts`). `demo.test.ts` charge les trois clients fictifs, mais ne tente aucun accès de l'un à l'autre. Dans `jobs.test.ts`, les tâches passent une par une, sur une seule connexion, et aucune n'est relancée par la file. Il reste à réunir tout cela dans un seul essai. Le premier client n'attend pas la fin de l'étape 3 : cet essai s'écrit donc avant la version pilote, puis reste vert jusqu'à la fin de l'étape.
 
@@ -131,7 +131,7 @@ Critère de fin, ajouté par le porteur le 28/12/2026 : **l'isolation est testé
 | Chaque indicateur égale la somme de ses lignes et garde sa version | `indicators.test.ts` | En place |
 | Chaque règle a sa version, ses réglages datés et les faits jugés | `alerts.test.ts`, `crossed-rules.test.ts`, `cae-rules.test.ts`, `limit-alerts.test.ts` | En place pour les règles livrées |
 | Un import refuse les doublons et garde sa source | `import.test.ts` | En place pour le CSV |
-| Un événement n'est ni perdu, ni appliqué deux fois | `events.test.ts` | En place ; e-mails : étape 5 |
+| Un événement n'est ni perdu, ni appliqué deux fois | `events.test.ts` | **Partiel** : coupure avant la file et double livraison essayées, avec des consommateurs d'essai. Une tâche perdue dans la file n'est pas rattrapée : étape 5, « E-mails et événements sans perte » |
 | Le journal d'audit suit chaque donnée sensible et ne se réécrit pas | `journal.test.ts` | En place |
 | Une saisie hors ligne n'est ni perdue, ni doublée | `field-entries.test.ts` | En place |
 | Isolation sur trois clients | L'essai décrit plus haut | **À écrire** |
@@ -680,19 +680,19 @@ Demandés par le porteur le 28/12/2026, vérifiés le même jour sur `main` à `
 
 ### Avant le premier client réel : cinq travaux tirés de l'avis d'un expert
 
-Acceptés par le porteur le 28/12/2026. Ils ne retardent pas la carte et ne comptent pas parmi les 45 missions. Chacun aura sa fiche, sa branche et ses essais. Tailles estimées comme dans `10-tableau-des-missions.md`.
+Acceptés par le porteur le 28/12/2026. Ils ne retardent pas la carte et ne comptent pas parmi les 45 missions. Chacun aura sa fiche, sa branche et ses essais, sauf le menu, fait dans la seconde demande de la 3.45. Tailles estimées comme dans `10-tableau-des-missions.md`.
 
 | Travail | Contenu | Accepté quand | Taille | Valide |
 |---|---|---|---|---|
-| **Journaux complets** | Au carnet : destinataire, e-mails, et les opérations de l'article 41 bis 3 qui manquent. Un journal de sécurité : connexions, échecs, changements de droits. Un écran pour lire les trois journaux, selon les droits | Chaque lecture ou envoi d'une donnée de personne est au carnet ; un échec de connexion est au journal de sécurité ; une adresse invitée n'est plus dans `ops.audit_log` | M | Redha, juriste |
-| **E-mails sans perte** | L'e-mail est écrit dans la même transaction que le changement, puis envoyé et relancé par la file. Une tâche périodique relance ce qui est resté bloqué | Valkey coupé juste après l'écriture : l'e-mail part au retour. Un lien secret n'est jamais gardé en clair | P | Redha |
-| **Menu en quatre groupes** | Décider, Agir, Analyser, Régler. Chacun ne voit que ce que ses droits ouvrent ; un groupe vide disparaît. Écrit avec les écrans de la 3.45 | Lisible à 390 pixels, en trois langues ; aucun lien ne mène à un refus | P | Akram |
+| **Journaux complets** | Au carnet : destinataire, e-mails, et les opérations de l'article 41 bis 3 qui manquent. Un journal de sécurité : connexions, échecs, changements de droits. Un écran pour lire les trois journaux, selon les droits | Chaque lecture ou envoi d'une donnée de personne d'un client est au carnet ; un échec de connexion est au journal de sécurité, qui a une durée de garde et s'efface ; aucune colonne retenue par le choix écrit de Redha n'est plus copiée dans `ops.audit_log`, l'adresse invitée d'abord | M | Redha, juriste |
+| **E-mails et événements sans perte** | L'e-mail est écrit dans la même transaction que le changement, puis envoyé et relancé par la file. Une tâche périodique compare ce qui est écrit et ce qui est livré, e-mails et événements, et relance ce qui est resté bloqué | Valkey coupé juste après l'écriture : l'e-mail part au retour, l'événement est livré. Serveur d'e-mails arrêté plus longtemps que les relances : l'envoi reprend, ou l'échec est visible. Un lien secret n'est jamais gardé en clair | P | Redha |
+| **Menu en quatre groupes** | L'accueil reste seul en tête, puis Décider, Agir, Analyser, Régler. Les pages de chaque groupe sont à confirmer par Akram dans la fiche. Chacun ne voit que ce que ses droits ouvrent ; un groupe vide disparaît. Remplace le menu du §31.6 ; la 3.29 n'y change rien | Chaque page est dans le groupe écrit dans la fiche ; lisible à 390 pixels, en trois langues ; aucun lien ne mène à un refus | P | Akram |
 | **Import direct d'un fichier Excel** | Le fichier `.xlsx` suit le même chemin que le CSV : original gardé, contrôle, doublons refusés | Mêmes essais que le CSV ; formule, date, feuille multiple, fichier trop gros ou piégé traités | M avec le suivant | Redha (O-44) |
 | **Rapport de préparation** | Après l'import : données présentes, absentes ou douteuses, et ce qu'on peut déjà décider ou pas encore. Une donnée absente n'est jamais zéro | Refait à la main sur les trois clients fictifs ; aucun score ni pourcentage inventé | M avec le précédent | Akram |
 
 **Le carnet a un usage fermé.** L'article 41 bis 3 (loi 25-11) le réserve au contrôle de la légalité, au contrôle interne, à la sécurité et aux procédures pénales. Il ne sert donc jamais au suivi par client, ni à la facturation. Lecture à confirmer par le juriste.
 
-**À trancher d'abord** : par Redha, ce que le journal d'audit ne doit plus copier (plus haut, « Données qui ne s'effacent pas ») et le lecteur de fichiers Excel, `exceljs` étant écarté (`05-dependances.md`). La mission 3.14, après le pilote, garde les questions que chaque donnée absente ouvrirait.
+**À trancher d'abord** : par Redha, où ranger les envois et les connexions sans client (inscription, récupération, adresse inconnue) et qui les lit ; ce que le journal d'audit ne doit plus copier (plus haut, « Données qui ne s'effacent pas ») et le lecteur de fichiers Excel, `exceljs` étant écarté (`05-dependances.md`). La mission 3.14, après le pilote, garde les questions que chaque donnée absente ouvrirait.
 
 **Après le pilote, avec la 3.18** : coût estimé par client, quotas et tarif (O-14, O-15, O-27). Le tarif attend des coûts mesurés et ne dépend pas du seul nombre de véhicules. Ensuite seulement, rejouer un ancien cas avec les règles du jour, sans toucher à la décision d'origine.
 
