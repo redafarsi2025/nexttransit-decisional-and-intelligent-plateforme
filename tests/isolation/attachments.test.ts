@@ -115,6 +115,20 @@ const caseOn = async (place: Place) => {
   }
   return caseId;
 };
+/** Un dossier sur un équipement : le chef d'atelier l'instruit, sans lire les dépenses. */
+const assetCaseOn = async (place: Place) => {
+  const { cookie } = place.owner;
+  const defectId = await defectOn(place);
+  await call(product, cookie, 'POST', `/defects/${defectId}/triage`, { severity: 'HIGH', reason: null });
+  const body = { defectId, question: 'Réparer ou remplacer ?', dueAt: '2099-12-31T08:00' };
+  return (await call<{ caseId: string }>(product, cookie, 'POST', `/assets/${place.assetId}/decision-cases`, body)).caseId;
+};
+const documentOn = async ({ owner, assetId }: Place) => {
+  const type = { nature: 'INSURANCE', name: `Assurance ${randomUUID()}`, noticeDays: null };
+  const { typeId } = await call<{ typeId: string }>(product, owner.cookie, 'POST', '/document-types', type);
+  const body = { typeId, reference: 'FICTIF-1', issuer: null, validFrom: null, expiresOn: '2027-01-01', withoutExpiry: false };
+  return (await call<{ documentId: string }>(product, owner.cookie, 'POST', `/assets/${assetId}/documents`, body)).documentId;
+};
 const prepare = (place: Place, caseId: string) =>
   call(product, place.owner.cookie, 'POST', `/decision-cases/${caseId}/status`, {
     to: 'PREPARED',
@@ -179,6 +193,17 @@ const linkOf = async (person: { cookie: string }, id: string) =>
 const open = (person: { cookie: string }, path: string) => product.open(person.cookie, path);
 const rowsOf = async (targetId: string) =>
   (await admin.query<{ storage_key: string }>('SELECT storage_key FROM evidence.attachment WHERE coalesce(defect_id, work_order_id, expense_id, case_id) = $1', [targetId])).rows;
+const withdraw = (person: { cookie: string }, id: string, reason = 'Mauvais camion') =>
+  product.send('POST', `/attachments/${id}/withdrawal`, { cookie: person.cookie, body: { reason } }).then(outcome);
+/** Pose un état passé que le produit n'atteint qu'avec du temps ou d'autres personnes : les déclencheurs ne jugent pas. */
+const forced = async (text: string, values: unknown[]) => {
+  await admin.query('BEGIN');
+  await admin.query('SET LOCAL session_replication_role = replica');
+  await admin.query(text, values);
+  await admin.query('COMMIT');
+};
+const memberOf = async (id: string) =>
+  (await admin.query<{ id: string }>('SELECT created_by AS id FROM evidence.attachment WHERE id = $1', [id])).rows[0]?.id ?? '';
 const stored = () => services.stored(mine.tenantId);
 /** La fiche d'un fichier contrôlé, sans son enregistrement, pour écrire en SQL direct. */
 const fileRow = (member: string) => ({
@@ -283,6 +308,26 @@ describe('un fichier contrôlé avant d’être gardé', () => {
     expect((await open(mine.owner, link)).status).toBe(200);
     expect(await rowsOf(defect)).toEqual([]);
   });
+
+  it('un fichier arrivé au stockage dont la réponse s’est perdue ne reste pas', async () => {
+    const defect = await defectOn(mine);
+    const { storage } = product.files;
+    const before = await stored();
+    const lossy = {
+      put: async (...file: Parameters<FileStorage['put']>) => {
+        await storage.put(...file);
+        throw new Error('réponse perdue');
+      },
+      remove: (key: string) => storage.remove(key),
+    };
+    product.files.storage = lossy as unknown as FileStorage;
+    try {
+      expect((await send(mine.owner, 'DEFECT', defect)).status).toBe(500);
+    } finally {
+      product.files.storage = storage;
+    }
+    expect(await stored()).toEqual(before);
+  });
 });
 
 describe('un autre client n’ouvre rien', () => {
@@ -374,14 +419,27 @@ describe('selon les droits', () => {
     expect(outcome(await send(auditor, 'DEFECT', defect, photo()))).toBe('403 access_denied');
   });
 
+  it('le chef d’atelier instruit un dossier sans lire ni joindre une facture ou un devis, et l’écran le dit', async () => {
+    const chief = await product.colleague(mine.owner, 'WORKSHOP_MANAGER', mine.site);
+    const decision = await assetCaseOn(mine);
+    const quote = await join(mine.owner, 'CASE', decision, { nature: 'QUOTE' });
+    const link = await linkOf(mine.owner, quote);
+    expect(await list(chief, 'CASE', decision)).toMatchObject({ canAdd: true, items: [], pricesHidden: true, natures: ['SIGNED_DOCUMENT', 'PHOTO', 'OTHER'] });
+    expect(outcome(await product.send('POST', `/attachments/${quote}/link`, { cookie: chief.cookie }))).toBe('403 access_denied');
+    expect(outcome(await open(chief, link))).toBe('403 access_denied');
+    expect(await withdraw(chief, quote)).toBe('403 access_denied');
+    for (const nature of ['QUOTE', 'INVOICE']) expect(outcome(await send(chief, 'CASE', decision, { nature })), nature).toBe('403 access_denied');
+    const photo = await join(chief, 'CASE', decision, { nature: 'PHOTO', fileName: 'photo.jpg', bytes: photoOf() });
+    expect((await list(chief, 'CASE', decision)).items.map(({ id }) => id)).toEqual([photo]);
+    expect(await list(mine.owner, 'CASE', decision)).toMatchObject({ pricesHidden: false, items: [{ id: photo }, { id: quote }] });
+  });
+
   it('se retire par son auteur ou par qui gère, avec un motif ; la fiche reste, le fichier ne s’ouvre plus', async () => {
     const [technician, second] = [await product.colleague(mine.owner, 'TECHNICIAN'), await product.colleague(mine.owner, 'TECHNICIAN')];
     const defect = await defectOn(mine);
     const bytes = pdfWith();
     const id = await join(technician, 'DEFECT', defect, { bytes });
     const path = await linkOf(technician, id);
-    const withdraw = (person: { cookie: string }, one: string, reason = 'Mauvais camion') =>
-      product.send('POST', `/attachments/${one}/withdrawal`, { cookie: person.cookie, body: { reason } }).then(outcome);
     expect(outcome(await send(technician, 'DEFECT', defect, { bytes }))).toBe('evidence.file_exists');
     expect(await withdraw(second, id)).toBe('403 access_denied');
     expect(await withdraw(technician, id, '  ')).toBe('400 invalid_request');
@@ -416,18 +474,20 @@ describe('selon les droits', () => {
 describe('ce que la base tient', () => {
   it('un enregistrement clos ne reçoit plus rien', async () => {
     const { owner } = mine;
-    const [defect, order, expense, contract] = [await defectOn(mine), await orderOn(mine), await expenseOn(mine), await contractOn(mine)];
+    const [defect, order, expense, contract, paper] = [await defectOn(mine), await orderOn(mine), await expenseOn(mine), await contractOn(mine), await documentOn(mine)];
+    await call(product, owner.cookie, 'POST', `/documents/${paper}/withdrawal`, { reason: 'Mauvaise saisie' });
     await call(product, owner.cookie, 'POST', `/defects/${defect}/reject`, { reason: 'Rien vu' });
     await call(product, owner.cookie, 'POST', `/work-orders/${order}/status`, { to: 'CANCELLED', reason: 'Doublon' });
     await call(product, owner.cookie, 'POST', `/expenses/${expense}/cancel`, { reason: 'Doublon' });
     const { version } = (await call<{ contract?: { version: number }; version?: number }>(product, owner.cookie, 'GET', `/contracts/${contract}`)) as { version: number };
     await call(product, owner.cookie, 'POST', `/contracts/${contract}/status`, { closed: true, version });
     const before = await stored();
-    for (const [target, id] of [['DEFECT', defect], ['WORK_ORDER', order], ['EXPENSE', expense], ['CONTRACT', contract]] as const) {
+    for (const [target, id] of [['DEFECT', defect], ['WORK_ORDER', order], ['EXPENSE', expense], ['CONTRACT', contract], ['ASSET_DOCUMENT', paper]] as const) {
       expect((await list(owner, target, id)).canAdd, target).toBe(false);
       expect(outcome(await send(owner, target, id)), target).toBe('evidence.record_closed');
     }
-    // Refusé après le contrôle : le fichier déjà posé est repris.
+    // Refusé avant même d'être lu : un fichier piégé reçoit la même réponse.
+    expect(outcome(await send(owner, 'DEFECT', defect, { bytes: trappedPdf() }))).toBe('evidence.record_closed');
     expect(await stored()).toEqual(before);
   });
 
@@ -436,10 +496,12 @@ describe('ce que la base tient', () => {
     const decision = await caseOn(mine);
     const quote = await join(owner, 'CASE', decision, { nature: 'QUOTE', fileName: 'devis.pdf' });
     const withdrawal = { reason: 'Erreur' };
+    // Retiré avant la décision : elle ne le cite pas.
+    expect(await withdraw(owner, await join(owner, 'CASE', decision))).toBe(204);
     await prepare(mine, decision);
     expect(outcome(await send(owner, 'CASE', decision))).toBe('evidence.record_closed');
     expect(outcome(await product.send('POST', `/attachments/${quote}/withdrawal`, { cookie: owner.cookie, body: withdrawal }))).toBe('evidence.record_closed');
-    expect(await list(owner, 'CASE', decision)).toMatchObject({ canAdd: false, items: [{ canWithdraw: false }] });
+    expect(await list(owner, 'CASE', decision)).toMatchObject({ canAdd: false, items: [{ id: quote, canWithdraw: false }, { withdrawn: { reason: 'Mauvais camion' } }] });
     const action = await decide(mine, decision);
     // La décision garde la liste des fichiers qu'elle avait sous les yeux.
     const { rows } = await admin.query<{ inputs: { schema: string; attachments: { id: string; sha256: string }[] } }>(
@@ -462,6 +524,8 @@ describe('ce que la base tient', () => {
     ];
     await call(product, owner.cookie, 'POST', `/attachments/${removed}/withdrawal`, withdrawal);
     const foreign = await join(theirs.owner, 'CASE', await caseOn(theirs));
+    // Le devis que la décision cite doit pouvoir se relire.
+    expect(await withdraw(owner, quote)).toBe('evidence.file_kept');
     // Joint avant la décision, retiré ou joint à un autre dossier : aucun ne prouve cette action.
     for (const wrong of [quote, removed, elsewhere]) expect(outcome(await prove(wrong)), wrong).toBe('decision.action_proof');
     // Le fichier d'un autre client répond comme un fichier qui n'existe pas.
@@ -470,6 +534,27 @@ describe('ce que la base tient', () => {
     expect(files.map(({ id }) => id)).toEqual([signed]);
     expect(outcome(await prove(signed))).toBe(204);
     expect((await sheetOf(mine, decision)).followUp?.actions[0]).toMatchObject({ status: 'DONE', proof: { kind: 'FILE', attachmentId: signed } });
+    expect(await withdraw(owner, signed)).toBe('evidence.file_kept');
+    expect((await list(owner, 'CASE', decision)).items.filter(({ canWithdraw }) => canWithdraw)).toEqual([]);
+
+    // Le résultat final clôt le suivi : un fichier envoyé au même moment attend, puis se refuse.
+    await forced('UPDATE decision.decision SET review_on = $2 WHERE case_id = $1', [decision, dayIn(0)]);
+    const { rows: decided } = await admin.query<{ id: string }>('SELECT id FROM decision.decision WHERE case_id = $1', [decision]);
+    const member = await memberOf(signed);
+    const refused = await race(
+      admin,
+      (hold) =>
+        inTenant(app, mine.tenantId, async () => {
+          await app.query(
+            `INSERT INTO decision.outcome (tenant_id, case_id, decision_id, result, observation, reviewed_by) VALUES ($1, $2, $3, 'NOT_MEASURABLE', 'x', $4)`,
+            [mine.tenantId, decision, decided[0]?.id, member],
+          );
+          await hold();
+        }),
+      () => inTenant(other, mine.tenantId, () => insert(other, 'evidence.attachment', { ...fileRow(member), case_id: decision })).then(() => 'accepté', constraintOf),
+    );
+    expect(refused).toBe('attachment_target_closed');
+    expect(outcome(await send(owner, 'CASE', decision))).toBe('evidence.record_closed');
   });
 
   it(`au plus ${String(listLimits.attachments)} fichiers par enregistrement, même envoyés en même temps`, async () => {
@@ -508,6 +593,45 @@ describe('ce que la base tient', () => {
     expect(refused).toBe('attachment_target_closed');
   });
 
+  it('la photo d’un ordre signé ne se retire plus, même par son auteur', async () => {
+    const order = await orderOn(mine);
+    const technician = await product.colleague(mine.owner, 'TECHNICIAN');
+    const photo = await join(technician, 'WORK_ORDER', order, { nature: 'PHOTO_AFTER', fileName: 'photo.jpg', bytes: photoOf() });
+    expect(await list(technician, 'WORK_ORDER', order)).toMatchObject({ items: [{ canWithdraw: true }] });
+    await forced("UPDATE maintenance.work_order SET status = 'CLOSED', closed_at = now() WHERE id = $1", [order]);
+    expect(await list(technician, 'WORK_ORDER', order)).toMatchObject({ canAdd: false, items: [{ canWithdraw: false }] });
+    for (const person of [technician, mine.owner]) expect(await withdraw(person, photo)).toBe('evidence.file_kept');
+  });
+
+  it('chaque dépôt et chaque retrait attend qui change l’enregistrement au même moment', async () => {
+    const [expense, contract, paper, defect, order, decision] = [await expenseOn(mine), await contractOn(mine), await documentOn(mine), await defectOn(mine), await orderOn(mine), await caseOn(mine)];
+    const [photo, note] = [await join(mine.owner, 'WORK_ORDER', order), await join(mine.owner, 'CASE', decision)];
+    const member = await memberOf(note);
+    const add = (column: string, id: string) => () => insert(other, 'evidence.attachment', { ...fileRow(member), [column]: id });
+    const remove = (id: string) => () => other.query("UPDATE evidence.attachment SET withdrawn_by = $2, withdrawn_reason = 'x' WHERE id = $1", [id, member]);
+    const steps: [string, string, () => Promise<unknown>][] = [
+      ['assets.expense', expense, add('expense_id', expense)],
+      ['commercial.contract', contract, add('contract_id', contract)],
+      ['assets.asset_document', paper, add('asset_document_id', paper)],
+      ['maintenance.defect', defect, add('defect_id', defect)],
+      ['maintenance.work_order', order, add('work_order_id', order)],
+      ['decision.control_case', decision, add('case_id', decision)],
+      ['maintenance.work_order', order, remove(photo)],
+      ['decision.control_case', decision, remove(note)],
+    ];
+    for (const [table, id, work] of steps) {
+      await admin.query('BEGIN');
+      // Le verrou d'une simple modification : la clé étrangère seule ne l'attendrait pas.
+      await admin.query(`SELECT FROM ${table} WHERE id = $1 FOR NO KEY UPDATE`, [id]);
+      const refused = await inTenant(other, mine.tenantId, async () => {
+        await other.query("SET LOCAL lock_timeout = '100ms'");
+        await work();
+      }).then(() => 'accepté', constraintOf);
+      await admin.query('ROLLBACK');
+      expect(refused, table).toBe('55P03');
+    }
+  });
+
   it('en SQL direct : ni accès support, ni autre auteur, ni fiche réécrite, ni clé d’un autre client', async () => {
     const defect = await defectOn(mine);
     const id = await join(mine.owner, 'DEFECT', defect);
@@ -523,6 +647,13 @@ describe('ce que la base tient', () => {
     expect(await as('USER', randomUUID(), added())).toBe('attachment_actor');
     expect(await as('USER', member, added({ storage_key: `${theirs.tenantId}/${'a'.repeat(64)}` }))).toBe('attachment_check');
     expect(await as('USER', member, added({ defect_id: null }))).toBe('attachment_one_target');
+    expect(await as('USER', member, added({ mime_type: 'text/html' }))).toBe('attachment_mime_type_check');
+    expect(await as('USER', member, added({ sha256: 'A'.repeat(64) }))).toBe('attachment_sha256_check');
+    for (const name of ['', '../x.pdf', 'a\nb.pdf']) expect(await as('USER', member, added({ file_name: name })), name).toBe('attachment_file_name_check');
+    const withdrawn = (set: string, values: unknown[] = []) => () => app.query(`UPDATE evidence.attachment SET ${set} WHERE id = $1`, [id, ...values]);
+    expect(await as('USER', member, withdrawn("withdrawn_reason = 'x'"))).toBe('attachment_withdrawn_check');
+    expect(await as('USER', member, withdrawn('withdrawn_by = $2', [member]))).toBe('attachment_withdrawn_check');
+    expect(await as('USER', member, withdrawn("withdrawn_by = $2, withdrawn_reason = 'x'", [randomUUID()]))).toBe('attachment_actor');
     expect(await as('USER', member, added({ nature: 'QUOTE' }))).toBe('attachment_nature');
     for (const change of ["sha256 = repeat('a', 64)", "file_name = 'autre.pdf'", 'withdrawn_at = NULL']) {
       expect(await as('USER', member, () => app.query(`UPDATE evidence.attachment SET ${change} WHERE id = $1`, [id])), change).toBe('42501');

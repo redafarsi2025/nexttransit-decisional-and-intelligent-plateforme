@@ -13,5 +13,5 @@ export async function contractFileRights(transaction: TenantTransaction, { can }
     .executeTakeFirst();
   if (!contract) throw new AccessDenied();
   const manages = await can('contract.manage', contract.org_node_id);
-  return { read: await can('contract.read', contract.org_node_id), add: manages, manage: manages };
+  return { read: await can('contract.read', contract.org_node_id), add: manages, manage: manages, prices: true };
 }

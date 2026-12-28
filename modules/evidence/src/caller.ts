@@ -25,6 +25,7 @@ export const evidenceRefusals = [
   'evidence.file_infected',
   'evidence.file_exists',
   'evidence.file_withdrawn',
+  'evidence.file_kept',
   'evidence.photo_expected',
   'evidence.nature_refused',
   'evidence.record_closed',
@@ -42,6 +43,7 @@ const refusals: Record<string, EvidenceRefusal> = {
   attachment_count: 'evidence.too_many',
   attachment_same_file_key: 'evidence.file_exists',
   attachment_withdrawn: 'evidence.file_withdrawn',
+  attachment_kept: 'evidence.file_kept',
   attachment_photo: 'evidence.photo_expected',
   attachment_nature: 'evidence.nature_refused',
 };

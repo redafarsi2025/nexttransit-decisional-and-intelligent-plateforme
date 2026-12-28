@@ -58,8 +58,9 @@ function Files({ target, targetId, active }: Target) {
   return (
     <>
       {target === 'WORK_ORDER' && <p>{t(kept.some(({ nature }) => nature === 'PHOTO_AFTER') ? 'photoAfter' : 'noPhotoAfter')}</p>}
+      {data.pricesHidden && <p className="hint">{t('pricesHidden')}</p>}
       {data.items.length === 0 ? (
-        <p className="muted">{t('none')}</p>
+        !data.pricesHidden && <p className="muted">{t('none')}</p>
       ) : (
         <ShortList items={data.items} tall>
           {(shown) => (

@@ -248,10 +248,12 @@ export async function listProofs(
     SELECT e.id, ${dayOf(sql`e.spent_on`)} AS "spentOn", (SELECT c.name FROM assets.expense_category c
       WHERE c.tenant_id = e.tenant_id AND c.id = e.category_id) AS category, trim_scale(e.amount)::text AS amount, e.currency
     FROM ${provingExpenses(caller, target, decisionId)} ORDER BY e.spent_on DESC, e.id DESC LIMIT ${limit}`.execute(transaction);
+  const pricesHidden = !(await caller.can('expense.read', target.site));
   const { rows: files } = await sql<ActionProofsResponse['files'][number]>`
     SELECT f.id, f.file_name AS "fileName", f.nature, ${dayOf(sql`decision.local_day(f.tenant_id, f.created_at)`)} AS "addedOn"
     FROM evidence.attachment f JOIN decision.decision d ON d.tenant_id = f.tenant_id AND d.id = ${decisionId}
     WHERE f.case_id = ${caseId} AND f.withdrawn_at IS NULL AND f.created_at >= d.decided_at
+      AND NOT (${pricesHidden}::boolean AND f.nature IN ('INVOICE', 'QUOTE'))
     ORDER BY f.created_at DESC, f.id DESC LIMIT ${limit}`.execute(transaction);
   const { rows } = await sql<Pick<ActionProofsResponse, 'contractChanged' | 'decidedOn' | 'today'>>`
     SELECT ${dayOf(sql`decision.local_day(d.tenant_id, d.decided_at)`)} AS "decidedOn", ${dayOf(sql`decision.today(d.tenant_id)`)} AS today,

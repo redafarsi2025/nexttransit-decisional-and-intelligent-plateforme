@@ -88,6 +88,8 @@ describe('photo JPEG', () => {
     const whole = photo();
     for (const at of [3, 10, 80, whole.length - 2]) expect(refusal(whole.subarray(0, at)), String(at)).toBe('evidence.file_unreadable');
     expect(refusal(Buffer.concat([start, segment(0xdb, Buffer.alloc(65)), end]))).toBe('evidence.file_unreadable');
+    // Des millions de morceaux minuscules : refusés avant d'occuper le serveur.
+    expect(refusal(photo(Buffer.concat(Array<Buffer>(30_000).fill(segment(0xfe, '')))))).toBe('evidence.file_unreadable');
     expect(refusal(Buffer.concat([start, Buffer.from([0xff, 0x01, 0, 4, 0, 0]), end]))).toBe('evidence.file_unreadable');
   });
 });
@@ -107,6 +109,7 @@ describe('image PNG', () => {
     broken.writeUInt8(1, 20);
     expect(refusal(broken)).toBe('evidence.file_unreadable');
     expect(refusal(png(header, data))).toBe('evidence.file_unreadable');
+    expect(refusal(png(header, Buffer.concat(Array<Buffer>(30_000).fill(chunk('tEXt'))), data, last))).toBe('evidence.file_unreadable');
     expect(refusal(png(header, last))).toBe('evidence.file_unreadable');
     expect(refusal(png(data, last))).toBe('evidence.file_unreadable');
     expect(refusal(png(header, chunk('ABCD'), data, last))).toBe('evidence.file_unreadable');

@@ -19,5 +19,7 @@ export async function caseFileRights(transaction: TenantTransaction, reader: Pic
     read: await allowed(reader, 'decision_case.read', target),
     add: decides || (await allowed(reader, 'decision_case.prepare', target)) || (await allowed(reader, 'decision_action.execute', target)),
     manage: decides,
+    // Le chef d'atelier instruit un dossier sans lire les dépenses : ni facture ni devis pour lui.
+    prices: await reader.can('expense.read', target.site),
   };
 }

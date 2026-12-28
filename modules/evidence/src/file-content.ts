@@ -32,6 +32,12 @@ export function readContent(received: Buffer): { type: AttachmentType; bytes: Bu
   }
 }
 
+/**
+ * Une image n'a jamais autant de morceaux ; un fichier fait exprès en aurait des millions, et occuperait le serveur.
+ * Garde-fou technique, pas un réglage.
+ */
+const mostPieces = 20_000;
+
 // ————— JPEG (ITU T.81, JFIF, Exif) —————
 
 const marker = {
@@ -118,7 +124,8 @@ function cleanJpeg(bytes: Buffer): Buffer {
   let orientation = 1;
   let [framed, scanned] = [false, false];
   let at = 2;
-  for (;;) {
+  for (let pieces = 0; ; pieces += 1) {
+    if (pieces > mostPieces) refuse('evidence.file_unreadable');
     if (bytes.readUInt8(at) !== 0xff) refuse('evidence.file_unreadable');
     while (bytes.readUInt8(at + 1) === 0xff) at += 1; // octets de remplissage
     const code = bytes.readUInt8(at + 1);
@@ -178,7 +185,8 @@ function cleanPng(bytes: Buffer): Buffer {
   const kept: Buffer[] = [pngStart];
   let drawn = false;
   let at = pngStart.length;
-  for (;;) {
+  for (let pieces = 0; ; pieces += 1) {
+    if (pieces > mostPieces) refuse('evidence.file_unreadable');
     const end = at + 12 + bytes.readUInt32BE(at);
     const name = bytes.toString('latin1', at + 4, at + 8);
     if (end > bytes.length || crc32(bytes.subarray(at + 4, end - 4)) !== bytes.readUInt32BE(end - 4)) {

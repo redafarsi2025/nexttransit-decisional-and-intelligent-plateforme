@@ -2,8 +2,10 @@
 // l'antivirus, le nettoyage, et seulement alors le stockage et la fiche. Rien de non contrôlé n'est jamais gardé.
 import {
   naturesOf,
+  priceNatures,
   type AttachmentLinkResponse,
   type AttachmentNature,
+  type AttachmentRights,
   type AttachmentsResponse,
   type AttachmentTarget,
   type AttachmentTargetKind,
@@ -75,15 +77,29 @@ export async function checkFile(
   return { name: storedName(fileName, type), type, bytes, sha256: createHash('sha256').update(bytes).digest('hex'), scannedWith };
 }
 
-async function demandAdd(caller: Caller, target: AttachmentTarget, nature: AttachmentNature): Promise<void> {
+const showsPrice = (nature: AttachmentNature) => priceNatures.includes(nature);
+/** Lit-elle ce fichier : l'enregistrement, et les montants s'il en montre. */
+const reads = (rights: AttachmentRights, nature: AttachmentNature) => rights.read && (rights.prices || !showsPrice(nature));
+
+/** L'enregistrement accepte-t-il encore un fichier ? Répondu par la base, sous son verrou. */
+async function isOpen(transaction: TenantTransaction, { kind, id }: AttachmentTarget): Promise<boolean> {
+  const { rows } = await sql<{ open: boolean | null }>`
+    SELECT evidence.target_open(jsonb_populate_record(NULL::evidence.attachment,
+      jsonb_build_object('tenant_id', ${activeTenant}, ${sql.lit(targetColumn[kind])}, ${id}::uuid))) AS open`.execute(transaction);
+  return rows[0]?.open === true;
+}
+
+async function demandAdd(transaction: TenantTransaction, caller: Caller, target: AttachmentTarget, nature: AttachmentNature): Promise<void> {
   const rights = await caller.rightsOn(target);
-  if (!rights.read || !rights.add) throw new AccessDenied();
+  if (!rights.add || !rights.read) throw new AccessDenied();
   if (!(naturesOf[target.kind] as readonly AttachmentNature[]).includes(nature)) refuse('evidence.nature_refused');
+  if (!reads(rights, nature)) throw new AccessDenied();
+  if (!(await isOpen(transaction, target))) refuse('evidence.record_closed');
 }
 
 /**
- * Joint un fichier à un enregistrement. Le droit se vérifie avant de lire le fichier, puis de nouveau en écrivant sa
- * fiche : il a pu être retiré pendant le contrôle. Une fiche refusée ne laisse pas de fichier derrière elle.
+ * Joint un fichier à un enregistrement. Le droit et l'enregistrement se vérifient avant de lire le fichier, puis de
+ * nouveau en écrivant sa fiche : ils ont pu changer pendant le contrôle. Une fiche refusée ne laisse pas de fichier derrière elle.
  */
 export async function attachFile(
   files: Files,
@@ -91,13 +107,14 @@ export async function attachFile(
   tenantId: TenantId,
   { target, nature, fileName, received }: { target: AttachmentTarget; nature: AttachmentNature; fileName: string; received: Buffer },
 ): Promise<AttachmentId> {
-  await within((_, caller) => demandAdd(caller, target, nature));
+  await within((transaction, caller) => demandAdd(transaction, caller, target, nature));
   const file = await checkFile(files, { fileName, received });
   const key = `${tenantId}/${randomBytes(32).toString('hex')}`;
-  await files.storage.put(key, file.bytes, file.type);
   try {
+    // Dans l'essai : une réponse perdue peut cacher un fichier bien arrivé.
+    await files.storage.put(key, file.bytes, file.type);
     return await within(async (transaction, caller) => {
-      await demandAdd(caller, target, nature);
+      await demandAdd(transaction, caller, target, nature);
       const { id } = await translated(() =>
         transaction
           .insertInto('evidence.attachment')
@@ -140,25 +157,24 @@ export async function listAttachments(
   const column = targetColumn[target.kind];
   const nameOf = (member: string) => sql`(SELECT m.display_name FROM iam.tenant_member_view m
     WHERE m.membership_id = ${sql.ref(member)} AND m.status = 'ACTIVE')`;
-  const { rows } = await sql<Omit<Row['items'][number], 'canWithdraw'> & { mine: boolean }>`
+  const { rows } = await sql<Omit<Row['items'][number], 'canWithdraw'> & { mine: boolean; kept: boolean }>`
     SELECT a.id, a.nature, a.file_name AS "fileName", a.mime_type AS "mimeType", a.size_bytes AS "sizeBytes", a.created_at AS "addedAt",
       ${nameOf('a.created_by')} AS "addedBy", a.created_by IS NOT DISTINCT FROM ${reader.self}::uuid AS mine,
+      evidence.withdrawal_refusal(a) IS NOT NULL AS kept,
       CASE WHEN a.withdrawn_at IS NOT NULL THEN json_build_object('at', a.withdrawn_at, 'by', ${nameOf('a.withdrawn_by')},
         'reason', a.withdrawn_reason) END AS withdrawn
     FROM evidence.attachment a WHERE a.${sql.ref(column)} = ${target.id}
     ORDER BY a.withdrawn_at IS NOT NULL, a.created_at DESC, a.id DESC`.execute(transaction);
-  const { rows: states } = await sql<{ open: boolean | null; awaiting: boolean }>`
-    SELECT evidence.target_open(t) AS open, evidence.awaits_decision(t) AS awaiting
-    FROM jsonb_populate_record(NULL::evidence.attachment,
-      jsonb_build_object('tenant_id', ${activeTenant}, ${sql.lit(column)}, ${target.id}::uuid)) t`.execute(transaction);
+  const shown = rows.filter(({ nature }) => reads(rights, nature));
   return {
-    items: rows.map(({ mine, ...item }) => ({
+    items: shown.map(({ mine, kept, ...item }) => ({
       ...item,
       withdrawn: item.withdrawn && { ...item.withdrawn, at: new Date(item.withdrawn.at).toISOString() },
-      canWithdraw: item.withdrawn === null && states[0]?.awaiting === false && ((mine && rights.add) || rights.manage),
+      canWithdraw: item.withdrawn === null && !kept && ((mine && rights.add) || rights.manage),
     })),
-    canAdd: rights.add && states[0]?.open === true,
-    natures: [...naturesOf[target.kind]],
+    canAdd: rights.add && (await isOpen(transaction, target)),
+    natures: naturesOf[target.kind].filter((nature) => reads(rights, nature)),
+    pricesHidden: shown.length < rows.length,
     maxBytes,
   };
 }
@@ -172,7 +188,7 @@ async function readable(transaction: TenantTransaction, reader: Reader, id: Atta
   const targetId = found && kind && found[targetColumn[kind]];
   if (!found || !kind || !targetId) throw new AccessDenied();
   const rights = await reader.rightsOn({ kind, id: targetId });
-  if (!rights.read) throw new AccessDenied();
+  if (!reads(rights, found.nature)) throw new AccessDenied();
   return { file: found, rights };
 }
 

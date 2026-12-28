@@ -18,7 +18,7 @@ async function rightsAt(
   if (!record) throw new AccessDenied();
   const { site } = await targetOf(transaction, record.asset_id);
   const manages = await can(manage, site);
-  return { read: await can('asset.read', site), add: manages || (await can(add, site)), manage: manages };
+  return { read: await can('asset.read', site), add: manages || (await can(add, site)), manage: manages, prices: false };
 }
 
 export async function defectFileRights(transaction: TenantTransaction, reader: Rights, id: DefectId): Promise<AttachmentRights> {

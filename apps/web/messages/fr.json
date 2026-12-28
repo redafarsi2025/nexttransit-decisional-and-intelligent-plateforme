@@ -3642,6 +3642,7 @@
   "Attachments": {
     "title": "Fichiers joints",
     "none": "Aucun fichier joint.",
+    "pricesHidden": "Des factures ou des devis sont joints ici. Les lire demande l’accès aux dépenses.",
     "add": "Joindre un fichier",
     "natureLabel": "Ce que c’est",
     "file": "Fichier",
@@ -3678,6 +3679,7 @@
       "file_infected": "L’antivirus a reconnu un fichier dangereux. Il n’a pas été gardé. Prévenez la personne qui vous l’a envoyé.",
       "file_exists": "Ce fichier est déjà joint ici.",
       "file_withdrawn": "Ce fichier a été retiré.",
+      "file_kept": "Ce fichier a servi à une signature ou à une décision : il ne se retire plus.",
       "photo_expected": "Une photo est un fichier JPEG ou PNG. Pour un PDF, choisissez un autre genre.",
       "nature_refused": "Ce genre de fichier ne se joint pas ici.",
       "record_closed": "Cet enregistrement est clos ou attend une décision : ses fichiers ne changent plus.",

@@ -30,6 +30,8 @@ export const naturesOf = {
 } as const satisfies Record<AttachmentTargetKind, readonly string[]>;
 export const attachmentNatures = ['PHOTO', 'PHOTO_AFTER', 'INVOICE', 'QUOTE', 'SIGNED_DOCUMENT', 'OTHER'] as const;
 export type AttachmentNature = (typeof attachmentNatures)[number];
+/** Ce qui montre un montant. */
+export const priceNatures: readonly AttachmentNature[] = ['INVOICE', 'QUOTE'];
 /** Une photo est une image ; un document peut être un PDF ou la photo du papier. */
 export const photoNatures: readonly AttachmentNature[] = ['PHOTO', 'PHOTO_AFTER'];
 /** Les seuls types gardés, reconnus par leurs octets et jamais par leur nom. */
@@ -73,6 +75,8 @@ export const attachmentsResponse = z.strictObject({
   /** La personne a le droit de joindre, et l'enregistrement est encore ouvert. */
   canAdd: z.boolean(),
   natures: z.array(z.enum(attachmentNatures)),
+  /** Des factures ou des devis sont joints, que cette personne n'a pas le droit de lire. */
+  pricesHidden: z.boolean(),
   /** Plus grand fichier accepté, en octets : un réglage de la plateforme. */
   maxBytes: z.int().positive(),
 });
@@ -86,4 +90,6 @@ export interface AttachmentRights {
   add: boolean;
   /** Retirer le fichier d'une autre personne. */
   manage: boolean;
+  /** Lire et joindre une facture ou un devis : le droit de lire les dépenses. */
+  prices: boolean;
 }

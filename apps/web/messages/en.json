@@ -3642,6 +3642,7 @@
   "Attachments": {
     "title": "Attached files",
     "none": "No file attached.",
+    "pricesHidden": "Invoices or quotes are attached here. Reading them requires access to expenses.",
     "add": "Attach a file",
     "natureLabel": "What it is",
     "file": "File",
@@ -3678,6 +3679,7 @@
       "file_infected": "The antivirus recognised a dangerous file. It was not kept. Warn the person who sent it to you.",
       "file_exists": "This file is already attached here.",
       "file_withdrawn": "This file was withdrawn.",
+      "file_kept": "This file was used for a sign-off or a decision: it can no longer be withdrawn.",
       "photo_expected": "A photo is a JPEG or PNG file. For a PDF, choose another kind.",
       "nature_refused": "This kind of file cannot be attached here.",
       "record_closed": "This record is closed or awaits a decision: its files no longer change.",

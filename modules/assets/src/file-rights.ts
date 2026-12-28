@@ -10,7 +10,7 @@ type Rights = Pick<Reader, 'can'>;
 
 async function rightsAt({ can }: Rights, node: OrgNodeId, read: AssetPermission, manage: AssetPermission): Promise<AttachmentRights> {
   const manages = await can(manage, node);
-  return { read: await can(read, node), add: manages, manage: manages };
+  return { read: await can(read, node), add: manages, manage: manages, prices: true };
 }
 
 export async function expenseFileRights(transaction: TenantTransaction, reader: Rights, id: ExpenseId): Promise<AttachmentRights> {

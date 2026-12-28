@@ -86,33 +86,55 @@ BEGIN
     -- Une inspection s'écrit en une fois : ses photos viennent toujours après elle.
     SELECT true INTO open FROM maintenance.inspection i WHERE i.tenant_id = a.tenant_id AND i.id = a.inspection_id;
   ELSE
+    -- Un résultat final verrouille le dossier sans changer sa ligne : le verrou d'abord, puis une requête qui voit ce résultat.
+    PERFORM FROM decision.control_case c WHERE c.tenant_id = a.tenant_id AND c.id = a.case_id FOR SHARE;
     -- Un dossier prêt attend sa décision : ce que lit celui qui décide ne change plus. Une fois décidé, il reçoit les
     -- preuves de ses actions jusqu'à la fin du suivi.
     SELECT c.status = 'OPEN' OR (c.status = 'DECIDED' AND NOT EXISTS (
         SELECT FROM decision.outcome r WHERE r.tenant_id = c.tenant_id AND r.case_id = c.id AND r.next_review_on IS NULL))
-    INTO open FROM decision.control_case c WHERE c.tenant_id = a.tenant_id AND c.id = a.case_id FOR SHARE;
+    INTO open FROM decision.control_case c WHERE c.tenant_id = a.tenant_id AND c.id = a.case_id;
   END IF;
   RETURN open;
 END
 $$;
 GRANT EXECUTE ON FUNCTION evidence.target_open(evidence.attachment) TO nt_app;
 
--- Vrai pour un dossier qui attend sa décision : ses fichiers ne se retirent pas, il se rouvre d'abord.
-CREATE FUNCTION evidence.awaits_decision(a evidence.attachment) RETURNS boolean LANGUAGE plpgsql SET search_path = '' AS $$
+-- Pourquoi ce fichier ne se retire pas, par le nom de la contrainte que le module traduit ; NULL : il se retire.
+CREATE FUNCTION evidence.withdrawal_refusal(a evidence.attachment) RETURNS text LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   state text;
 BEGIN
+  IF a.work_order_id IS NOT NULL THEN
+    SELECT w.status INTO state FROM maintenance.work_order w WHERE w.tenant_id = a.tenant_id AND w.id = a.work_order_id FOR SHARE;
+    -- La signature porte aussi sur ses photos.
+    RETURN CASE WHEN state = 'CLOSED' THEN 'attachment_kept' END;
+  END IF;
+  IF a.case_id IS NULL THEN
+    RETURN NULL;
+  END IF;
+  -- Le verrou d'abord, dans sa propre requête : la suivante voit ce qu'une décision simultanée vient d'écrire.
   SELECT c.status INTO state FROM decision.control_case c WHERE c.tenant_id = a.tenant_id AND c.id = a.case_id FOR SHARE;
-  RETURN state IS NOT DISTINCT FROM 'PREPARED';
+  -- Un dossier qui attend sa décision se rouvre d'abord.
+  IF state = 'PREPARED' THEN
+    RETURN 'attachment_target_closed';
+  END IF;
+  -- Lu par qui a décidé, ou preuve d'une action faite : il doit pouvoir se relire.
+  IF EXISTS (SELECT FROM decision.decision d WHERE d.tenant_id = a.tenant_id AND d.case_id = a.case_id
+      AND d.inputs -> 'attachments' @> jsonb_build_array(jsonb_build_object('id', a.id)))
+    OR EXISTS (SELECT FROM decision.action x WHERE x.tenant_id = a.tenant_id AND x.case_id = a.case_id AND x.attachment_id = a.id) THEN
+    RETURN 'attachment_kept';
+  END IF;
+  RETURN NULL;
 END
 $$;
-GRANT EXECUTE ON FUNCTION evidence.awaits_decision(evidence.attachment) TO nt_app;
+GRANT EXECUTE ON FUNCTION evidence.withdrawal_refusal(evidence.attachment) TO nt_app;
 
 CREATE FUNCTION evidence.guard_attachment() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE
   actor uuid := NULLIF(current_setting('app.actor_id', true), '')::uuid;
   target uuid := coalesce(NEW.expense_id, NEW.contract_id, NEW.asset_document_id, NEW.defect_id, NEW.work_order_id,
     NEW.inspection_id, NEW.case_id);
+  refusal text;
 BEGIN
   IF NULLIF(current_setting('app.actor_kind', true), '') = 'SUPPORT' THEN
     RAISE EXCEPTION 'Un accès support n''écrit pas' USING ERRCODE = 'check_violation', CONSTRAINT = 'attachment_support';
@@ -151,9 +173,9 @@ BEGIN
   IF actor IS NOT NULL AND NEW.withdrawn_by <> actor THEN
     RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'attachment_actor';
   END IF;
-  -- Un retrait reste toujours possible, sauf d'un dossier qui attend sa décision.
-  IF evidence.awaits_decision(NEW) THEN
-    RAISE EXCEPTION 'Dossier prêt' USING ERRCODE = 'check_violation', CONSTRAINT = 'attachment_target_closed';
+  refusal := evidence.withdrawal_refusal(NEW);
+  IF refusal IS NOT NULL THEN
+    RAISE EXCEPTION 'Ce fichier ne se retire pas' USING ERRCODE = 'check_violation', CONSTRAINT = refusal;
   END IF;
   NEW.withdrawn_at := clock_timestamp();
   RETURN NEW;
