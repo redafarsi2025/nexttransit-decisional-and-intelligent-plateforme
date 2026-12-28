@@ -29,6 +29,8 @@ export const entryHeaders = {
   capturedAt: 'entry-captured-at',
   sentAt: 'entry-sent-at',
   author: 'entry-author',
+  /** Écart mesuré avec l'horloge du serveur à la dernière lecture avant la saisie, en millisecondes. Absent : inconnu. */
+  clockGap: 'entry-clock-gap',
 } as const;
 /** Posé sur la réponse quand la saisie était déjà reçue : rien de nouveau n'a été créé. */
 export const alreadyReceivedHeader = 'entry-already-received';
@@ -42,6 +44,7 @@ export const heldEntry = z.strictObject({
   capturedAt: instant,
   sentAt: instant,
   author: id<MembershipId>(),
+  clockGap: z.string().regex(/^-?\d{1,14}$/).transform(Number).optional(),
 });
 
 // ————— Une photo envoyée par morceaux —————
@@ -75,6 +78,8 @@ export const fieldResponse = z.strictObject({
   /** À qui sont les saisies faites avec ces données. */
   author: id<MembershipId>(),
   serverTime: instant,
+  /** Le téléphone efface ce qu'il a lu après ce délai, même sans réseau : la durée de vie d'une session. */
+  keepDays: z.number().int().positive(),
   timeZone: z.string(),
   maxFileBytes: z.number().int().positive(),
   partBytes: z.number().int().positive(),
@@ -183,6 +188,8 @@ export const toSettleResponse = z.strictObject({
       happenedAt: instant,
       reportedAt: instant,
       reportedBy: z.string().nullable(),
+      /** L'horloge du téléphone a changé, ou la saisie a trop attendu : l'heure est à vérifier par une personne. */
+      timeDoubtful: z.boolean(),
       /** L'arrêt demandé par une anomalie : ce qu'elle dit, et les arrêts de l'équipement aujourd'hui. */
       stop: z
         .strictObject({

@@ -4143,12 +4143,13 @@
       "at": "Saisie le <date></date>",
       "blocked": "Elle attend une saisie refusée : corrigez d’abord celle-ci.",
       "blockedGone": "La saisie dont elle a besoin a été supprimée : elle ne partira pas.",
-      "toSettle": "Reçue, mais la situation avait changé. Une personne choisit dans l’onglet « À trancher ».",
+      "toSettle": "Reçue. La situation avait changé, ou l’heure est à vérifier : une personne choisit dans l’onglet « À trancher ».",
       "correct": "Corriger",
       "retry": "Renvoyer",
       "drop": "Supprimer",
       "dropWarning": "{count, plural, one {Cette saisie sera supprimée de ce téléphone. Le serveur ne l’a pas gardée : elle sera perdue.} other {Cette saisie et celles qui en dépendent (# en tout) seront supprimées de ce téléphone. Le serveur ne les a pas gardées : elles seront perdues.}}",
-      "dropConfirm": "Supprimer pour toujours"
+      "dropConfirm": "Supprimer pour toujours",
+      "formBegun": "Un autre formulaire est commencé pour ce même équipement. Envoyez-le ou abandonnez-le dans l’onglet « Saisir », puis corrigez cette saisie."
     },
     "settle": {
       "title": "À trancher",
@@ -4179,7 +4180,9 @@
       "reasonHint": "Demandé seulement si c’est la même panne. Une seule anomalie reste, l’autre est rejetée avec ce motif.",
       "same": "C’est la même",
       "different": "Ce sont deux pannes",
-      "notYoursDouble": "La personne qui trie les anomalies de ce site choisira."
+      "notYoursDouble": "La personne qui trie les anomalies de ce site choisira.",
+      "timeDoubtful": "L’horloge du téléphone a changé avant l’envoi, ou la saisie a attendu longtemps. Vérifiez l’heure avec la personne : elle ne se corrigera plus ensuite.",
+      "doubleRule": "Rapprochées par une règle provisoire (HYPOTHÈSE) : même équipement, même système, deux personnes."
     },
     "labels": {
       "open": "Étiquette QR",
@@ -4201,7 +4204,8 @@
       "upload_gap": "Un morceau de la photo manque. L’envoi reprendra seul.",
       "upload_missing": "La photo n’est plus sur ce téléphone ou n’est pas arrivée en entier. Reprenez-la.",
       "upload_too_large": "Le fichier dépasse la taille permise.",
-      "uploads_full": "Trop de photos sont à moitié envoyées. L’envoi reprendra seul."
+      "uploads_full": "Trop de photos sont à moitié envoyées. L’envoi reprendra seul.",
+      "upload_part_small": "La photo est arrivée en morceaux trop petits. Reprenez-la."
     }
   }
 }

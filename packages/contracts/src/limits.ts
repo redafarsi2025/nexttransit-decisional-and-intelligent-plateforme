@@ -103,5 +103,8 @@ export const listLimits = {
  */
 export const fieldWait = { retrySeconds: 30, pageSeconds: 4 } as const;
 
+/** Un formulaire resté sans réponse et renvoyé à l'identique dans ce délai est la même saisie (HYPOTHÈSE). */
+export const repeatMinutes = 10;
+
 /** Au-delà, l'indicateur ne s'ouvre pas : la personne choisit une période plus courte. */
 export const indicatorLineLimit = 50_000;

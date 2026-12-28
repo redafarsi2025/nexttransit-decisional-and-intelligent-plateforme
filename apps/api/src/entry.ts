@@ -28,10 +28,10 @@ export const CurrentEntry = createParamDecorator((_data: unknown, context: Execu
   if (Object.keys(given).length === 0) return { id: id.data, held: null, tellAlreadyReceived };
   const read = heldEntry.safeParse(given);
   if (!read.success) throw new Refusal(400, 'invalid_request', [...new Set(read.error.issues.map(({ path }) => String(path[0])))]);
-  const { device, author, capturedAt, sentAt } = read.data;
+  const { device, author, capturedAt, sentAt, clockGap = null } = read.data;
   return {
     id: id.data,
-    held: { device, author, capturedAt: new Date(capturedAt), sentAt: new Date(sentAt) },
+    held: { device, author, capturedAt: new Date(capturedAt), sentAt: new Date(sentAt), clockGap },
     tellAlreadyReceived,
   };
 });

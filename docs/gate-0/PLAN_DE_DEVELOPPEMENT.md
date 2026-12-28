@@ -401,7 +401,7 @@ Point retenu par le porteur le 23/12/2026. Ces règles précisent le §9.6 du do
 
 **Essais obligatoires** : double envoi, envois dans le désordre, coupure au milieu d'une photo, application fermée pendant l'envoi, deux téléphones sur le même ordre, horloge fausse, session expirée, droit retiré, serveur qui répond après l'abandon du téléphone. Critère : aucune perte et aucun doublon.
 
-La 3.8 est écrite : `docs/missions/3.8-saisie-hors-ligne.md`. La protection contre les doublons vaut maintenant pour les fichiers importés (1.6) et pour toutes les saisies.
+La 3.8 est écrite : `docs/missions/3.8-saisie-hors-ligne.md`. La protection contre les doublons vaut maintenant pour les fichiers importés (1.6) et pour les treize saisies nommées dans cette fiche ; les autres formulaires, qui demandent le réseau, ne l'ont pas encore.
 
 ### Application Android du chauffeur
 

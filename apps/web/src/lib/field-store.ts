@@ -89,13 +89,22 @@ async function setCurrent(owner: Owner | null) {
   if (owner) await db.put('settings', owner, 'current');
   else await db.delete('settings', 'current');
 }
+/** Ce qui a été lu s'efface après la durée de vie d'une session, même sans réseau : un téléphone perdu finit par se vider. */
 export async function snapshotOf(owner: Owner): Promise<Snapshot | null> {
-  return (await (await database()).get('holders', keyOf(owner)))?.read ?? null;
+  const holder = await (await database()).get('holders', keyOf(owner));
+  if (!holder?.read) return null;
+  if (Date.now() - Date.parse(holder.read.readAt) <= holder.read.data.keepDays * 86_400_000) return holder.read;
+  await forgetRead(holder);
+  return null;
 }
 export async function keepSnapshot(owner: Owner, email: string, data: FieldResponse): Promise<Snapshot> {
   const now = Date.now();
   const read = { data, readAt: new Date(now).toISOString(), clockGap: Date.parse(data.serverTime) - now };
-  await (await database()).put('holders', { ...owner, email, read });
+  const transaction = (await database()).transaction(['settings', 'holders'], 'readwrite');
+  const current = await transaction.objectStore('settings').get('current');
+  // La personne s'est déconnectée pendant la lecture : rien ne revient sur le téléphone.
+  if (typeof current === 'object' && sameOwner(current, owner)) await transaction.objectStore('holders').put({ ...owner, email, read });
+  await transaction.done;
   // Sans cela, le navigateur peut effacer ces données quand la place manque. Il peut refuser : la page marche quand même.
   void navigator.storage.persist();
   return read;
@@ -176,7 +185,10 @@ export type NewEntry = Pick<HeldEntry, 'kind' | 'path' | 'body' | 'about'> & Par
  * l'identifiant d'une saisie refusée la remplace, à son rang et à son heure : celles qui l'attendent la retrouvent.
  */
 export async function hold(owner: Owner, given: NewEntry[], draft: string) {
-  const transaction = (await database()).transaction(['entries', 'files', 'drafts'], 'readwrite', { durability: 'strict' });
+  const transaction = (await database()).transaction(['holders', 'entries', 'files', 'drafts'], 'readwrite', { durability: 'strict' });
+  const holder = await transaction.objectStore('holders').get(keyOf(owner));
+  // Déconnectée dans un autre onglet : la saisie n'aurait plus de place, l'écran le dit et garde le formulaire.
+  if (!holder) throw new Error('Personne déconnectée de ce téléphone');
   const entries = transaction.objectStore('entries');
   let rank = Math.max(0, ...(await entries.getAll()).map((one) => one.rank));
   for (const { photo, id = crypto.randomUUID(), ...entry } of given) {
@@ -188,6 +200,7 @@ export async function hold(owner: Owner, given: NewEntry[], draft: string) {
       rank: replaced?.rank ?? rank,
       ...owner,
       capturedAt: replaced?.capturedAt ?? new Date().toISOString(),
+      clockGap: replaced ? replaced.clockGap : (holder.read?.clockGap ?? null),
       needs: entry.needs ?? [],
       ...(photo && { fileName: photo.name }),
       state: 'WAITING',
@@ -222,7 +235,7 @@ export async function dropEntries(ids: string[]) {
 export async function retryEntry(entry: HeldEntry) {
   const waiting: HeldEntry = { ...entry, state: 'WAITING' };
   delete waiting.refusal;
-  await (await database()).put('entries', waiting);
+  await rewrite(waiting);
   tell();
 }
 /** Les saisies reçues, déjà visibles dans ce qui vient d'être lu, ne servent plus, sauf si une autre les attend. */
@@ -233,11 +246,15 @@ export async function dropReceived(owner: Owner, { readAt }: Snapshot) {
   if (old.length > 0) await dropEntries(old.map(({ id }) => id));
 }
 
+/** Une saisie effacée pendant l'envoi, par une déconnexion, ne se réécrit pas. */
+async function rewrite(entry: HeldEntry) {
+  const transaction = (await database()).transaction('entries', 'readwrite');
+  if ((await transaction.store.getKey(entry.id)) !== undefined) await transaction.store.put(entry);
+  await transaction.done;
+}
 const store: HeldStore = {
   list: entriesOf,
-  put: async (entry) => {
-    await (await database()).put('entries', entry);
-  },
+  put: rewrite,
   file: async (id) => {
     const bytes = await (await database()).get('files', id);
     return bytes ? new Uint8Array(bytes) : null;
@@ -277,7 +294,10 @@ export async function draftsOf(owner: Owner): Promise<string[]> {
 }
 export const draftOf = async (owner: Owner, form: string) => (await (await database()).get('drafts', [...keyOf(owner), form])) ?? null;
 export async function keepDraft(draft: Draft) {
-  await (await database()).put('drafts', draft);
+  const transaction = (await database()).transaction(['holders', 'drafts'], 'readwrite');
+  // Déconnectée dans un autre onglet : ce qu'elle tape encore ici ne reste pas sur le téléphone.
+  if (await transaction.objectStore('holders').getKey(keyOf(draft))) await transaction.objectStore('drafts').put(draft);
+  await transaction.done;
 }
 export async function dropDraft(owner: Owner, form: string) {
   const db = await database();

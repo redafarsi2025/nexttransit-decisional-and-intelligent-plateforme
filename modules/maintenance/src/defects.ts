@@ -24,7 +24,7 @@ export interface NewDefect {
   /** Déclarer aussi l'actif immobilisé (panne), depuis l'heure où l'anomalie a été vue. */
   immobilize: boolean;
   /** Saisie sans réseau : la version des arrêts que la personne voyait, et l'heure de son geste. Absent : en ligne. */
-  field?: { seenStop: string; happenedAt: Date } | undefined;
+  field?: { seenStop: string; happenedAt: Date; timeDoubtful: boolean } | undefined;
 }
 
 export interface ReportedDefect {
@@ -122,7 +122,7 @@ async function stopAsSeen(
   transaction: TenantTransaction,
   caller: Caller,
   target: Target,
-  { defectId, seenStop, happenedAt }: { defectId: DefectId; seenStop: string; happenedAt: Date },
+  { defectId, seenStop, happenedAt, timeDoubtful }: { defectId: DefectId; seenStop: string; happenedAt: Date; timeDoubtful: boolean },
 ): Promise<StopOutcome> {
   const { version, stopped, overlaps } = await transaction
     .selectFrom('maintenance.downtime_event')
@@ -132,7 +132,8 @@ async function stopAsSeen(
     .where('asset_id', '=', target.id)
     .executeTakeFirstOrThrow();
   if (stopped) return 'ALREADY';
-  if (version === seenStop && !overlaps) return 'STARTED';
+  // Le début d'un arrêt ne se corrige plus : une heure douteuse passe d'abord par une personne.
+  if (version === seenStop && !overlaps && !timeDoubtful) return 'STARTED';
   await transaction
     .insertInto('maintenance.field_conflict')
     .values({
@@ -145,6 +146,7 @@ async function stopAsSeen(
       seen_status: null,
       found_status: null,
       happened_at: happenedAt,
+      time_doubtful: timeDoubtful,
       reported_by: caller.membershipId,
     })
     .execute();

@@ -6,7 +6,7 @@ import {
   attachmentsQuery,
   attachmentWithdrawalRequest,
 } from '@nexttransit/contracts';
-import type { AttachmentId } from '@nexttransit/domain';
+import { AccessDenied, RuleViolation, type AttachmentId } from '@nexttransit/domain';
 import {
   attachFile,
   linkTo,
@@ -95,7 +95,13 @@ export class AttachmentsController {
         if (again) entry.tellAlreadyReceived();
         return { id: response, written: !again };
       },
-    );
+    ).catch(async (error: unknown) => {
+      // Refusé pour de bon : ses morceaux, jamais contrôlés ou infectés, ne restent pas. Une panne les garde.
+      if (uploadId !== undefined && (error instanceof RuleViolation || error instanceof AccessDenied)) {
+        await this.backend.inActiveTenant(session, (transaction, actor) => forgetUpload(transaction, writers(transaction, actor, session).uploads, uploadId));
+      }
+      throw error;
+    });
     return { attachmentId };
   }
 

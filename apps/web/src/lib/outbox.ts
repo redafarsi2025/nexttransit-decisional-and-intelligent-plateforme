@@ -21,6 +21,8 @@ export interface HeldEntry {
   body: Record<string, unknown>;
   /** Heure de l'horloge du téléphone, même fausse : le serveur ne croit que l'écart avec l'heure d'envoi. */
   capturedAt: string;
+  /** Écart avec l'horloge du serveur mesuré avant la saisie, en millisecondes ; `null` : inconnu. Il révèle une horloge changée depuis. */
+  clockGap: number | null;
   /**
    * Ce que la saisie attend d'une autre : la réponse `field` de la saisie `entry` se range dans le corps, à `at`
    * (« seen.step »). Tant que l'autre n'est pas reçue, celle-ci attend ; les suivantes partent.
@@ -43,6 +45,7 @@ export type Refusal = Extract<Answer<never>, { ok: false }>;
 export interface HeldStore {
   /** Toutes les saisies de cette personne chez ce client, dans l'ordre. */
   list: (owner: Owner) => Promise<HeldEntry[]>;
+  /** Réécrit une saisie gardée ; effacée entre-temps, elle ne revient pas. */
   put: (entry: HeldEntry) => Promise<void>;
   file: (entryId: string) => Promise<Uint8Array | null>;
   dropFile: (entryId: string) => Promise<void>;
@@ -69,7 +72,7 @@ export type Outcome = 'DONE' | 'OFFLINE' | 'SIGNED_OUT';
  * Ce que dit un refus. `STOP` : le serveur ne répond pas, rien d'autre ne passera. `LATER` : celle-ci seulement attendra.
  * `REFUSED` : renvoyée telle quelle, elle serait refusée de nouveau.
  */
-function verdictOf({ status, error, rule }: Refusal): 'STOP' | 'SIGNED_OUT' | 'LATER' | 'REFUSED' {
+function verdictOf({ status, error, rule }: Refusal, isFile: boolean): 'STOP' | 'SIGNED_OUT' | 'LATER' | 'REFUSED' {
   if (status === 401 || error === 'no_active_tenant' || error === 'second_factor_required') return 'SIGNED_OUT';
   // Une autre personne s'est connectée entre-temps : cette saisie attend la sienne.
   if (rule === 'sync.other_author') return 'SIGNED_OUT';
@@ -78,6 +81,8 @@ function verdictOf({ status, error, rule }: Refusal): 'STOP' | 'SIGNED_OUT' | 'L
   // L'antivirus ou le stockage est en panne : les saisies sans fichier passent quand même.
   if (error === 'files_unavailable') return 'LATER';
   if (status === 500) return 'LATER';
+  // Trop de photos en peu de temps : les pannes et les relevés passent quand même.
+  if (status === 429 && isFile) return 'LATER';
   if (error === 'network' || status === 0 || status === 408 || status === 429 || status > 500) return 'STOP';
   return 'REFUSED';
 }
@@ -150,7 +155,7 @@ export async function sendHeld(store: HeldStore, transport: Transport, owner: Ow
       if (entry.fileName !== undefined) await store.dropFile(id);
       continue;
     }
-    const verdict = verdictOf(answer);
+    const verdict = verdictOf(answer, entry.fileName !== undefined);
     if (verdict === 'STOP') return 'OFFLINE';
     if (verdict === 'SIGNED_OUT') return 'SIGNED_OUT';
     if (verdict === 'REFUSED') await settle(entry, { state: 'REFUSED', refusal: answer });
@@ -171,6 +176,7 @@ async function sendOne(
     [entryHeaders.capturedAt]: entry.capturedAt,
     [entryHeaders.sentAt]: phone.now().toISOString(),
     [entryHeaders.author]: entry.author,
+    ...(entry.clockGap !== null && { [entryHeaders.clockGap]: String(Math.round(entry.clockGap)) }),
   });
   if (entry.fileName === undefined) return transport.post(entry.path, body, headers());
   const bytes = await store.file(entry.id);

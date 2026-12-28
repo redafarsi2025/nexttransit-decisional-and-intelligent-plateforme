@@ -124,8 +124,8 @@ const segment = (code: number, body: Buffer) => {
   head.writeUInt16BE(body.length + 2, 2);
   return Buffer.concat([head, body]);
 };
-/** Une vraie photo JPEG d'un point, avec le modèle d'un téléphone et une position dans son Exif. `mark` la rend unique. */
-export function photoOf(mark: string = randomBytes(8).toString('hex')): Buffer {
+/** Une vraie photo JPEG d'un point, avec le modèle d'un téléphone et une position dans son Exif. `mark` la rend unique ; `padding` l'alourdit, 65 000 octets au plus. */
+export function photoOf(mark: string = randomBytes(8).toString('hex'), padding = 0): Buffer {
   const tiff = Buffer.alloc(74);
   tiff.write('II', 0, 'latin1');
   tiff.writeUInt16LE(42, 2);
@@ -147,7 +147,7 @@ export function photoOf(mark: string = randomBytes(8).toString('hex')): Buffer {
   );
   // Une table inutilisée, propre à chaque photo : deux photos n'ont pas la même empreinte.
   const table = segment(0xdb, Buffer.concat([Buffer.from([3]), Buffer.alloc(64, 1).fill(Buffer.from(mark).map((one) => one || 1), 0, 16)]));
-  return Buffer.concat([Buffer.from([0xff, 0xd8]), segment(0xe1, Buffer.concat([Buffer.from('Exif\0\0'), tiff])), table, pixels]);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), segment(0xe1, Buffer.concat([Buffer.from('Exif\0\0'), tiff])), segment(0xec, Buffer.alloc(padding)), table, pixels]);
 }
 
 function pdfOf(objects: string[], trailer = ''): Buffer {

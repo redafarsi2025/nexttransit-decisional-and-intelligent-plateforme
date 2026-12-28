@@ -41,6 +41,7 @@ import {
   reportDefect,
   triageDefect,
 } from '@nexttransit/maintenance';
+import { settings } from '@nexttransit/settings';
 import { happenedAt } from '@nexttransit/sync';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
@@ -53,6 +54,13 @@ import { Refusal } from './refusal.js';
 import { Valid } from './valid.pipe.js';
 
 const uuid = new Valid(z.uuid());
+
+/** L'heure du geste sur le terrain, et si une personne doit la vérifier. */
+async function gestureTime(transaction: TenantTransaction, entry: SentEntry | null): Promise<{ happenedAt: Date; timeDoubtful: boolean }> {
+  const { clockToleranceMinutes: toleranceMinutes, heldDays } = settings.field;
+  const { at, doubtful } = await happenedAt(transaction, entry?.held ?? null, { toleranceMinutes, heldDays });
+  return { happenedAt: at, timeDoubtful: doubtful };
+}
 
 /** Une heure saisie se lit dans le fuseau du client ; une date qui n'existe pas nomme son champ. */
 export async function instantOf(transaction: TenantTransaction, local: string, field: string): Promise<Date> {
@@ -103,7 +111,7 @@ export class MaintenanceController {
         description: body.description,
         observedAt: await instantOf(transaction, body.observedAt, 'observedAt'),
         immobilize: body.immobilize,
-        field: body.seenStop === undefined ? undefined : { seenStop: body.seenStop, happenedAt: await happenedAt(transaction, entry?.held ?? null) },
+        field: body.seenStop === undefined ? undefined : { seenStop: body.seenStop, ...(await gestureTime(transaction, entry)) },
       }),
     );
   }
@@ -232,8 +240,8 @@ export class MaintenanceController {
       const caller = writers(transaction, actor, session).maintenance;
       const move = { workOrderId: id as WorkOrderId, to: body.to, reason: body.reason };
       if (body.seen === undefined) return moveWorkOrder(transaction, caller, move);
-      const at = await happenedAt(transaction, entry?.held ?? null);
-      return moveSeenWorkOrder(transaction, caller, { ...move, seen: { ...body.seen, happenedAt: at } });
+      const seen = { ...body.seen, ...(await gestureTime(transaction, entry)) };
+      return moveSeenWorkOrder(transaction, caller, { ...move, seen });
     });
   }
 

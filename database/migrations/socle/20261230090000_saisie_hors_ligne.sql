@@ -105,6 +105,8 @@ CREATE TABLE maintenance.field_conflict (
   found_status text CHECK (found_status IN ('PROPOSED', 'APPROVED', 'WAITING_PARTS', 'IN_PROGRESS', 'TO_VERIFY', 'CLOSED', 'CANCELLED')),
   -- Heure du geste sur le terrain, l'écart de l'horloge de l'appareil déduit.
   happened_at timestamptz NOT NULL,
+  -- L'horloge de l'appareil a changé entre le geste et l'envoi, ou la saisie a trop attendu.
+  time_doubtful boolean NOT NULL,
   reported_by uuid NOT NULL,
   reported_at timestamptz NOT NULL DEFAULT statement_timestamp(),
   -- APPLIED : la version du terrain a été appliquée ; KEPT : la situation trouvée est gardée.
@@ -135,7 +137,7 @@ CREATE POLICY tenant_isolation ON maintenance.field_conflict
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 GRANT SELECT,
-  INSERT (tenant_id, kind, asset_id, defect_id, work_order_id, requested_status, seen_status, found_status, happened_at, reported_by),
+  INSERT (tenant_id, kind, asset_id, defect_id, work_order_id, requested_status, seen_status, found_status, happened_at, time_doubtful, reported_by),
   UPDATE (outcome, settled_by)
   ON maintenance.field_conflict TO nt_app;
 
@@ -183,6 +185,10 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.settled_by IS NOT NULL THEN
       RAISE EXCEPTION 'Réponse donnée à la création' USING ERRCODE = 'check_violation', CONSTRAINT = 'to_settle_new';
+    END IF;
+    -- Un double se déduit de deux anomalies ; un conflit a un auteur, celui de la transaction.
+    IF TG_TABLE_NAME = 'field_conflict' AND actor IS NOT NULL AND (to_jsonb(NEW) ->> 'reported_by')::uuid <> actor THEN
+      RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'to_settle_reporter';
     END IF;
     RETURN NEW;
   END IF;

@@ -7,12 +7,11 @@ import { dropEntries, retryEntry, withDependents, type Snapshot } from '../../li
 import { blockedBy, type HeldEntry } from '../../lib/outbox';
 import { card } from '../card';
 import { Instant, RefusalText } from './common';
-import { serverNow } from './field-state';
 import { ShortList } from './views';
 
 const order: Record<HeldEntry['state'], number> = { REFUSED: 0, WAITING: 1, TO_SETTLE: 2, RECEIVED: 3 };
 
-export function FieldQueue({ entries, snapshot, onCorrect }: { entries: HeldEntry[]; snapshot: Snapshot; onCorrect: (entry: HeldEntry) => void }) {
+export function FieldQueue({ entries, snapshot, blocked, onCorrect }: { entries: HeldEntry[]; snapshot: Snapshot; blocked: string | null; onCorrect: (entry: HeldEntry) => void }) {
   const t = useTranslations('Field.queue');
   const sorted = entries.toSorted((one, other) => order[one.state] - order[other.state] || one.rank - other.rank);
   return (
@@ -25,7 +24,7 @@ export function FieldQueue({ entries, snapshot, onCorrect }: { entries: HeldEntr
           {(shown) => (
             <ul className="defect-list">
               {shown.map((entry) => (
-                <EntryItem key={entry.id} entry={entry} all={entries} snapshot={snapshot} onCorrect={onCorrect} />
+                <EntryItem key={entry.id} entry={entry} all={entries} snapshot={snapshot} blocked={blocked === entry.id} onCorrect={onCorrect} />
               ))}
             </ul>
           )}
@@ -41,7 +40,7 @@ function gist({ body, fileName }: HeldEntry): string | null {
   return typeof found === 'string' ? found : null;
 }
 
-function EntryItem({ entry, all, snapshot, onCorrect }: { entry: HeldEntry; all: HeldEntry[]; snapshot: Snapshot; onCorrect: (entry: HeldEntry) => void }) {
+function EntryItem({ entry, all, snapshot, blocked, onCorrect }: { entry: HeldEntry; all: HeldEntry[]; snapshot: Snapshot; blocked: boolean; onCorrect: (entry: HeldEntry) => void }) {
   const t = useTranslations('Field.queue');
   const m = useTranslations('Maintenance');
   const fleet = useTranslations('Fleet');
@@ -51,7 +50,7 @@ function EntryItem({ entry, all, snapshot, onCorrect }: { entry: HeldEntry; all:
   const dependents = withDependents(entry.id, all);
   const text = gist(entry);
   // L'heure du geste, corrigée de l'écart mesuré avec le serveur.
-  const at = new Date(Date.parse(entry.capturedAt) + serverNow(snapshot).getTime() - Date.now());
+  const at = new Date(Date.parse(entry.capturedAt) + (entry.clockGap ?? snapshot.clockGap));
   return (
     <li>
       <div className="defect-head">
@@ -85,6 +84,12 @@ function EntryItem({ entry, all, snapshot, onCorrect }: { entry: HeldEntry; all:
             </div>
           </div>
         ) : (
+          <>
+          {blocked && (
+            <p className="warning" role="alert">
+              {t('formBegun')}
+            </p>
+          )}
           <div className="actions">
             {state === 'REFUSED' && entry.form !== undefined && entry.kind !== 'WORK_ORDER_STATUS' && (
               <button type="button" onClick={() => { onCorrect(entry); }}>
@@ -100,6 +105,7 @@ function EntryItem({ entry, all, snapshot, onCorrect }: { entry: HeldEntry; all:
               {t('drop')}
             </button>
           </div>
+          </>
         ))}
     </li>
   );

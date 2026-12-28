@@ -5,6 +5,7 @@ import { entryHeaders, fieldResponse, toSettleResponse, type FieldResponse, type
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sendHeld, type HeldEntry, type HeldStore, type Phone, type Transport } from '../../apps/web/src/lib/outbox.js';
+import { settings } from '@nexttransit/settings';
 import { photoOf, startStorageOnly } from './files.ts';
 import { call, fleetOf } from './fleet.ts';
 import { startProduct, type Product } from './product.ts';
@@ -58,16 +59,22 @@ const stopsOf = async ({ owner, assetId }: Place) =>
 type Trouble = 'LOST' | 'UNANSWERED' | 'CLOSED';
 class ClosedApplication extends Error {}
 
+const partBytes = settings.field.partMinimumKibibytes * 1024;
+/** Une photo de quatre morceaux. */
+const longPhoto = () => photoOf(undefined, partBytes * 3);
+
 /** Un téléphone : sa mémoire survit à la fermeture de l'application ; son réseau et son horloge se dérèglent. */
 async function phoneOf(person: { cookie: string }, { clock = () => new Date() }: { clock?: () => Date } = {}) {
   const memory = new Map<string, string>();
   const files = new Map<string, Uint8Array>();
   const cached = fieldResponse.parse(await call(product, person.cookie, 'GET', '/field'));
+  // Mesuré une fois, à la dernière lecture : c'est ce que le téléphone croit savoir de son horloge.
+  const clockGap = Date.parse(cached.serverTime) - clock().getTime();
   const tenantId = await tenantOf(person as Person);
   const owner = { tenantId, author: cached.author };
-  const device: Phone = { device: randomUUID(), now: clock, partBytes: 100 };
+  const device: Phone = { device: randomUUID(), now: clock, partBytes };
   const sent: string[] = [];
-  const state = { cookie: person.cookie, trouble: null as ((method: string, path: string) => Trouble | null) | null };
+  const state = { cookie: person.cookie, trouble: null as ((method: string, path: string) => Trouble | null) | null, busy: null as ((path: string) => boolean) | null };
 
   const store: HeldStore = {
     list: ({ tenantId: tenant, author }) =>
@@ -89,6 +96,7 @@ async function phoneOf(person: { cookie: string }, { clock = () => new Date() }:
   };
   const carry = async (method: 'GET' | 'POST', path: string, body?: unknown, headers?: Record<string, string>) => {
     const trouble = state.trouble?.(method, path) ?? null;
+    if (state.busy?.(path)) return { ok: false as const, status: 429, error: 'too_many_requests' as const };
     if (trouble === 'LOST') return { ok: false as const, status: 0, error: 'network' as const };
     sent.push(`${method} ${path.replace(/[0-9a-f-]{36}/g, ':id')}`);
     const answer = await product.send(method, path, { cookie: state.cookie, ...(body !== undefined && { body }), ...(headers && { headers }) });
@@ -111,6 +119,7 @@ async function phoneOf(person: { cookie: string }, { clock = () => new Date() }:
       rank,
       ...owner,
       capturedAt: clock().toISOString(),
+      clockGap,
       needs: [],
       about: '',
       state: 'WAITING',
@@ -225,7 +234,7 @@ describe('les neuf essais obligatoires', () => {
     const place = await placeOf();
     const phone = await phoneOf(place.owner);
     const defect = await phone.breakdown(place.assetId, 'Pneu entaillé');
-    const bytes = photoOf();
+    const bytes = longPhoto();
     const photo = await phone.photo(defect, bytes);
     let parts = 0;
     phone.state.trouble = (method, path) => {
@@ -239,7 +248,7 @@ describe('les neuf essais obligatoires', () => {
     phone.sent.length = 0;
     expect(await phone.send()).toBe('DONE');
     // Deux morceaux étaient arrivés : ils ne repartent pas.
-    expect(phone.sent.filter((one) => one.endsWith('/parts'))).toHaveLength(Math.ceil(bytes.length / 100) - 2);
+    expect(phone.sent.filter((one) => one.endsWith('/parts'))).toHaveLength(Math.ceil(bytes.length / partBytes) - 2);
     expect(phone.read(photo).state).toBe('RECEIVED');
     expect(phone.files.size).toBe(0);
     expect(await attachmentsOf(place, String(resultOf(phone, defect)['defectId']))).toHaveLength(1);
@@ -315,11 +324,12 @@ describe('les neuf essais obligatoires', () => {
   it('6. horloge fausse : l’heure du geste est juste, même avec une horloge en avance d’un an', async () => {
     const place = await placeOf();
     const year = 365 * 24 * 3_600_000;
-    const wait = { elapsed: 0 };
-    const phone = await phoneOf(place.owner, { clock: () => new Date(Date.now() + year + wait.elapsed) });
+    const hours = { back: 0 };
+    const phone = await phoneOf(place.owner, { clock: () => new Date(Date.now() + year - hours.back) });
+    // Saisie il y a deux heures, envoyée maintenant.
+    hours.back = 2 * 3_600_000;
     const defect = await phone.breakdown(place.assetId, 'Moteur calé', { immobilize: true });
-    // Envoyée deux heures après avoir été saisie.
-    wait.elapsed = 2 * 3_600_000;
+    hours.back = 0;
     expect(await phone.send()).toBe('DONE');
     expect(resultOf(phone, defect)).toMatchObject({ stop: 'STARTED' });
     const [stop] = await stopsOf(place);
@@ -329,6 +339,39 @@ describe('les neuf essais obligatoires', () => {
     await phone.store.put({ ...phone.read(future), body: { ...phone.read(future).body, observedAt: '2099-01-01T08:00' } });
     expect(await phone.send()).toBe('DONE');
     expect(phone.read(future)).toMatchObject({ state: 'REFUSED', refusal: { rule: 'maintenance.date_future' } });
+  });
+
+  it('horloge remise à l’heure pendant l’attente : la panne est gardée, l’heure de l’arrêt se vérifie', async () => {
+    const day = 24 * 3_600_000;
+    for (const drift of [-400 * day, 400 * day]) {
+      const place = await placeOf();
+      const wrong = { by: drift };
+      const phone = await phoneOf(place.owner, { clock: () => new Date(Date.now() + wrong.by) });
+      const defect = await phone.breakdown(place.assetId, 'Boîte bloquée', { immobilize: true });
+      wrong.by = 0;
+      expect(await phone.send()).toBe('DONE');
+      expect(resultOf(phone, defect)).toMatchObject({ stop: 'TO_SETTLE', downtimeId: null });
+      expect([(await defectsOf(place)).length, (await stopsOf(place)).length]).toEqual([1, 0]);
+      const [conflict] = (await settling(place.owner)).conflicts;
+      expect(conflict).toMatchObject({ kind: 'STOP', timeDoubtful: true });
+      // L'écart mesuré avant le geste donne quand même la bonne heure à proposer.
+      expect(Math.abs(Date.parse(conflict?.happenedAt ?? '') - Date.now())).toBeLessThan(60_000);
+    }
+  });
+
+  it('un arrêt gardé trop longtemps, ou sans écart d’horloge connu, attend une personne', async () => {
+    const late = await placeOf();
+    const phone = await phoneOf(late.owner);
+    // Une horloge juste, un geste vieux de plus que la durée permise.
+    const old = new Date(Date.now() - (settings.field.heldDays + 1) * 24 * 3_600_000).toISOString();
+    await phone.breakdown(late.assetId, 'Oubliée', { immobilize: true, capturedAt: old });
+    expect(await phone.send()).toBe('DONE');
+    expect((await settling(late.owner)).conflicts).toMatchObject([{ kind: 'STOP', timeDoubtful: true }]);
+    const unknown = await placeOf();
+    const other = await phoneOf(unknown.owner);
+    await other.breakdown(unknown.assetId, 'Sans mesure', { immobilize: true, clockGap: null });
+    expect(await other.send()).toBe('DONE');
+    expect((await settling(unknown.owner)).conflicts).toMatchObject([{ timeDoubtful: true }]);
   });
 
   it('7. session expirée : rien ne s’efface, tout part après la reconnexion de la même personne', async () => {
@@ -516,7 +559,7 @@ describe('ce qui demande le réseau, et ce qui n’arrête pas la file', () => {
     expect(answer.status).toBe(400);
   });
 
-  it('un fichier trop lourd ou discontinu ne s’accumule pas', async () => {
+  it('un morceau qui ne suit pas est refusé, un morceau déjà reçu ne s’écrit pas deux fois', async () => {
     const place = await placeOf();
     const upload = `/uploads/${randomUUID()}/parts`;
     const part = (startsAt: number) => product.send('POST', upload, { cookie: place.owner.cookie, body: { startsAt, content: 'AAAA' } });
@@ -528,6 +571,90 @@ describe('ce qui demande le réseau, et ce qui n’arrête pas la file', () => {
       upload.split('/')[2],
     ]);
     expect(rows).toEqual([{ count: 1 }]);
+  });
+
+  const partsFor = (person: Person) => {
+    const send = (uploadId: string, startsAt: number, bytes: Buffer) =>
+      product.send('POST', `/uploads/${uploadId}/parts`, { cookie: person.cookie, body: { startsAt, content: bytes.toString('base64') } });
+    const kept = async (uploadId: string) =>
+      (await admin.query<{ count: number }>('SELECT count(*)::integer AS count FROM ops.sync_upload_part WHERE upload_id = $1', [uploadId])).rows[0]?.count;
+    return { send, kept };
+  };
+
+  it('des miettes ne s’accumulent pas : seul le dernier morceau est petit', async () => {
+    const { owner } = await placeOf();
+    const { send, kept } = partsFor(owner);
+    const id = randomUUID();
+    expect((await send(id, 0, Buffer.alloc(partBytes))).status).toBe(200);
+    expect((await send(id, partBytes, Buffer.alloc(1))).status).toBe(200);
+    expect((await send(id, partBytes + 1, Buffer.alloc(1))).json()).toMatchObject({ rule: 'sync.upload_part_small' });
+    expect(await kept(id)).toBe(2);
+  });
+
+  it('un fichier trop lourd est refusé avant d’être entier', async () => {
+    const { owner } = await placeOf();
+    const { send, kept } = partsFor(owner);
+    const tenant = await tenantOf(owner);
+    const id = randomUUID();
+    // Tout ce qui est permis est déjà arrivé, sauf un octet.
+    await admin.query(
+      `INSERT INTO ops.sync_upload_part (tenant_id, upload_id, created_by, starts_at, bytes)
+       SELECT $1, $2, m.id, 0, decode(repeat('00', $3), 'hex') FROM iam.tenant_membership m WHERE m.tenant_id = $1`,
+      [tenant, id, services.files.maxBytes - 1],
+    );
+    expect((await send(id, services.files.maxBytes - 1, Buffer.alloc(2))).json()).toMatchObject({ rule: 'sync.upload_too_large' });
+    expect(await kept(id)).toBe(1);
+  });
+
+  it('trop de fichiers à demi envoyés : le suivant attend, et un envoi abandonné laisse sa place', async () => {
+    const { owner } = await placeOf();
+    const { send, kept } = partsFor(owner);
+    const tenant = await tenantOf(owner);
+    await admin.query(
+      `INSERT INTO ops.sync_upload_part (tenant_id, upload_id, created_by, starts_at, bytes, created_at)
+       SELECT $1, uuidv7(), m.id, 0, 'x', statement_timestamp() - interval '1 day'
+       FROM iam.tenant_membership m, generate_series(1, $2) WHERE m.tenant_id = $1`,
+      [tenant, settings.field.pendingFiles],
+    );
+    const id = randomUUID();
+    expect((await send(id, 0, Buffer.alloc(1))).json()).toMatchObject({ rule: 'sync.uploads_full' });
+    await admin.query('ALTER TABLE ops.sync_upload_part DISABLE TRIGGER USER');
+    await admin.query(`UPDATE ops.sync_upload_part SET created_at = created_at - make_interval(days => $2) WHERE tenant_id = $1`, [tenant, settings.field.partKeepDays]);
+    await admin.query('ALTER TABLE ops.sync_upload_part ENABLE TRIGGER USER');
+    expect((await send(id, 0, Buffer.alloc(1))).status).toBe(200);
+    const { rows } = await admin.query<{ count: number }>('SELECT count(*)::integer AS count FROM ops.sync_upload_part WHERE tenant_id = $1', [tenant]);
+    expect([rows[0]?.count, await kept(id)]).toEqual([1, 1]);
+  });
+
+  it('qui ne peut rien joindre n’envoie aucun morceau', async () => {
+    const { owner } = await placeOf();
+    const { send, kept } = partsFor(await product.colleague(owner, 'AUDITOR'));
+    const id = randomUUID();
+    expect((await send(id, 0, Buffer.alloc(1))).status).toBe(403);
+    expect(await kept(id)).toBe(0);
+  });
+
+  it('un fichier refusé pour de bon ne laisse aucun morceau', async () => {
+    const place = await placeOf();
+    const phone = await phoneOf(place.owner);
+    const defect = await phone.breakdown(place.assetId, 'Rétroviseur cassé');
+    const photo = await phone.photo(defect, Buffer.alloc(partBytes + 1, 'pas une photo'));
+    expect(await phone.send()).toBe('DONE');
+    expect(phone.read(photo).state).toBe('REFUSED');
+    expect(await partsFor(place.owner).kept(photo)).toBe(0);
+    // Le téléphone, lui, garde la photo : la personne choisit de la reprendre ou de la supprimer.
+    expect(phone.files.has(photo)).toBe(true);
+  });
+
+  it('trop de photos en peu de temps : les pannes passent quand même', async () => {
+    const place = await placeOf();
+    const phone = await phoneOf(place.owner);
+    const first = await phone.breakdown(place.assetId, 'Première');
+    const photo = await phone.photo(first, photoOf());
+    const second = await phone.breakdown(place.assetId, 'Seconde');
+    phone.state.busy = (path) => path.endsWith('/parts');
+    expect(await phone.send()).toBe('DONE');
+    expect([first, photo, second].map((id) => phone.read(id).state)).toEqual(['RECEIVED', 'WAITING', 'RECEIVED']);
   });
 });
 
@@ -570,6 +697,70 @@ describe('les règles de la base, en SQL direct', () => {
     expect(await set(one, one, 'SAME')).toBe('to_settle_done');
   });
 
+  /** Un client avec deux personnes, une anomalie de chacune et un ordre : de quoi écrire toutes les lignes. */
+  async function scene() {
+    const place = await placeOf();
+    const technician = await product.colleague(place.owner, 'TECHNICIAN');
+    const defects: string[] = [];
+    for (const [person, systemCode] of [[place.owner, 'BRAKES'], [technician, 'ENGINE']] as const) {
+      const body = { severity: 'LOW', systemCode, description: 'Bruit', observedAt: '2026-12-10T08:00', immobilize: false };
+      defects.push((await call<{ defectId: string }>(product, person.cookie, 'POST', `/assets/${place.assetId}/defects`, body)).defectId);
+    }
+    const order = await approvedOrder(place);
+    const tenant = await tenantOf(place.owner);
+    const { rows } = await admin.query<{ id: string }>('SELECT id FROM iam.tenant_membership WHERE tenant_id = $1 ORDER BY id', [tenant]);
+    const [self, colleague] = rows.map(({ id }) => id) as [string, string];
+    const insert = (table: string, row: Record<string, unknown>) =>
+      refused(() =>
+        inTenant(app, tenant, async () => {
+          await app.query(`SELECT set_config('app.actor_kind', 'MEMBER', true), set_config('app.actor_id', $1, true)`, [self]);
+          const names = Object.keys(row);
+          await app.query(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map((_, index) => `$${String(index + 1)}`).join(', ')})`, Object.values(row));
+        }),
+      );
+    return { tenant, assetId: place.assetId, defects: defects as [string, string], order, self, colleague, insert };
+  }
+
+  it('une saisie reçue porte le nom de qui l’envoie, et son appareil avec ses deux heures', async () => {
+    const { tenant, self, colleague, insert } = await scene();
+    const row = (more: object) => ({ tenant_id: tenant, id: randomUUID(), kind: 'DEFECT', request_sha256: '0'.repeat(64), created_by: self, ...more });
+    expect(await insert('ops.sync_operation', row({}))).toBe('accepté');
+    expect(await insert('ops.sync_operation', row({ created_by: colleague }))).toBe('sync_actor');
+    expect(await insert('ops.sync_operation', row({ device_id: randomUUID() }))).toBe('sync_operation_device_check');
+  });
+
+  it('un morceau de fichier ne s’écrit qu’une fois à sa place, sous son propre nom', async () => {
+    const { tenant, self, colleague, insert } = await scene();
+    const row = { tenant_id: tenant, upload_id: randomUUID(), created_by: self, starts_at: 0, bytes: Buffer.from('x') };
+    expect(await insert('ops.sync_upload_part', { ...row, created_by: colleague })).toBe('sync_actor');
+    expect(await insert('ops.sync_upload_part', row)).toBe('accepté');
+    expect(await insert('ops.sync_upload_part', row)).toBe('sync_upload_part_start_key');
+  });
+
+  it('un conflit dit de quoi il parle, au passé, sous le nom de son auteur, et naît sans réponse', async () => {
+    const { tenant, assetId, defects, order, self, colleague, insert } = await scene();
+    const table = 'maintenance.field_conflict';
+    const stop = { tenant_id: tenant, kind: 'STOP', asset_id: assetId, defect_id: defects[0], happened_at: '2026-12-10T08:00Z', time_doubtful: false, reported_by: self };
+    expect(await insert(table, stop)).toBe('accepté');
+    expect(await insert(table, { ...stop, reported_by: colleague })).toBe('to_settle_reporter');
+    expect(await insert(table, { ...stop, happened_at: '2099-01-01T00:00Z' })).toBe('field_conflict_happened_check');
+    expect(await insert(table, { ...stop, work_order_id: order })).toBe('field_conflict_subject_check');
+    expect(await insert(table, { ...stop, kind: 'WORK_ORDER_STATUS' })).toBe('field_conflict_subject_check');
+    // L'application n'a pas le droit d'écrire la réponse en même temps ; la base le refuse même à qui l'aurait.
+    const answered = `INSERT INTO maintenance.field_conflict (tenant_id, kind, asset_id, defect_id, happened_at, time_doubtful, reported_by, outcome, settled_by, settled_at)
+      VALUES ($1, 'STOP', $2, $3, '2026-12-10T08:00Z', false, $4, 'KEPT', $4, now())`;
+    expect(await refused(() => admin.query(answered, [tenant, assetId, defects[0], self]))).toBe('to_settle_new');
+  });
+
+  it('un double unit deux anomalies distinctes, une seule fois', async () => {
+    const { tenant, assetId, defects, insert } = await scene();
+    const table = 'maintenance.defect_double';
+    const pair = { tenant_id: tenant, asset_id: assetId, defect_id: defects[1], other_id: defects[0] };
+    expect(await insert(table, pair)).toBe('accepté');
+    expect(await insert(table, { ...pair, other_id: defects[1] })).toBe('defect_double_pair_check');
+    expect(await insert(table, pair)).toBe('defect_double_pair_key');
+  });
+
   it('un accès support n’écrit aucune saisie', async () => {
     const place = await placeOf();
     const tenant = await tenantOf(place.owner);
@@ -585,5 +776,11 @@ describe('les règles de la base, en SQL direct', () => {
     expect(await support(operation, [tenant, randomUUID(), '0'.repeat(64), rows[0]?.id])).toBe('sync_support');
     const part = `INSERT INTO ops.sync_upload_part (tenant_id, upload_id, created_by, starts_at, bytes) VALUES ($1, $2, $3, 0, 'x')`;
     expect(await support(part, [tenant, randomUUID(), rows[0]?.id])).toBe('sync_support');
+    const defect = `/assets/${place.assetId}/defects`;
+    const body = { severity: 'LOW', systemCode: null, description: 'Bruit', observedAt: '2026-12-10T08:00', immobilize: false };
+    const { defectId } = await call<{ defectId: string }>(product, place.owner.cookie, 'POST', defect, body);
+    const conflict = `INSERT INTO maintenance.field_conflict (tenant_id, kind, asset_id, defect_id, happened_at, time_doubtful, reported_by)
+      VALUES ($1, 'STOP', $2, $3, '2026-12-10T08:00Z', false, $4)`;
+    expect(await support(conflict, [tenant, place.assetId, defectId, rows[0]?.id])).toBe('to_settle_support');
   });
 });

@@ -66,5 +66,5 @@ export type {
   WatchedMeasurement,
 } from './inspections.js';
 export { defectFileRights, inspectionFileRights, workOrderFileRights } from './file-rights.js';
-export { fieldAssets, fieldWork, listToSettle, settleConflict, settleDouble } from './field.js';
+export { demandFieldFiles, fieldAssets, fieldWork, listToSettle, settleConflict, settleDouble } from './field.js';
 export type { FieldAsset } from './field.js';

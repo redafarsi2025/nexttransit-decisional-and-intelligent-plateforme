@@ -7,7 +7,7 @@ import type { Redis } from 'ioredis';
 import { Refusal } from './refusal.js';
 
 /** Les limites elles-mêmes sont des hypothèses, avec les durées des comptes. */
-export const quotas = { ...accountQuotas, upload: settings.files.upload } satisfies Record<string, Quota>;
+export const quotas = { ...accountQuotas, upload: settings.files.upload, uploadPart: settings.field.parts } satisfies Record<string, Quota>;
 
 /** Une personne reçoit souvent un bloc IPv6 entier : il compte pour un seul réseau. */
 export function networkOf(ip: string): string {

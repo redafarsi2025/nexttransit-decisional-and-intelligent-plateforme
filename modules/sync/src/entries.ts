@@ -11,6 +11,8 @@ export interface Held {
   capturedAt: Date;
   sentAt: Date;
   author: MembershipId;
+  /** Écart avec l'horloge du serveur, mesuré avant le geste, en millisecondes ; `null` : jamais mesuré. */
+  clockGap: number | null;
 }
 export interface Entry {
   id: string;
@@ -26,16 +28,38 @@ export interface Request {
 
 const fingerprint = ({ kind, content }: Request) => createHash('sha256').update(JSON.stringify([kind, content])).digest('hex');
 
-/**
- * L'heure du geste, selon l'horloge de la base : l'appareil dit depuis combien de temps il garde la saisie, et seul cet
- * écart est cru. Une horloge fausse d'un an donne donc la bonne heure. Jamais future.
- */
-export async function happenedAt(transaction: TenantTransaction, held: Held | null): Promise<Date> {
-  const waited = held ? Math.max(0, held.sentAt.getTime() - held.capturedAt.getTime()) : 0;
+export interface ClockLimits {
+  toleranceMinutes: number;
+  heldDays: number;
+}
+export interface Happened {
+  at: Date;
+  /** L'horloge a changé entre le geste et l'envoi, ou la saisie a trop attendu : une personne vérifie l'heure. */
+  doubtful: boolean;
+}
+
+/** L'heure de la base. */
+export async function databaseNow(transaction: TenantTransaction): Promise<Date> {
   const { rows } = await sql<{ at: Date }>`SELECT statement_timestamp() AS at`.execute(transaction);
   const [now] = rows;
   if (!now) throw new Error('Heure de la base absente');
-  return new Date(now.at.getTime() - waited);
+  return now.at;
+}
+
+/**
+ * L'heure du geste, selon l'horloge de la base : l'appareil dit depuis combien de temps il garde la saisie. Une horloge
+ * fausse d'un an donne donc la bonne heure, si elle n'a pas changé entre-temps ; l'écart mesuré avant le geste le dit.
+ * S'il a changé, l'heure vient de cet écart, et elle est douteuse. Jamais future.
+ */
+export async function happenedAt(transaction: TenantTransaction, held: Held | null, { toleranceMinutes, heldDays }: ClockLimits): Promise<Happened> {
+  const at = await databaseNow(transaction);
+  if (!held) return { at, doubtful: false };
+  const [now, captured, sent] = [at.getTime(), held.capturedAt.getTime(), held.sentAt.getTime()];
+  const tolerance = toleranceMinutes * 60_000;
+  const waited = sent - captured;
+  const steady = held.clockGap !== null && Math.abs(now - sent - held.clockGap) <= tolerance && waited >= -tolerance;
+  const found = steady || held.clockGap === null ? now - Math.max(0, waited) : captured + held.clockGap;
+  return { at: new Date(Math.max(0, Math.min(now, found))), doubtful: !steady || waited > heldDays * 86_400_000 };
 }
 
 /** La première réponse, si cette saisie est déjà reçue. */

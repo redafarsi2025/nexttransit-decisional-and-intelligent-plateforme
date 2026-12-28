@@ -4143,12 +4143,13 @@
       "at": "Entered on <date></date>",
       "blocked": "It is waiting for a refused entry: correct that one first.",
       "blockedGone": "The entry it needs was deleted: it will not leave.",
-      "toSettle": "Received, but the situation had changed. Someone chooses in the “To settle” tab.",
+      "toSettle": "Received. The situation had changed, or the time needs checking: someone chooses in the “To settle” tab.",
       "correct": "Correct",
       "retry": "Send again",
       "drop": "Delete",
       "dropWarning": "{count, plural, one {This entry will be deleted from this phone. The server has not kept it: it will be lost.} other {This entry and those that depend on it (# in all) will be deleted from this phone. The server has not kept them: they will be lost.}}",
-      "dropConfirm": "Delete for good"
+      "dropConfirm": "Delete for good",
+      "formBegun": "Another form has been started for the same equipment. Send it or discard it in the “Enter” tab, then correct this entry."
     },
     "settle": {
       "title": "To settle",
@@ -4179,7 +4180,9 @@
       "reasonHint": "Required only if it is the same breakdown. One defect remains, the other is rejected with this reason.",
       "same": "It is the same",
       "different": "These are two breakdowns",
-      "notYoursDouble": "The person who triages defects on this site will choose."
+      "notYoursDouble": "The person who triages defects on this site will choose.",
+      "timeDoubtful": "The phone’s clock changed before sending, or the entry waited a long time. Check the time with the person: it cannot be corrected afterwards.",
+      "doubleRule": "Matched by a provisional rule (ASSUMPTION): same equipment, same system, two people."
     },
     "labels": {
       "open": "QR label",
@@ -4201,7 +4204,8 @@
       "upload_gap": "A piece of the photo is missing. Sending will resume by itself.",
       "upload_missing": "The photo is no longer on this phone or did not arrive whole. Take it again.",
       "upload_too_large": "The file is over the allowed size.",
-      "uploads_full": "Too many photos are half sent. Sending will resume by itself."
+      "uploads_full": "Too many photos are half sent. Sending will resume by itself.",
+      "upload_part_small": "The photo arrived in parts that are too small. Take it again."
     }
   }
 }

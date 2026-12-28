@@ -233,6 +233,7 @@ export interface SeenOrder {
   /** Nombre de changements d'état. */
   step: number;
   happenedAt: Date;
+  timeDoubtful: boolean;
 }
 export interface MoveResult {
   outcome: (typeof moveOutcomes)[number];
@@ -280,6 +281,7 @@ export async function moveSeenWorkOrder(
       seen_status: seen.status,
       found_status: order.status,
       happened_at: seen.happenedAt,
+      time_doubtful: seen.timeDoubtful,
       reported_by: caller.membershipId,
     })
     .execute();

@@ -88,6 +88,13 @@ const recordAuthors = (transaction: TenantTransaction, { self }: Reader, authors
     subjectIds: [...new Set(authors)].filter((id) => id !== self),
   });
 
+/** Qui peut joindre une photo depuis le terrain : une panne qu'il signale, un ordre qu'il fait, sur un site au moins. */
+export async function demandFieldFiles(transaction: TenantTransaction, reader: Reader): Promise<void> {
+  const { rows } = await sql<{ allowed: boolean }>`
+    SELECT EXISTS ${reader.visibleNodes('defect.report')} OR EXISTS ${reader.visibleNodes('work_order.execute')} AS allowed`.execute(transaction);
+  if (rows[0]?.allowed !== true) throw new AccessDenied();
+}
+
 const nameOf = (member: string) => sql`(SELECT m.display_name FROM iam.tenant_member_view m
   WHERE m.membership_id = ${sql.ref(member)} AND m.status = 'ACTIVE')`;
 /** Une anomalie qui se rejette encore : ni traitée par un ordre, ni close. */
@@ -108,7 +115,7 @@ export async function listToSettle(
   const visible = sql`e.org_node_id IN ${reader.visibleNodes('asset.read')} ${assetId === null ? sql`` : sql`AND a.id = ${assetId}`}`;
   const conflicts = await sql<Omit<Conflict, 'canSettle'> & { site: OrgNodeId; author: MembershipId }>`
     SELECT x.id, x.kind, x.asset_id AS "assetId", a.internal_code AS "assetCode", e.org_node_id AS site, x.reported_by AS author,
-      x.happened_at AS "happenedAt", x.reported_at AS "reportedAt", ${nameOf('x.reported_by')} AS "reportedBy",
+      x.happened_at AS "happenedAt", x.time_doubtful AS "timeDoubtful", x.reported_at AS "reportedAt", ${nameOf('x.reported_by')} AS "reportedBy",
       CASE WHEN x.kind = 'STOP' THEN (SELECT json_build_object('defectId', d.id, 'description', d.description,
           'stoppedSince', s.since, 'lastStoppedAt', s.started, 'lastReleasedAt', s.ended)
         FROM maintenance.defect d CROSS JOIN LATERAL (
@@ -154,9 +161,9 @@ export async function listToSettle(
     truncated: conflicts.rows.length > limit || doubles.rows.length > limit,
   };
   for (const conflict of conflicts.rows.slice(0, limit)) {
-    const { id, assetId, assetCode, kind, reportedBy, workOrder } = conflict;
+    const { id, assetId, assetCode, kind, reportedBy, timeDoubtful, workOrder } = conflict;
     result.conflicts.push({
-      ...{ id, assetId, assetCode, kind, reportedBy },
+      ...{ id, assetId, assetCode, kind, reportedBy, timeDoubtful },
       workOrder: workOrder && { ...workOrder, canApply: movesWithoutReason(workOrder.status, workOrder.requested) },
       happenedAt: new Date(conflict.happenedAt).toISOString(),
       reportedAt: new Date(conflict.reportedAt).toISOString(),

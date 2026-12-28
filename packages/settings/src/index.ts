@@ -103,14 +103,24 @@ const settingsSchema = z.strictObject({
   field: z.strictObject({
     /** Taille d'un morceau de photo : ce qu'une coupure fait renvoyer au plus. */
     partKibibytes: whole,
+    /** Un morceau plus petit n'est reçu qu'une fois par fichier, à la fin. */
+    partMinimumKibibytes: whole,
     /** Un envoi de fichier abandonné s'efface après ce délai. */
     partKeepDays: whole,
     /** Fichiers à demi envoyés gardés par personne, comptés à la taille maximale d'un fichier. */
     pendingFiles: whole,
+    /** Place que les fichiers à demi envoyés d'un client peuvent prendre. */
+    pendingTenantMebibytes: whole,
+    /** Morceaux par personne connectée. */
+    parts: z.strictObject({ ...quota, subject }),
+    /** Au-delà de cet écart entre deux mesures, l'horloge du téléphone a changé : l'heure d'un arrêt est à vérifier. */
+    clockToleranceMinutes: whole,
+    /** Une saisie gardée plus longtemps sur un téléphone n'arrête pas un équipement sans qu'une personne le confirme. */
+    heldDays: whole,
     /** Équipements et ordres de travail que le téléphone garde pour travailler sans réseau. */
     assets: whole,
     workOrders: whole,
-  }),
+  }).refine((one) => one.partMinimumKibibytes <= one.partKibibytes, { error: 'field : partMinimumKibibytes dépasse partKibibytes' }),
   worker: z.strictObject({ databaseConnections: whole }),
   /** SD-18, HYPOTHÈSE : le nombre de pannes sous lequel l'usage entre deux pannes (FL-15) ne s'affiche pas. */
   indicators: z.strictObject({ minimumFailures: whole }),

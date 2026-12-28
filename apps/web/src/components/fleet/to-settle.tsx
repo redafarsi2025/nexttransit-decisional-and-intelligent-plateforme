@@ -118,6 +118,7 @@ function ConflictItem({ conflict, timeZone, onSettled }: { conflict: Conflict; t
                   }))}
         </dd>
       </dl>
+      {stop && conflict.timeDoubtful && <p className="warning">{t('timeDoubtful')}</p>}
       {conflict.canSettle ? (
         <form onSubmit={settle('APPLIED')}>
           {stop && (
@@ -190,6 +191,7 @@ function DoubleItem({ double, systems, timeZone, onSettled }: { double: Double; 
           </div>
         ))}
       </div>
+      <p className="hint">{t('doubleRule')}</p>
       {double.canSettle ? (
         <form onSubmit={settle('SAME')}>
           <Labeled id={`double-${double.id}`} label={t('reason')} hint={t('reasonHint')}>

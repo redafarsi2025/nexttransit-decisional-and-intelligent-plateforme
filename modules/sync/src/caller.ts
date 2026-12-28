@@ -6,6 +6,7 @@ export const syncRefusals = [
   'sync.other_author',
   'sync.upload_gap',
   'sync.upload_missing',
+  'sync.upload_part_small',
   'sync.upload_too_large',
   'sync.uploads_full',
 ] as const;

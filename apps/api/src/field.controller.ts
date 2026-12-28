@@ -12,6 +12,7 @@ import { tenantTimeZone } from '@nexttransit/database';
 import type { AssetId, DefectDoubleId, FieldConflictId, OrgNodeId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
 import {
+  demandFieldFiles,
   fieldAssets,
   fieldWork,
   listMeasurementUnits,
@@ -21,13 +22,14 @@ import {
   settleDouble,
 } from '@nexttransit/maintenance';
 import { settings } from '@nexttransit/settings';
-import { happenedAt, receivedBytes, receivePart } from '@nexttransit/sync';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { databaseNow, receivedBytes, receivePart } from '@nexttransit/sync';
+import { Body, Controller, Get, HttpCode, Inject, Ip, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
 import { pageSize } from './assets.controller.js';
 import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
+import { Limits } from './limits.js';
 import { instantOf } from './maintenance.controller.js';
 import { Valid } from './valid.pipe.js';
 
@@ -38,7 +40,10 @@ export const partBytes = settings.field.partKibibytes * 1024;
 
 @Controller()
 export class FieldController {
-  constructor(@Inject(Backend) private readonly backend: Backend) {}
+  constructor(
+    @Inject(Backend) private readonly backend: Backend,
+    @Inject(Limits) private readonly limits: Limits,
+  ) {}
 
   /** Ce qu'il faut pour saisir sans réseau : rien d'autre, car un téléphone se perd. Ni nom, ni montant. */
   @Get('field')
@@ -84,7 +89,8 @@ export class FieldController {
       const classes = new Set(assets.map(({ classId }) => classId));
       return {
         author: membershipId,
-        serverTime: (await happenedAt(transaction, null)).toISOString(),
+        serverTime: (await databaseNow(transaction)).toISOString(),
+        keepDays: settings.accounts.sessionLifetimeDays,
         timeZone: await tenantTimeZone(transaction),
         maxFileBytes: this.backend.files.maxBytes,
         partBytes,
@@ -111,18 +117,28 @@ export class FieldController {
   @HttpCode(200)
   async part(
     @CurrentSession() session: Session,
+    @Ip() ip: string,
     @Param('id', uuid) id: string,
     @Body(new Valid(uploadPartRequest)) { startsAt, content }: z.infer<typeof uploadPartRequest>,
   ) {
-    const { partKeepDays: keepDays, pendingFiles } = settings.field;
-    const received = await this.backend.inActiveTenant(session, (transaction, actor) =>
-      receivePart(
+    await this.limits.spend('uploadPart', ip, session.userId);
+    const { partKeepDays: keepDays, pendingFiles, partMinimumKibibytes, pendingTenantMebibytes } = settings.field;
+    const received = await this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const { uploads, maintenance } = writers(transaction, actor, session);
+      await demandFieldFiles(transaction, maintenance);
+      return receivePart(
         transaction,
-        writers(transaction, actor, session).uploads,
+        uploads,
         { uploadId: id, startsAt, bytes: Buffer.from(content, 'base64') },
-        { maxBytes: this.backend.files.maxBytes, pendingFiles, keepDays },
-      ),
-    );
+        {
+          maxBytes: this.backend.files.maxBytes,
+          minimumBytes: partMinimumKibibytes * 1024,
+          pendingFiles,
+          tenantBytes: pendingTenantMebibytes * 1024 * 1024,
+          keepDays,
+        },
+      );
+    });
     return { received };
   }
 

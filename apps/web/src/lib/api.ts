@@ -1,5 +1,5 @@
 // Appels du navigateur vers l'API, par /api sur la même origine. Le cookie de session reste fermé aux scripts.
-import { entryHeaders, errorCodes, sessionRevokedHeader, type ErrorCode } from '@nexttransit/contracts';
+import { entryHeaders, errorCodes, repeatMinutes, sessionRevokedHeader, type ErrorCode } from '@nexttransit/contracts';
 
 export type Failure = ErrorCode | 'network';
 /** Un refus : son code, et avec `rule_violated` la règle, avec `invalid_request` les champs. Jamais la valeur. */
@@ -53,18 +53,28 @@ async function refusalOf(response: Response): Promise<Answer<never>> {
 
 export const get = <T>(path: string) => call<T>('GET', path);
 
-/** Les envois restés sans réponse, avec leur identifiant : renvoyés tels quels, l'API ne les enregistre pas deux fois. */
-const unanswered = new Map<string, string>();
+/**
+ * Les envois restés sans réponse, avec leur identifiant : renvoyés tels quels peu après, l'API ne les enregistre pas deux
+ * fois. Seule leur empreinte est gardée. Un même contenu plus tard est une nouvelle saisie.
+ */
+const unanswered = new Map<string, { key: string; until: number }>();
+/** Mots de passe, codes et jetons : jamais retenus, même en empreinte. */
+const secret = /^\/(signup|recovery|session|me|invitations)(\/|$)/;
+async function fingerprint(text: string): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))).join();
+}
 
 /** Sans `headers`, l'envoi reçoit ici son identifiant ; une saisie gardée sur le téléphone apporte les siens. */
 export async function post<T = null>(path: string, body?: unknown, headers?: Record<string, string>): Promise<Answer<T>> {
   const text = JSON.stringify(body ?? {});
   if (headers) return call<T>('POST', path, text, headers);
-  const same = `${path} ${text}`;
-  const key = unanswered.get(same) ?? crypto.randomUUID();
+  if (secret.test(path)) return call<T>('POST', path, text);
+  const same = await fingerprint(`${path} ${text}`);
+  const before = unanswered.get(same);
+  const key = before && before.until > Date.now() ? before.key : crypto.randomUUID();
   const answer = await call<T>('POST', path, text, { [entryHeaders.key]: key });
   // Coupé ou en panne : la personne ne sait pas si c'est fait, et recommence.
-  if (!answer.ok && (answer.status === 0 || answer.status >= 500)) unanswered.set(same, key);
+  if (!answer.ok && (answer.status === 0 || answer.status >= 500)) unanswered.set(same, { key, until: Date.now() + repeatMinutes * 60_000 });
   else unanswered.delete(same);
   return answer;
 }

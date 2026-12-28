@@ -3,9 +3,9 @@
 // scannant le code QR d'un équipement ou depuis l'écran d'accueil. Elle ne montre que ce que le téléphone garde.
 import type { FieldResponse, ToSettleResponse } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
-import { draftsOf, dropDraft, keepDraft, onFieldChange, type Snapshot } from '../../lib/field-store';
+import { draftOf, draftsOf, dropDraft, keepDraft, onFieldChange, photosOf, type Snapshot } from '../../lib/field-store';
 import type { HeldEntry, Owner } from '../../lib/outbox';
 import { keepPage } from '../../lib/service-worker';
 import { card } from '../card';
@@ -36,7 +36,8 @@ export function FieldPage() {
   if (connection === 'REFUSED') return <Failed failure="access_denied" />;
   if (!held || (connection === 'UNKNOWN' && !held.snapshot) || lost) return <Loading />;
   const { owner, snapshot, entries } = held;
-  if (!owner || !snapshot) return <Notice text={t('empty')} />;
+  const waiting = entries.filter(({ state }) => state === 'WAITING' || state === 'REFUSED').length;
+  if (!owner || !snapshot) return <Notice text={`${t('empty')}${waiting > 0 ? ` ${t('status.waiting', { count: waiting })}` : ''}`} />;
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
@@ -93,6 +94,8 @@ function FieldViews({ owner, snapshot, entries, connection }: { owner: Owner; sn
   const showView = useShowView();
   const [chosen, setChosen] = useState(askedAsset);
   const [gesture, setGesture] = useState<Gesture>('DEFECT');
+  /** La saisie refusée que la personne ne peut pas corriger tant qu'un autre formulaire est commencé. */
+  const [blocked, setBlocked] = useState<string | null>(null);
   /** Change quand un brouillon est posé dans un formulaire déjà ouvert : il se relit. */
   const [version, setVersion] = useState(0);
   // Un second code scanné avec la page ouverte change seulement la partie après « # ».
@@ -116,7 +119,14 @@ function FieldViews({ owner, snapshot, entries, connection }: { owner: Owner; sn
   };
   const correct = (entry: HeldEntry) => {
     const { form, values } = entry.form as { form: string; values: Record<string, unknown> };
-    void keepDraft({ ...owner, form, values, photos: [], replaces: entry.id }).then(() => { open(form); });
+    void Promise.all([draftOf(owner, form), draftOf(owner, photosOf(form))]).then(async ([begun, photos]) => {
+      // Un autre formulaire est commencé au même endroit : il ne s'écrase pas, la personne le finit ou l'abandonne.
+      const other = begun ? begun.replaces !== entry.id : photos !== null;
+      setBlocked(other ? entry.id : null);
+      if (other) return;
+      if (!begun) await keepDraft({ ...owner, form, values, photos: [], replaces: entry.id });
+      open(form);
+    });
   };
   const asset = snapshot.data.assets.find(({ id }) => id === chosen);
   const toDo = entries.filter(({ state }) => state === 'WAITING' || state === 'REFUSED').length;
@@ -131,7 +141,7 @@ function FieldViews({ owner, snapshot, entries, connection }: { owner: Owner; sn
         )}
       </View>
       <View id="sent" count={toDo}>
-        <FieldQueue entries={entries} snapshot={snapshot} onCorrect={correct} />
+        <FieldQueue entries={entries} snapshot={snapshot} blocked={blocked} onCorrect={correct} />
       </View>
       <SettleView snapshot={snapshot} connection={connection} />
     </>
@@ -298,6 +308,14 @@ function AssetPanel({ gesture, onGesture, onLeave, ...props }: FormProps & { ges
 function SettleView({ snapshot, connection }: { snapshot: Snapshot; connection: Connection }) {
   const t = useTranslations('Field.settle');
   const { data, failure, reload } = useLoad<ToSettleResponse>(connection === 'ONLINE' ? '/to-settle' : null);
+  // Une saisie vient de partir, ou la page s'est actualisée : ce qui attend un choix a pu changer.
+  const { readAt } = snapshot;
+  const read = useRef(readAt);
+  useEffect(() => {
+    if (read.current === readAt || connection !== 'ONLINE') return;
+    read.current = readAt;
+    void reload();
+  }, [readAt, connection, reload]);
   return (
     <View id="settle" count={data ? settleCount(data) : 0}>
       {connection !== 'ONLINE' ? (

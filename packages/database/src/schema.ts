@@ -807,6 +807,7 @@ export interface Schema {
     seen_status: Once<WorkOrderStatus | null>;
     found_status: Once<WorkOrderStatus | null>;
     happened_at: Once<Date>;
+    time_doubtful: Once<boolean>;
     reported_by: Once<MembershipId>;
     reported_at: Fixed<Date>;
     outcome: ColumnType<FieldConflictOutcome | null, never, FieldConflictOutcome>;
