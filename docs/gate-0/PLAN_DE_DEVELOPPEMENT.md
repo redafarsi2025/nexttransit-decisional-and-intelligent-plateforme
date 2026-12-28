@@ -25,6 +25,8 @@
 
 > **Seconde révision du 28/12/2026 : la carte passe en priorité.** Demandée et acceptée par le porteur (« ok »). Ordre : **3.40**, carte des sites et des équipements, sans boîtier, juste après la 3.29 première partie ; **3.44**, positions GPS, mission nouvelle ; puis **3.39**, distances par la route. L'étape 3 passe à 44 missions. La 3.10 (pneus), la 3.43 (budget d'entretien) et la suite reculent de trois places, jusqu'à la 3.34 ; les missions d'après, d'une seule. Contenu et limites : « Cartes, positions et distances », étape 3.
 
+> **Troisième révision du 28/12/2026 : les rôles, réglés par chaque client.** Demandée et acceptée par le porteur (« ok »). Une mission s'ajoute, la **3.45**, après la carte et avant le premier client réel. L'étape 3 passe à 45 missions. Contenu et limites : « Les rôles, réglés par chaque client », étape 3. La fusion de cette révision vaut accord sur le contenu et sur la place.
+
 # 1. Le nouveau dépôt
 
 | Sujet | Proposition |
@@ -61,12 +63,12 @@ Chaque étape finit par une preuve et par votre accord. La suivante ne commence 
 
 ### La version pilote, première livraison
 
-Le premier client n'attend pas les 44 missions. Il reçoit une version plus étroite, mais finie : gestion de flotte, entretien et maintenance.
+Le premier client n'attend pas les 45 missions. Il reçoit une version plus étroite, mais finie : gestion de flotte, entretien et maintenance.
 
 | Volet | Contenu | Prêt après |
 |---|---|---|
-| **Engins (BTPH)** | Gestion de flotte, entretien et maintenance, en heures moteur | La vague 3 |
-| **Transport et logistique** | Le même contenu, en kilomètres, **plus la prédiction** : la période d'usure des pneus, sans boîtier | La vague 3 et la 3.10 |
+| **Engins (BTPH)** | Gestion de flotte, entretien et maintenance, en heures moteur | La vague 3 et la 3.45 |
+| **Transport et logistique** | Le même contenu, en kilomètres, **plus la prédiction** : la période d'usure des pneus, sans boîtier | La vague 3, la 3.45 et la 3.10 |
 
 Un seul produit sert les deux volets ; seuls les réglages du secteur changent. La version pilote passe par l'étape 4 pour son seul secteur, puis par l'étape 5 en entier. Le contenu exact, les exclusions et les critères de réussite sont dans `09-version-pilote.md`. Les missions des autres vagues continuent sans attendre la fin du pilote.
 
@@ -230,7 +232,7 @@ Parc, entretiens, dépenses, stock et coût par chantier existent déjà, y comp
 
 **La 3.23 en deux parties.** Les règles 1, 3, 4 et 5 lisent des données qui existent déjà : immobilisations, compteurs, dépenses, ordres et dossiers. Les règles 2 et 6 attendent les documents (3.7) et les échéances (3.5). La jonction de la règle 1 avec DQ-ODO-01 vient avec la 3.22.
 
-**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.43 et la carte ont changé les places. Le volet « engins » du pilote ne dépend pas de ces trois missions : il peut partir juste après la 3.29 première partie. Mais une seule mission avance à la fois : si une entreprise volontaire se présente, l'étape 4 de ce volet passe devant la carte, avec l'accord du porteur. **Le volet « transport et logistique » l'est** : il part après la 3.10.
+**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.43 et la carte ont changé les places. Le volet « engins » du pilote ne dépend pas de ces trois missions : il lui faut la 3.29 première partie, puis la 3.45. Mais une seule mission avance à la fois : si une entreprise volontaire se présente, la 3.45 et l'étape 4 de ce volet passent devant la carte, avec l'accord du porteur. **Le volet « transport et logistique » l'est** : il part après la 3.10.
 
 ### Ordre des missions
 
@@ -258,6 +260,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | **3 bis. La carte, demandée en priorité** | 3.40 Carte des sites et des équipements, sans boîtier | Opérations, avec Socle pour la position des sites | Une carte de l'Algérie hébergée chez nous, en trois langues : chaque équipement sur son site, avec ses alertes et ses arrêts ; un clic ouvre sa fiche ; une personne place les sites à la main | 3.1, 3.7, 3.24, 3.25 ; fond de carte à télécharger |
 | | 3.44 Positions GPS | Socle pour la réception, puis Opérations pour l'écran | Dernière position, heure du dernier signal, source et trajet du jour ; sans boîtier, la carte de la 3.40 continue. Essais avec des positions fictives | 3.40 ; compte et jeton Flespi ; image de Traccar |
 | | 3.39 Distances par la route (Valhalla) | Opérations | Distance entre deux sites et coût estimé d'un trajet ; commence par un essai mesuré. Les kilomètres à vide et l'écart avec le compteur d'une mission s'y ajoutent avec la 3.26 | 3.2, 3.24, 3.40 ; accord de Redha |
+| **3 ter. Les rôles, avant le premier client réel** | 3.45 Rôles réglés par le client | Socle, puis Terrain pour les écrans | Inviter une personne et lui donner un rôle ; des rôles proposés pour chaque activité, que le client copie, renomme et règle : voir, saisir, décider, voir les montants | 1.2, 1.3, 3.35 ; voir « Les rôles, réglés par chaque client » |
 | **4. Prédire et apprendre de l'atelier** | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés ; **écran de tendance d'usure du pneu**, avec le calcul de la 3.20 ; chaque période annoncée est gardée pour être comparée au remplacement réel | 3.2, 3.6, calcul 3.20 |
 | | 3.43 Budget prévisionnel d'entretien | Gestion | Ce que l'entretien de chaque équipement devrait coûter sur la période choisie, puis ce qu'il a coûté ; ce qui n'est pas chiffré est dit | 3.2, 3.5, 3.37 |
 | | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
@@ -289,8 +292,9 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 
 - **Fin de la vague 1** : équipements, arrêts, dépenses et contrats, chaque chiffre ouvert sur ses lignes.
 - **Fin de la vague 2, première démonstration qui nous distingue** : un camion déclaré à l'arrêt a pris du gasoil ; l'alerte montre les deux preuves ; « Décider » ouvre un dossier avec quatre choix chiffrés ; un dossier plus ancien montre le coût prévu à côté du coût réel. Le même dossier, de la décision au résultat, s'ouvre aussi depuis un contrat, avec des coûts saisis par le client.
-- **Fin de la vague 3** : l'entretien complet, d'une échéance ou d'une panne signalée sans réseau jusqu'à la remise en service signée. **La version pilote « engins » est prête**, une fois faites l'étape 4 pour ce secteur, l'étape 5 et les formalités ANPDP.
+- **Fin de la vague 3** : l'entretien complet, d'une échéance ou d'une panne signalée sans réseau jusqu'à la remise en service signée. **La version pilote « engins » est prête**, une fois faites la 3.45, l'étape 4 pour ce secteur, l'étape 5 et les formalités ANPDP.
 - **Vague 3 bis** : après la 3.40, le parc sur la carte de l'Algérie, sans boîtier. Après la 3.44, un véhicule fictif se déplace sur cette carte.
+- **Vague 3 ter** : l'administrateur part du modèle « chef de chantier », lui retire les montants, invite une personne ; elle ne voit que son chantier.
 - **Vague 4** : après la 3.10, l'usure d'un pneu mesurée à la main et la période où il atteindrait la limite du client. **La version pilote « transport et logistique » est prête**, aux mêmes conditions. Ensuite, le budget prévisionnel d'entretien, les pièces sous garantie, les pannes qui reviennent et ce que les alertes valaient.
 - **Fin de la vague 5, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire. Le coût de l'équipement vient de la 3.13, les autres sont saisis par le client. En BTPH, le contrat devient un chantier.
 
@@ -353,7 +357,7 @@ L'usage prévu est l'usage moyen déjà mesuré (3.5), ou celui que le client sa
 - **Un montant, pas une fourchette**, avec la mention « estimation, pas encore vérifiée » tant que le seuil du dossier 12, ouvert, n'est pas fixé et atteint.
 - Deux devises ne s'additionnent jamais. Les montants demandent le droit de lire les dépenses : l'atelier voit les échéances, pas les coûts.
 
-**Place : deuxième de la vague 4, juste après la 3.10, pendant le pilote ; la vague 3 bis passe avant.** Tout ce qu'elle attend est déjà fusionné : elle peut remonter si un client la demande avant, avec l'accord du porteur. La mettre plus haut retarderait le départ du pilote ; après la 3.32, elle attendrait les achats, dont elle n'a pas besoin. Les missions suivantes reculent d'une place.
+**Place : deuxième de la vague 4, juste après la 3.10, pendant le pilote ; les vagues 3 bis et 3 ter passent avant.** Tout ce qu'elle attend est déjà fusionné : elle peut remonter si un client la demande avant, avec l'accord du porteur. La mettre plus haut retarderait le départ du pilote ; après la 3.32, elle attendrait les achats, dont elle n'a pas besoin. Les missions suivantes reculent d'une place.
 
 **À confirmer dans la fiche** : par Akram, les postes d'entretien, la reprise du passé au km ou à l'heure et qui retient une version ; par Redha, le module `modules/management-control`, à créer, l'endroit où vit le coût d'un entretien (plans du module Maintenance) et la forme du lien entre une dépense et son ordre de travail (module Actifs ; une dépense enregistrée ne se modifie pas). En attendant, ces choix sont pris par Claude, sur délégation du porteur du 27/12/2026, et se modifient.
 
@@ -366,7 +370,7 @@ L'usage prévu est l'usage moyen déjà mesuré (3.5), ou celui que le client sa
 - **Marge observée** : une dépense commune n'est pas répartie. Le montant non rattaché s'affiche à côté de la marge ; sans clé approuvée par le client, aucune marge complète.
 - **Trésorerie et rupture** : une fourchette, ou « données insuffisantes ».
 - **Personnel** : ni paie, ni dossier d'employé, ni classement.
-- **Droits séparés par domaine** : un magasinier ne voit ni la trésorerie ni les marges. Un client ou un fournisseur peut être une personne physique : ses factures sont alors des données personnelles (loi 18-07).
+- **Droits séparés par domaine**, réglés par le client avec la 3.45 : un magasinier ne voit ni la trésorerie ni les marges. Un client ou un fournisseur peut être une personne physique : ses factures sont alors des données personnelles (loi 18-07).
 
 Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-moteur.md` (règles 22 à 24, 27, 28, 32 et 33). Celles qui n'y sont pas (retour à vide, prix qui monte, livraison en retard, article qui dort, contrat qui expire) s'y ajoutent avec leur mission. Aucune ne se code avant l'accord d'Akram dans la fiche de sa mission.
 
@@ -377,6 +381,53 @@ Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-m
 - **Suivi par conducteur** (décision du porteur du 22/12/2026) : livré éteint. Le client l'active avec son récépissé ANPDP, la date d'information des conducteurs et la durée de conservation. Rôles autorisés seulement, lectures journalisées, aucune note globale, « conducteur inconnu » si le véhicule est partagé. Démonstration avec des conducteurs fictifs.
 - **Le passeport prouve que l'historique n'a pas changé après la saisie**, pas que la saisie était vraie.
 - **Comparer deux marques ou deux fournisseurs** demande assez de cas ; sinon « données insuffisantes ».
+
+### Les rôles, réglés par chaque client (3.45)
+
+Demandée par le porteur le 28/12/2026 : chaque client gère ses rôles à sa façon, à partir de rôles proposés pour son activité.
+
+**Ce qui existe, vérifié dans le code le 28/12/2026.** Neuf rôles, les mêmes pour tous les clients, donnés sur tout le client ou sur un site, avec une date de fin si besoin. Le serveur contrôle 45 droits, un par un. **Aucun écran** ne permet d'inviter une personne, de lui donner un rôle ou de le retirer : seules les routes du serveur existent. Un premier client en a besoin, même sans rôle à lui.
+
+**Ce que le client voit**
+
+| Écran | Contenu |
+|---|---|
+| **Personnes** | Inviter, donner un rôle sur un site ou sur tout le client, avec une date de fin si besoin, suspendre, retirer ; voir ce que chaque personne peut faire, et par quel rôle |
+| **Rôles** | Partir d'un modèle ou d'un de ses rôles, le renommer, cocher ses droits, le retirer |
+| **Droits d'un rôle** | Une ligne par domaine, quatre colonnes : voir, saisir, décider, voir les montants. Les droits plus fins, comme remettre en service ou confirmer un contrat, s'ouvrent dans le détail. Un droit dont l'écran n'existe pas encore n'est pas proposé. « Voir les montants » demande de séparer des droits aujourd'hui réunis : qui lit un contrat ou un dossier en lit aussi les montants |
+| **Avant d'enregistrer** | Combien de personnes sont touchées, ce qu'elles gagnent et ce qu'elles perdent |
+
+**Modèles proposés**, PROPOSÉS à Akram dans la fiche. Un modèle est une liste de droits, rangée comme une donnée ; aucun code ne dépend du secteur. Une entreprise qui a plusieurs activités prend des modèles de chacune ; une personne qui porte deux rôles cumule leurs droits.
+
+| Activité | Rôles proposés |
+|---|---|
+| **Toutes** | Administrateur, direction, direction financière, contrôleur de gestion, responsable de parc, chef d'atelier, technicien, auditeur en lecture |
+| **Transport** | Responsable d'exploitation, chauffeur |
+| **Logistique** | Responsable de site, cariste |
+| **BTPH** | Chef de chantier, conducteur d'engins |
+| **Distribution** | Responsable des livraisons, chauffeur-livreur |
+
+La distribution a ses modèles de rôles, pas un quatrième pack sectoriel : les packs restent transport, logistique et BTPH. Magasinier et acheteur arrivent avec les achats et les stocks (3.30, 3.31).
+
+**Garde-fous**, tenus par le serveur et la base, pas seulement par l'écran
+
+- **Chacun chez soi.** Les rôles d'un client sont isolés comme ses autres données. Aucun droit n'ouvre un autre client ni la console de la plateforme.
+- **Toujours un administrateur.** Le rôle administrateur ne se modifie pas et garde tous les droits ; le dernier administrateur ne peut pas être retiré.
+- **Personne ne donne plus que ce qu'il a**, ni un rôle dont le plafond dépasse le sien, ni ne modifie un rôle qu'il porte. Créer ou modifier un rôle demande un droit sur tout le client, et tous les droits du rôle, avant et après : un administrateur limité à un site n'y touche pas.
+- **Aucune case ne supprime une double signature** : celui qui répare ne signe pas la remise en service, celui qui prépare un dossier ne le décide pas. L'exception d'une petite entreprise reste celle d'aujourd'hui : motivée et visible en audit.
+- **Aucune case ne remplace une formalité.** Affectation d'une personne, gasoil par conducteur et positions GPS restent éteints sans ce que la loi 18-07 demande.
+- **Un droit d'administration demande le second facteur**, quel que soit le nom du rôle : organisation, membres, attribution des rôles, réglages, accès du support, comme aujourd'hui, et la gestion des rôles.
+- **Montant maximum.** Il reste celui des plafonds déjà livrés (3.35) : un par rôle, tous domaines confondus, montré à côté du droit de décider. Si le client a fixé des plafonds, un rôle qui n'a pas encore le sien n'engage aucune dépense. Il reste toujours un rôle sans plafond, porté par une personne active, sinon un coût non estimé ne pourrait plus être décidé.
+- **Tout est au journal** : qui, quand, avant, après. Un droit retiré cesse dès la requête suivante. Un rôle encore porté par quelqu'un, ou promis par une invitation, ne se retire pas ; un rôle retiré reste lisible dans l'historique.
+- **Un modèle qui change ne modifie pas les rôles d'un client.** Un nouveau droit arrive éteint, sauf pour l'administrateur, qui en est prévenu et choisit. Quand un ancien droit est divisé en deux, chacun garde les deux moitiés : personne ne perd une fonction.
+
+**En deux demandes de fusion.** 1. Le serveur : rôles rangés par client, et reprise de l'existant ; personne ne gagne ni ne perd un droit, comparé avant et après. 2. Les écrans et les modèles, en trois langues. Le nom d'un rôle créé par le client reste dans la langue où il l'a écrit.
+
+**Place : après la carte, avant le premier client réel.** Le volet « engins » du pilote l'attend donc aussi. Si une entreprise volontaire se présente plus tôt, la 3.45 passe devant la carte, avec l'accord du porteur. La 3.10 et les missions suivantes reculent d'une place. Dès maintenant, un écran nouveau se règle sur les droits de la personne, jamais sur le nom de son rôle : l'accueil (3.29) le premier.
+
+**Exclus** : droits donnés à une personne hors de tout rôle, droit champ par champ, droit selon l'heure, plafond par domaine, connexion unique de l'entreprise.
+
+**À confirmer dans la fiche** : par Akram, les modèles, leurs droits et leurs noms en trois langues ; par Redha, les tables, la reprise des rôles existants, des invitations et des plafonds, y compris pour les dossiers déjà ouverts, le cas d'une personne qui relève le plafond de son propre rôle (possible aujourd'hui pour la direction), et le droit de déplacer un site, qui change qui a des droits dessus (`docs/security/matrice-isolation.md`, « Limites connues »). En attendant, ces choix sont pris par Claude, sur délégation du porteur du 27/12/2026, et se modifient.
 
 ### Cartes, positions et distances
 
@@ -548,7 +599,7 @@ Point retenu par le porteur le 23/12/2026. Il complète le §14.12 du document m
 
 ## Étape 4 — Assemblage et trois secteurs
 
-Chaque secteur est testé avec un compte neuf, de l'inscription au pilotage, dans les trois langues. Les différences entre secteurs viennent des packs : classes d'actifs, compteurs, plans, vocabulaire et seuils. Les contenus réglementaires non relus par un professionnel restent marqués et sans effet.
+Chaque secteur est testé avec un compte neuf, de l'inscription au pilotage, dans les trois langues. Les différences entre secteurs viennent des packs : classes d'actifs, compteurs, plans, vocabulaire, modèles de rôles et seuils. Les contenus réglementaires non relus par un professionnel restent marqués et sans effet.
 
 Chaque pack propose les postes de dépense, les systèmes et les points de mesure de son secteur. La démonstration suit le même déroulé dans les trois secteurs : import du parc et des contrats, panne signalée en arabe, réparation signée par une autre personne, coût de l'arrêt, dépenses, missions et factures du contrat, décision de la direction.
 
@@ -666,7 +717,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 # 4. Délai et coût
 
 - **Étape 0 :** quelques heures de travail de ma part, hors téléchargements, avis juridique et vos relectures.
-- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 42 missions, celles du 28/12/2026 à 44 : ses vagues permettent de montrer le produit avant la fin.
+- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 42 missions, celles du 28/12/2026 à 45 : ses vagues permettent de montrer le produit avant la fin.
 - **Ce qui décidera du délai :** votre temps de relecture, les formalités ANPDP et la relecture en arabe et en anglais. Ajouter des agents n'y change rien.
 - **Taille de chaque mission** : petite, moyenne ou grande, dans `10-tableau-des-missions.md`, comparée aux missions déjà écrites. Ce n'est pas une durée.
 - **Coût :** aucun logiciel payant n'est prévu. Les agents consomment l'usage de votre abonnement Claude, davantage à l'étape 3.
@@ -690,6 +741,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Le client n'a pas de fichier de contrats, de factures ou de missions | Chaque domaine marche seul ; un domaine sans donnée affiche « non renseigné » et n'entre pas dans les calculs |
 | Une marge ou une trésorerie prise pour un résultat comptable | Mot « observée » ou « prévue » à l'écran, part non rattachée affichée |
 | Dépenses incomplètes prises pour un coût réel | Part renseignée affichée à côté de chaque coût ; aucun total sans cette mention |
+| Un client se trompe en réglant ses rôles et ouvre trop, ou bloque son équipe | Modèles prêts à l'emploi, effet montré avant d'enregistrer, rôle administrateur protégé, chaque changement au journal (3.45) |
 | Suivi par conducteur activé sans formalité | Fonction éteinte tant que le récépissé et l'information des conducteurs ne sont pas enregistrés ; avis d'un juriste demandé par Akram |
 | Saisie perdue sur le téléphone du chauffeur avant l'envoi | Nombre d'envois en attente toujours visible ; essai sur de vrais téléphones avant de généraliser (3.41) |
 | Sauvegarde qui ne se restaure pas le jour d'une panne | Restauration réussie et chronométrée avant toute donnée réelle, puis chaque trimestre |
@@ -708,7 +760,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.44 une par une, dans l'ordre du 24/12/2026 modifié le 28/12/2026, une fois cette révision fusionnée | Oui |
+| Lancer les missions 3.1 à 3.45 une par une, dans l'ordre du 24/12/2026 modifié le 28/12/2026, une fois cette révision fusionnée | Oui |
 | Télécharger dans le cloud le fond de carte (3.40), puis la carte de l'Algérie et l'image de Valhalla pour l'essai de la 3.39 (environ 1,2 Go en tout) | Oui |
 | Télécharger dans le cloud l'image de Traccar pour la 3.44 (216 Mo) | Oui |
 | Recevoir la position d'un vrai véhicule, ou payer une offre Flespi | **Non : accord séparé, après les formalités** |

@@ -73,7 +73,7 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 ## Limites connues
 
 - **Ces règles sont dans le code, pas dans la base :** en SQL direct, `nt_app` peut rouvrir ou renommer un nœud terminé, réactiver un membre révoqué ou choisir `created_by`, chez son client seulement.
-- **Déplacer un nœud change qui a des droits dessus.** Il faut `organization.manage` au départ et à l'arrivée. Aujourd'hui seul `TENANT_ADMIN` l'a ; un rôle qui l'aurait sans `role.assign` pourrait gagner des droits en déplaçant un nœud vers une région qu'il administre. À revoir avant de créer un tel rôle.
+- **Déplacer un nœud change qui a des droits dessus.** Il faut `organization.manage` au départ et à l'arrivée. Aujourd'hui seul `TENANT_ADMIN` l'a ; un rôle qui l'aurait sans `role.assign` pourrait gagner des droits en déplaçant un nœud vers une région qu'il administre. À régler dans la mission 3.45, qui laissera chaque client créer ses rôles.
 - **Une identité désactivée** n'entre plus, et ses invitations ne valent plus rien. Elle compte encore comme dernier administrateur : à régler avec l'écran qui désactivera une identité.
 - **Le worker a aussi la connexion `nt_auth`**, pour créer les jetons d'inscription et de récupération au moment de l'envoi. Elle ouvre toutes les fonctions de connexion : un worker compromis lirait toutes les empreintes de mot de passe et pourrait prendre n'importe quel compte, en créant puis en utilisant un jeton de récupération.
 - **Les limites de tentatives comptent l'adresse IP vue par l'API.** Derrière un serveur intermédiaire, toutes les personnes auraient la même : à régler avant la mise en ligne, en nommant ce serveur.

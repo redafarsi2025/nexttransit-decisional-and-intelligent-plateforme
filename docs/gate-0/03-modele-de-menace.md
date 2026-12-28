@@ -63,6 +63,7 @@ Navigateur ou téléphone → API → base. API → file de tâches → jobs →
 | T-28 | Tâche falsifiée dans Valkey | Altération | Haute | Réseau privé, authentification ; la tâche ne porte que des identifiants, relus en base | Essai à l'étape 1 |
 | T-29 | Fuite d'une clé de chiffrement | Divulgation | Haute | Clés hors du dépôt et de la base, rotation, procédure de remplacement | Exercice, G7 |
 | T-30 | Abus d'une fonction de base étroite | Élévation | Critique | Liste fermée, `search_path` fixé, un test d'abus par fonction | E-06 |
+| T-31 | Rôle créé ou modifié par un client pour gagner des droits, un site ou un plafond | Élévation | Haute | Droit sur tout le client, tous les droits du rôle avant et après, rôle porté non modifiable, plafond comparé, journal | Essais de la mission 3.45 |
 | T-24 | Agent de développement qui envoie du code défectueux | Altération | Haute | Contrôleur séparé, contrôles relancés, fusion humaine | `docs/agents.md` |
 
 ## 5. Risques acceptés pour le moment
