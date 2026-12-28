@@ -7,7 +7,7 @@
 | Référence | Document maître v1.0 – 12.2027, édition 8 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
 | État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord.** **Le même jour, il a demandé pourquoi un client nous choisirait ; fusion de la demande 33 (nouvel ordre des vagues 2 à 7).** **Le même jour, il a accepté d'ajouter quatre points (hors ligne, mesure des prédictions, restauration testée, pilote mesuré) et une feuille de route « après le MVP » ; la fusion de cette révision vaut accord, sans mission ajoutée** |
-| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 28/12/2026 : 3.1 à 3.7, 3.13, 3.22 et 3.23 premières parties, 3.24, 3.25, 3.35 à 3.37 et le calcul de la 3.20 fusionnés ; 3.12 écrite, à fusionner. Détail : `10-tableau-des-missions.md` |
+| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 28/12/2026 : 3.1 à 3.7, 3.12, 3.13, 3.22 et 3.23 premières parties, 3.24, 3.25, 3.35 à 3.37 et le calcul de la 3.20 fusionnés ; 3.8 écrite, à fusionner. Détail : `10-tableau-des-missions.md` |
 
 ---
 
@@ -401,7 +401,7 @@ Point retenu par le porteur le 23/12/2026. Ces règles précisent le §9.6 du do
 
 **Essais obligatoires** : double envoi, envois dans le désordre, coupure au milieu d'une photo, application fermée pendant l'envoi, deux téléphones sur le même ordre, horloge fausse, session expirée, droit retiré, serveur qui répond après l'abandon du téléphone. Critère : aucune perte et aucun doublon.
 
-La protection contre les doublons existe déjà pour les fichiers importés (1.6), pas encore pour les formulaires de saisie : c'est le premier travail de la 3.8.
+La 3.8 est écrite : `docs/missions/3.8-saisie-hors-ligne.md`. La protection contre les doublons vaut maintenant pour les fichiers importés (1.6) et pour toutes les saisies.
 
 ### Application Android du chauffeur
 
@@ -413,7 +413,7 @@ Demandée par le porteur le 23/12/2026 : le chauffeur transmet les données à l
 |---|---|---|
 | Relevé de compteur, en km ou en heures | Oui, dans la fiche de l'actif (2.2) | Un écran court, sans la fiche complète |
 | Signaler une panne, immobiliser le véhicule | Oui (2.3) | Le même écran court ; photo après la 3.36 |
-| Saisie sans réseau, code QR sur le véhicule | Non ; prévue en 3.8 | La 3.41 s'appuie dessus |
+| Saisie sans réseau, code QR sur le véhicule | Oui (3.8) | La 3.41 s'appuie dessus |
 | Le chauffeur trouve son véhicule | Non : il voit tous les actifs de son site | Le sien d'abord (affectation, 3.7), sinon par le code QR ou la liste du site |
 | Plein : litres, montant, plein complet | Le conducteur n'a aucun droit sur les dépenses (3.2) | Plein déclaré, à vérifier par le responsable de parc |
 | Contrôle avant départ ; départ, arrivée et motif de retard | Prévus en 3.6 et 3.26, sans écran propre au chauffeur | Un bouton chacun |

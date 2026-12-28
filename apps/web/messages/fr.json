@@ -4169,6 +4169,7 @@
       "startedAt": "Début de l’arrêt",
       "startedAtHint": "Heure du terrain, à corriger si besoin ({timeZone}). Deux arrêts ne peuvent pas se chevaucher.",
       "applyOrder": "Passer l’ordre à « {status} »",
+      "cannotApply": "L’ordre ne peut plus passer à « {status} » depuis ici. Si le travail doit reprendre, ouvrez la fiche de l’équipement.",
       "keepOrder": "Garder « {status} »",
       "applyStop": "Enregistrer cet arrêt",
       "keepStop": "Ne pas enregistrer d’arrêt",

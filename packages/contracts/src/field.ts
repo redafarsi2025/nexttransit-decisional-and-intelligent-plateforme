@@ -201,6 +201,8 @@ export const toSettleResponse = z.strictObject({
           seen: z.enum(workOrderStatuses),
           found: z.enum(workOrderStatuses),
           status: z.enum(workOrderStatuses),
+          /** Faux : l'ordre a trop avancé, ou est clos ; seule la situation d'aujourd'hui peut être gardée. */
+          canApply: z.boolean(),
         })
         .nullable(),
       canSettle: z.boolean(),

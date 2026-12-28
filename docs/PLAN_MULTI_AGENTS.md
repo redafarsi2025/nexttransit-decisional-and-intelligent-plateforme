@@ -84,8 +84,8 @@ Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.m
 | **2** | **3.4** — Gasoil sans boîtier | `Fusionnée` *(demande 51)* | **M** | `3.2` ✅ | **ROI immédiat** en Algérie (litres expliqués, plein > réservoir) |
 | **3** | **3.36** — Pièces jointes & photos | `Fusionnée` *(demande 57)* | **H** | — | Bloque les photos d'OT et fichiers de `3.7` |
 | **4** | **3.7** — Documents, transferts, affectations | `Fusionnée` *(demande 52, sans fichiers)* | **H** | `3.36` *(dates livrables sans fichiers si retard)* | Échéances assurance, vignette, contrôle technique |
-| **5** | **3.12** — Six règles CAE & indicateurs | `Écrite, à fusionner` | **H** | `3.2` à `3.7`, `3.25` ✅ | Verrou décisionnel du premier lot |
-| **6** | **3.8** — Saisie terrain hors ligne & code QR | `À faire` | **H** | Contrats `2.3`–`3.6` | **Existentielle** : parcours ≤ 30 s, 9 tests offline obligatoires |
+| **5** | **3.12** — Six règles CAE & indicateurs | `Fusionnée` *(demande 60)* | **H** | `3.2` à `3.7`, `3.25` ✅ | Verrou décisionnel du premier lot |
+| **6** | **3.8** — Saisie terrain hors ligne & code QR | `Écrite, à fusionner` | **H** | Contrats `2.3`–`3.6` | **Existentielle** : parcours ≤ 30 s, 9 tests offline obligatoires |
 | **7** | **3.29 p.1** — Accueil par rôle | `À faire` | **M** | `3.1`, `3.5`, `3.12`, `3.25`, `3.35`, `3.37` | ≤ 8 cartes, arbitrages en premier |
 | **8** | **3.10** — Pneus et chenilles (+ écran `3.20`) | `À faire` | **H** | `3.6`, calcul `3.20` ✅ | Uniquement si pilote **Transport & Logistique** |
 

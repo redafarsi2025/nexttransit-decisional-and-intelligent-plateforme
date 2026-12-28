@@ -34,6 +34,7 @@ import {
   servicePlansResponse,
   serviceStates,
   thirdPartiesResponse,
+  toSettleResponse,
   unregisteredContractsResponse,
   workOrderResponse,
   workOrdersResponse,
@@ -243,6 +244,8 @@ describe('Données de démonstration', () => {
       [sector.cast.wear, wear.reported],
       [sector.cast.falseAlarm, falseAlarm],
       [sector.cast.uncertain, uncertain],
+      // Le conducteur, puis le technicien : la même panne, à trancher.
+      [sector.cast.toTriage, null],
       [sector.cast.toTriage, null],
       [sector.cast.retired, 'ELECTRICAL'],
       [sector.cast.thirsty, 'COOLING'],
@@ -253,6 +256,9 @@ describe('Données de démonstration', () => {
       expect((await defectsOf(code)).map(({ systemCode }) => systemCode).sort(), code).toEqual(expected.sort());
       for (const system of expected) if (system !== null) expect(known).toContain(system);
     }
+    const { conflicts, doubles } = toSettleResponse.parse(await call(product, await product.logIn(emailOf(sector, 'atelier'), password), 'GET', '/to-settle'));
+    expect(doubles.map(({ assetCode, canSettle }) => [assetCode, canSettle])).toEqual([[sector.cast.toTriage, true]]);
+    expect(conflicts).toMatchObject([{ assetCode: sector.cast.repeat, workOrder: { requested: 'IN_PROGRESS', seen: 'APPROVED', status: 'WAITING_PARTS' }, canSettle: true }]);
     const orders = workOrdersResponse.parse(await get(`/assets/${idOf(sector.cast.toSign)}/work-orders`)).items;
     const signed = await Promise.all(orders.map(async ({ id }) => workOrderResponse.parse(await get(`/work-orders/${id}`))));
     expect(signed.flatMap(({ findings }) => findings.map(({ systemCode }) => systemCode))).toContain(toSign.repaired);

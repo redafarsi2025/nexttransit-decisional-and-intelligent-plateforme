@@ -284,7 +284,7 @@ describe('les neuf essais obligatoires', () => {
     const [conflict] = (await settling(place.owner)).conflicts;
     expect(conflict).toMatchObject({
       kind: 'WORK_ORDER_STATUS',
-      workOrder: { id: order, requested: 'IN_PROGRESS', seen: 'APPROVED', found: 'WAITING_PARTS', status: 'WAITING_PARTS' },
+      workOrder: { id: order, requested: 'IN_PROGRESS', seen: 'APPROVED', found: 'WAITING_PARTS', status: 'WAITING_PARTS', canApply: true },
       canSettle: true,
     });
     const settle = (outcome: string) =>
@@ -294,6 +294,22 @@ describe('les neuf essais obligatoires', () => {
     // Tranché une fois : le choix ne se refait pas.
     expect((await settle('KEPT')).json()).toMatchObject({ rule: 'maintenance.already_settled' });
     expect((await settling(place.owner)).conflicts).toEqual([]);
+  });
+
+  it('un ordre annulé entre-temps : la version du terrain ne se propose plus, l’annulation se garde', async () => {
+    const place = await placeOf();
+    const order = await approvedOrder(place);
+    const phone = await phoneOf(await product.colleague(place.owner, 'TECHNICIAN'));
+    await phone.move(phone.cached.workOrders.find(({ id }) => id === order) as FieldResponse['workOrders'][number], 'IN_PROGRESS');
+    await call(product, place.owner.cookie, 'POST', `/work-orders/${order}/status`, { to: 'CANCELLED', reason: 'Équipement vendu' });
+    expect(await phone.send()).toBe('DONE');
+    const [conflict] = (await settling(place.owner)).conflicts;
+    expect(conflict).toMatchObject({ workOrder: { status: 'CANCELLED', canApply: false }, canSettle: true });
+    const settle = (outcome: string) =>
+      product.send('POST', `/field-conflicts/${conflict?.id ?? ''}/settle`, { cookie: place.owner.cookie, body: { outcome, startedAt: null } });
+    expect((await settle('APPLIED')).json()).toMatchObject({ rule: 'maintenance.work_order_closed' });
+    expect((await settle('KEPT')).status).toBe(204);
+    expect([await statusOf(place, order), (await settling(place.owner)).conflicts]).toEqual(['CANCELLED', []]);
   });
 
   it('6. horloge fausse : l’heure du geste est juste, même avec une horloge en avance d’un an', async () => {

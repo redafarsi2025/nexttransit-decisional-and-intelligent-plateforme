@@ -22,7 +22,8 @@ interface Props {
   onSettled: () => Promise<void>;
 }
 
-export const settleCount = ({ conflicts, doubles }: ToSettleResponse) => conflicts.length + doubles.length;
+/** Ce qui attend cette personne ; le reste se lit, mais c'est à une autre de le trancher. */
+export const settleCount = ({ conflicts, doubles }: ToSettleResponse) => [...conflicts, ...doubles].filter(({ canSettle }) => canSettle).length;
 
 export function ToSettle({ data, systems, timeZone, onSettled }: Props) {
   const t = useTranslations('Field.settle');
@@ -135,11 +136,16 @@ function ConflictItem({ conflict, timeZone, onSettled }: { conflict: Conflict; t
               />
             </Labeled>
           )}
+          {workOrder?.canApply === false && workOrder.status !== workOrder.requested && (
+            <p className="hint">{t('cannotApply', { status: m(`woStatus.${workOrder.requested}`) })}</p>
+          )}
           <RefusalText answer={refusal} />
           <div className="actions">
-            <button type="submit" disabled={busy} aria-busy={busy}>
-              {workOrder ? t('applyOrder', { status: m(`woStatus.${workOrder.requested}`) }) : t('applyStop')}
-            </button>
+            {workOrder?.canApply !== false && (
+              <button type="submit" disabled={busy} aria-busy={busy}>
+                {workOrder ? t('applyOrder', { status: m(`woStatus.${workOrder.requested}`) }) : t('applyStop')}
+              </button>
+            )}
             <button type="button" className="secondary" disabled={busy} onClick={(event) => { settle('KEPT')(event); }}>
               {workOrder ? t('keepOrder', { status: m(`woStatus.${workOrder.status}`) }) : t('keepStop')}
             </button>

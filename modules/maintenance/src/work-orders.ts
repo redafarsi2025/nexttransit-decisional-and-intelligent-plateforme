@@ -41,6 +41,10 @@ const moves: Record<string, MaintenancePermission> = {
   'TO_VERIFY>IN_PROGRESS': 'work_order.release',
 };
 
+/** Ce chemin existe-t-il, sans motif à écrire ? Le terrain n'en donne pas. */
+export const movesWithoutReason = (from: WorkOrderStatus, to: WorkOrderMove): boolean =>
+  moves[`${from}>${to}`] !== undefined && to !== 'CANCELLED' && from !== 'TO_VERIFY';
+
 const moveEvents: Record<WorkOrderMove, MaintenanceEvent['type']> = {
   APPROVED: 'WorkOrderApproved',
   WAITING_PARTS: 'WorkPaused',

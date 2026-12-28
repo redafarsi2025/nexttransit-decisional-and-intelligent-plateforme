@@ -4169,6 +4169,7 @@
       "startedAt": "Start of the stop",
       "startedAtHint": "Time from the field, to correct if needed ({timeZone}). Two stops cannot overlap.",
       "applyOrder": "Move the order to “{status}”",
+      "cannotApply": "The order can no longer move to “{status}” from here. If the work must resume, open the equipment page.",
       "keepOrder": "Keep “{status}”",
       "applyStop": "Record this stop",
       "keepStop": "Record no stop",

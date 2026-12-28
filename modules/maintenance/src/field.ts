@@ -23,7 +23,7 @@ import { rejectDefect } from './defects.js';
 import { openDowntime } from './downtimes.js';
 import { targetOf } from './places.js';
 import { pastInstant } from './values.js';
-import { moveWorkOrder } from './work-orders.js';
+import { moveWorkOrder, movesWithoutReason } from './work-orders.js';
 
 // ————— Ce que le téléphone garde —————
 
@@ -156,7 +156,8 @@ export async function listToSettle(
   for (const conflict of conflicts.rows.slice(0, limit)) {
     const { id, assetId, assetCode, kind, reportedBy, workOrder } = conflict;
     result.conflicts.push({
-      ...{ id, assetId, assetCode, kind, reportedBy, workOrder },
+      ...{ id, assetId, assetCode, kind, reportedBy },
+      workOrder: workOrder && { ...workOrder, canApply: movesWithoutReason(workOrder.status, workOrder.requested) },
       happenedAt: new Date(conflict.happenedAt).toISOString(),
       reportedAt: new Date(conflict.reportedAt).toISOString(),
       stop: conflict.stop && {
