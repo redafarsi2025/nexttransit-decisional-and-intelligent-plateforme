@@ -1,4 +1,5 @@
 // L'atelier : pannes, arrêts prévus, ordres de travail et remises en service, puis ce qui reste ouvert aujourd'hui.
+import { demoPhoto } from '../files.ts';
 import { idOf, type Chapter, type Stage, type Story } from '../story.ts';
 
 type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
@@ -46,6 +47,7 @@ interface Work {
 async function* repair(stage: Stage, story: Report & Work): Story {
   yield [story.day, '07:40'];
   const { defectId } = await report(stage, story, '07:20');
+  await stage.attach('conducteur', { target: 'DEFECT', targetId: defectId }, demoPhoto('PHOTO', story.asset));
   yield [story.day, '08:15'];
   await stage.post('atelier', `/defects/${defectId}/triage`, { severity: story.severity, reason: null });
   yield* fix(stage, defectId, story);
@@ -86,6 +88,7 @@ export async function* fix(stage: Stage, defectId: string, story: Work): Story {
   await post('technicien', `${order}/labour`, worked(day - wait, wait > 0 ? '09:05' : '09:10', '15:10'));
   await post('technicien', `${order}/parts`, { designation: story.part, quantity: '1', supplier: sector.suppliers.parts });
   if (wait === 0) await post('technicien', `${order}/findings`, { ...found, confidence: 'CONFIRMED' });
+  await stage.attach('technicien', { target: 'WORK_ORDER', targetId: workOrderId }, demoPhoto('PHOTO_AFTER', story.asset));
   yield [day - wait, '15:30'];
   await move('technicien', 'TO_VERIFY');
   if (story.until === 'TO_VERIFY') return;

@@ -1,4 +1,5 @@
 // Les trois clients de démonstration, leurs comptes, leur chargement et leur retrait.
+import { FileStorage } from '@nexttransit/evidence';
 import type pg from 'pg';
 import { withClient } from '../database.ts';
 import { calendarFrom } from './calendar.ts';
@@ -67,8 +68,24 @@ const demoAccounts = async (client: pg.Client) =>
 /**
  * Retire les clients de démonstration et leurs comptes, en une transaction ; rend le nombre de clients retirés.
  * Aucune ligne d'un autre client n'est touchée. Une vraie personne invitée dans la démonstration garde son compte.
+ * Leurs fichiers quittent ensuite le stockage : seulement ceux que nomment les fiches retirées.
  */
-export function removeDemo(adminDatabaseUrl: string): Promise<number> {
+export async function removeDemo({ api, adminDatabaseUrl }: Pick<DemoTarget, 'api' | 'adminDatabaseUrl'>): Promise<number> {
+  const { count, keys } = await removeRows(adminDatabaseUrl);
+  if (keys.length > 0) {
+    const storage = new FileStorage(api.files.storage);
+    try {
+      for (const key of keys) await storage.remove(key);
+    } catch {
+      console.warn('Le stockage des fichiers ne répond pas : des fichiers fictifs y restent, sans fiche. Personne ne peut les ouvrir.');
+    } finally {
+      storage.close();
+    }
+  }
+  return count;
+}
+
+function removeRows(adminDatabaseUrl: string): Promise<{ count: number; keys: string[] }> {
   return withClient(adminDatabaseUrl, async (client) => {
     await client.query('BEGIN');
     const tenants = await demoTenants(client);
@@ -91,6 +108,7 @@ export function removeDemo(adminDatabaseUrl: string): Promise<number> {
        WHERE t.table_type = 'BASE TABLE' AND c.column_name IN ('tenant_id', 'user_id')
          AND c.table_schema NOT IN ('pg_catalog', 'information_schema')`,
     );
+    const { rows: files } = await client.query<{ storage_key: string }>('SELECT storage_key FROM evidence.attachment WHERE tenant_id = ANY($1)', [tenants]);
     // Les déclencheurs refusent d'effacer un historique : juste pour un client, inutile pour un client fictif.
     await client.query('SET LOCAL session_replication_role = replica');
     const owned = columns.filter(({ column }) => column === 'tenant_id').map(({ name }) => name);
@@ -102,7 +120,7 @@ export function removeDemo(adminDatabaseUrl: string): Promise<number> {
     await client.query('DELETE FROM iam.account_token WHERE email = ANY($1)', [demoEmails]);
     await client.query('DELETE FROM iam.user_identity WHERE id = ANY($1)', [users]);
     await client.query('COMMIT');
-    return tenants.length;
+    return { count: tenants.length, keys: files.map(({ storage_key }) => storage_key) };
   });
 }
 
@@ -118,6 +136,7 @@ export async function loadDemo(
   const loaded: LoadedTenant[] = [];
   try {
     const session = await openDemoSession(target);
+    if (session.filesFault !== null) console.warn(`Aucun fichier joint dans cette démonstration : ${session.filesFault}. Recharger plus tard : pnpm demo:reset.`);
     try {
       for (const sector of only) {
         onTenant?.(sector);
@@ -140,6 +159,11 @@ export async function loadDemo(
           post: (person, url, body) => tenant.call(emailOf(sector, person), 'POST', url, body),
           get: (person, url) => tenant.call(emailOf(sector, person), 'GET', url),
           watch: tenant.watch,
+          attach: async (person, record, { nature, fileName, bytes }) => {
+            if (session.filesFault !== null) return null;
+            const body = { ...record, nature, fileName, content: bytes.toString('base64') };
+            return (await tenant.call<{ attachmentId: string }>(emailOf(sector, person), 'POST', '/attachments', body)).attachmentId;
+          },
           ids: { entity: { nodeId: '', legalEntityId: '' }, source: '', sites: new Map(), assets: new Map(), services: new Map() },
         };
         // Un même parc en français et en arabe : le conducteur lit et écrit dans sa langue.
@@ -151,7 +175,7 @@ export async function loadDemo(
       await session.close();
     }
   } catch (error) {
-    await removeDemo(target.adminDatabaseUrl);
+    await removeDemo(target);
     throw error;
   }
   return loaded;

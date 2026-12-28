@@ -10,7 +10,7 @@ Pour essayer l'application sur un vrai serveur, par Internet. **Données fictive
 |---|---|---|
 | Relais Caddy : certificat, https, porte d'entrée | Docker, `compose.yaml` | Oui, 80 et 443 |
 | Site, API, service de fond | Services `nexttransit-web`, `-api`, `-workers` | Non, 127.0.0.1 |
-| PostgreSQL, Valkey, boîte d'e-mails d'essai | Docker, `infra/compose/compose.yaml` | Non, 127.0.0.1 |
+| PostgreSQL, Valkey, boîte d'e-mails d'essai, stockage des pièces jointes, antivirus | Docker, `infra/compose/compose.yaml` | Non, 127.0.0.1 |
 
 - **Porte d'entrée** : un nom et un mot de passe communs, demandés avant l'application. Sans elle, n'importe qui pourrait s'inscrire et laisser ses données sur ce serveur.
 - **Aucun e-mail ne part** : Mailpit les garde.
@@ -19,7 +19,7 @@ Pour essayer l'application sur un vrai serveur, par Internet. **Données fictive
 
 ## Installer
 
-Serveur Ubuntu neuf, 4 Go de mémoire et 10 Go de disque libres. Une adresse (nom de domaine, ou nom donné par l'hébergeur) qui désigne ce serveur.
+Serveur Ubuntu neuf, 6 Go de mémoire (l'antivirus en prend 1,2) et 15 Go de disque libres. L'antivirus doit pouvoir joindre `database.clamav.net` : au-delà de 7 jours sans signatures neuves, un dépôt de fichier est refusé. Une adresse (nom de domaine, ou nom donné par l'hébergeur) qui désigne ce serveur.
 
 ```bash
 # 1. Regarder, sans rien changer
@@ -50,7 +50,7 @@ La dernière version installée jusqu'au bout reste dans `/opt/nexttransit/app.p
 
 ## À essayer sur le vrai serveur
 
-1. Sans la porte d'entrée : 401. Les ports 3100, 3101, 5442, 6392 et 8026 ne répondent pas depuis Internet.
+1. Sans la porte d'entrée : 401. Les ports 3100, 3101, 3320, 5442, 6392, 8026 et 8343 ne répondent pas depuis Internet.
 2. Onze mots de passe faux pour le même compte, chacun avec un `X-Forwarded-For` inventé : le onzième répond 429.
 3. Deux connexions Internet différentes sont comptées à part.
 4. Redémarrer le serveur : tout revient seul.

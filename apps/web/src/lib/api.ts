@@ -24,9 +24,17 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   } catch {
     return { ok: false, status: 0, error: 'network' };
   }
+  if (!response.ok) return refusalOf(response);
+  return { ok: true, status: response.status, data: (await jsonOf(response)) as T };
+}
+
+async function jsonOf(response: Response): Promise<unknown> {
   const isJson = response.headers.get('content-type')?.includes('application/json') ?? false;
-  const data: unknown = isJson ? await response.json().catch(() => null) : null;
-  if (response.ok) return { ok: true, status: response.status, data: data as T };
+  return isJson ? response.json().catch(() => null) : null;
+}
+
+async function refusalOf(response: Response): Promise<Answer<never>> {
+  const data = await jsonOf(response);
   const { error: code, rule, fields } = (data ?? {}) as { error?: unknown; rule?: unknown; fields?: unknown };
   return {
     ok: false,
@@ -39,6 +47,16 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
 
 export const get = <T>(path: string) => call<T>('GET', path);
 export const post = <T = null>(path: string, body?: unknown) => call<T>('POST', path, body);
+
+/** Les octets d'un fichier. Lus ici et non par la page : un refus s'écrit dans l'écran, comme les autres. */
+export async function download(path: string): Promise<Answer<Blob>> {
+  try {
+    const response = await fetch(`/api${path}`, { credentials: 'same-origin', cache: 'no-store' });
+    return response.ok ? { ok: true, status: response.status, data: await response.blob() } : await refusalOf(response);
+  } catch {
+    return { ok: false, status: 0, error: 'network' };
+  }
+}
 
 /** Le jeton d'un lien reçu par e-mail : après « # », il n'est jamais envoyé à un serveur avec la page. */
 export function tokenInLink(hash: string): string | null {

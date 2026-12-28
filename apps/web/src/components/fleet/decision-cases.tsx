@@ -46,6 +46,7 @@ import {
   useLoad,
   type Active,
 } from './common';
+import { AttachmentsCard } from './attachments';
 import { Hypothesis } from './availability';
 import { ActionFields, BaselineText, CaseFollowUp, DecisionLinks, emptyAction, limitOn, tomorrowIn } from './decision-follow-up';
 import { CostFields, costsOf, draftOf, emptyCosts, OptionsCompared, useOptionName } from './option-costs';
@@ -451,6 +452,7 @@ function CasePage({ id, active }: { id: string; active: Active }) {
         </View>
         <View id="evidence">
           <EvidencePanel data={data} active={active} canAdd={canPrepare} onChanged={reload} />
+          <AttachmentsCard target="CASE" targetId={data.id} active={active} />
           <Hypotheses data={data} active={active} canAdd={canPrepare} onChanged={reload} />
         </View>
         <View id="decision">
@@ -793,7 +795,7 @@ function EvidenceForm({ data, active, onChanged }: { data: Detail; active: Activ
       }}
     >
       <h3 id="evidence-form-title">{t('evidenceAdd')}</h3>
-      <Labeled id="evidence-source" label={t('evidenceSource')} hint={t('photoDeferred')}>
+      <Labeled id="evidence-source" label={t('evidenceSource')} hint={t('filesBelow')}>
         <select id="evidence-source" aria-describedby="evidence-source-hint" value={source} onChange={(event) => { setSource(event.target.value); }}>
           <option value="STATEMENT">{d('evidenceKind.STATEMENT')}</option>
           {data.contractNow?.changed && <option value="CONTRACT">{t('contractAgain')}</option>}

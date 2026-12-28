@@ -2,6 +2,7 @@
 // Aucune règle n'est contournée pour écrire un fait. Seules les heures d'enregistrement sont ensuite reculées
 // (`at`), sinon tout l'historique fictif semblerait saisi à la minute du chargement.
 import { openDatabase, withTenant, type Database } from '@nexttransit/database';
+import { checkAntivirus } from '@nexttransit/evidence';
 import type { AssignableRole, TenantId } from '@nexttransit/domain';
 import {
   acceptInvitation,
@@ -29,6 +30,8 @@ export interface DemoTarget {
   workerDatabaseUrl: string;
   /** Superutilisateur de la base du poste, sur la base du produit : heures reculées et retrait. */
   adminDatabaseUrl: string;
+  /** Attente de l'antivirus, avant de charger sans les fichiers ; trois minutes par défaut. */
+  antivirusWaitSeconds?: number;
 }
 
 export interface NewTenant {
@@ -50,11 +53,16 @@ export interface OpenTenant {
 
 export interface DemoSession {
   openTenant: (tenant: NewTenant, password: string) => Promise<OpenTenant>;
+  /** Pourquoi aucun fichier ne peut se joindre ; `null` : tout est prêt. */
+  filesFault: string | null;
   close: () => Promise<void>;
 }
 
 /** Schémas dont les heures d'enregistrement se reculent. Ni les journaux ni les accès : ils disent la vérité. */
-const datedSchemas = ['org', 'assets', 'ingest', 'maintenance', 'commercial', 'decision', 'kpi'];
+const datedSchemas = ['org', 'assets', 'ingest', 'maintenance', 'commercial', 'decision', 'evidence', 'kpi'];
+
+/** Le temps que l'antivirus, au démarrage, charge ses signatures et va chercher les nouvelles. */
+const antivirusWaitSeconds = 180;
 
 const cookieName = '__Host-nexttransit';
 
@@ -94,10 +102,12 @@ async function backdate(admin: pg.Client, tenantId: TenantId, since: string, mom
        WHERE tenant_id = $1 AND opened_at BETWEEN $2::timestamptz AND $3::timestamptz`,
       values,
     );
-    // De même, le délai d'une alerte.
+    // De même, le délai d'une alerte. Critique, il se compte en heures : il suit l'heure de l'alerte, sinon une
+    // démonstration chargée le matin le ferait finir avant qu'il commence.
     await admin.query(
-      `UPDATE decision.alert SET due_at = due_at
-         - (($3::timestamptz AT TIME ZONE $5)::date - ($4::timestamp)::date) * interval '1 day'
+      `UPDATE decision.alert SET due_at = CASE
+           WHEN severity = 'CRITICAL' THEN ($4::timestamp AT TIME ZONE $5) + (due_at - raised_at)
+           ELSE due_at - (($3::timestamptz AT TIME ZONE $5)::date - ($4::timestamp)::date) * interval '1 day' END
        WHERE tenant_id = $1 AND raised_at BETWEEN $2::timestamptz AND $3::timestamptz`,
       values,
     );
@@ -141,6 +151,15 @@ async function backdate(admin: pg.Client, tenantId: TenantId, since: string, mom
   }
 }
 
+async function antivirusFault({ files }: ApiConfig, waitSeconds: number): Promise<string | null> {
+  const deadline = Date.now() + waitSeconds * 1000;
+  for (;;) {
+    const fault = await checkAntivirus(files.antivirus).then(() => null, (error: unknown) => (error instanceof Error ? error.message : String(error)));
+    if (fault === null || Date.now() >= deadline) return fault;
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+}
+
 export async function openDemoSession(target: DemoTarget): Promise<DemoSession> {
   const open = (url: string): Database =>
     openDatabase(url, {
@@ -154,6 +173,7 @@ export async function openDemoSession(target: DemoTarget): Promise<DemoSession> 
     Database,
     Database,
   ];
+  const filesFault = await antivirusFault(target.api, target.antivirusWaitSeconds ?? antivirusWaitSeconds);
   const key = secondFactorKey(target.api.secondFactorKey);
   const admin = new pg.Client({ connectionString: target.adminDatabaseUrl });
   await admin.connect();
@@ -218,6 +238,7 @@ export async function openDemoSession(target: DemoTarget): Promise<DemoSession> 
 
   return {
     openTenant,
+    filesFault,
     close: async () => {
       await server.close();
       await Promise.all([auth.close(), app.close(), worker.close(), admin.end()]);

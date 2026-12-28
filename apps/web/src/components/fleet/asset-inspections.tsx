@@ -14,6 +14,7 @@ import { post } from '../../lib/api';
 import { card } from '../card';
 import { Done, Submit, TimeField, useSubmit } from './asset-maintenance';
 import { SystemBadge, type Systems } from './asset-systems';
+import { AttachedFiles } from './attachments';
 import { Instant, Labeled, MeterValue, RefusalText, type Active } from './common';
 import { useSend } from './fleet-settings';
 import { keyboardOf, LatestText, limitReached, LimitsText, measureOf, measurePattern, PointName, useMeasure, useUnitName, VerdictBadge, type FollowedPoint, type Units } from './inspection-parts';
@@ -278,6 +279,7 @@ function History({ active, data, units, onChanged }: Pick<Props, 'active' | 'dat
                             <MeasurementLine key={measurement.id} measurement={measurement} units={units} onChanged={onChanged} />
                           ))}
                         </ul>
+                        <AttachedFiles target="INSPECTION" targetId={id} active={active} />
                       </td>
                     </tr>
                   ))}

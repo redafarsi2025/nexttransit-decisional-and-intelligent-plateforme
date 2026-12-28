@@ -12,12 +12,16 @@
     "maintenance": "maintenance",
     "decision": "decision",
     "commercial": "commercial",
-    "kpi": "kpi"
+    "kpi": "kpi",
+    "evidence": "evidence"
   },
   "tables": {
     "org.operational_entity": "socle"
   },
   "reads": {
+    "evidence.attachment": {
+      "decision": "Un fichier joint au dossier peut prouver qu'une action est faite : modules/decision lit son nom, son type et sa date, sans l'écrire ni l'ouvrir"
+    },
     "org.person": {
       "assets": "Une affectation nomme une personne : modules/assets vérifie qu'elle existe chez le client et montre son nom à qui a le droit assignment.read, avec une ligne au carnet, sans l'écrire"
     },
@@ -99,7 +103,8 @@
       "decision": "Une alerte montre qui en répond et qui a agi, une règle qui en est responsable : lecture seule du nom affiché des membres du client",
       "kpi": "Le responsable d'un indicateur et l'auteur d'un résultat figé se montrent par leur nom : lecture seule du nom affiché des membres du client",
       "assets": "Une dépense montre qui l'a saisie, importée ou annulée : lecture seule du nom affiché des membres du client",
-      "maintenance": "Un coût de journée d'arrêt, un plan d'entretien, une limite et une mesure montrent qui les a écrits : lecture seule du nom affiché des membres du client"
+      "maintenance": "Un coût de journée d'arrêt, un plan d'entretien, une limite et une mesure montrent qui les a écrits : lecture seule du nom affiché des membres du client",
+      "evidence": "Un fichier joint montre qui l'a joint ou retiré : lecture seule du nom affiché des membres du client"
     },
     "iam.tenant": {
       "maintenance": "Un coût de journée d'arrêt vaut à partir de minuit chez le client, et une mesure se refait un jour de son calendrier : lecture seule de timezone",

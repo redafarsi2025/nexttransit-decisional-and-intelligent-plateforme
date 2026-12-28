@@ -2,6 +2,7 @@
 // décisions déjà jugées sont dans `follow-up.ts`.
 import type { ActionProofsResponse, DecisionCaseResponse, OptionCourseCode, DecisionStrengthCode, IndicatorCode } from '@nexttransit/contracts';
 import { historyDays } from '../calendar.ts';
+import { demoDocument } from '../files.ts';
 import { idOf, type Chapter, type Person, type Stage, type Story } from '../story.ts';
 import { fix, report } from './workshop.ts';
 
@@ -44,6 +45,9 @@ export async function open({ ids, calendar, post }: Stage, { asset, defectId, qu
   });
   return `/decision-cases/${caseId}`;
 }
+
+/** L'identifiant du dossier, à la fin de son adresse. */
+export const caseOf = (url: string) => url.split('/').at(-1) ?? '';
 
 export async function weigh(
   { post }: Stage,
@@ -137,12 +141,12 @@ export async function plan(stage: Stage, url: string, action: Action): Promise<v
   await stage.post('direction', `${url}/actions`, actionBody(stage, owners, action));
 }
 
-/** La personne qui en répond la dit faite, avec l'ordre de travail signé, ou à défaut une déclaration. */
+/** La personne qui en répond la dit faite, avec l'ordre de travail signé, un fichier, ou à défaut une déclaration. */
 export async function complete(
   { post, get }: Stage,
   person: Person,
   url: string,
-  proof: 'WORK_ORDER' | { statement: string; doneOn: string },
+  proof: 'WORK_ORDER' | { statement: string; doneOn: string } | { attachmentId: string; doneOn: string },
 ): Promise<void> {
   const { followUp } = await get<DecisionCaseResponse>(person, url);
   const action = followUp?.actions.find(({ status }) => status === 'OPEN');
@@ -151,7 +155,7 @@ export async function complete(
   await post(person, `${path}/changes`, {
     to: 'DONE',
     version: action?.version,
-    proof: proof === 'WORK_ORDER' ? { kind: proof, workOrderId: signed } : { kind: 'STATEMENT', ...proof },
+    proof: proof === 'WORK_ORDER' ? { kind: proof, workOrderId: signed } : { kind: 'statement' in proof ? 'STATEMENT' : 'FILE', ...proof },
     note: null,
   });
 }
@@ -172,6 +176,7 @@ async function* repeated(stage: Stage): Story {
   });
   const { items: downtimes } = await get<{ items: { id: string }[] }>('parc', `${asset}/downtimes`);
   for (const { id } of downtimes) await post('parc', `${url}/evidence`, { kind: 'DOWNTIME', downtimeId: id });
+  await stage.attach('parc', { target: 'CASE', targetId: caseOf(url) }, demoDocument('QUOTE', 'Devis DEMO-0231', [`Pièce : ${String(amounts.part)} DA`, `Main-d’œuvre : ${String(amounts.labour)} DA`]));
   yield [2, '10:40'];
   await weigh(stage, url, 'Devis reçu pour la pièce. Les deux réparations précédentes ont tenu moins de trois mois chacune.', [
     {

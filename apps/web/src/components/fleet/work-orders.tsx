@@ -22,6 +22,7 @@ import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { Done, SeverityBadge, Submit, TimeField, useSubmit } from './asset-maintenance';
 import { SystemBadge, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
+import { AttachmentsCard } from './attachments';
 import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 import { ShortList, View, Views } from './views';
 
@@ -318,7 +319,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
                   );
                 })}
               </ul>
-              <p className="hint">{t('photoDeferred')}</p>
+              <p className="hint">{t('photoOptional')}</p>
               <ReleasePanel order={data} active={active} canRelease={can('work_order.release')} onChanged={reload} />
             </section>
           </div>
@@ -332,6 +333,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
         </View>
         <View id="findings" count={working && data.missing.includes('FINDING') ? 1 : 0}>
           <FindingsPanel order={data} active={active} systems={systemList} canRecord={working && can('work_order.execute')} onChanged={reload} />
+          <AttachmentsCard target="WORK_ORDER" targetId={data.id} active={active} />
         </View>
       </Views>
     </div>

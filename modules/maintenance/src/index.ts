@@ -61,3 +61,4 @@ export type {
   NewInspection,
   WatchedMeasurement,
 } from './inspections.js';
+export { defectFileRights, inspectionFileRights, workOrderFileRights } from './file-rights.js';

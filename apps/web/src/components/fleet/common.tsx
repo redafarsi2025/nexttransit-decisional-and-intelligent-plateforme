@@ -1,7 +1,7 @@
 'use client';
 // Ce que partagent les écrans du parc : la session et ses droits, les refus traduits, les dates dans le fuseau du
 // client, les valeurs de compteur telles qu'elles sont rangées (décimales exactes, jamais arrondies).
-import { duplicateWindowMaximum, labourEntryMaximumHours, textLimits, type MeResponse } from '@nexttransit/contracts';
+import { duplicateWindowMaximum, labourEntryMaximumHours, listLimits, textLimits, type MeResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from '../../i18n/navigation';
@@ -78,7 +78,7 @@ export function useDynamic(
     | 'Import'
     | 'Expenses'
     | 'Indicators.formula'
-    | `${'Assets' | 'Import' | 'Fleet' | 'Maintenance' | 'Decision' | 'Contracts' | 'Indicators'}.refusal`,
+    | `${'Assets' | 'Import' | 'Fleet' | 'Maintenance' | 'Decision' | 'Contracts' | 'Indicators' | 'Attachments'}.refusal`,
 ) {
   const t = useTranslations(namespace) as unknown as Dynamic;
   return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
@@ -92,6 +92,7 @@ const citedBounds = {
   textMax: textLimits.text,
   windowMax: duplicateWindowMaximum,
   labourMax: labourEntryMaximumHours,
+  filesMax: listLimits.attachments,
 };
 /** Ces bornes, écrites comme la langue de la page écrit un nombre (« 2 000 »). */
 export function useCitedBounds(): Record<keyof typeof citedBounds, string> {
@@ -109,12 +110,13 @@ export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | nu
   const decisions = useDynamic('Decision.refusal');
   const contracts = useDynamic('Contracts.refusal');
   const indicators = useDynamic('Indicators.refusal');
+  const files = useDynamic('Attachments.refusal');
   const bounds = useCitedBounds();
   if (!answer || answer.ok) return null;
   let text = errors(answer.error);
   const [module, name] = (answer.rule ?? '').split('.', 2);
   if (answer.error === 'rule_violated' && name) {
-    const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions, commercial: contracts, kpi: indicators }[module ?? ''];
+    const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions, commercial: contracts, kpi: indicators, evidence: files }[module ?? ''];
     text = catalog?.(name, bounds) ?? text;
   }
   // Un corps trop long est coupé par l'API avant tout contrôle : pour un fichier, c'est sa taille.

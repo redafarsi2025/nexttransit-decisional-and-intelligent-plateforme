@@ -1,6 +1,7 @@
 // Les connexions de l'API : deux rôles de la base, Valkey et la file des e-mails.
 import { mailQueueName, type MailJob } from '@nexttransit/contracts';
 import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
+import { FileStorage, linkKey, type Files } from '@nexttransit/evidence';
 import { mailDelivery, secondFactorKey, type Actor, type SecondFactorKey, type Session } from '@nexttransit/identity';
 import { settings } from '@nexttransit/settings';
 import type { OnApplicationShutdown } from '@nestjs/common';
@@ -22,6 +23,7 @@ export function accessOf({ access, secondFactor }: Session): NonNullable<Session
 export class Backend implements OnApplicationShutdown {
   readonly webOrigin: string;
   readonly importLimits: ApiConfig['importLimits'];
+  readonly files: Files;
   readonly api: Database;
   readonly auth: Database;
   readonly valkey: Redis;
@@ -33,6 +35,7 @@ export class Backend implements OnApplicationShutdown {
     this.importLimits = config.importLimits;
     // Lue avant toute connexion : une clé absente ou mal formée arrête le démarrage.
     this.secondFactorKey = secondFactorKey(config.secondFactorKey);
+    this.files = { ...config.files, linkKey: linkKey(config.files.linkKey), storage: new FileStorage(config.files.storage) };
     const options = { maxConnections: settings.api.databaseConnections, onError: report('Base') };
     this.api = openDatabase(config.appDatabaseUrl, options);
     this.auth = openDatabase(config.authDatabaseUrl, options);
@@ -75,6 +78,7 @@ export class Backend implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> {
     await this.#mail.close();
     this.valkey.disconnect();
+    this.files.storage.close();
     await Promise.all([this.api.close(), this.auth.close()]);
   }
 }

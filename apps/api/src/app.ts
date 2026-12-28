@@ -7,6 +7,7 @@ import { AccessGuard } from './access.guard.js';
 import { AccountsController } from './accounts.controller.js';
 import { AlertsController } from './alerts.controller.js';
 import { AssetsController } from './assets.controller.js';
+import { attachmentRoute, AttachmentsController } from './attachments.controller.js';
 import { AvailabilityController } from './availability.controller.js';
 import { Backend } from './backend.js';
 import type { ApiConfig } from './config.js';
@@ -59,6 +60,7 @@ class AppModule {
         ServicePlansController,
         InspectionsController,
         IndicatorsController,
+        AttachmentsController,
       ],
       providers: [
         { provide: Backend, useValue: backend },
@@ -74,12 +76,15 @@ export async function createApp(config: ApiConfig): Promise<NestFastifyApplicati
   const formLimit = settings.api.formMaxKibibytes * 1024;
   const adapter = new FastifyAdapter({ bodyLimit: formLimit, trustProxy: config.trustProxy });
   // Sauf le dépôt d'un fichier, en base64 dans du JSON : un tiers de plus que le fichier, et ses autres champs.
-  // Le module refuse ensuite un fichier plus long que la limite (`import.file_too_large`).
-  const depositLimit = Math.ceil(config.importLimits.maxBytes / 3) * 4 + formLimit;
+  // Le module refuse ensuite un fichier plus long que la limite (`import.file_too_large`, `evidence.file_too_large`).
+  const bodyOf = (fileBytes: number) => Math.ceil(fileBytes / 3) * 4 + formLimit;
+  const fileRoutes = [
+    { ...depositRoute, limit: bodyOf(config.importLimits.maxBytes) },
+    { ...attachmentRoute, limit: bodyOf(config.files.maxBytes) },
+  ];
   adapter.getInstance().addHook('onRoute', (route) => {
-    if ([route.method].flat().includes(depositRoute.method) && route.url === depositRoute.url) {
-      route.bodyLimit = depositLimit;
-    }
+    const fileRoute = fileRoutes.find(({ method, url }) => [route.method].flat().includes(method) && route.url === url);
+    if (fileRoute) route.bodyLimit = fileRoute.limit;
   });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(backend), adapter);
   app.useGlobalGuards(new AccessGuard(app.get(Reflector), backend));

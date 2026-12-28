@@ -42,6 +42,66 @@ services:
       - '127.0.0.1:1026:1025'
       - '127.0.0.1:8026:8025'
 
+  # Pièces jointes (mission 3.36). Chacun sur son réseau : ni l'un ni l'autre ne joint la base.
+  files:
+    # SeaweedFS 4.59 : stockage privé des fichiers, par l'interface S3 (ADR-009). Seule cette interface sort du
+    # conteneur, et elle demande la clé ; aucun fichier n'est public.
+    image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    command:
+      - server
+      - -ip=127.0.0.1
+      - -ip.bind=127.0.0.1
+      - -s3
+      - -s3.ip.bind=0.0.0.0
+      - -s3.allowDeleteBucketNotEmpty=false
+      - -s3.iam=false
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+      - -master.telemetry=false
+      - -master.volumeSizeLimitMB=1024
+      - -volume.max=0
+    environment:
+      AWS_ACCESS_KEY_ID: ${FILES_ACCESS_KEY:?lancer pnpm db:init}
+      AWS_SECRET_ACCESS_KEY: ${FILES_SECRET_KEY:?lancer pnpm db:init}
+    ports:
+      - '127.0.0.1:8343:8333'
+    networks: [files]
+    volumes:
+      - files:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  antivirus:
+    # ClamAV 1.5.5. Il va chercher seul ses nouvelles signatures sur Internet ; aucun fichier ne sort du serveur.
+    # Compter 1,2 Go de mémoire.
+    image: clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
+    environment:
+      # Ce qu'il ne peut pas lire en entier n'est pas déclaré sain.
+      CLAMD_CONF_AlertEncryptedDoc: 'yes'
+      CLAMD_CONF_AlertEncryptedArchive: 'yes'
+      CLAMD_CONF_AlertExceedsMax: 'yes'
+      # Relire les signatures sans les charger deux fois en mémoire : un contrôle attend quelques secondes.
+      CLAMD_CONF_ConcurrentDatabaseReload: 'no'
+    ports:
+      - '127.0.0.1:3320:3310'
+    networks: [antivirus]
+    volumes:
+      - signatures:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 5s
+      timeout: 10s
+      retries: 60
+
+networks:
+  files:
+  antivirus:
+
 volumes:
   postgres:
   valkey:
+  files:
+  signatures:

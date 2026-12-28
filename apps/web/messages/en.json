@@ -497,7 +497,7 @@
       "closure": "Closure elements",
       "present": "Present",
       "absent": "Missing",
-      "photoDeferred": "Photo after repair: not required yet, file storage has not been chosen.",
+      "photoOptional": "A photo after repair can be attached in the “Findings” tab, before signing. It is not required.",
       "release": "Return to service",
       "releaseLead": "Signed by someone other than the person who did the repair (§30.9). Signing closes the order and resolves its defects. It ends the asset's breakdown if the defect that caused it is resolved, no other critical defect remains and no other order is open; any other downtime is ended from the asset page.",
       "workedByMe": "You recorded time on this order: your signature requires an exception reason, kept and visible.",
@@ -796,7 +796,7 @@
       "notCorroborated": "Not confirmed by another person",
       "evidenceAdd": "Add evidence",
       "evidenceSource": "Evidence",
-      "photoDeferred": "Photos and files: not possible yet, their storage has not been chosen.",
+      "filesBelow": "A photo, a quote or an invoice is attached below, in “Attached files”.",
       "statement": "What you state",
       "statementHint": "A fact, in your own words.",
       "evidenceSubmit": "Add the evidence",
@@ -961,6 +961,7 @@
       "WORK_ORDER": "Signed work order",
       "EXPENSE": "Recorded expense",
       "CONTRACT": "Contract record, changed since the decision",
+      "FILE": "File attached to the case",
       "STATEMENT": "Statement, without a record"
     },
     "result": {
@@ -1002,7 +1003,7 @@
       "done": "Record the action as done",
       "doneOn": "Done on",
       "proof": "Proof",
-      "proofHint": "A record made since the decision, about the subject of the case. Files and photos are not possible yet.",
+      "proofHint": "A record made since the decision, about the subject of the case, or a file attached since then in the “Evidence” tab.",
       "declared": "Stated, without a record",
       "expenseHidden": "You cannot read this expense.",
       "statement": "What was done",
@@ -1588,7 +1589,8 @@
       "unavailable": "Service temporarily unavailable. Try again in a moment.",
       "not_found": "Not found.",
       "internal": "Something went wrong. Try again.",
-      "network": "Cannot reach the server. Check your connection."
+      "network": "Cannot reach the server. Check your connection.",
+      "files_unavailable": "Files are not available right now. Nothing was kept. Try again in a few minutes."
     }
   },
   "Showcase": {
@@ -3636,6 +3638,51 @@
     },
     "noName": "Do not write anyone's name.",
     "exited": "Retired from the fleet"
+  },
+  "Attachments": {
+    "title": "Attached files",
+    "none": "No file attached.",
+    "add": "Attach a file",
+    "natureLabel": "What it is",
+    "file": "File",
+    "fileHint": "JPEG or PNG photo, or PDF document. {size} at most.",
+    "privacy": "Location and device are removed from photos. An antivirus checks every file before it is kept.",
+    "submit": "Attach",
+    "saved": "File checked and attached.",
+    "open": "Open",
+    "close": "Close",
+    "formerMember": "former member",
+    "added": "attached by <name></name> on <date></date>",
+    "photoAfter": "A photo after repair is attached.",
+    "noPhotoAfter": "No photo after repair is attached.",
+    "withdraw": "Withdraw this file",
+    "withdrawReason": "Why withdraw it",
+    "withdrawHint": "It will no longer open. Its name, its author and your reason stay visible.",
+    "withdrawSubmit": "Withdraw",
+    "withdrawn": "Withdrawn",
+    "withdrawnBy": "Withdrawn by <name></name> on <date></date>: <reason></reason>",
+    "nature": {
+      "PHOTO": "Photo",
+      "PHOTO_AFTER": "Photo after repair",
+      "INVOICE": "Invoice",
+      "QUOTE": "Quote",
+      "SIGNED_DOCUMENT": "Signed document",
+      "OTHER": "Other"
+    },
+    "refusal": {
+      "file_empty": "The file is empty.",
+      "file_too_large": "The file is larger than allowed.",
+      "file_type": "Only a JPEG or PNG photo and a PDF document are accepted.",
+      "file_unreadable": "The file is damaged or incomplete.",
+      "file_protected": "The file is password protected or too complex: the antivirus cannot check it. Attach an unprotected version.",
+      "file_infected": "The antivirus recognised a dangerous file. It was not kept. Warn the person who sent it to you.",
+      "file_exists": "This file is already attached here.",
+      "file_withdrawn": "This file was withdrawn.",
+      "photo_expected": "A photo is a JPEG or PNG file. For a PDF, choose another kind.",
+      "nature_refused": "This kind of file cannot be attached here.",
+      "record_closed": "This record is closed or awaits a decision: its files no longer change.",
+      "too_many": "{filesMax} files are already attached here: that is the maximum."
+    }
   },
   "Views": {
     "sections": "Parts of the page",

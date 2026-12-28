@@ -1,12 +1,13 @@
 // Limites de tentatives, comptées dans Valkey. Valkey en panne : la route refuse, elle ne s'ouvre pas.
 import { createHash } from 'node:crypto';
 import { isIPv4 } from 'node:net';
-import { quotas, type Quota } from '@nexttransit/identity';
+import { quotas as accountQuotas, type Quota } from '@nexttransit/identity';
+import { settings } from '@nexttransit/settings';
 import type { Redis } from 'ioredis';
 import { Refusal } from './refusal.js';
 
 /** Les limites elles-mêmes sont des hypothèses, avec les durées des comptes. */
-export { quotas };
+export const quotas = { ...accountQuotas, upload: settings.files.upload } satisfies Record<string, Quota>;
 
 /** Une personne reçoit souvent un bloc IPv6 entier : il compte pour un seul réseau. */
 export function networkOf(ip: string): string {

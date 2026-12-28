@@ -934,7 +934,7 @@ describe('plafonds de montant (S-17)', () => {
     await setLimits(org, org.admin, '10');
     expect(await refusal(() => decide(org, manager, still.caseId, still.choice('ACT')))).toBe('accepté');
     const { rows } = await admin.query<{ inputs: { approvalLimits: unknown; strength: string; format: string } }>('SELECT inputs FROM decision.decision WHERE case_id = $1', [still.caseId]);
-    expect(rows[0]?.inputs).toMatchObject({ format: 'case_inputs/6', strength: 'WEAK', approvalLimits: { limits: { FLEET_MANAGER: '1000' }, currency: 'DZD' } });
+    expect(rows[0]?.inputs).toMatchObject({ format: 'case_inputs/7', strength: 'WEAK', approvalLimits: { limits: { FLEET_MANAGER: '1000' }, currency: 'DZD' } });
     const fresh = await prepared(org, { cost: '800' });
     expect(await refusal(() => decide(org, manager, fresh.caseId, fresh.choice('ACT')))).toBe('decision.over_limit');
   });

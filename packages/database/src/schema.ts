@@ -1,6 +1,8 @@
 // Les tables telles que l'application les lit et les écrit. Tenu avec les migrations.
 // Les droits réels sont ceux de la base (database/isolation.json), pas ceux de ces types.
 import type {
+  AttachmentNature,
+  AttachmentType,
   AlertDomain,
   AlertEventKind,
   AlertLinkReason,
@@ -22,6 +24,7 @@ import type {
   AssetId,
   AssetMeterId,
   AssetMovementId,
+  AttachmentId,
   ContractId,
   DecisionActionId,
   DecisionCaseId,
@@ -139,7 +142,7 @@ export const decisionStrengths = ['WEAK', 'MEDIUM', 'STRONG'] as const;
 export type DecisionStrength = (typeof decisionStrengths)[number];
 export const actionStatuses = ['OPEN', 'DONE', 'CANCELLED'] as const;
 export type ActionStatus = (typeof actionStatuses)[number];
-export const actionProofKinds = ['WORK_ORDER', 'EXPENSE', 'CONTRACT', 'STATEMENT'] as const;
+export const actionProofKinds = ['WORK_ORDER', 'EXPENSE', 'CONTRACT', 'FILE', 'STATEMENT'] as const;
 export type ActionProofKind = (typeof actionProofKinds)[number];
 export const actionEventKinds = ['PLANNED', 'REASSIGNED', 'RESCHEDULED', 'DONE', 'CANCELLED'] as const;
 export type ActionEventKind = (typeof actionEventKinds)[number];
@@ -1124,6 +1127,31 @@ export interface Schema {
     created_by: Once<MembershipId>;
     created_at: Fixed<Date>;
   };
+  /** Fiche d'un fichier joint comme preuve ; ses octets sont dans le stockage privé. Une seule cible non nulle. */
+  'evidence.attachment': {
+    id: Fixed<AttachmentId>;
+    tenant_id: Once<TenantId>;
+    expense_id: Once<ExpenseId | null>;
+    contract_id: Once<ContractId | null>;
+    asset_document_id: Once<AssetDocumentId | null>;
+    defect_id: Once<DefectId | null>;
+    work_order_id: Once<WorkOrderId | null>;
+    inspection_id: Once<InspectionId | null>;
+    case_id: Once<DecisionCaseId | null>;
+    nature: Once<AttachmentNature>;
+    file_name: Once<string>;
+    mime_type: Once<AttachmentType>;
+    size_bytes: Once<number>;
+    /** Empreinte des octets gardés, en hexadécimal. */
+    sha256: Once<string>;
+    storage_key: Once<string>;
+    scanned_with: Once<string>;
+    created_at: Fixed<Date>;
+    created_by: Once<MembershipId>;
+    withdrawn_at: ByDatabase<Date | null>;
+    withdrawn_by: ColumnType<MembershipId | null, never, MembershipId>;
+    withdrawn_reason: ColumnType<string | null, never, string>;
+  };
   'decision.control_case': {
     id: Fixed<DecisionCaseId>;
     tenant_id: Once<TenantId>;
@@ -1251,6 +1279,7 @@ export interface Schema {
     work_order_id: ColumnType<WorkOrderId | null, never, WorkOrderId | null>;
     expense_id: ColumnType<ExpenseId | null, never, ExpenseId | null>;
     contract_id: ColumnType<ContractId | null, never, ContractId | null>;
+    attachment_id: ColumnType<AttachmentId | null, never, AttachmentId | null>;
     statement: ColumnType<string | null, never, string | null>;
     /** L'enregistrement tel qu'il était, relevé par la base. */
     snapshot: ByDatabase<Record<string, unknown> | null>;

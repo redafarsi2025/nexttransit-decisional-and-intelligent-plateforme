@@ -138,6 +138,7 @@ Portée : **G** global, **C** client, **V** versionné partagé, **T** technique
 | `evidence.file_object` | C | `storage_key`, `sha256`, `mime_type`, `size_bytes`, `scan_status` | Nom non devinable ; illisible avant analyse |
 | `evidence.evidence` | C | `kind`, `content_hash`, `snapshot`, `file_id`, `captured_at`, `source_level` | Ajout seul |
 | `evidence.evidence_link` | C | `evidence_id`, `object_type`, `object_id` | Ajout seul ; lien générique vérifié par déclencheur (règle 1) |
+| `evidence.attachment` (3.36, remplace les trois lignes ci-dessus pour les pièces jointes) | C | une clé par enregistrement prouvé, `nature`, `file_name`, `mime_type`, `sha256`, `storage_key`, `scanned_with`, retrait | N'existe que pour un fichier contrôlé ; écart n° 29 |
 | `ops.audit_log` | C | `actor_id`, `action`, `object_type`, `object_id`, `before`, `after`, `ip` | Ajout seul |
 | `privacy.processing_activity_log` | C | `actor_id`, `operation`, `purpose`, `subject_type`, `subject_id`, `at` | Ajout seul ; **lectures comprises** ; jamais réutilisée pour des indicateurs (§29.4) |
 | `privacy.processing_register`, `privacy.authority_filing`, `privacy.dpo_designation`, `privacy.retention_policy` | C | Champs du §29.4 et du §29.5 | Verrou avant toute donnée réelle (S-08) |

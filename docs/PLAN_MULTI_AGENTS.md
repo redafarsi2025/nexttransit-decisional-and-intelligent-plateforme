@@ -76,13 +76,13 @@ Le code reste sur le modèle le plus puissant : c'est la règle du projet (`docs
 
 ### Lot 2 — Chemin critique fonctionnel (ordre optimal pour le Pilote)
 
-Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.md`). La 3.36 attend le choix du stockage et de l'antivirus (O-44) ; la 3.4, prête, avance donc sans l'attendre, comme le permet le dossier 10 (partie 2). Chaque mission suit sa fiche et le circuit de `docs/agents.md`, partie 2.
+Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.md`). Le stockage et l'antivirus (O-44) sont choisis depuis le 27/12/2026. Chaque mission suit sa fiche et le circuit de `docs/agents.md`, partie 2.
 
 | Ordre | Mission | Statut | Niveau | Dépend de | Note stratégique |
 |---|---|---|---|---|---|
 | **1** | **3.6** — Inspections mesurées | `Fusionnée` *(demande 48)* | **M** | `3.3` ✅ | Débloque `3.10`, `3.12`, `3.8` |
 | **2** | **3.4** — Gasoil sans boîtier | `Fusionnée` *(demande 51)* | **M** | `3.2` ✅ | **ROI immédiat** en Algérie (litres expliqués, plein > réservoir) |
-| **3** | **3.36** — Pièces jointes & photos | `À faire` | **H** | **O-44** *(SeaweedFS + antivirus)* | Bloque les photos d'OT et fichiers de `3.7` |
+| **3** | **3.36** — Pièces jointes & photos | `Écrite, à fusionner` | **H** | — | Bloque les photos d'OT et fichiers de `3.7` |
 | **4** | **3.7** — Documents, transferts, affectations | `Fusionnée` *(demande 52, sans fichiers)* | **H** | `3.36` *(dates livrables sans fichiers si retard)* | Échéances assurance, vignette, contrôle technique |
 | **5** | **3.12** — Six règles CAE & indicateurs | `À faire` | **H** | `3.2` à `3.7`, `3.25` ✅ | Verrou décisionnel du premier lot |
 | **6** | **3.8** — Saisie terrain hors ligne & code QR | `À faire` | **H** | Contrats `2.3`–`3.6` | **Existentielle** : parcours ≤ 30 s, 9 tests offline obligatoires |

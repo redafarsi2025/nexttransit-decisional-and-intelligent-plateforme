@@ -29,6 +29,14 @@
   },
   "alerts": { "watchEveryMinutes": 5, "concurrency": 2 },
   "api": { "databaseConnections": 10, "valkeyTimeoutSeconds": 2, "pageSize": 200, "formMaxKibibytes": 16 },
+  "files": {
+    "maxMebibytes": 10,
+    "signatureMaxDays": 7,
+    "linkSeconds": 60,
+    "antivirusTimeoutSeconds": 60,
+    "storageTimeoutSeconds": 20,
+    "upload": { "minutes": 15, "subject": 60 }
+  },
   "worker": { "databaseConnections": 5 },
   "proposals": {
     "alertPolicy": { "criticalHours": 4, "highDays": 2, "mediumDays": 5, "criticalBudget": 5 },

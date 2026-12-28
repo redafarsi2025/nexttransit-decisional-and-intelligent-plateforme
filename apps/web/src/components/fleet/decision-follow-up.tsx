@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { Done, Submit, useSubmit } from './asset-maintenance';
+import { OpenFile } from './attachments';
 import {
   CalendarDate,
   dateText,
@@ -245,6 +246,7 @@ function PlanForm({ data, active, onChanged }: { data: Case; active: Active; onC
 function Proof({ proof }: { proof: NonNullable<Action['proof']> }) {
   const t = useTranslations('Decision.follow');
   const p = useTranslations('Decision.proof');
+  const files = useTranslations('Attachments');
   switch (proof.kind) {
     case 'WORK_ORDER':
       return (
@@ -277,6 +279,13 @@ function Proof({ proof }: { proof: NonNullable<Action['proof']> }) {
             <bdi>{proof.code}</bdi>
           </Link>
           <span className="reason">{t('declaredDay')}</span>
+        </>
+      );
+    case 'FILE':
+      return (
+        <>
+          {files(`nature.${proof.nature}`)} · <bdi>{proof.fileName}</bdi> <span className="reason">{t('declaredDay')}</span>{' '}
+          {proof.withdrawn ? <span className="badge defect-rejected">{files('withdrawn')}</span> : <OpenFile id={proof.attachmentId} name={proof.fileName} />}
         </>
       );
     case 'STATEMENT':
@@ -381,6 +390,7 @@ function ActionItem({ one, data, active, canDecide, onChanged }: { one: Action; 
 function DoneForm({ one, onChanged }: { one: Action; onChanged: () => Promise<void> }) {
   const t = useTranslations('Decision.follow');
   const p = useTranslations('Decision.proof');
+  const files = useTranslations('Attachments');
   const fleet = useTranslations('Fleet');
   const locale = useLocale();
   const { data: proofs, failure } = useLoad<ActionProofsResponse>(`/decision-actions/${one.id}/proofs`);
@@ -392,7 +402,7 @@ function DoneForm({ one, onChanged }: { one: Action; onChanged: () => Promise<vo
   if (failure) return <Failed failure={failure} />;
   if (!proofs) return <Loading />;
   const [kind, recordId] = source.split(':');
-  const dated = kind === 'STATEMENT' || kind === 'CONTRACT';
+  const dated = kind === 'STATEMENT' || kind === 'CONTRACT' || kind === 'FILE';
   const proof =
     kind === 'WORK_ORDER'
       ? { kind, workOrderId: recordId }
@@ -400,7 +410,9 @@ function DoneForm({ one, onChanged }: { one: Action; onChanged: () => Promise<vo
         ? { kind, expenseId: recordId }
         : kind === 'CONTRACT'
           ? { kind, doneOn }
-          : { kind, statement, doneOn };
+          : kind === 'FILE'
+            ? { kind, attachmentId: recordId, doneOn }
+            : { kind, statement, doneOn };
   const field = (name: string) => `${name}-${one.id}`;
   return (
     <form
@@ -424,6 +436,11 @@ function DoneForm({ one, onChanged }: { one: Action; onChanged: () => Promise<vo
           {proofs.expenses.map(({ id, spentOn, category, amount, currency }) => (
             <option key={id} value={`EXPENSE:${id}`}>
               {p('EXPENSE')} · {dateText(locale, spentOn)} · {category} · {decimalText(locale, amount, 2)} {currency}
+            </option>
+          ))}
+          {proofs.files.map(({ id, fileName, nature, addedOn }) => (
+            <option key={id} value={`FILE:${id}`}>
+              {p('FILE')} · {files(`nature.${nature}`)} · {fileName} · {dateText(locale, addedOn)}
             </option>
           ))}
           {proofs.contractChanged && <option value="CONTRACT">{p('CONTRACT')}</option>}

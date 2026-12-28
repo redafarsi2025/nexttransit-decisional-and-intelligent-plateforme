@@ -51,16 +51,17 @@ async function main(): Promise<void> {
   const faults = targetFaults(process.env);
   if (faults.length > 0) throw new Error(`Rien n’a été modifié, cette base n’est pas celle d’un poste.\n${faults.join('\n')}`);
   const worker = process.env['DATABASE_URL_WORKER'] ?? '';
+  const api = readConfig(process.env);
   const adminDatabaseUrl = databaseUrl(worker, 'postgres', process.env['POSTGRES_PASSWORD']);
 
   if (action !== 'load') {
-    const count = await removeDemo(adminDatabaseUrl);
+    const count = await removeDemo({ api, adminDatabaseUrl });
     rmSync(accountsFile, { force: true });
     console.log(count === 0 ? 'Aucune démonstration à retirer.' : `Démonstration retirée : ${String(count)} clients fictifs.`);
   }
   if (action === 'remove') return;
   const password = demoPassword();
-  const tenants = await loadDemo({ api: readConfig(process.env), workerDatabaseUrl: worker, adminDatabaseUrl }, password, {
+  const tenants = await loadDemo({ api, workerDatabaseUrl: worker, adminDatabaseUrl }, password, {
     onTenant: ({ tenantName }) => {
       console.log(`Chargement de « ${tenantName} »…`);
     },

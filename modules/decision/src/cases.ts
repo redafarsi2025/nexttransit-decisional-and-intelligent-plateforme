@@ -202,13 +202,13 @@ export async function addEvidence(
   transaction: TenantTransaction,
   caller: Caller,
   caseId: DecisionCaseId,
-  evidence: NewEvidence,
+  proof: NewEvidence,
 ): Promise<void> {
   const { target } = await forChange(transaction, caller, caseId, () => 'decision_case.prepare');
   // Comme l'enregistrement d'un autre actif : sans actif ou sans contrat, il n'y en a aucun à relever.
-  if (target.assetId === null && (evidence.kind === 'DEFECT' || evidence.kind === 'DOWNTIME')) throw new AccessDenied();
-  if (target.contractId === null && evidence.kind === 'CONTRACT') throw new AccessDenied();
-  if (evidence.kind === 'ALERT' && !(await readableAlerts(transaction, caller, [evidence.alertId])).has(evidence.alertId)) {
+  if (target.assetId === null && (proof.kind === 'DEFECT' || proof.kind === 'DOWNTIME')) throw new AccessDenied();
+  if (target.contractId === null && proof.kind === 'CONTRACT') throw new AccessDenied();
+  if (proof.kind === 'ALERT' && !(await readableAlerts(transaction, caller, [proof.alertId])).has(proof.alertId)) {
     throw new AccessDenied();
   }
   await translated(() =>
@@ -218,13 +218,13 @@ export async function addEvidence(
         tenant_id: activeTenant,
         case_id: caseId,
         asset_id: target.assetId,
-        kind: evidence.kind,
-        defect_id: evidence.kind === 'DEFECT' ? evidence.defectId : null,
-        downtime_id: evidence.kind === 'DOWNTIME' ? evidence.downtimeId : null,
-        contract_id: evidence.kind === 'CONTRACT' ? target.contractId : null,
-        kpi_result_id: evidence.kind === 'INDICATOR' ? evidence.resultId : null,
-        alert_id: evidence.kind === 'ALERT' ? evidence.alertId : null,
-        statement: evidence.kind === 'STATEMENT' ? paragraph(evidence.statement) : null,
+        kind: proof.kind,
+        defect_id: proof.kind === 'DEFECT' ? proof.defectId : null,
+        downtime_id: proof.kind === 'DOWNTIME' ? proof.downtimeId : null,
+        contract_id: proof.kind === 'CONTRACT' ? target.contractId : null,
+        kpi_result_id: proof.kind === 'INDICATOR' ? proof.resultId : null,
+        alert_id: proof.kind === 'ALERT' ? proof.alertId : null,
+        statement: proof.kind === 'STATEMENT' ? paragraph(proof.statement) : null,
         added_by: caller.membershipId,
       })
       .execute(),

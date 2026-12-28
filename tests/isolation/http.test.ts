@@ -14,9 +14,11 @@ import { ErrorsFilter } from '../../apps/api/dist/errors.filter.js';
 import { networkOf, quotas } from '../../apps/api/dist/limits.js';
 import { runMailJob } from '../../apps/workers/dist/mail-job.js';
 import { call, csv, fleetOf } from './fleet.ts';
+import { pdfWith, startStorageOnly } from './files.ts';
 import { eventually, newEmail, newNetwork, newSecret, startProduct, tokenIn, trustedRelay, webOrigin, type Product } from './product.ts';
 
 let product: Product;
+let fileServices: Awaited<ReturnType<typeof startStorageOnly>>;
 /** Tout ce que l'API et le worker écrivent pendant les essais. */
 const journal: string[] = [];
 
@@ -33,10 +35,12 @@ beforeAll(async () => {
       return true;
     });
   }
-  product = await startProduct();
+  fileServices = await startStorageOnly();
+  product = await startProduct(undefined, fileServices.files);
 });
 afterAll(async () => {
   await (product as Product | undefined)?.stop();
+  await (fileServices as typeof fileServices | undefined)?.stop();
   vi.restoreAllMocks();
 });
 
@@ -410,12 +414,40 @@ describe('toutes les routes', () => {
       lowLimit: '3',
     });
     const inspection = { inspectedAt: '2026-12-02T08:00', note: 'NOTE-INSPECTION-VICTIME', readings: [] };
-    const inspected = await call<{ measurements: { id: string }[] }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/inspections`, {
+    const inspected = await call<{ inspectionId: string; measurements: { id: string }[] }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/inspections`, {
       ...inspection,
       measurements: [{ pointId, value: '2.5' }],
     });
     const measurementId = inspected.measurements[0]?.id ?? '';
+    // Un fichier de la victime sur chacun de ses enregistrements.
+    const proven = {
+      EXPENSE: expenseId,
+      CONTRACT: contractId,
+      ASSET_DOCUMENT: documentId,
+      DEFECT: defectId,
+      WORK_ORDER: workOrderId,
+      INSPECTION: inspected.inspectionId,
+      CASE: contractCaseId,
+    };
+    const fileFor = (target: string, targetId: string) => ({
+      target,
+      targetId,
+      nature: 'OTHER',
+      fileName: 'FICHIER-VICTIME.pdf',
+      content: pdfWith().toString('base64'),
+    });
+    const attachmentIds: string[] = [];
+    for (const [target, targetId] of Object.entries(proven)) {
+      const { attachmentId } = await call<{ attachmentId: string }>(product, victim.cookie, 'POST', '/attachments', fileFor(target, targetId));
+      attachmentIds.push(attachmentId);
+    }
+    const victimLinks = await Promise.all(
+      attachmentIds.map((one) => call<{ path: string }>(product, victim.cookie, 'POST', `/attachments/${one}/link`)),
+    );
     const fleetBefore = async () => [
+      ...(await Promise.all(
+        Object.entries(proven).map(([target, targetId]) => call(product, victim.cookie, 'GET', `/attachments?target=${target}&targetId=${targetId}`)),
+      )),
       await call(product, victim.cookie, 'GET', '/measurement-points'),
       await call(product, victim.cookie, 'GET', '/measurements-to-watch'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/inspections`),
@@ -499,6 +531,8 @@ describe('toutes les routes', () => {
       custodyId,
       secondSite,
       movementId,
+      ...attachmentIds,
+      'FICHIER-VICTIME',
       'DOCUMENT-VICTIME',
       'POLICE-VICTIME',
       'EQUIPE-VICTIME',
@@ -613,6 +647,25 @@ describe('toutes les routes', () => {
       'GET /assets/:id/documents': () => peek(`/assets/${fleet.assetId}/documents`),
       'POST /assets/:id/documents': () => attempt(`/assets/${fleet.assetId}/documents`, paper),
       'POST /documents/:id/withdrawal': () => attempt(`/documents/${documentId}/withdrawal`, { reason: 'Intrus' }),
+      'GET /attachments': async () => {
+        for (const [target, targetId] of Object.entries(proven)) await peek(`/attachments?target=${target}&targetId=${targetId}`);
+      },
+      'POST /attachments': async () => {
+        for (const [target, targetId] of Object.entries(proven)) await attempt('/attachments', fileFor(target, targetId));
+      },
+      'POST /attachments/:id/link': async () => {
+        for (const one of attachmentIds) await attempt(`/attachments/${one}/link`);
+      },
+      // Même avec l'adresse signée, encore valable, que la victime vient de recevoir.
+      'GET /attachments/:id/content': async () => {
+        for (const { path } of victimLinks) {
+          await peek(path);
+          expect((await product.send('GET', path, { cookie: victim.cookie })).status).toBe(200);
+        }
+      },
+      'POST /attachments/:id/withdrawal': async () => {
+        for (const one of attachmentIds) await attempt(`/attachments/${one}/withdrawal`, { reason: 'Intrus' });
+      },
       'GET /custody': () => own('/custody'),
       'GET /assets/:id/custody': () => peek(`/assets/${fleet.assetId}/custody`),
       'POST /assets/:id/movements': async () => {
@@ -885,7 +938,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(108);
+    expect(writes).toHaveLength(111);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

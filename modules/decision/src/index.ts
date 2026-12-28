@@ -40,3 +40,4 @@ export type {
   NewEvidence,
   NewOption,
 } from './cases.js';
+export { caseFileRights } from './file-rights.js';

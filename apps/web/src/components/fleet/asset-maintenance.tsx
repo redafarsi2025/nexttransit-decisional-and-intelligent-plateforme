@@ -24,6 +24,7 @@ import { card } from '../card';
 import { AssetInspections } from './asset-inspections';
 import { AssetServices } from './asset-services';
 import { SystemBadge, systemAnswer, systemCodeOf, SystemField, useSystemName, type Systems } from './asset-systems';
+import { AttachedFiles } from './attachments';
 import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useCitedBounds, useLoad, type Active } from './common';
 import { DecisionCasesPanel } from './decision-cases';
 import { limitReached, useMeasure, type FollowedPoint } from './inspection-parts';
@@ -712,6 +713,7 @@ function DefectItem({
           </ul>
         </details>
       )}
+      <AttachedFiles target="DEFECT" targetId={defect.id} active={active} />
       {canTriage && open && <TriageForms defect={defect} systems={systems} onChanged={onChanged} />}
     </li>
   );

@@ -16,7 +16,7 @@ if (foreign.length > 0) {
 
 /** Adresses du poste : les seules écrites dans le dépôt, avec les ports de infra/compose/compose.yaml. */
 const addresses = JSON.parse(readFileSync(join(root, 'infra/local-addresses.json'), 'utf8')) as Record<
-  'web' | 'api' | 'smtp' | 'mailbox' | 'postgres' | 'valkey',
+  'web' | 'api' | 'smtp' | 'mailbox' | 'postgres' | 'valkey' | 'files' | 'antivirus',
   string
 >;
 const api = new URL(addresses.api);
@@ -34,6 +34,8 @@ const localSettings = {
   // Limites techniques d'un fichier importé, pour le poste : HYPOTHÈSE, à fixer par Redha pour la production.
   IMPORT_MAX_BYTES: '5242880',
   IMPORT_MAX_ROWS: '10000',
+  FILES_URL: addresses.files,
+  ANTIVIRUS_ADDRESS: addresses.antivirus,
 };
 
 if (existsSync(envFile)) {
@@ -57,9 +59,16 @@ const present = parseEnv(readFileSync(envFile, 'utf8'));
 for (const [name, value] of Object.entries(localSettings)) {
   if (present[name] === undefined) appendFileSync(envFile, `${name}=${value}\n`);
 }
-// Ajoutée à un .env plus ancien que le second facteur. Changer cette clé rend illisibles les facteurs existants.
-if (present['SECOND_FACTOR_KEY'] === undefined) {
-  appendFileSync(envFile, `SECOND_FACTOR_KEY=${randomBytes(32).toString('base64url')}\n`);
+// Ajoutées à un .env plus ancien qu'elles. Changer la clé du second facteur rend illisibles les facteurs existants ;
+// changer celle des liens ferme seulement les liens en cours.
+const laterSecrets = {
+  SECOND_FACTOR_KEY: () => randomBytes(32).toString('base64url'),
+  FILES_ACCESS_KEY: () => randomBytes(10).toString('hex'),
+  FILES_SECRET_KEY: () => randomBytes(24).toString('hex'),
+  FILE_LINK_KEY: () => randomBytes(32).toString('base64url'),
+};
+for (const [name, make] of Object.entries(laterSecrets)) {
+  if (present[name] === undefined) appendFileSync(envFile, `${name}=${make()}\n`);
 }
 process.loadEnvFile(envFile);
 

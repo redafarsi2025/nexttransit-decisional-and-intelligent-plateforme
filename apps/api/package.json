@@ -19,6 +19,7 @@
     "@nexttransit/database": "workspace:*",
     "@nexttransit/decision": "workspace:*",
     "@nexttransit/domain": "workspace:*",
+    "@nexttransit/evidence": "workspace:*",
     "@nexttransit/identity": "workspace:*",
     "@nexttransit/ingestion": "workspace:*",
     "@nexttransit/kpi": "workspace:*",

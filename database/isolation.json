@@ -393,6 +393,16 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "evidence.attachment": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, expense_id, contract_id, asset_document_id, defect_id, work_order_id, inspection_id, case_id, nature, file_name, mime_type, size_bytes, sha256, storage_key, scanned_with, created_by)",
+          "UPDATE (withdrawn_by, withdrawn_reason)"
+        ]
+      }
+    },
     "assets.asset_movement": {
       "scope": "TENANT_SCOPED",
       "rights": {
@@ -782,7 +792,7 @@
         "nt_app": [
           "SELECT",
           "INSERT (tenant_id, case_id, decision_id, summary, owner_id, due_on, planned_by)",
-          "UPDATE (status, owner_id, due_on, changed_by, note, proof_kind, work_order_id, expense_id, contract_id, statement, done_on)"
+          "UPDATE (status, owner_id, due_on, changed_by, note, proof_kind, work_order_id, expense_id, contract_id, attachment_id, statement, done_on)"
         ],
         "nt_worker": ["SELECT"]
       }

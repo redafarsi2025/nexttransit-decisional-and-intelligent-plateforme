@@ -11,6 +11,7 @@ import { startWorker } from '../../apps/workers/dist/worker.js';
 import { fromBase32, hotp, stepAt } from '../../modules/identity/dist/second-factor.js';
 import { imageOf } from '../../tools/database.ts';
 import { startProductDatabase } from './database.ts';
+import { noFileServices } from './files.ts';
 
 export const webOrigin = 'http://127.0.0.1:3100';
 export const newEmail = () => `${randomUUID()}@essai.invalid`;
@@ -93,7 +94,8 @@ export const trustedRelay = '192.0.2.1';
 /** Limites d'un fichier importé pour les essais : petites, pour essayer le refus sans gros fichier. */
 export const importLimits = { maxBytes: 64 * 1024, maxRows: 500 };
 
-export async function startProduct(sender?: MailSender) {
+/** Sans `files`, aucun fichier ne peut se joindre : ni stockage ni antivirus n'écoutent. */
+export async function startProduct(sender?: MailSender, files = noFileServices()) {
   const [database, valkey] = await Promise.all([startProductDatabase(), startValkey()]);
   const app = await createApp({
     appDatabaseUrl: database.urlOf('nt_app'),
@@ -103,6 +105,7 @@ export async function startProduct(sender?: MailSender) {
     secondFactorKey: newSecondFactorKey(),
     importLimits,
     trustProxy: [trustedRelay],
+    files,
   });
   const routes: { method: string; url: string }[] = [];
   app
@@ -245,6 +248,13 @@ export async function startProduct(sender?: MailSender) {
     database,
     valkey,
     limits: app.get(Limits),
+    /** Ce que l'API prête aux fichiers : un essai y remplace un service pour le faire tomber. */
+    files: app.get(Backend).files,
+    /** La réponse brute, octets compris. */
+    open: async (cookie: string, url: string) => {
+      const answer = await app.inject({ method: 'GET', url, remoteAddress: newNetwork(), headers: { cookie } });
+      return { status: answer.statusCode, headers: answer.headers, bytes: answer.rawPayload, text: answer.body };
+    },
     counters,
     services,
     routes,

@@ -4,6 +4,7 @@ import { historyDays } from '../calendar.ts';
 import { idOf, type Chapter, type Stage, type Story } from '../story.ts';
 import type { ActualCostChoicesResponse, ActualCostRequest } from '@nexttransit/contracts';
 import { choose, cite, complete, open, spend, stopped, submit, weigh } from './decisions.ts';
+import { demoDocument } from '../files.ts';
 import { categories } from './expenses.ts';
 
 interface Review {
@@ -135,7 +136,9 @@ async function* unmeasured(stage: Stage): Story {
   });
   yield [106, '15:10'];
   const doneOn = calendar.day(calendar.isRest(106) ? 107 : 106);
-  await complete(stage, 'finances', url, { statement: 'Premier relevé signé par le client.', doneOn });
+  // La pièce signée elle-même prouve l'action ; sans antivirus, il reste une déclaration.
+  const attachmentId = await stage.attach('finances', { target: 'CASE', targetId: caseId }, demoDocument('SIGNED_DOCUMENT', 'Relevé de travail signé', ['Première semaine', 'Signé par le client']));
+  await complete(stage, 'finances', url, attachmentId === null ? { statement: 'Premier relevé signé par le client.', doneOn } : { attachmentId, doneOn });
   yield [52, '10:40'];
   await review(stage, url, {
     result: 'NOT_MEASURABLE',
