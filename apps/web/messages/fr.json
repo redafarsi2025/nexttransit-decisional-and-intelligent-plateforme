@@ -1204,6 +1204,7 @@
     "nav": {
       "label": "Navigation principale",
       "assets": "Parc",
+      "map": "Carte",
       "custody": "Affectations",
       "documents": "Documents",
       "indicators": "Indicateurs",
@@ -1225,7 +1226,8 @@
       "code_in_use": "Ce code est déjà utilisé par un autre lieu.",
       "person_not_allowed": "Votre entreprise n'a pas permis de nommer des personnes. L'administrateur l'autorise dans « Affectations », avec la référence de la formalité.",
       "person_closed": "Cette personne ne fait plus partie de la liste.",
-      "person_holds_asset": "Cette personne a encore un équipement. Enregistrez d'abord son retour."
+      "person_holds_asset": "Cette personne a encore un équipement. Enregistrez d'abord son retour.",
+      "not_a_site": "Ce lieu n'est pas un site : seul un site se place sur la carte."
     },
     "register": {
       "title": "Registre du parc",
@@ -4056,7 +4058,9 @@
       "required": "Documents exigés",
       "enter": "Saisir",
       "sent": "Envois",
-      "settle": "À trancher"
+      "settle": "À trancher",
+      "map": "Carte",
+      "unplaced": "À placer"
     }
   },
   "Field": {
@@ -4207,5 +4211,74 @@
       "uploads_full": "Trop de photos sont à moitié envoyées. L’envoi reprendra seul.",
       "upload_part_small": "La photo est arrivée en morceaux trop petits. Reprenez-la."
     }
+  },
+  "Map": {
+    "title": "Carte",
+    "lead": "Vos sites, et les équipements qui y sont rattachés.",
+    "mapTitle": "Sites et équipements",
+    "noTracking": "Chaque équipement est montré sur son site enregistré. Sa position réelle n'est pas suivie.",
+    "noBackground": "Le fond de carte n'est pas installé sur ce serveur. Les sites et leurs équipements restent dans la liste ci-dessous.",
+    "canvas": "Carte des sites",
+    "zoomIn": "Agrandir",
+    "zoomOut": "Réduire",
+    "showAll": "Voir tous les sites",
+    "placeAtCentre": "Placer au centre de la carte",
+    "trouble": {
+      "unsupported": "Ce navigateur ne peut pas dessiner la carte. Les sites et leurs équipements restent dans la liste.",
+      "unreachable": "Une partie du fond de carte n'est pas arrivée. Les sites restent justes."
+    },
+    "legend": "Le nombre d'une pastille est celui des équipements sur le site ; « ! » signale une alerte ouverte.",
+    "dataFrom": "données du <date></date>",
+    "borders": "Tracés et noms fournis par OpenStreetMap, sans valeur officielle.",
+    "groupName": "{count, plural, one {# site} other {# sites}}",
+    "groupLabel": "{count, plural, one {# site} other {# sites}} : {names}. Agrandir la carte à cet endroit.",
+    "groupTitle": "{count, plural, one {# site à cet endroit} other {# sites à cet endroit}}",
+    "sites": "{count, plural, one {# site sur la carte} other {# sites sur la carte}}",
+    "backToList": "Tous les sites",
+    "closed": "fermé",
+    "onSite": "{count, plural, =0 {aucun équipement sur le site} one {# équipement sur le site} other {# équipements sur le site}}",
+    "leaving": "{count} en transfert",
+    "stopped": "{count} à l'arrêt",
+    "openAlerts": "{count, plural, one {# alerte ouverte} other {# alertes ouvertes}}",
+    "critical": "{count, plural, one {dont # critique} other {dont # critiques}}",
+    "nothingPlaced": "Aucun site n'est encore placé sur la carte.",
+    "seeUnplaced": "Voir les sites à placer",
+    "noEquipment": "Aucun équipement n'est rattaché à ce site.",
+    "equipmentHere": "Équipements rattachés à ce site",
+    "here": "Sur le site",
+    "transferTo": "En transfert vers <site></site>",
+    "since": "depuis le <date></date>",
+    "isStopped": "À l'arrêt",
+    "expected": "Attendus sur ce site",
+    "comingFrom": "Vient de <site></site>",
+    "otherAlerts": "Autres alertes du site",
+    "alertNumber": "Alerte n° {number}",
+    "alertsHidden": "Votre rôle ne permet pas de lire les alertes de ce site.",
+    "alertsHiddenSome": "Votre rôle ne permet pas de lire les alertes de tous ces sites : leur absence ne dit rien.",
+    "placedOn": "Position enregistrée le <date></date>.",
+    "notPlaced": "Ce site n'est pas encore placé sur la carte.",
+    "place": "Placer sur la carte",
+    "correct": "Corriger la position",
+    "remove": "Retirer de la carte",
+    "removeHint": "Le site rejoint la liste « À placer ». L'ancienne position reste dans le journal d'audit.",
+    "removeSubmit": "Retirer la position",
+    "saved": "Position enregistrée.",
+    "removed": "Position retirée : le site est à placer.",
+    "placeTitle": "Placer <site></site>",
+    "placeHint": "Cliquez sur la carte, glissez l'épingle, ou écrivez la position du site.",
+    "placeHintNoMap": "Écrivez la position du site, relevée sur une autre carte.",
+    "latitude": "Latitude (nord ou sud)",
+    "latitudeHint": "En degrés, entre -{limit} et {limit}. Exemple : 36,7538",
+    "longitude": "Longitude (est ou ouest)",
+    "longitudeHint": "En degrés, entre -{limit} et {limit} ; négative à l'ouest. Exemple : 3,0588",
+    "wrongPosition": "Cette position ne se lit pas : écrivez deux nombres en degrés, comme 36,7538 et 3,0588.",
+    "save": "Enregistrer la position",
+    "cancel": "Annuler",
+    "unplacedTitle": "Sites à placer",
+    "unplacedLead": "Ces sites n'ont pas encore de position. Leurs équipements sont comptés ici, pas sur la carte.",
+    "noSite": "Aucun site à montrer : votre entreprise n'en a pas encore, ou votre rôle n'en couvre aucun.",
+    "allPlaced": "Tous vos sites sont sur la carte.",
+    "cannotPlace": "Le responsable du parc place les sites sur la carte.",
+    "credit": "© OpenStreetMap"
   }
 }

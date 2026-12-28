@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@nexttransit/contracts": "workspace:*",
+    "@protomaps/basemaps": "5.7.2",
     "idb": "8.0.4",
+    "maplibre-gl": "6.23.0",
     "next": "16.5.3",
     "next-intl": "4.17.4",
     "react": "19.3.1",

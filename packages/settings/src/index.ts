@@ -121,6 +121,8 @@ const settingsSchema = z.strictObject({
     assets: whole,
     workOrders: whole,
   }).refine((one) => one.partMinimumKibibytes <= one.partKibibytes, { error: 'field : partMinimumKibibytes dépasse partKibibytes' }),
+  /** Carte : combien de temps le navigateur garde un morceau du fond, dont l'adresse change avec le fichier. */
+  map: z.strictObject({ tileDays: whole }),
   worker: z.strictObject({ databaseConnections: whole }),
   /** SD-18, HYPOTHÈSE : le nombre de pannes sous lequel l'usage entre deux pannes (FL-15) ne s'affiche pas. */
   indicators: z.strictObject({ minimumFailures: whole }),

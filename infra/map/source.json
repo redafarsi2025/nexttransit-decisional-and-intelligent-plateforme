@@ -1,0 +1,7 @@
+{
+  "builds": "https://build.protomaps.com",
+  "daysKept": 7,
+  "image": "protomaps/go-pmtiles@sha256:06574f01f55a78f78f887bc7ebf729a5c093c0d6e17d9876300cfcb0758b59d3",
+  "region": "algeria.geojson",
+  "maxZoom": 14
+}

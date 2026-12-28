@@ -4,3 +4,5 @@ export { createLegalEntity, createSite, createTeam, listPlaces, organizationRefu
 export type { PlaceSummary } from './places.js';
 export { closePerson, correctPerson, createPerson, readPeople, setPersonPolicy } from './people.js';
 export type { PeopleCaller, PeoplePermission } from './people.js';
+export { listSites, placeSite } from './positions.js';
+export type { PositionCaller, SiteOnMap } from './positions.js';

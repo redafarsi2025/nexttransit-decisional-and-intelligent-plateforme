@@ -77,7 +77,8 @@ export interface DemoSector {
   slug: string;
   tenantName: string;
   entity: { code: string; name: string };
-  sites: { code: string; name: string }[];
+  /** `position` : un point rond près de la ville, jamais un vrai lieu ; `null` : le site se place en direct devant le prospect. */
+  sites: { code: string; name: string; position: { latitude: number; longitude: number } | null }[];
   /** Site qui porte les dépenses communes : salaires, loyers, frais généraux. */
   headquarters: string;
   /**
@@ -192,8 +193,8 @@ export const transport: DemoSector = {
   tenantName: 'DÉMO Transport (données fictives)',
   entity: { code: 'DEMO-TR', name: 'Transport démo (fictif)' },
   sites: [
-    { code: 'DEP-ALG', name: 'Dépôt Alger (démo)' },
-    { code: 'DEP-ORN', name: 'Dépôt Oran (démo)' },
+    { code: 'DEP-ALG', name: 'Dépôt Alger (démo)', position: { latitude: 36.72, longitude: 3.15 } },
+    { code: 'DEP-ORN', name: 'Dépôt Oran (démo)', position: { latitude: 35.67, longitude: -0.6 } },
   ],
   headquarters: 'DEP-ALG',
   classes: [
@@ -398,8 +399,8 @@ export const logistics: DemoSector = {
   tenantName: 'DÉMO Logistique (données fictives)',
   entity: { code: 'DEMO-LG', name: 'Logistique démo (fictif)' },
   sites: [
-    { code: 'ENT-BLI', name: 'Entrepôt Blida (démo)' },
-    { code: 'PLT-SET', name: 'Plateforme Sétif (démo)' },
+    { code: 'ENT-BLI', name: 'Entrepôt Blida (démo)', position: { latitude: 36.49, longitude: 2.83 } },
+    { code: 'PLT-SET', name: 'Plateforme Sétif (démo)', position: { latitude: 36.19, longitude: 5.41 } },
   ],
   headquarters: 'ENT-BLI',
   classes: [
@@ -614,9 +615,9 @@ export const construction: DemoSector = {
   tenantName: 'DÉMO BTPH (données fictives)',
   entity: { code: 'DEMO-BT', name: 'Travaux publics démo (fictif)' },
   sites: [
-    { code: 'CH-ROUTE', name: 'Chantier route Médéa (démo)' },
-    { code: 'CH-RESEAU', name: 'Chantier réseau Béjaïa (démo)' },
-    { code: 'PARC-MAT', name: 'Parc matériel Boumerdès (démo)' },
+    { code: 'CH-ROUTE', name: 'Chantier route Médéa (démo)', position: { latitude: 36.27, longitude: 2.75 } },
+    { code: 'CH-RESEAU', name: 'Chantier réseau Béjaïa (démo)', position: { latitude: 36.72, longitude: 5.04 } },
+    { code: 'PARC-MAT', name: 'Parc matériel Boumerdès (démo)', position: null },
   ],
   headquarters: 'PARC-MAT',
   classes: [

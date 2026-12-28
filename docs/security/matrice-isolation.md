@@ -63,6 +63,7 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Une demande d'inscription ou de récupération répond pareil que l'adresse ait un compte ou non ; une connexion fait le calcul d'Argon2 même pour une adresse inconnue | `apps/api/src/accounts.controller.ts` ; le worker seul le découvre ; `modules/identity/src/accounts.ts` |
 | Un jeton n'est ni dans la file, ni dans un journal : le worker le crée au moment de l'envoi | `apps/workers/src/mail-job.ts` |
 | Aucune boucle dans l'arbre | Le type du parent est vérifié par la clé étrangère de `org.org_node` |
+| Seul un site porte une position, entière ou absente, avec sa date et son auteur, membre du même client | Contraintes et clé étrangère de `org.org_node` ; `tests/isolation/map.test.ts` |
 | Toute modification d'une table sensible d'un client est inscrite, avec son acteur, sans les secrets | Déclencheur `ops.audit_row` (fonction de `nt_definer`) ; acteur posé par `withTenant`, vérifié par `ops.current_actor` (membre de ce client, ou accès support valide) |
 | Seul `withTenant` pose le client et l'acteur de la transaction | Contrôle « Propriétaires » : `set_config`, `app.tenant_id` et `app.actor_*` refusés dans `modules/` et `apps/` |
 | La consultation des membres et des invitations est inscrite au carnet (S-04) | `recordProcessing`, appelée par `modules/identity/src/members.ts` et `invitations.ts` |

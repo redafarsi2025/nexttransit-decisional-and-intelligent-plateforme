@@ -50,7 +50,9 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Parcours navigateur | `@playwright/test` | 1.66.1 | Apache-2.0 |
 | Qualité | `eslint`, `typescript-eslint`, `dependency-cruiser` | 10.17.0, 8.76.0, 18.9.1 | MIT |
 | Cartes (3.40) | `maplibre-gl` | 6.23.0 | BSD-3-Clause |
-| Cartes (3.40), proposés | `pmtiles`, `@protomaps/basemaps` (style), `@mapbox/mapbox-gl-rtl-text` (arabe) | 4.5.0, 5.7.2, 1.0.0 | BSD-3-Clause pour les deux premiers, BSD-2-Clause |
+| Cartes (3.40), décidé par Claude sur délégation le 28/12/2026, à revoir par Redha | `pmtiles`, `@protomaps/basemaps` (style) | 4.5.0, 5.7.2 | BSD-3-Clause |
+
+**Cartes, sans autre paquet :** `@mapbox/mapbox-gl-rtl-text`, envisagé pour l'arabe, n'est pas installé : `maplibre-gl` 6 écrit l'arabe lui-même. L'image Docker `protomaps/go-pmtiles` (BSD-3-Clause), figée par son empreinte dans `infra/map/source.json`, découpe le fond de carte ; elle ne tourne pas avec l'application.
 
 **Polices :** IBM Plex Sans et IBM Plex Sans Arabic, SIL OFL 1.1, servies localement avec leur licence.
 
@@ -68,7 +70,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | `@nestjs/cli` | `npm audit` signale `minimatch`, gravité basse | Outil de construction seulement ; corrigé par une version forcée ou accepté par écrit |
 | Toute dépendance en faille ou abandonnée | E-03, §32.6 | Analyse à chaque envoi ; faille haute : correction, remplacement ou exception datée signée par Redha ; le code passe par une interface interne pour pouvoir changer |
 | Valhalla | GEOS, sous LGPL, est nécessaire à sa construction ; l'image PostGIS le contient déjà | Service séparé et non modifié. Ne pas installer `@valhallajs/valhallajs`, qui l'intégrerait à notre code |
-| Fond de carte Protomaps (3.40) | Extrait de l'Algérie, à copier chez nous : l'éditeur déconseille l'appel direct et ne garde les versions quotidiennes qu'une semaine | Garder le fichier, sa date et son empreinte hors du dépôt ; taille à mesurer |
+| Fond de carte Protomaps (3.40) | Extrait de l'Algérie, à copier chez nous : l'éditeur déconseille l'appel direct et ne garde les versions quotidiennes qu'une semaine | `pnpm map:fetch` découpe et garde un fichier daté, hors du dépôt : 240 Mio jusqu'au niveau 14, mesurés le 28/12/2026. Mode d'emploi : `infra/map/README.md` |
 | Données OpenStreetMap | Licence ODbL | Mention « © OpenStreetMap » avec lien ; données non modifiées, sinon la version modifiée doit pouvoir être fournie |
 | PostGIS | Licence GPL | Utilisé comme service séparé ; obligations à confirmer avant toute distribution d'image |
 | Flyway | Licence de l'édition gratuite et prise en charge de PostgreSQL 19 non confirmées le 19/12/2026 | Écarté au profit de `dbmate` |

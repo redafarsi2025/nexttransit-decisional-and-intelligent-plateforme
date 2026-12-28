@@ -22,6 +22,9 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 | `nodemailer` | 10.6.8 | MIT-0 | github.com/nodemailer/nodemailer | Envoi des e-mails par SMTP, par le worker seulement. Accord du 20/12/2026 |
 | `uqr` | 0.1.3 | MIT | github.com/unjs/uqr | QR code du lien `otpauth://` à l'activation du second facteur, calculé dans le navigateur : le secret ne part vers aucun service. Aucune dépendance indirecte. Accord écrit de Redha du 21/12/2026. Depuis la mission 3.8, dessine aussi les étiquettes des équipements |
 | `idb` | 8.0.4 | ISC | github.com/jakearchibald/idb | IndexedDB du navigateur, avec des promesses et des types : saisies gardées sans réseau (mission 3.8). Prévue par `docs/gate-0/05-dependances.md`. Aucune dépendance indirecte |
+| `maplibre-gl` | 6.23.0 | BSD-3-Clause | github.com/maplibre/maplibre-gl-js | Dessine la carte des sites dans le navigateur (mission 3.40). Prévu par `docs/gate-0/05-dependances.md`. Son fil de calcul est servi par le site ; il ne demande rien à un autre serveur |
+| `@protomaps/basemaps` | 5.7.2 | BSD-3-Clause | github.com/protomaps/basemaps | Style du fond de carte : couleurs, routes, noms en trois langues (mission 3.40) |
+| `pmtiles` | 4.5.0 | BSD-3-Clause | github.com/protomaps/PMTiles | L'API y lit les morceaux du fond de carte, dans un fichier gardé sur notre serveur (mission 3.40) |
 
 **Polices (fichiers, pas des paquets) :** IBM Plex Sans et IBM Plex Sans Arabic, graisses 400, 500 et 600, licence SIL OFL 1.1 (`apps/web/src/app/fonts/`, avec `LICENSE-IBM-Plex.txt`). Prévues par `docs/gate-0/05-dependances.md` et reprises de l'ancien dépôt selon la fiche 3.3 du Gate 0. Servies par le site, sans appel externe.
 

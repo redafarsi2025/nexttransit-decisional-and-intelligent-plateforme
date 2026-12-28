@@ -23,6 +23,8 @@ export interface ApiConfig {
     linkKey: string;
     linkSeconds: number;
   };
+  /** Fichier PMTiles du fond de carte, déposé par « pnpm map:fetch » ; `null` : la carte s'affiche sans fond. */
+  mapFile: string | null;
   /** Liste explicite des relais de confiance autorisés à transmettre `X-Forwarded-For`. `false` par défaut. */
   trustProxy: string[] | false;
 }
@@ -111,6 +113,7 @@ export function readConfig(env: Env): ApiConfig {
     secondFactorKey: required(env, 'SECOND_FACTOR_KEY'),
     importLimits: { maxBytes: positive(env, 'IMPORT_MAX_BYTES'), maxRows: positive(env, 'IMPORT_MAX_ROWS') },
     files: readFiles(env),
+    mapFile: env['MAP_FILE'] || null,
     trustProxy: parseTrustProxy(env['TRUST_PROXY']),
   };
 }

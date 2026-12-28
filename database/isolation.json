@@ -196,7 +196,7 @@
         "nt_app": [
           "SELECT",
           "INSERT",
-          "UPDATE (parent_id, parent_type, code, name, valid_to, version)"
+          "UPDATE (parent_id, parent_type, code, name, valid_to, version, latitude, longitude, positioned_by)"
         ],
         "nt_worker": ["SELECT"]
       }

@@ -1434,6 +1434,11 @@ export interface Schema {
       name: string;
       valid_from: ColumnType<Date, Date | undefined, never>;
       valid_to: Generated<Date | null>;
+      /** Position d'un site, en degrés décimaux ; `NULL` : jamais placé. La base écrit la date. */
+      latitude: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+      longitude: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+      positioned_at: ColumnType<Date | null, never, never>;
+      positioned_by: ColumnType<MembershipId | null, MembershipId | null | undefined, MembershipId | null>;
     };
   'org.legal_entity': TenantTable<LegalEntityId> & Authored & { org_node_id: Once<OrgNodeId> };
   'ingest.source_system': TenantTable<SourceSystemId> &

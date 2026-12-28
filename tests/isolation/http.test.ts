@@ -323,6 +323,8 @@ describe('toutes les routes', () => {
     });
     const departure = { toSiteId: secondSite, departedAt: '2026-12-03T08:00', reason: 'MOTIF-VICTIME' };
     const { movementId } = await call<{ movementId: string }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/movements`, departure);
+    // Un site de la victime placé sur la carte.
+    await call(product, victim.cookie, 'POST', `/map/sites/${fleet.site}/position`, { position: { latitude: 35.123457, longitude: 1.765432 } });
     // Un client de la victime et son contrat, avec un dossier de décision ouvert.
     const party = { code: 'CL-VICTIME', name: 'Client de la victime', customer: true, supplier: false, legalNature: null };
     const { thirdPartyId: partyId } = await call<{ thirdPartyId: string }>(product, victim.cookie, 'POST', '/third-parties', party);
@@ -504,6 +506,8 @@ describe('toutes les routes', () => {
       await call(product, victim.cookie, 'GET', '/document-types'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/documents`),
       await call(product, victim.cookie, 'GET', '/custody'),
+      await call(product, victim.cookie, 'GET', '/map'),
+      await call(product, victim.cookie, 'GET', `/map/sites/${fleet.site}`),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/custody?at=2026-12-04T08:00`),
       await call(product, victim.cookie, 'GET', '/people'),
       await call(product, victim.cookie, 'GET', '/assets'),
@@ -561,6 +565,7 @@ describe('toutes les routes', () => {
       'PERSONNE-VICTIME',
       'FORMALITE-VICTIME',
       'SITE-VICTIME',
+      '35.123457',
       'MOTIF-VICTIME',
       'POINT-VICTIME',
       'NOTE-INSPECTION-VICTIME',
@@ -689,6 +694,16 @@ describe('toutes les routes', () => {
         for (const one of attachmentIds) await attempt(`/attachments/${one}/withdrawal`, { reason: 'Intrus' });
       },
       'GET /custody': () => own('/custody'),
+      'GET /map': () => own('/map'),
+      'GET /map/sites/:id': () => peek(`/map/sites/${fleet.site}`),
+      'POST /map/sites/:id/position': async () => {
+        await attempt(`/map/sites/${fleet.site}/position`, { position: { latitude: 30, longitude: 3 } });
+        await attempt(`/map/sites/${fleet.site}/position`, { position: null });
+      },
+      // Le fond de carte est le même pour tous ; ces essais n'en ont pas.
+      'GET /map/tiles/:version/:zoom/:column/:row': async () => {
+        expect(errorOf(await product.send('GET', '/map/tiles/aucune/0/0/0', { cookie: intruder.cookie }))).toBe('404 not_found');
+      },
       'GET /assets/:id/custody': () => peek(`/assets/${fleet.assetId}/custody`),
       'POST /assets/:id/movements': async () => {
         await attempt(`/assets/${fleet.assetId}/movements`, departure);
@@ -976,7 +991,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(114);
+    expect(writes).toHaveLength(115);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {
