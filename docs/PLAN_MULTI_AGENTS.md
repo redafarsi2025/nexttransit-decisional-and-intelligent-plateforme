@@ -10,7 +10,7 @@
 
 Jusqu'à la mise en service d'un **premier client pilote réel** :
 - **AUTORISÉ** : uniquement les tâches **P0 / P1** ci-dessous (sécurité pré-prod, validation métier, chemin critique pilote).
-- **PAS SANS UN ACCORD SÉPARÉ DU PORTEUR** : `3.26`, `3.27`, `3.28`, `3.29 p.2`, `3.30` à `3.34`, `3.39` à `3.42`. Le MVP complet reste l'objectif : ces missions ne bloquent pas le pilote et peuvent avancer à côté, si le porteur le décide.
+- **PAS SANS UN ACCORD SÉPARÉ DU PORTEUR** : `3.26`, `3.27`, `3.28`, `3.29 p.2`, `3.30` à `3.34`, `3.41`, `3.42`. La carte (`3.40`, `3.44`, `3.39`) a son accord depuis le 28/12/2026, avec des positions fictives seulement. Le MVP complet reste l'objectif : ces missions ne bloquent pas le pilote et peuvent avancer à côté, si le porteur le décide.
 - **Accord écrit du porteur obligatoire** pour fusionner dans `main`, déployer, supprimer des données ou ajouter une dépendance absente de `docs/gate-0/05-dependances.md`.
 
 ---
@@ -87,7 +87,8 @@ Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.m
 | **5** | **3.12** — Six règles CAE & indicateurs | `Fusionnée` *(demande 60)* | **H** | `3.2` à `3.7`, `3.25` ✅ | Verrou décisionnel du premier lot |
 | **6** | **3.8** — Saisie terrain hors ligne & code QR | `Écrite, à fusionner` | **H** | Contrats `2.3`–`3.6` | **Existentielle** : parcours ≤ 30 s, 9 tests offline obligatoires |
 | **7** | **3.29 p.1** — Accueil par rôle | `À faire` | **M** | `3.1`, `3.5`, `3.12`, `3.25`, `3.35`, `3.37` | ≤ 8 cartes, arbitrages en premier |
-| **8** | **3.10** — Pneus et chenilles (+ écran `3.20`) | `À faire` | **H** | `3.6`, calcul `3.20` ✅ | Uniquement si pilote **Transport & Logistique** |
+| **8** | **3.40**, puis **3.44**, puis **3.39** — Carte, positions GPS, distances | `À faire` | **H** | `3.7`, `3.25` ✅ ; fond de carte, compte Flespi | Priorité du porteur (28/12/2026) ; hors critères du pilote |
+| **9** | **3.10** — Pneus et chenilles (+ écran `3.20`) | `À faire` | **H** | `3.6`, calcul `3.20` ✅ | Uniquement si pilote **Transport & Logistique** |
 
 ### Lot 3 — Actions humaines parallèles (non-code, bloquantes)
 

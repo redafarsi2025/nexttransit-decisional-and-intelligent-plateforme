@@ -43,6 +43,7 @@
 |---|---|---|
 | Code et documents vers GitHub | Noms des deux valideurs dans le document maître | Dépôt privé |
 | Travail des agents Claude sur le code | Aucune donnée de client ; jeux fictifs | À maintenir |
+| Essais de positions par Flespi et TrackBox (3.44) | Aucune : positions fictives, véhicules fictifs | À ouvrir avec la 3.44 |
 | E-mails, sauvegardes, supervision | Aucun tant qu'aucun serveur n'est choisi | Dépend d'O-04 |
 
 ## 4. Matrice légale

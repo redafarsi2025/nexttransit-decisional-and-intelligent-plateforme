@@ -23,7 +23,7 @@
 
 > **Révision du 28/12/2026.** Le porteur a accepté (« oui ») d'ajouter une mission, la **3.43 Budget prévisionnel d'entretien**, calculé pour chaque équipement à partir des plans d'entretien et des dépenses passées. L'étape 3 passe à 43 missions. Contenu et limites : « Le budget prévisionnel d'entretien », étape 3. La fusion de cette révision vaut accord sur le contenu et sur la place.
 
-> **Seconde révision du 28/12/2026 : la carte passe en priorité.** Demandée et acceptée par le porteur (« ok »). Ordre : **3.40**, carte des sites et des équipements, sans boîtier, juste après la 3.29 première partie ; **3.44**, positions GPS, mission nouvelle ; puis **3.39**, distances par la route. L'étape 3 passe à 44 missions. La 3.10 (pneus) et la 3.43 (budget d'entretien) reculent de trois places, comme toute la suite. Contenu et limites : « Cartes, positions et distances », étape 3.
+> **Seconde révision du 28/12/2026 : la carte passe en priorité.** Demandée et acceptée par le porteur (« ok »). Ordre : **3.40**, carte des sites et des équipements, sans boîtier, juste après la 3.29 première partie ; **3.44**, positions GPS, mission nouvelle ; puis **3.39**, distances par la route. L'étape 3 passe à 44 missions. La 3.10 (pneus), la 3.43 (budget d'entretien) et la suite reculent de trois places, jusqu'à la 3.34 ; les missions d'après, d'une seule. Contenu et limites : « Cartes, positions et distances », étape 3.
 
 # 1. Le nouveau dépôt
 
@@ -55,7 +55,7 @@ Chaque étape finit par une preuve et par votre accord. La suivante ne commence 
 | **0. Finir le cadrage** | G0 | 1 | Documents courts à signer ; démonstration de l'ancien MVP |
 | **1. Socle** | G1 | 1 | Un compte créé, une langue choisie, deux clients qui ne se voient pas |
 | **2. Première tranche** | G2, en partie | 1 | Un véhicule importé, une anomalie, un ordre clos, un indicateur juste |
-| **3. Modules en parallèle** | G2 et G3 | Jusqu'à 4 | Le premier lot complet, avec une aide à la décision dans chaque domaine de l'entreprise |
+| **3. Modules en parallèle** | G2, G3, et G4 par la 3.44 | Jusqu'à 4 | Le premier lot complet, avec une aide à la décision dans chaque domaine de l'entreprise |
 | **4. Assemblage et trois secteurs** | G3 et G5 | 1 ou 2 | Le même parcours réussi en transport, en logistique et en BTPH |
 | **5. Préparer la mise en service** | G7 | 1 ou 2 | Sauvegarde restaurée et chronométrée, charge mesurée, puis pilote mesuré chez un premier client |
 
@@ -230,7 +230,7 @@ Parc, entretiens, dépenses, stock et coût par chantier existent déjà, y comp
 
 **La 3.23 en deux parties.** Les règles 1, 3, 4 et 5 lisent des données qui existent déjà : immobilisations, compteurs, dépenses, ordres et dossiers. Les règles 2 et 6 attendent les documents (3.7) et les échéances (3.5). La jonction de la règle 1 avec DQ-ODO-01 vient avec la 3.22.
 
-**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.10 et la suite reculent de trois places. Le volet « engins » du pilote n'attend pas la 3.10, il n'est donc pas retardé. **Le volet « transport et logistique » l'est** : il part après la 3.10.
+**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.43 et la carte ont changé les places. Le volet « engins » du pilote ne dépend pas de ces trois missions : il peut partir juste après la 3.29 première partie. Mais une seule mission avance à la fois : si une entreprise volontaire se présente, l'étape 4 de ce volet passe devant la carte, avec l'accord du porteur. **Le volet « transport et logistique » l'est** : il part après la 3.10.
 
 ### Ordre des missions
 
@@ -385,6 +385,7 @@ Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-m
 - **Pourquoi elle peut partir maintenant.** Le plan la faisait attendre la 3.39, donc la 3.26 et les factures (3.27). Elle n'en a pas besoin : le site de chaque équipement, ses arrêts et ses alertes existent déjà. Il lui manque deux choses : la position des sites et le fond de carte. Les missions s'y afficheront avec la 3.26.
 - **Position d'un site** : facultative, posée ou corrigée à la main sur la carte, avec auteur et date. Table commune, donc écrite par Socle ; choix pris par Claude sur délégation du porteur du 27/12/2026, modifiable par Redha.
 - **La carte dit « sur le site », jamais « ici ».** Sans boîtier, l'équipement est montré sur son site enregistré. Un site sans position reste dans une liste « à placer », avec ses équipements ; il n'est ni caché, ni placé au hasard.
+- Un équipement en transfert s'affiche « en transfert vers… », pas « sur le site ».
 - Chacun ne voit que son périmètre. L'atelier ne voit aucun montant.
 - **Fond de carte** : un extrait de l'Algérie du fond [Protomaps](https://docs.protomaps.com/basemaps/downloads), tiré d'OpenStreetMap, dans un seul fichier sur notre serveur. Le navigateur n'appelle aucun service extérieur, polices comprises. Tracé des frontières et noms arabes relus par le porteur avant toute démonstration.
 
@@ -393,14 +394,14 @@ Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-m
 1. **Réception et essai par Flespi.** Boîte de réception commune, rattachement d'un boîtier à un équipement, quarantaine d'un boîtier inconnu, puis affichage. Les positions fictives viennent de [TrackBox](https://flespi.com/blog/trackbox-gps-tracking-device-emulator), l'émulateur gratuit de Flespi. **La plateforme va chercher les positions chez Flespi** : aucun accès de plus n'est ouvert sur le serveur.
 2. **Traccar, source principale**, sur notre serveur, avec sa propre base ; rattrapage des trous ; Flespi en secours. Essais avec des trames fictives envoyées par nos tests.
 
-- **À l'écran** : dernière position, heure du dernier signal, source, trajet du jour. Un signal ancien montre son âge. Aucune position reçue : l'équipement reste montré sur son site.
-- **Modes de Flespi (§10.9)** : éteint au départ. En mode essai, les positions portent la marque « essai », dans un client de démonstration ; elles ne changent ni alerte, ni indicateur, ni compteur. L'administrateur du SaaS choisit le mode ; en attendant la console (3.18), par une commande sur le serveur, inscrite au journal.
+- **À l'écran** : dernière position, heure du dernier signal, source, trajet du jour. Un signal ancien montre son âge. Aucune position reçue : l'équipement reste montré sur son site. Voir les positions demande un droit à part, et chaque lecture est inscrite au carnet de la loi 18-07.
+- **Modes de Flespi (§10.9)** : éteint au départ. En mode essai, les positions portent la marque « essai », dans un client de démonstration ; elles ne changent ni alerte, ni indicateur, ni compteur. L'administrateur du SaaS choisit le mode ; en attendant la console (3.18), par une commande sur le serveur, inscrite au journal avec auteur, date, motif et ancienne valeur.
 - **Offre gratuite de Flespi** ([limites](https://flespi.com/en/docs/restrictions), lues le 28/12/2026) : deux appareils, donc deux véhicules fictifs au plus ; compte supprimé après 60 jours sans activité.
 - **Jeton Flespi** : à droits limités, lecture seule des messages, distinct de celui que TrackBox utilise. Il se saisit sur le serveur, jamais dans le dépôt, ni dans une conversation. Les essais automatiques n'en ont pas besoin.
 - **Acceptée quand** les essais du Gate G4 et S-21 passent : doublon, désordre, trou, boîtier inconnu, deux clients isolés, retour de Flespi à Traccar sans doublon.
-- **Exclus** : zones et alertes d'entrée ou de sortie, vitesse, suivi, note ou classement des conducteurs. La vitesse n'est ni affichée ni conservée.
+- **Exclus** : zones et alertes d'entrée ou de sortie, vitesse, suivi, note ou classement des conducteurs. La vitesse n'est jamais affichée ni reprise dans nos positions ; le contenu brut reçu, qui peut la contenir, s'efface après 30 jours (§37.1), et la base de Traccar suit la même règle.
 
-**Loi 18-07 : les positions restent éteintes pour un vrai client.** Une position dit où se trouve la personne qui conduit. Pour les allumer, il faut le récépissé ANPDP, l'information des conducteurs et la durée de conservation (90 jours proposés, §37.1) ; pour Flespi, service tiers dont le lieu d'hébergement reste à établir, aussi l'analyse de transfert (O-34). Aucun réglage ne contourne ce verrou. La carte de la 3.40, elle, ne montre aucune position de personne.
+**Loi 18-07 : les positions restent éteintes pour un vrai client.** Une position dit où se trouve la personne qui conduit. Pour les allumer, il faut le récépissé ANPDP, l'information des conducteurs et la durée de conservation (90 jours proposés, §37.1) ; pour Flespi, service tiers dont le lieu d'hébergement reste à établir, aussi l'analyse de transfert (O-34). **Le verrou** se construit avec la 3.44 : le serveur refuse toute position tant que ces éléments ne sont pas enregistrés, et seul l'administrateur du SaaS l'ouvre, client par client. Tout client est réel par défaut ; seul un client déclaré fictif reçoit des positions d'essai. Choix de Claude sur délégation, à revoir par Redha. La carte de la 3.40, elle, ne montre aucune position de personne.
 
 **Les distances (3.39)**
 

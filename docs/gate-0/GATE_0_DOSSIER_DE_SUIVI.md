@@ -248,7 +248,7 @@ Après un avis d'expert sur le plan, le porteur a demandé de préparer les corr
 
 | Passage | Écart | Accord |
 |---|---|---|
-| §3.4 (G4 après la première mise en service), §38.2, ARB-22 ; §4.3 de ce dossier | Le Gate G4 passe avant la mise en service, par la mission 3.44. Il s'appuie sur le G1, fait, pour la réception ; pour l'affichage, la carte de la 3.40 précède la fin du G3. Le parcours sans GPS reste complet. Les positions restent éteintes pour un vrai client | Porteur, le 28/12/2026 (« ok ») ; texte : porteur, par la fusion |
+| §1.7 (G4 après la première mise en service), §38.2, ARB-22 ; §4.3 de ce dossier | Le Gate G4 passe avant la mise en service, par la mission 3.44. Il s'appuie sur les fondations du G1, livrées à l'étape 1 ; pour l'affichage, la carte de la 3.40 précède la fin du G3. Le parcours sans GPS reste complet. Les positions restent éteintes pour un vrai client | Porteur, le 28/12/2026 (« ok ») ; texte : porteur, par la fusion |
 | §10.9, S-21 | Aucun changement de règle. Lecture retenue : une position en `TEST_ONLY` peut s'afficher sur la carte, marquée « essai », sans aucun effet métier. En attendant la console (3.18), le mode se règle par une commande sur le serveur, inscrite au journal | Décidé par Claude sur délégation du 27/12/2026 ; à revoir par Redha |
 | §32.9 | La carte (3.40) n'attend plus l'essai de Valhalla, qui garde sa place avant le code de la 3.39. Chaque site peut porter une position, posée à la main | Ordre : porteur, le 28/12/2026. Colonne commune : décidé par Claude sur délégation ; à revoir par Redha |
 

@@ -50,8 +50,8 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.12** Six règles CAE et indicateurs | Fusionnée (60) | *3.2* à 3.7, *3.25* | Cinq cas de référence par règle (§33.2) ; FL-03, 04, 07, 14 et 15 refaits à la main | Akram, Redha | G | Avant |
 | **3.8** Saisie hors ligne et code QR | Écrite, à fusionner | Contrats de *2.3* à 3.6 | Les neuf essais obligatoires du plan : aucune perte, aucun doublon, conflit montré | Akram, Redha | G | Avant |
 | **3.29** Accueil par rôle, première partie | À faire | *3.1*, 3.5, 3.12, *3.25*, 3.35, *3.37* | Huit cartes au plus, dans le périmètre de la personne ; ce qui l'attend, d'abord | Akram | M | Avant |
-| **3.40** Carte des sites et des équipements | À faire, attend le fond de carte | *3.1*, *3.7*, *3.24*, *3.25* | Lisible en arabe ; rien n'est demandé à un serveur extérieur ; un site sans position est dans « à placer », jamais caché ; un équipement hors de son périmètre n'apparaît pas | Akram, Redha | M | Hors pilote |
-| **3.44** Positions GPS | À faire, attend le compte Flespi | 3.40 | Doublon, désordre, trou et boîtier inconnu essayés ; positions d'essai sans effet métier (S-21) ; impossible à allumer pour un vrai client sans récépissé | Akram, Redha | G | Hors pilote |
+| **3.40** Carte des sites et des équipements | À faire, attend le fond de carte | *3.1*, *3.7*, *3.24*, *3.25* | Lisible en arabe ; rien n'est demandé à un serveur extérieur ; un site sans position est dans « à placer », jamais caché ; un équipement en transfert le dit ; un équipement hors de son périmètre n'apparaît pas | Akram, Redha | M | Hors pilote |
+| **3.44** Positions GPS | À faire, attend le compte Flespi | 3.40 | Doublon, désordre, trou et boîtier inconnu essayés ; positions d'essai sans effet métier (S-21) ; refusées par le serveur pour un vrai client sans récépissé ; lectures au carnet | Akram, Redha | G | Hors pilote |
 | **3.39** Distances par la route | À faire, essai d'abord | *3.2*, *3.24*, 3.40, accord de Redha ; 3.26 pour les missions | Vingt trajets connus comparés selon le dossier 12 ; hors route : « non calculable » | Redha | M | Hors pilote |
 | **3.10** Pneus et chenilles, un par un | À faire | *3.2*, 3.6, calcul 3.20 | Un pneu garde son histoire en changeant de position ou de véhicule ; la période annoncée est gardée et porte sa mention (dossier 12) | Akram, Redha | G | Avant, transport et logistique |
 | **3.43** Budget prévisionnel d'entretien | À faire | *3.2*, *3.5*, *3.37* | Le budget d'un équipement se refait à la main depuis ses échéances et ses dépenses ; un coût, un dernier entretien ou un réglage absent rend le total « inconnu » ; aucune dépense comptée dans les deux parts ; risque de panne « non chiffré » | Akram, Redha | M | Pendant |
@@ -85,7 +85,7 @@ Les dépendances déjà fusionnées sont en italique.
 ## 3. Les chemins qui décident de la date
 
 - **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie. La 3.12 est fusionnée et ouvre la 3.29. La 3.8 est écrite, à fusionner.
-- **Volet transport et logistique** : le même chemin, plus 3.6 → 3.10. La carte (3.40, 3.44, 3.39), avancée le 28/12/2026, passe avant la 3.10 et retarde ce volet ; le volet engins ne l'attend pas.
+- **Volet transport et logistique** : le même chemin, plus 3.6 → 3.10. La carte (3.40, 3.44, 3.39), avancée le 28/12/2026, passe avant la 3.10 et retarde ce volet ; le volet engins n'en dépend pas.
 - **Contrat expliqué** : 3.27 → 3.26 → 3.28 → 3.29 seconde partie, indépendant du pilote.
 - **Hors du code** : hébergement et ANPDP (O-04), entreprise volontaire (O-01). Un retard sur l'un d'eux retarde le pilote plus sûrement qu'une mission.
 

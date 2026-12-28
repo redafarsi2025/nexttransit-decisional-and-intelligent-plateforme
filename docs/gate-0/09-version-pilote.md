@@ -53,7 +53,7 @@ Les fiches de contrats et de chantiers (3.24) sont déjà écrites : le client s
 - Factures clients, missions et tournées, marge, achats, stocks, budget de l'entreprise et engagements (3.32), trésorerie, obligations : vagues 5 et 6, qui avancent sans attendre la fin du pilote.
 - Suivi par conducteur (3.17), note ou classement de personnes.
 - Positions GPS (3.44), Traccar, Flespi, capteurs : éteints pour un vrai client tant que les formalités ne sont pas faites.
-- Carte des sites (3.40) et distances (3.39) : livrées avant la 3.10, à la demande du porteur du 28/12/2026. Le client peut voir la carte, mais elle n'est pas un critère du pilote. Elles retardent le volet transport, pas le volet engins.
+- Carte des sites (3.40) et distances (3.39) : livrées avant la 3.10, à la demande du porteur du 28/12/2026. Le client peut voir la carte, mais elle n'est pas un critère du pilote. Avec la 3.44, elles retardent le volet transport ; le volet engins n'en dépend pas.
 - Une durée de vie restante, une probabilité de panne, ou une prédiction dite « fiable » : voir la partie 6.
 - Comptabilité, impôts, paie, commandes envoyées à un fournisseur.
 
