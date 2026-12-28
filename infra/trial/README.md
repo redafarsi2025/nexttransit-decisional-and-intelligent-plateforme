@@ -8,11 +8,13 @@ Pour essayer l'application sur un vrai serveur, par Internet. **Données fictive
 
 | Élément | Où | Ouvert à Internet |
 |---|---|---|
-| Relais Caddy : certificat, https, porte d'entrée | Docker, `compose.yaml` | Oui, 80 et 443 |
+| Relais Caddy : certificat, https, ce qui est ouvert | Docker, `compose.yaml` | Oui, 80 et 443 |
 | Site, API, service de fond | Services `nexttransit-web`, `-api`, `-workers` | Non, 127.0.0.1 |
 | PostgreSQL, Valkey, boîte d'e-mails d'essai, stockage des pièces jointes, antivirus | Docker, `infra/compose/compose.yaml` | Non, 127.0.0.1 |
 
-- **Porte d'entrée** : un nom et un mot de passe communs, demandés avant l'application. Sans elle, n'importe qui pourrait s'inscrire et laisser ses données sur ce serveur.
+- **L'adresse mène droit à la page de connexion.** La porte commune, un nom et un mot de passe demandés par le navigateur, a été retirée le 28/12/2026 à la demande du porteur. Ce que voit maintenant toute personne qui connaît l'adresse : la page de connexion, celle d'une invitation, les fichiers du site et la réponse « ok » de l'API. Tout le reste demande un compte.
+- **Inscription et mot de passe oublié fermés** par le relais (403) : sinon, n'importe qui laisserait son adresse e-mail sur ce serveur, hors d'Algérie. Les comptes sont ceux de la démonstration, avec un mot de passe tiré au hasard (16 caractères).
+- **Moteurs de recherche** : chaque réponse demande de ne pas être référencée (`X-Robots-Tag`).
 - **Aucun e-mail ne part** : Mailpit les garde.
 - **Limites de tentatives** : le relais écrit lui-même l'adresse du visiteur, et `TRUST_PROXY` vaut `127.0.0.1` (`docs/security/matrice-isolation.md`).
 - Les services tournent sous un compte sans droits, qui ne reçoit ni le mot de passe du superutilisateur ni celui du propriétaire de la base.
@@ -36,13 +38,13 @@ cd /opt/nexttransit/app && sudo /opt/nexttransit/node/bin/node tools/demo.ts res
 sudo /opt/nexttransit/node/bin/node tools/map-fetch.ts && sudo systemctl restart nexttransit-api
 ```
 
-`install.sh` s'arrête sans rien changer si un port nécessaire sert déjà. Il ne dit « Installé » qu'après avoir reçu, par l'adresse publique, la réponse de la porte d'entrée. Interrompu, il se relance. Les mots de passe se lisent sur le serveur, en root : porte d'entrée dans `/root/nexttransit-acces.txt`, comptes de démonstration dans `/opt/nexttransit/app/comptes-demo.txt`. **Ne pas les recopier dans une conversation.**
+`install.sh` s'arrête sans rien changer si un port nécessaire sert déjà. Il ne dit « Installé » qu'après avoir reçu, par l'adresse publique, la page de connexion, et le refus de l'inscription. Interrompu, il se relance. Les comptes de démonstration et leur mot de passe se lisent sur le serveur, en root, dans `/opt/nexttransit/app/comptes-demo.txt`. **Ne pas les recopier dans une conversation.**
 
 ## Ensuite
 
 | Besoin | Commande, en root sur le serveur |
 |---|---|
-| Mettre à jour | Refaire les étapes 3 et 4 : mots de passe et base sont gardés, le site s'arrête quelques minutes |
+| Mettre à jour | Refaire les étapes 3 et 4 : mots de passe et base sont gardés, le site s'arrête quelques minutes. Sur un serveur installé avant le 28/12/2026, `install.sh` retire aussi la porte commune et son mot de passe |
 | Remettre la démonstration à la date du jour | `node tools/demo.ts reset`, comme à l'étape 4 |
 | Mettre à jour le fond de carte | Refaire l'étape 5. Le serveur doit joindre `build.protomaps.com` ; sans fond, l'écran « Carte » montre la liste des sites |
 | Voir une erreur | `journalctl -u 'nexttransit-*' -n 100` |
@@ -53,7 +55,7 @@ La dernière version installée jusqu'au bout reste dans `/opt/nexttransit/app.p
 
 ## À essayer sur le vrai serveur
 
-1. Sans la porte d'entrée : 401. Les ports 3100, 3101, 3320, 5442, 6392, 8026 et 8343 ne répondent pas depuis Internet.
+1. L'adresse seule mène à `/fr/login`, sans fenêtre du navigateur. `/fr/signup` et `/fr/recovery` répondent 403. Les ports 3100, 3101, 3320, 5442, 6392, 8026 et 8343 ne répondent pas depuis Internet.
 2. Onze mots de passe faux pour le même compte, chacun avec un `X-Forwarded-For` inventé : le onzième répond 429.
 3. Deux connexions Internet différentes sont comptées à part.
 4. Redémarrer le serveur : tout revient seul.

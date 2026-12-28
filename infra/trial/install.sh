@@ -83,17 +83,9 @@ set_value TRIAL_SITE_ORIGIN "$origin"
 # L'adresse par laquelle le site joint l'API. Le relais écrit l'adresse du visiteur ; ces ports restent fermés au public.
 set_value TRUST_PROXY 127.0.0.1
 relay=(docker compose --env-file .env -f infra/trial/compose.yaml)
-access=/root/nexttransit-acces.txt
-if ! grep -q "^TRIAL_GATE_HASH='\\$" "$settings"; then
-  gate=$(node -p 'crypto.randomBytes(12).toString("base64url")')
-  image=$(grep -o 'caddy@sha256:[0-9a-f]*' infra/trial/compose.yaml)
-  # Sur sa propre ligne : un échec de Docker arrête alors le script. Coût 10 : le mot de passe est tiré au hasard, et
-  # un coût plus grand laisserait un inconnu occuper le processeur.
-  hash=$(printf '%s\n' "$gate" | docker run --rm -i "$image" caddy hash-password --bcrypt-cost 10)
-  (umask 077; printf 'Porte d’entrée\n  nom : essai\n  mot de passe : %s\n' "$gate" > "$access")
-  # Entre apostrophes : l'empreinte contient des « $ ».
-  set_value TRIAL_GATE_HASH "'$hash'"
-fi
+# La porte commune des premières versions n'existe plus : son empreinte et son mot de passe non plus.
+sed -i '/^TRIAL_GATE_HASH=/d' "$settings"
+rm -f /root/nexttransit-acces.txt
 
 WEB_ORIGIN=$origin pnpm build
 
@@ -109,14 +101,15 @@ done
 # Un service qui redémarre en boucle paraît actif un instant : on regarde après ce délai.
 sleep 5
 for unit in "${units[@]}"; do systemctl is-active --quiet "$unit" || stop "$unit ne tourne pas : journalctl -u $unit"; done
-# Par l'adresse publique, certificat vérifié : 401 veut dire que le relais répond et que la porte est fermée.
+# Par l'adresse publique, certificat vérifié : la connexion s'ouvre, l'inscription reste fermée.
+public() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$@" || true; }
 for _ in $(seq 45); do
-  answer=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$origin/fr/login" || true)
-  [ "$answer" = 401 ] && break
+  answer=$(public "$origin/fr/login")
+  [ "$answer" = 200 ] && break
   sleep 2
 done
-[ "$answer" = 401 ] || stop "$origin ne répond pas comme prévu ($answer) : nom, ports 80 et 443, puis « docker logs nexttransit-relay-relay-1 »."
+[ "$answer" = 200 ] || stop "$origin ne répond pas comme prévu ($answer) : nom, ports 80 et 443, puis « docker logs nexttransit-relay-relay-1 »."
+[ "$(public -X POST "$origin/api/signup/request")" = 403 ] || stop 'L’inscription n’est pas fermée : voir infra/trial/Caddyfile.'
 touch .installed
 echo "Installé : $origin"
-echo "Mot de passe de la porte d'entrée : $access (lisible par root seulement)"
 echo "Reste à charger les clients fictifs : cd $app && $home/node/bin/node tools/demo.ts reset"
