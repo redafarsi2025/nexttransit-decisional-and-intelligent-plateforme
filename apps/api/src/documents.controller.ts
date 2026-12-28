@@ -26,6 +26,7 @@ import { CurrentSession } from './access.guard.js';
 import { pageSize } from './assets.controller.js';
 import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
+import { CurrentEntry, type SentEntry } from './entry.js';
 import { Valid } from './valid.pipe.js';
 
 const uuid = new Valid(z.uuid());
@@ -107,10 +108,11 @@ export class DocumentsController {
   @Post('assets/:id/documents')
   async add(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(assetDocumentRequest)) body: z.infer<typeof assetDocumentRequest>,
   ) {
-    const documentId = await this.backend.inActiveTenant(session, (transaction, actor) =>
+    const documentId = await this.backend.receive(session, entry, { kind: 'DOCUMENT', content: [id, body] }, (transaction, actor) =>
       addDocument(transaction, writers(transaction, actor, session).assets, id as AssetId, body),
     );
     return { documentId };

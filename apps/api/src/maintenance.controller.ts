@@ -15,6 +15,7 @@ import {
   workOrderMoveRequest,
   workOrderRequest,
   type MeasurementUnitsResponse,
+  type WorkOrderMoveResponse,
 } from '@nexttransit/contracts';
 import { tenantLocalTime, type TenantTransaction } from '@nexttransit/database';
 import type { AssetId, DefectId, DowntimeEventId, WorkOrderId } from '@nexttransit/domain';
@@ -30,6 +31,7 @@ import {
   listMeasurementUnits,
   listSystems,
   listWorkOrders,
+  moveSeenWorkOrder,
   moveWorkOrder,
   proposeWorkOrder,
   readWorkOrder,
@@ -39,12 +41,14 @@ import {
   reportDefect,
   triageDefect,
 } from '@nexttransit/maintenance';
+import { happenedAt } from '@nexttransit/sync';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
 import { page, pageSize } from './assets.controller.js';
 import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
+import { CurrentEntry, type SentEntry } from './entry.js';
 import { Refusal } from './refusal.js';
 import { Valid } from './valid.pipe.js';
 
@@ -87,10 +91,11 @@ export class MaintenanceController {
   @Post('assets/:id/defects')
   report(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(defectRequest)) body: z.infer<typeof defectRequest>,
   ) {
-    return this.backend.inActiveTenant(session, async (transaction, actor) =>
+    return this.backend.receive(session, entry, { kind: 'DEFECT', content: [id, body] }, async (transaction, actor) =>
       reportDefect(transaction, writers(transaction, actor, session).maintenance, {
         assetId: id as AssetId,
         severity: body.severity,
@@ -98,6 +103,7 @@ export class MaintenanceController {
         description: body.description,
         observedAt: await instantOf(transaction, body.observedAt, 'observedAt'),
         immobilize: body.immobilize,
+        field: body.seenStop === undefined ? undefined : { seenStop: body.seenStop, happenedAt: await happenedAt(transaction, entry?.held ?? null) },
       }),
     );
   }
@@ -147,10 +153,11 @@ export class MaintenanceController {
   @Post('assets/:id/downtimes')
   async declare(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(downtimeRequest)) body: z.infer<typeof downtimeRequest>,
   ) {
-    const downtimeId = await this.backend.inActiveTenant(session, async (transaction, actor) =>
+    const downtimeId = await this.backend.receive(session, entry, { kind: 'DOWNTIME', content: [id, body] }, async (transaction, actor) =>
       declareDowntime(transaction, writers(transaction, actor, session).maintenance, {
         assetId: id as AssetId,
         cause: body.cause,
@@ -191,10 +198,11 @@ export class MaintenanceController {
   @Post('assets/:id/work-orders')
   propose(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(workOrderRequest)) body: z.infer<typeof workOrderRequest>,
   ) {
-    return this.backend.inActiveTenant(session, (transaction, actor) =>
+    return this.backend.receive(session, entry, { kind: 'WORK_ORDER', content: [id, body] }, (transaction, actor) =>
       proposeWorkOrder(transaction, writers(transaction, actor, session).maintenance, {
         assetId: id as AssetId,
         kind: body.kind,
@@ -213,29 +221,31 @@ export class MaintenanceController {
   }
 
   @Post('work-orders/:id/status')
-  @HttpCode(204)
-  async move(
+  @HttpCode(200)
+  move(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(workOrderMoveRequest)) body: z.infer<typeof workOrderMoveRequest>,
-  ): Promise<void> {
-    await this.backend.inActiveTenant(session, (transaction, actor) =>
-      moveWorkOrder(transaction, writers(transaction, actor, session).maintenance, {
-        workOrderId: id as WorkOrderId,
-        to: body.to,
-        reason: body.reason,
-      }),
-    );
+  ): Promise<WorkOrderMoveResponse> {
+    return this.backend.receive(session, entry, { kind: 'WORK_ORDER_STATUS', content: [id, body] }, async (transaction, actor) => {
+      const caller = writers(transaction, actor, session).maintenance;
+      const move = { workOrderId: id as WorkOrderId, to: body.to, reason: body.reason };
+      if (body.seen === undefined) return moveWorkOrder(transaction, caller, move);
+      const at = await happenedAt(transaction, entry?.held ?? null);
+      return moveSeenWorkOrder(transaction, caller, { ...move, seen: { ...body.seen, happenedAt: at } });
+    });
   }
 
   @Post('work-orders/:id/labour')
   @HttpCode(204)
   async labour(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(labourRequest)) body: z.infer<typeof labourRequest>,
   ): Promise<void> {
-    await this.backend.inActiveTenant(session, async (transaction, actor) =>
+    await this.backend.receive(session, entry, { kind: 'LABOUR', content: [id, body] }, async (transaction, actor) =>
       recordLabour(transaction, writers(transaction, actor, session).maintenance, {
         workOrderId: id as WorkOrderId,
         startedAt: await instantOf(transaction, body.startedAt, 'startedAt'),
@@ -248,10 +258,11 @@ export class MaintenanceController {
   @HttpCode(204)
   async part(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(partRequest)) body: z.infer<typeof partRequest>,
   ): Promise<void> {
-    await this.backend.inActiveTenant(session, (transaction, actor) =>
+    await this.backend.receive(session, entry, { kind: 'PART', content: [id, body] }, (transaction, actor) =>
       addPart(transaction, writers(transaction, actor, session).maintenance, {
         workOrderId: id as WorkOrderId,
         designation: body.designation,
@@ -265,10 +276,11 @@ export class MaintenanceController {
   @HttpCode(204)
   async noParts(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(noPartsRequest)) body: z.infer<typeof noPartsRequest>,
   ): Promise<void> {
-    await this.backend.inActiveTenant(session, (transaction, actor) =>
+    await this.backend.receive(session, entry, { kind: 'NO_PARTS', content: [id, body] }, (transaction, actor) =>
       declareNoParts(transaction, writers(transaction, actor, session).maintenance, {
         workOrderId: id as WorkOrderId,
         reason: body.reason,
@@ -280,10 +292,11 @@ export class MaintenanceController {
   @HttpCode(204)
   async finding(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(findingRequest)) body: z.infer<typeof findingRequest>,
   ): Promise<void> {
-    await this.backend.inActiveTenant(session, (transaction, actor) =>
+    await this.backend.receive(session, entry, { kind: 'FINDING', content: [id, body] }, (transaction, actor) =>
       addFinding(transaction, writers(transaction, actor, session).maintenance, {
         workOrderId: id as WorkOrderId,
         cause: body.cause,

@@ -41,6 +41,7 @@
     "@nexttransit/maintenance": "workspace:*",
     "@nexttransit/organization": "workspace:*",
     "@nexttransit/settings": "workspace:*",
+    "@nexttransit/sync": "workspace:*",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "bullmq": "6.9.0",

@@ -37,6 +37,7 @@
     "storageTimeoutSeconds": 20,
     "upload": { "minutes": 15, "subject": 60 }
   },
+  "field": { "partKibibytes": 256, "partKeepDays": 7, "pendingFiles": 40, "assets": 2000, "workOrders": 500 },
   "worker": { "databaseConnections": 5 },
   "indicators": { "minimumFailures": 5 },
   "proposals": {

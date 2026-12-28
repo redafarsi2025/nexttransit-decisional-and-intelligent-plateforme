@@ -26,6 +26,7 @@
     "@nexttransit/maintenance": "workspace:*",
     "@nexttransit/organization": "workspace:*",
     "@nexttransit/settings": "workspace:*",
+    "@nexttransit/sync": "workspace:*",
     "bullmq": "6.9.0",
     "ioredis": "6.2.0",
     "reflect-metadata": "0.2.2",

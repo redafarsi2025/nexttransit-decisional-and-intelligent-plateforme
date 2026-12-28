@@ -16,6 +16,7 @@ export {
   issueAccountToken,
   login,
   readSession,
+  wasRevoked,
   switchTenant,
 } from './accounts.js';
 export type { Login, NewAccount, NewOrganization, Session } from './accounts.js';

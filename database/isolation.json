@@ -548,6 +548,22 @@
         "nt_worker": ["SELECT"]
       }
     },
+    "maintenance.field_conflict": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, kind, asset_id, defect_id, work_order_id, requested_status, seen_status, found_status, happened_at, reported_by)",
+          "UPDATE (outcome, settled_by)"
+        ]
+      }
+    },
+    "maintenance.defect_double": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, asset_id, defect_id, other_id)", "UPDATE (verdict, settled_by)"]
+      }
+    },
     "maintenance.work_order": {
       "scope": "TENANT_SCOPED",
       "rights": {
@@ -893,6 +909,22 @@
         "nt_definer": ["INSERT (tenant_id, actor_kind, actor_id, action, object_type, object_id, before, after)"]
       }
     },
+    "ops.sync_operation": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, id, kind, request_sha256, created_by, device_id, captured_at, sent_at, response)"
+        ]
+      }
+    },
+    "ops.sync_upload_part": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, upload_id, created_by, starts_at, bytes)", "DELETE"],
+        "nt_worker": ["SELECT (id, tenant_id, upload_id, created_by, created_at)", "DELETE"]
+      }
+    },
     "privacy.processing_activity_log": {
       "scope": "TENANT_SCOPED",
       "rights": {
@@ -965,6 +997,7 @@
     "iam.open_session(p_user_id uuid, p_secret_hash text, p_token_hash bytea, p_lifetime_seconds integer, p_pending_seconds integer)": ["nt_auth"],
     "iam.read_session(p_token_hash bytea, p_idle_seconds integer)": ["nt_auth"],
     "iam.close_sessions(p_token_hash bytea, p_everywhere boolean)": ["nt_auth"],
+    "iam.session_revoked(p_token_hash bytea)": ["nt_auth"],
     "iam.switch_tenant(p_token_hash bytea, p_tenant_id uuid)": ["nt_auth"],
     "iam.create_account_token(p_purpose text, p_email text, p_token_hash bytea, p_lifetime_seconds integer)": ["nt_auth"],
     "iam.complete_signup(p_token_hash bytea, p_display_name text, p_secret_hash text, p_tenant_name text, p_country_code text, p_timezone text, p_currency text)": ["nt_auth"],

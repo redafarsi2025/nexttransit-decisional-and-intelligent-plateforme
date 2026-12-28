@@ -36,6 +36,7 @@ import { CurrentSession } from './access.guard.js';
 import { pageSize } from './assets.controller.js';
 import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
+import { CurrentEntry, type SentEntry } from './entry.js';
 import { instantOf } from './maintenance.controller.js';
 import { Valid } from './valid.pipe.js';
 
@@ -149,10 +150,11 @@ export class InspectionsController {
   @Post('assets/:id/inspections')
   record(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(inspectionRequest)) { inspectedAt, note, measurements, readings }: z.infer<typeof inspectionRequest>,
   ): Promise<InspectionRecordedResponse> {
-    return this.backend.inActiveTenant(session, async (transaction, actor) => {
+    return this.backend.receive(session, entry, { kind: 'INSPECTION', content: [id, inspectedAt, note, measurements, readings] }, async (transaction, actor) => {
       const writer = writers(transaction, actor, session);
       const at = await instantOf(transaction, inspectedAt, 'inspectedAt');
       const recorded = await recordInspection(transaction, writer.maintenance, { assetId: id as AssetId, inspectedAt: at, note, measurements });

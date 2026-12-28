@@ -321,6 +321,8 @@ describe("journal d'audit", () => {
       'events.event_sequence': 'compteur technique du journal chaîné',
       'events.consumer_receipt': 'réception technique, en ajout seul',
       'events.dead_letter': "file d'exploitation, sans donnée métier",
+      'ops.sync_operation': 'registre des saisies reçues, en ajout seul : dit déjà qui, quand et depuis quel appareil',
+      'ops.sync_upload_part': 'octets en transit, jamais rendus, effacés dès que le fichier est joint',
       'kpi.kpi_input_link': 'en ajout seul, écrite avec son résultat, dont le nombre de lignes est au journal',
       'decision.rule_run': "passage du moteur, réécrit toutes les quelques minutes, sans donnée métier",
       'decision.rule_exception': 'recalculée par le moteur ; chaque jugement qui change est gardé dans rule_evaluation',
@@ -352,6 +354,7 @@ describe('tables en ajout seul', () => {
     'privacy.processing_activity_log',
     'events.event_log',
     'events.consumer_receipt',
+    'ops.sync_operation',
   ])('%s refuse modification et suppression, même au propriétaire', async (table) => {
     const tenant = await make.tenant();
     const member = await make.member(tenant);
@@ -365,6 +368,12 @@ describe('tables en ajout seul', () => {
       await owner.query(`INSERT INTO events.consumer_receipt (tenant_id, consumer, event_id) VALUES ($1, 'essai', $2)`, [
         tenant,
         event,
+      ]);
+      await owner.query(`INSERT INTO ops.sync_operation (tenant_id, id, kind, request_sha256, created_by) VALUES ($1, $2, 'DEFECT', $3, $4)`, [
+        tenant,
+        randomUUID(),
+        '0'.repeat(64),
+        member.id,
       ]);
     });
     const change = (sql: string) => verdict(() => inTenant(owner, tenant, () => owner.query(sql)));

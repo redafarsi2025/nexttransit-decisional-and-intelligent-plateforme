@@ -42,6 +42,13 @@
     "storageTimeoutSeconds": [1, 120],
     "upload": { "minutes": [1, 1440], "subject": [1, 1000] }
   },
+  "field": {
+    "partKibibytes": [16, 4096],
+    "partKeepDays": [1, 30],
+    "pendingFiles": [1, 1000],
+    "assets": [1, 20000],
+    "workOrders": [1, 5000]
+  },
   "worker": { "databaseConnections": [1, 100] },
   "indicators": { "minimumFailures": [2, 100] },
   "proposals": {

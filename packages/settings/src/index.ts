@@ -99,6 +99,18 @@ const settingsSchema = z.strictObject({
     /** Envois par personne connectée. */
     upload: z.strictObject({ ...quota, subject }),
   }),
+  /** Saisie sans réseau. HYPOTHÈSES, à fixer après un essai sur de vrais téléphones. */
+  field: z.strictObject({
+    /** Taille d'un morceau de photo : ce qu'une coupure fait renvoyer au plus. */
+    partKibibytes: whole,
+    /** Un envoi de fichier abandonné s'efface après ce délai. */
+    partKeepDays: whole,
+    /** Fichiers à demi envoyés gardés par personne, comptés à la taille maximale d'un fichier. */
+    pendingFiles: whole,
+    /** Équipements et ordres de travail que le téléphone garde pour travailler sans réseau. */
+    assets: whole,
+    workOrders: whole,
+  }),
   worker: z.strictObject({ databaseConnections: whole }),
   /** SD-18, HYPOTHÈSE : le nombre de pannes sous lequel l'usage entre deux pannes (FL-15) ne s'affiche pas. */
   indicators: z.strictObject({ minimumFailures: whole }),

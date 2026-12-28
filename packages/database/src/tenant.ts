@@ -183,6 +183,8 @@ export interface AuthFunctions {
     row: { email: string };
   };
   'iam.close_sessions': { parameters: [tokenHash: Buffer, everywhere: boolean]; row: { closed: true } };
+  /** Fermée exprès, et non expirée. Aucune ligne : jeton inconnu. */
+  'iam.session_revoked': { parameters: [tokenHash: Buffer]; row: { revoked: boolean } };
   'iam.switch_tenant': { parameters: [tokenHash: Buffer, tenantId: TenantId]; row: { switched: true } };
   'iam.create_account_token': {
     parameters: [purpose: TokenPurpose, email: string, tokenHash: Buffer, lifetimeSeconds: number];

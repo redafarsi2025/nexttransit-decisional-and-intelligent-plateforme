@@ -94,6 +94,8 @@ export const maintenanceRefusals = [
   'maintenance.value_invalid',
   'maintenance.inspection_empty',
   'maintenance.measurement_discarded',
+  'maintenance.already_settled',
+  'maintenance.needs_network',
 ] as const;
 export type MaintenanceRefusal = (typeof maintenanceRefusals)[number];
 

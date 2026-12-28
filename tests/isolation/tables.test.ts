@@ -81,6 +81,15 @@ describe('aucune fuite entre deux clients', () => {
     );
     return rows[0]?.site;
   };
+  const reportedDefectIn = async (tenant: string, given?: string) => {
+    const asset = given ?? (await newAsset(tenant));
+    const author = await newMember(tenant);
+    const seen = { reported_severity: 'HIGH', severity: 'HIGH', description: 'Anomalie fictive', observed_at: new Date(Date.now() - 3_600_000) };
+    const id = await inTenant(maker, tenant, () =>
+      insert(maker, 'maintenance.defect', { tenant_id: tenant, asset_id: asset, ...seen, reported_by: author }),
+    );
+    return { id, asset, author };
+  };
   const newContractEntity = async (tenant: string) => {
     const node = await newNode(tenant);
     return inTenant(maker, tenant, () =>
@@ -865,6 +874,60 @@ describe('aucune fuite entre deux clients', () => {
         declared_by: await newMember(tenant),
       }),
       foreign: { column: 'asset_id', target: (tenant) => make.asset(tenant as TenantId).then(({ id }) => id) },
+    },
+    {
+      table: 'maintenance.field_conflict',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      workerOperations: [],
+      updatable: 'outcome',
+      row: async (tenant) => {
+        const { id, asset, author } = await reportedDefectIn(tenant);
+        return { kind: 'STOP', asset_id: asset, defect_id: id, happened_at: new Date(Date.now() - 60_000), reported_by: author };
+      },
+      foreign: { column: 'reported_by', target: newMember },
+    },
+    {
+      table: 'maintenance.defect_double',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      workerOperations: [],
+      updatable: 'verdict',
+      row: async (tenant) => {
+        const first = await reportedDefectIn(tenant);
+        const second = await reportedDefectIn(tenant, first.asset);
+        return { asset_id: first.asset, defect_id: second.id, other_id: first.id };
+      },
+      foreign: { column: 'other_id', target: (tenant) => reportedDefectIn(tenant).then(({ id }) => id) },
+      child: async (client, tenant, parent) => {
+        const { rows } = await client.query<{ asset_id: string }>('SELECT asset_id FROM maintenance.defect WHERE id = $1', [parent]);
+        const { id, asset } = await reportedDefectIn(tenant, rows[0]?.asset_id);
+        return insert(client, 'maintenance.defect_double', { tenant_id: tenant, asset_id: asset, defect_id: id, other_id: parent });
+      },
+    },
+    {
+      table: 'ops.sync_operation',
+      operations: ['SELECT', 'INSERT'],
+      workerOperations: [],
+      updatable: 'kind',
+      row: async (tenant) => ({
+        id: randomUUID(),
+        kind: 'DEFECT',
+        request_sha256: '0'.repeat(64),
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'created_by', target: newMember },
+    },
+    {
+      table: 'ops.sync_upload_part',
+      operations: ['SELECT', 'INSERT', 'DELETE'],
+      workerOperations: ['SELECT', 'DELETE'],
+      updatable: 'starts_at',
+      row: async (tenant) => ({
+        upload_id: randomUUID(),
+        created_by: await newMember(tenant),
+        starts_at: 0,
+        bytes: Buffer.from('photo'),
+      }),
+      foreign: { column: 'created_by', target: newMember },
     },
     {
       table: 'maintenance.work_order',
@@ -1681,6 +1744,8 @@ describe('aucune fuite entre deux clients', () => {
 
   it.each([
     ['maintenance.defect', 'triaged_by', "UPDATE maintenance.defect SET status = 'TRIAGED', triaged_by = $2 WHERE id = $1"],
+    ['maintenance.field_conflict', 'settled_by', "UPDATE maintenance.field_conflict SET outcome = 'KEPT', settled_by = $2 WHERE id = $1"],
+    ['maintenance.defect_double', 'settled_by', "UPDATE maintenance.defect_double SET verdict = 'DIFFERENT', settled_by = $2 WHERE id = $1"],
     ['maintenance.downtime_event', 'ended_by', 'UPDATE maintenance.downtime_event SET ended_at = now(), ended_by = $2 WHERE id = $1'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, _column, update) => {
     const [a, b] = [await make.tenant(), await make.tenant()];

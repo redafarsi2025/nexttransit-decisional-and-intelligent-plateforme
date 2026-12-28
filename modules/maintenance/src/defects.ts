@@ -1,13 +1,14 @@
 // Anomalies (§21, annexe D « Anomalie », M-06) : signalées par une personne, sans télématique, puis triées ou
 // rejetées avec motif. Le déclarant ne baisse jamais la gravité ; une baisse ou un rejet se justifie toujours.
 // Ces règles sont tenues par la base ; le module refuse d'abord avec un code clair.
-import { activeTenant, type DefectSeverity, type DefectStatus, type TenantTransaction } from '@nexttransit/database';
+import type { StopOutcome } from '@nexttransit/contracts';
+import { activeTenant, sql, type DefectSeverity, type DefectStatus, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type AssetId, type DefectId, type DowntimeEventId, type WorkOrderId } from '@nexttransit/domain';
 import { randomUUID } from 'node:crypto';
 import { refuse, translated, type Caller, type Reader } from './caller.js';
 import { openDowntime } from './downtimes.js';
 import { recordMaintenanceEvent } from './outbox.js';
-import { targetOf } from './places.js';
+import { targetOf, type Target } from './places.js';
 import { systemRefusals } from './systems.js';
 import { description, pastInstant, reason } from './values.js';
 
@@ -22,11 +23,15 @@ export interface NewDefect {
   observedAt: Date;
   /** Déclarer aussi l'actif immobilisé (panne), depuis l'heure où l'anomalie a été vue. */
   immobilize: boolean;
+  /** Saisie sans réseau : la version des arrêts que la personne voyait, et l'heure de son geste. Absent : en ligne. */
+  field?: { seenStop: string; happenedAt: Date } | undefined;
 }
 
 export interface ReportedDefect {
   defectId: DefectId;
   downtimeId: DowntimeEventId | null;
+  stop: StopOutcome | null;
+  maybeDouble: boolean;
 }
 
 /** Signale une anomalie (`defect.report`) ; avec `immobilize`, déclare la panne (`downtime.declare`). */
@@ -37,6 +42,8 @@ export async function reportDefect(transaction: TenantTransaction, caller: Calle
   if (target.lifecycle === 'RETIRED') refuse('maintenance.asset_retired');
   const observedAt = pastInstant(defect.observedAt);
   const systemCode = defect.systemCode ?? null;
+  // Les signalements et les arrêts d'un même actif se suivent : deux personnes au même moment se voient.
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended('maintenance.downtime_event:' || ${target.id}, 0))`.execute(transaction);
   const row = await translated(
     () =>
       transaction
@@ -68,18 +75,80 @@ export async function reportDefect(transaction: TenantTransaction, caller: Calle
     channel: caller.channel,
     correlationId,
   });
-  const downtimeId = defect.immobilize
-    ? await openDowntime(
-        transaction,
-        caller,
-        target,
-        // La panne commence quand l'actif est déclaré indisponible (ARB-38), pas à l'heure constatée : un actif vu
-        // défaillant le matin et immobilisé le soir a servi entre-temps.
-        { cause: 'BREAKDOWN', startedAt: row.reported_at, plannedEndAt: null, defectId: row.id },
-        correlationId,
-      )
-    : null;
-  return { defectId: row.id, downtimeId };
+  const maybeDouble = await flagDoubles(transaction, caller, { defectId: row.id, assetId: target.id, systemCode });
+  if (!defect.immobilize) return { defectId: row.id, downtimeId: null, stop: null, maybeDouble };
+  const stop = defect.field ? await stopAsSeen(transaction, caller, target, { defectId: row.id, ...defect.field }) : 'STARTED';
+  if (stop !== 'STARTED') return { defectId: row.id, downtimeId: null, stop, maybeDouble };
+  const downtimeId = await openDowntime(
+    transaction,
+    caller,
+    target,
+    // La panne commence quand l'actif est déclaré indisponible (ARB-38), pas à l'heure constatée : un actif vu
+    // défaillant le matin et immobilisé le soir a servi entre-temps. Sans réseau, c'est l'heure du geste sur le terrain.
+    { cause: 'BREAKDOWN', startedAt: defect.field?.happenedAt ?? row.reported_at, plannedEndAt: null, defectId: row.id },
+    correlationId,
+  );
+  return { defectId: row.id, downtimeId, stop, maybeDouble };
+}
+
+/**
+ * Le même équipement, le même système, une autre personne, et une anomalie encore ouverte : peut-être la même panne
+ * (HYPOTHÈSE, à confirmer par Akram). Les deux restent, une personne tranche.
+ */
+async function flagDoubles(
+  transaction: TenantTransaction,
+  caller: Caller,
+  { defectId, assetId, systemCode }: { defectId: DefectId; assetId: AssetId; systemCode: string | null },
+): Promise<boolean> {
+  const others = await transaction
+    .selectFrom('maintenance.defect')
+    .select('id')
+    .where('asset_id', '=', assetId)
+    .where('id', '<>', defectId)
+    .where('reported_by', '<>', caller.membershipId)
+    .where('status', 'in', ['REPORTED', 'TRIAGED', 'LINKED'])
+    .where('system_code', 'is not distinct from', systemCode)
+    .execute();
+  if (others.length === 0) return false;
+  await transaction
+    .insertInto('maintenance.defect_double')
+    .values(others.map(({ id }) => ({ tenant_id: activeTenant, asset_id: assetId, defect_id: defectId, other_id: id })))
+    .execute();
+  return true;
+}
+
+/** L'arrêt demandé sans réseau : à ouvrir si rien n'a changé depuis, déjà en cours, ou à trancher. */
+async function stopAsSeen(
+  transaction: TenantTransaction,
+  caller: Caller,
+  target: Target,
+  { defectId, seenStop, happenedAt }: { defectId: DefectId; seenStop: string; happenedAt: Date },
+): Promise<StopOutcome> {
+  const { version, stopped, overlaps } = await transaction
+    .selectFrom('maintenance.downtime_event')
+    .select(sql<string>`count(*) || '/' || count(ended_at)`.as('version'))
+    .select(sql<boolean>`coalesce(bool_or(ended_at IS NULL), false)`.as('stopped'))
+    .select(sql<boolean>`coalesce(bool_or(ended_at > ${happenedAt}), false)`.as('overlaps'))
+    .where('asset_id', '=', target.id)
+    .executeTakeFirstOrThrow();
+  if (stopped) return 'ALREADY';
+  if (version === seenStop && !overlaps) return 'STARTED';
+  await transaction
+    .insertInto('maintenance.field_conflict')
+    .values({
+      tenant_id: activeTenant,
+      kind: 'STOP',
+      asset_id: target.id,
+      defect_id: defectId,
+      work_order_id: null,
+      requested_status: null,
+      seen_status: null,
+      found_status: null,
+      happened_at: happenedAt,
+      reported_by: caller.membershipId,
+    })
+    .execute();
+  return 'TO_SETTLE';
 }
 
 const changeRefusals = {

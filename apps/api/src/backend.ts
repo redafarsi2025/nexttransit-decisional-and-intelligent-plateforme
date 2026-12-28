@@ -4,10 +4,12 @@ import { openDatabase, withTenant, type Database, type TenantTransaction } from 
 import { FileStorage, linkKey, type Files } from '@nexttransit/evidence';
 import { mailDelivery, secondFactorKey, type Actor, type SecondFactorKey, type Session } from '@nexttransit/identity';
 import { settings } from '@nexttransit/settings';
+import { once, type Request } from '@nexttransit/sync';
 import type { OnApplicationShutdown } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { ApiConfig } from './config.js';
+import type { SentEntry } from './entry.js';
 import { Refusal } from './refusal.js';
 
 const report = (service: string) => (error: Error) => {
@@ -73,6 +75,26 @@ export class Backend implements OnApplicationShutdown {
     const access = accessOf(session);
     // L'acteur part aussi dans le contexte de la transaction : journal d'audit et carnet.
     return withTenant(this.api, access.tenantId, (transaction) => work(transaction, access.actor), access.actor);
+  }
+
+  /**
+   * Une saisie, reçue une seule fois : renvoyée avec le même identifiant, elle rend la première réponse sans rien créer.
+   * `request` dit tout ce qui est demandé, l'enregistrement visé compris.
+   */
+  async receive<T>(
+    session: Session,
+    entry: SentEntry | null,
+    request: Request,
+    work: (transaction: TenantTransaction, actor: Actor) => Promise<T>,
+    written?: (response: T) => boolean,
+  ): Promise<T> {
+    return this.inActiveTenant(session, async (transaction, actor) => {
+      // Un accès support n'écrit pas : le travail le refuse lui-même.
+      if (!entry || actor.kind !== 'MEMBER') return work(transaction, actor);
+      const { response, again } = await once(transaction, actor, entry, request, () => work(transaction, actor), written);
+      if (again) entry.tellAlreadyReceived();
+      return response;
+    });
   }
 
   async onApplicationShutdown(): Promise<void> {

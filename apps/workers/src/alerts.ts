@@ -39,6 +39,7 @@ import { findBlockedBatches } from '@nexttransit/ingestion';
 import { listTargets, targetReached, verifyReading, type IndicatorTarget } from '@nexttransit/kpi';
 import { downtimeIndicators, findMeasurementsAtLimit, repairHistory, repairsRepeated, serviceIndicators, servicesDue, serviceUsageDays } from '@nexttransit/maintenance';
 import { settings } from '@nexttransit/settings';
+import { forgetParts } from '@nexttransit/sync';
 import type { JobsOptions } from 'bullmq';
 import { costAboveGroup, sameSystemRepaired, stoppedTooLong } from './cae-rules.js';
 import { everything } from './everything.js';
@@ -116,6 +117,8 @@ export async function runAlertEngine(database: Database, jobData: unknown): Prom
     }
   }
   await runTenantJob(database, jobData, (transaction) => followAlerts(transaction, engineOf(transaction)));
+  // Même quand plus personne n'envoie rien : des octets non contrôlés ne restent pas.
+  await runTenantJob(database, jobData, (transaction) => forgetParts(transaction, { keepDays: settings.field.partKeepDays }));
   return failed;
 }
 

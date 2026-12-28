@@ -10,7 +10,11 @@ import type {
   AlertSeverity,
   AlertStatus,
   AlertVerdict,
+  DefectDoubleVerdict,
   DocumentNature,
+  FieldConflictKind,
+  FieldConflictOutcome,
+  FieldMove,
   PersonKind,
   RuleParameterCode,
   RuleParameters,
@@ -31,12 +35,14 @@ import type {
   DecisionId,
   DecisionOptionId,
   DecisionOutcomeId,
+  DefectDoubleId,
   DefectId,
   DocumentTypeId,
   DowntimeEventId,
   EventId,
   ExpenseCategoryId,
   ExpenseId,
+  FieldConflictId,
   IngestionBatchId,
   InspectionId,
   InspectionLimitId,
@@ -789,6 +795,36 @@ export interface Schema {
     discarded_at: ColumnType<Date | null, never, Date>;
     discard_reason: ColumnType<string | null, never, string>;
   };
+  /** Changement fait sans réseau sur une version dépassée : une personne choisit. */
+  'maintenance.field_conflict': {
+    id: Fixed<FieldConflictId>;
+    tenant_id: Once<TenantId>;
+    kind: Once<FieldConflictKind>;
+    asset_id: Once<AssetId>;
+    defect_id: Once<DefectId | null>;
+    work_order_id: Once<WorkOrderId | null>;
+    requested_status: Once<FieldMove | null>;
+    seen_status: Once<WorkOrderStatus | null>;
+    found_status: Once<WorkOrderStatus | null>;
+    happened_at: Once<Date>;
+    reported_by: Once<MembershipId>;
+    reported_at: Fixed<Date>;
+    outcome: ColumnType<FieldConflictOutcome | null, never, FieldConflictOutcome>;
+    settled_by: ColumnType<MembershipId | null, never, MembershipId>;
+    settled_at: ByDatabase<Date | null>;
+  };
+  /** Deux anomalies qui racontent peut-être la même panne. */
+  'maintenance.defect_double': {
+    id: Fixed<DefectDoubleId>;
+    tenant_id: Once<TenantId>;
+    asset_id: Once<AssetId>;
+    defect_id: Once<DefectId>;
+    other_id: Once<DefectId>;
+    detected_at: Fixed<Date>;
+    verdict: ColumnType<DefectDoubleVerdict | null, never, DefectDoubleVerdict>;
+    settled_by: ColumnType<MembershipId | null, never, MembershipId>;
+    settled_at: ByDatabase<Date | null>;
+  };
   'maintenance.work_order': {
     id: Fixed<WorkOrderId>;
     tenant_id: Once<TenantId>;
@@ -1125,6 +1161,30 @@ export interface Schema {
     /** Devise du client, posée par la base. */
     currency: Fixed<string>;
     created_by: Once<MembershipId>;
+    created_at: Fixed<Date>;
+  };
+  /** Une saisie déjà reçue, par l'identifiant que l'appareil lui a donné. En ajout seul. */
+  'ops.sync_operation': {
+    tenant_id: Once<TenantId>;
+    id: Once<string>;
+    kind: Once<string>;
+    request_sha256: Once<string>;
+    created_by: Once<MembershipId>;
+    device_id: Once<string | null>;
+    captured_at: Once<Date | null>;
+    sent_at: Once<Date | null>;
+    received_at: Fixed<Date>;
+    /** En JSON ; écrite en texte. */
+    response: ColumnType<unknown, string | null, never>;
+  };
+  /** Morceau d'un fichier en cours d'envoi, pas encore contrôlé. */
+  'ops.sync_upload_part': {
+    id: Fixed<string>;
+    tenant_id: Once<TenantId>;
+    upload_id: Once<string>;
+    created_by: Once<MembershipId>;
+    starts_at: Once<number>;
+    bytes: Once<Buffer>;
     created_at: Fixed<Date>;
   };
   /** Fiche d'un fichier joint comme preuve ; ses octets sont dans le stockage privé. Une seule cible non nulle. */

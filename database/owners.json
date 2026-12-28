@@ -16,7 +16,9 @@
     "evidence": "evidence"
   },
   "tables": {
-    "org.operational_entity": "socle"
+    "org.operational_entity": "socle",
+    "ops.sync_operation": "sync",
+    "ops.sync_upload_part": "sync"
   },
   "reads": {
     "evidence.attachment": {

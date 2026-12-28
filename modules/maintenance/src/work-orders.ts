@@ -1,7 +1,7 @@
 // Ordre de travail et remise en service signée (§21, §30.9, annexe D « Ordre de travail », M-07, M-10). Le chemin,
 // les éléments de clôture et la séparation des tâches sont tenus par la base ; le module refuse d'abord avec un code
 // clair, écrit les événements et inscrit au carnet la lecture du temps des autres (donnée personnelle).
-import { textLimits } from '@nexttransit/contracts';
+import { fieldMoves, textLimits, type FieldMove, type moveOutcomes } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -91,6 +91,18 @@ async function forChange(
   workOrderId: WorkOrderId,
   permission: (status: WorkOrderStatus) => MaintenancePermission,
 ): Promise<Locked> {
+  const order = await locked(transaction, caller, workOrderId, permission);
+  if (!open.includes(order.status)) refuse('maintenance.work_order_closed');
+  return order;
+}
+
+/** Le même, clos ou non. */
+async function locked(
+  transaction: TenantTransaction,
+  caller: Caller,
+  workOrderId: WorkOrderId,
+  permission: (status: WorkOrderStatus) => MaintenancePermission,
+): Promise<Locked> {
   const found = await transaction
     .selectFrom('maintenance.work_order')
     .select(['id', 'asset_id', 'status', 'number', 'no_parts_reason'])
@@ -100,7 +112,6 @@ async function forChange(
   if (!found) throw new AccessDenied();
   const target = await targetOf(transaction, found.asset_id);
   if (!(await caller.can(permission(found.status), target.site))) throw new AccessDenied();
-  if (!open.includes(found.status)) refuse('maintenance.work_order_closed');
   return { id: found.id, status: found.status, number: found.number, noPartsReason: found.no_parts_reason, target };
 }
 
@@ -212,12 +223,71 @@ export async function proposeWorkOrder(
   return { workOrderId: row.id, number: row.number };
 }
 
+/** Ce que la personne voyait sur son téléphone, sans réseau, et l'heure de son geste. */
+export interface SeenOrder {
+  status: WorkOrderStatus;
+  /** Nombre de changements d'état. */
+  step: number;
+  happenedAt: Date;
+}
+export interface MoveResult {
+  outcome: (typeof moveOutcomes)[number];
+  step: number;
+}
+
+/** Nombre de changements d'état de l'ordre : sa version pour qui travaille sans réseau. */
+async function stepOf(transaction: TenantTransaction, workOrderId: WorkOrderId): Promise<number> {
+  const { step } = await transaction
+    .selectFrom('maintenance.work_order_transition')
+    .select(sql<number>`count(*)::integer`.as('step'))
+    .where('work_order_id', '=', workOrderId)
+    .executeTakeFirstOrThrow();
+  return step;
+}
+
+const isFieldMove = (to: WorkOrderMove): to is FieldMove => (fieldMoves as readonly string[]).includes(to);
+
+/**
+ * Fait avancer l'ordre depuis ce que la personne voyait. S'il a changé entre-temps, rien n'est appliqué : les deux
+ * versions attendent qu'une personne choisisse. Approuver, annuler et vérifier demandent le réseau.
+ */
+export async function moveSeenWorkOrder(
+  transaction: TenantTransaction,
+  caller: Caller,
+  { workOrderId, to, reason: text, seen }: { workOrderId: WorkOrderId; to: WorkOrderMove; reason?: string | null; seen: SeenOrder },
+): Promise<MoveResult> {
+  if (!isFieldMove(to)) refuse('maintenance.needs_network');
+  const order = await locked(transaction, caller, workOrderId, () => 'work_order.execute');
+  const step = await stepOf(transaction, workOrderId);
+  if (order.status === to) return { outcome: 'ALREADY', step };
+  if (step === seen.step && order.status === seen.status) {
+    if (moves[`${order.status}>${to}`] !== 'work_order.execute') refuse('maintenance.needs_network');
+    return moveWorkOrder(transaction, caller, { workOrderId, to, reason: text ?? null });
+  }
+  await transaction
+    .insertInto('maintenance.field_conflict')
+    .values({
+      tenant_id: activeTenant,
+      kind: 'WORK_ORDER_STATUS',
+      asset_id: order.target.id,
+      defect_id: null,
+      work_order_id: workOrderId,
+      requested_status: to,
+      seen_status: seen.status,
+      found_status: order.status,
+      happened_at: seen.happenedAt,
+      reported_by: caller.membershipId,
+    })
+    .execute();
+  return { outcome: 'TO_SETTLE', step };
+}
+
 /** Fait avancer l'ordre sur le chemin de l'annexe D. Annuler, ou renvoyer en cours, demande un motif. */
 export async function moveWorkOrder(
   transaction: TenantTransaction,
   caller: Caller,
   { workOrderId, to, reason: text }: { workOrderId: WorkOrderId; to: WorkOrderMove; reason?: string | null },
-): Promise<void> {
+): Promise<MoveResult> {
   // La permission dépend du chemin ; un chemin inconnu demande la plus haute, puis se refuse.
   const order = await forChange(transaction, caller, workOrderId, (from) => moves[`${from}>${to}`] ?? 'work_order.manage');
   const from = order.status;
@@ -238,6 +308,7 @@ export async function moveWorkOrder(
   const payload =
     to === 'APPROVED' || to === 'TO_VERIFY' ? { assetId: order.target.id } : { assetId: order.target.id, from };
   await recordMaintenanceEvent(transaction, event(caller, order, moveEvents[to], row.version, payload, new Date()));
+  return { outcome: 'DONE', step: await stepOf(transaction, workOrderId) };
 }
 
 async function missingFor(transaction: TenantTransaction, order: Locked): Promise<ClosureElement[]> {

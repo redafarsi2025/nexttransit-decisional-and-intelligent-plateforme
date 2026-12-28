@@ -93,5 +93,5 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
     can: (permission, node) => authorization.can(permission, node),
     somewhere: async () => new Set(await authorization.somewhere()),
   };
-  return { assets, imports, organization, people, maintenance, decisions, contracts, indicators };
+  return { assets, imports, organization, people, maintenance, decisions, contracts, indicators, uploads: { membershipId } };
 }

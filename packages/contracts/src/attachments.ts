@@ -45,8 +45,10 @@ export const attachmentRequest = z.strictObject({
   ...target,
   nature: z.enum(attachmentNatures),
   fileName: z.string().max(textLimits.fileName),
-  content: z.base64(),
-});
+  /** Le fichier entier, ou l'envoi par morceaux qui le contient déjà (`POST /uploads/:id/parts`) : l'un des deux. */
+  content: z.base64().optional(),
+  uploadId: z.uuid().optional(),
+}).refine(({ content, uploadId }) => (content === undefined) !== (uploadId === undefined), { path: ['content'] });
 export const attachmentWithdrawalRequest = z.strictObject({ reason: textLine(textLimits.note) });
 /** Un lien signé : sa fin de validité, en secondes depuis 1970, et sa signature. */
 export const attachmentLinkQuery = z.strictObject({

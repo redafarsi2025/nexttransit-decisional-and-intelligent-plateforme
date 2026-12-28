@@ -18,6 +18,7 @@ import { DocumentsController } from './documents.controller.js';
 import { DowntimeCostsController } from './downtime-costs.controller.js';
 import { ErrorsFilter } from './errors.filter.js';
 import { ExpensesController } from './expenses.controller.js';
+import { FieldController, partBytes, uploadPartRoute } from './field.controller.js';
 import { FuelController } from './fuel.controller.js';
 import { HealthController } from './health.controller.js';
 import { depositRoute, ImportsController } from './imports.controller.js';
@@ -60,6 +61,7 @@ class AppModule {
         ServicePlansController,
         InspectionsController,
         IndicatorsController,
+        FieldController,
         AttachmentsController,
       ],
       providers: [
@@ -81,6 +83,7 @@ export async function createApp(config: ApiConfig): Promise<NestFastifyApplicati
   const fileRoutes = [
     { ...depositRoute, limit: bodyOf(config.importLimits.maxBytes) },
     { ...attachmentRoute, limit: bodyOf(config.files.maxBytes) },
+    { ...uploadPartRoute, limit: bodyOf(partBytes) },
   ];
   adapter.getInstance().addHook('onRoute', (route) => {
     const fileRoute = fileRoutes.find(({ method, url }) => [route.method].flat().includes(method) && route.url === url);

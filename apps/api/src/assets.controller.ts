@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
 import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
+import { CurrentEntry, type SentEntry } from './entry.js';
 import { Refusal } from './refusal.js';
 import { Valid } from './valid.pipe.js';
 
@@ -148,10 +149,11 @@ export class AssetsController {
   @Post('assets/:id/readings')
   record(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Param('id', uuid) id: string,
     @Body(new Valid(readingRequest)) { kind, value, readAt }: z.infer<typeof readingRequest>,
   ) {
-    return this.backend.inActiveTenant(session, async (transaction, actor) =>
+    return this.backend.receive(session, entry, { kind: 'READING', content: [id, kind, value, readAt] }, async (transaction, actor) =>
       recordReading(transaction, writers(transaction, actor, session).assets, {
         assetId: id as AssetId,
         kind,
