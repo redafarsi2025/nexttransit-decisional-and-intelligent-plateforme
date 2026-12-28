@@ -4,9 +4,10 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
 
-export type Section = 'alerts' | 'assets' | 'custody' | 'documents' | 'services' | 'inspections' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'fuel' | 'contracts' | 'decisions' | 'settings' | 'imports';
+export type Section = 'field' | 'alerts' | 'assets' | 'custody' | 'documents' | 'services' | 'inspections' | 'availability' | 'indicators' | 'downtime' | 'expenses' | 'fuel' | 'contracts' | 'decisions' | 'settings' | 'imports';
 
 const links: { section: Section | 'account'; href: string }[] = [
+  { section: 'field', href: '/field' },
   { section: 'alerts', href: '/alerts' },
   { section: 'assets', href: '/assets' },
   { section: 'custody', href: '/custody' },

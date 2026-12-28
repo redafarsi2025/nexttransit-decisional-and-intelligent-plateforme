@@ -169,6 +169,8 @@ export interface DemoSector {
     wearQuestion: string;
     wearAct: string;
     arabicDefect: string;
+    /** La même panne, vue par le technicien. */
+    sameDefect: string;
     falseAlarm: string;
     falseAlarmReason: string;
     uncertainDefect: string;
@@ -378,6 +380,7 @@ export const transport: DemoSector = {
     wearQuestion: 'Changer maintenant les quatre pneus moteurs, ou attendre le prochain passage à l’atelier ?',
     wearAct: 'Changer les quatre pneus de l’essieu moteur',
     arabicDefect: 'ضوء تحذير الزيت يبقى مضاءً بعد تشغيل المحرك، والشاحنة ما زالت تسير.',
+    sameDefect: 'Voyant d’huile resté allumé au retour au dépôt.',
     falseAlarm: 'Voyant de porte allumé en roulant.',
     falseAlarmReason: 'Porte mal fermée, rien à réparer après contrôle.',
     uncertainDefect: 'Bruit sourd à l’arrière sur piste, non reproduit à l’atelier.',
@@ -593,6 +596,7 @@ export const logistics: DemoSector = {
     wearQuestion: 'Changer maintenant les pneus avant, ou attendre le prochain passage à l’atelier ?',
     wearAct: 'Changer les pneus avant et régler le train',
     arabicDefect: 'باب الصندوق الخلفي لا يُغلق جيدًا أثناء التوصيل.',
+    sameDefect: 'Porte arrière de la caisse mal fermée au retour de tournée.',
     falseAlarm: 'Voyant de pression des pneus allumé.',
     falseAlarmReason: 'Pressions correctes au contrôle, voyant réinitialisé.',
     uncertainDefect: 'Direction plus dure à froid, non reproduit à l’atelier.',
@@ -808,6 +812,7 @@ export const construction: DemoSector = {
     wearQuestion: 'Remettre en état le train de roulement maintenant, ou finir d’abord la tranchée en cours ?',
     wearAct: 'Remettre en état le train de roulement',
     arabicDefect: 'حرارة المحرك ترتفع بعد ساعتين من العمل، والآلة ما زالت تعمل.',
+    sameDefect: 'Température du moteur haute en fin de poste.',
     falseAlarm: 'Voyant de filtre à air allumé.',
     falseAlarmReason: 'Filtre propre au contrôle, connecteur remis en place.',
     uncertainDefect: 'Vibration dans la cabine sur piste, non reproduite à l’atelier.',

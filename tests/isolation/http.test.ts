@@ -7,6 +7,7 @@ import {
   invitationsResponse,
   membersResponse,
   meResponse,
+  sessionRevokedHeader,
 } from '@nexttransit/contracts';
 import { settings } from '@nexttransit/settings';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -160,7 +161,10 @@ describe('parcours', () => {
     const body = { token: tokenIn(mail.text), password: newSecret() };
     expect((await product.send('POST', '/recovery/complete', { body })).status).toBe(204);
     expect((await product.mailbox.take(person.email)).subject).toBe('Votre mot de passe NextTransit a changé');
-    expect(errorOf(await product.send('GET', '/me', { cookie: person.cookie }))).toBe('401 unauthenticated');
+    const closed = await product.send('GET', '/me', { cookie: person.cookie });
+    expect(errorOf(closed)).toBe('401 unauthenticated');
+    // Fermée exprès : un téléphone efface ce qu'il avait lu.
+    expect(closed.headers[sessionRevokedHeader]).toBe('1');
     expect(errorOf(await product.send('POST', '/recovery/complete', { body }))).toBe('400 invalid_token');
     await product.logIn(person.email, body.password);
   });
@@ -234,6 +238,24 @@ describe('toutes les routes', () => {
     });
     await call(product, victim.cookie, 'POST', `/work-orders/${workOrderId}/status`, { to: 'APPROVED', reason: null });
     await call(product, victim.cookie, 'POST', `/work-orders/${workOrderId}/status`, { to: 'IN_PROGRESS', reason: null });
+    // Un téléphone sans réseau, chez la victime : une même panne signalée deux fois, un ordre changé sur une version
+    // dépassée, et une photo à demi envoyée.
+    await call(product, guest.cookie, 'POST', `/assets/${fleet.assetId}/defects`, {
+      severity: 'HIGH',
+      description: 'Frein qui grince aussi',
+      observedAt: '2026-12-02T09:00',
+      immobilize: false,
+    });
+    await call(product, guest.cookie, 'POST', `/work-orders/${workOrderId}/status`, {
+      to: 'WAITING_PARTS',
+      reason: null,
+      seen: { status: 'APPROVED', step: 1 },
+    });
+    const pending = await call<{ conflicts: { id: string }[]; doubles: { id: string }[] }>(product, victim.cookie, 'GET', '/to-settle');
+    expect([pending.conflicts.length, pending.doubles.length]).toEqual([1, 1]);
+    const uploadId = randomUUID();
+    const half = { startsAt: 0, content: Buffer.from('moitié de photo').toString('base64') };
+    await call(product, victim.cookie, 'POST', `/uploads/${uploadId}/parts`, half);
     // Un dossier ouvert chez la victime, sur l'anomalie triée.
     await call(product, victim.cookie, 'POST', `/defects/${defectId}/triage`, { severity: 'CRITICAL', reason: null });
     const { caseId } = await call<{ caseId: string }>(product, victim.cookie, 'POST', `/assets/${fleet.assetId}/decision-cases`, {
@@ -773,6 +795,22 @@ describe('toutes les routes', () => {
         attempt(`/work-orders/${workOrderId}/findings`, { cause: 'Intrus', confidence: 'UNKNOWN' }),
       'POST /work-orders/:id/release': () =>
         attempt(`/work-orders/${workOrderId}/release`, { exceptionReason: null, note: 'Intrus' }),
+      'GET /field': () => own('/field'),
+      'GET /to-settle': () => own('/to-settle'),
+      'GET /assets/:id/to-settle': () => peek(`/assets/${fleet.assetId}/to-settle`),
+      'POST /field-conflicts/:id/settle': () =>
+        attempt(`/field-conflicts/${pending.conflicts[0]?.id ?? ''}/settle`, { outcome: 'KEPT', startedAt: null }),
+      'POST /defect-doubles/:id/settle': () =>
+        attempt(`/defect-doubles/${pending.doubles[0]?.id ?? ''}/settle`, { verdict: 'DIFFERENT', reason: null }),
+      // Le même identifiant d'envoi : l'intrus ne voit rien d'arrivé, et n'ajoute rien à la photo de la victime.
+      'GET /uploads/:id': async () => {
+        expect(await call(product, intruder.cookie, 'GET', `/uploads/${uploadId}`)).toEqual({ received: 0 });
+      },
+      'POST /uploads/:id/parts': async () => {
+        await call(product, intruder.cookie, 'POST', `/uploads/${uploadId}/parts`, { startsAt: 0, content: 'AAAA' });
+        const { received } = await call<{ received: number }>(product, victim.cookie, 'GET', `/uploads/${uploadId}`);
+        expect(received).toBe(Buffer.from('moitié de photo').length);
+      },
       'GET /measurement-units': () => own('/measurement-units'),
       'GET /measurement-points': () => own('/measurement-points'),
       'GET /measurements-to-watch': () => own('/measurements-to-watch'),
@@ -938,7 +976,7 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(111);
+    expect(writes).toHaveLength(114);
     for (const route of writes) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {

@@ -69,6 +69,12 @@ export async function readSession(auth: Database, token: string): Promise<Sessio
   return { ...person, access: { tenantId: row.tenant_id, actor, locale } };
 }
 
+/** La session a-t-elle été fermée exprès ? Une session seulement expirée, ou un jeton inconnu, répond non. */
+export async function wasRevoked(auth: Database, token: string): Promise<boolean> {
+  const [row] = await callAuthFunction(auth, 'iam.session_revoked', hashToken(token));
+  return row?.revoked === true;
+}
+
 export async function endSession(
   auth: Database,
   { token }: Session,

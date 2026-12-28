@@ -80,6 +80,7 @@ export class SessionController {
         access &&
         (await this.backend.inActiveTenant(session, async (transaction, actor) => ({
           tenantId: access.tenantId,
+          membershipId: actor.kind === 'MEMBER' ? actor.membershipId : null,
           locale: access.locale,
           ...(await readLanguageSettings(transaction, actor)),
           timeZone: await tenantTimeZone(transaction),

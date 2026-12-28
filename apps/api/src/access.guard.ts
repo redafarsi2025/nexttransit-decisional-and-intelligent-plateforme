@@ -1,7 +1,8 @@
 // Toute requête passe ici. Une route est fermée sauf si elle porte @Public().
+import { sessionRevokedHeader } from '@nexttransit/contracts';
 import { createParamDecorator, SetMetadata, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { durations, readSession, type Session } from '@nexttransit/identity';
+import { durations, readSession, wasRevoked, type Session } from '@nexttransit/identity';
 import type { Backend } from './backend.js';
 import { Refusal } from './refusal.js';
 
@@ -59,7 +60,8 @@ export class AccessGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<HttpRequest>();
-    context.switchToHttp().getResponse<HttpReply>().header('cache-control', 'no-store');
+    const reply = context.switchToHttp().getResponse<HttpReply>();
+    reply.header('cache-control', 'no-store');
 
     // Protection CSRF : un autre site ne peut ni se donner notre origine, ni envoyer du JSON sans la demander.
     if (!['GET', 'HEAD'].includes(request.method)) {
@@ -70,8 +72,13 @@ export class AccessGuard implements CanActivate {
 
     const handlers = [context.getHandler(), context.getClass()];
     if (this.reflector.getAllAndOverride<boolean | undefined>(isPublic, handlers)) return true;
-    const session = await sessionOf(this.backend, request);
-    if (!session) throw new Refusal(401, 'unauthenticated');
+    const token = tokenOf(request);
+    const session = token ? await readSession(this.backend.auth, token) : null;
+    if (!session) {
+      // Un téléphone garde ce qu'il a lu quand sa session expire ; il l'efface quand elle a été fermée exprès.
+      if (token && (await wasRevoked(this.backend.auth, token))) reply.header(sessionRevokedHeader, '1');
+      throw new Refusal(401, 'unauthenticated');
+    }
     request.session = session;
     return true;
   }

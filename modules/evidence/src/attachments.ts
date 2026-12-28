@@ -32,6 +32,12 @@ export interface Files {
 /** Exécute un travail dans une transaction du client actif, avec la personne qui agit. */
 export type Within<C extends Reader> = <T>(work: (transaction: TenantTransaction, person: C) => Promise<T>) => Promise<T>;
 
+/** Exécute l'écriture d'une fiche au plus une fois. */
+export type WriteOnce = (
+  transaction: TenantTransaction,
+  write: () => Promise<AttachmentId>,
+) => Promise<{ id: AttachmentId; written: boolean }>;
+
 const targetColumn = {
   EXPENSE: 'expense_id',
   CONTRACT: 'contract_id',
@@ -106,6 +112,8 @@ export async function attachFile(
   within: Within<Caller>,
   tenantId: TenantId,
   { target, nature, fileName, received }: { target: AttachmentTarget; nature: AttachmentNature; fileName: string; received: Buffer },
+  /** Écrit la fiche une seule fois pour une même saisie ; `written: false` : une autre demande l'a déjà écrite. */
+  once: WriteOnce = async (_transaction, write) => ({ id: await write(), written: true }),
 ): Promise<AttachmentId> {
   await within((transaction, caller) => demandAdd(transaction, caller, target, nature));
   const file = await checkFile(files, { fileName, received });
@@ -113,29 +121,33 @@ export async function attachFile(
   try {
     // Dans l'essai : une réponse perdue peut cacher un fichier bien arrivé.
     await files.storage.put(key, file.bytes, file.type);
-    return await within(async (transaction, caller) => {
-      await demandAdd(transaction, caller, target, nature);
-      const { id } = await translated(() =>
-        transaction
-          .insertInto('evidence.attachment')
-          .values({
-            tenant_id: activeTenant,
-            [targetColumn[target.kind]]: target.id,
-            nature,
-            file_name: file.name,
-            mime_type: file.type,
-            size_bytes: file.bytes.length,
-            sha256: file.sha256,
-            storage_key: key,
-            scanned_with: file.scannedWith,
-            created_by: caller.self,
-          })
-          .returning('id')
-          .executeTakeFirstOrThrow(),
-      );
-      await recordFile(transaction, 'COLLECT', id);
-      return id;
-    });
+    const { id, written } = await within((transaction, caller) =>
+      once(transaction, async () => {
+        await demandAdd(transaction, caller, target, nature);
+        const row = await translated(() =>
+          transaction
+            .insertInto('evidence.attachment')
+            .values({
+              tenant_id: activeTenant,
+              [targetColumn[target.kind]]: target.id,
+              nature,
+              file_name: file.name,
+              mime_type: file.type,
+              size_bytes: file.bytes.length,
+              sha256: file.sha256,
+              storage_key: key,
+              scanned_with: file.scannedWith,
+              created_by: caller.self,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow(),
+        );
+        await recordFile(transaction, 'COLLECT', row.id);
+        return row.id;
+      }),
+    );
+    if (!written) await files.storage.remove(key).catch(() => undefined);
+    return id;
   } catch (error) {
     // Le refus prime : un fichier sans fiche ne s'ouvre jamais, même si le stockage ne répond plus.
     await files.storage.remove(key).catch(() => undefined);

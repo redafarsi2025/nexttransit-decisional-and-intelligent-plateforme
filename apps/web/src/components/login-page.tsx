@@ -10,7 +10,9 @@ export function LoginPage() {
     <>
       <LoginForm
         onDone={() => {
-          router.push('/account');
+          // Venu d'un code QR : l'équipement est après « # », il suit jusqu'à la saisie terrain.
+          const toField = new URLSearchParams(window.location.search).get('next') === 'field';
+          router.push(toField ? `/field${window.location.hash}` : '/account');
         }}
       />
       <p className="links">

@@ -6,7 +6,7 @@ import {
   attachmentsQuery,
   attachmentWithdrawalRequest,
 } from '@nexttransit/contracts';
-import type { AttachmentId } from '@nexttransit/domain';
+import { AccessDenied, RuleViolation, type AttachmentId } from '@nexttransit/domain';
 import {
   attachFile,
   linkTo,
@@ -16,11 +16,15 @@ import {
   type LinkHolder,
 } from '@nexttransit/evidence';
 import type { Session } from '@nexttransit/identity';
+import { assembled, forgetUpload, once, received } from '@nexttransit/sync';
 import { Body, Controller, Get, HttpCode, Inject, Ip, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { CurrentSession, type HttpReply } from './access.guard.js';
 import { evidenceCaller, evidenceReader } from './attachment-rights.js';
 import { accessOf, Backend } from './backend.js';
+import { writers } from './callers.js';
+import { CurrentEntry, type SentEntry } from './entry.js';
 import { Limits } from './limits.js';
 import { Valid } from './valid.pipe.js';
 
@@ -48,16 +52,56 @@ export class AttachmentsController {
   @Post()
   async attach(
     @CurrentSession() session: Session,
+    @CurrentEntry() entry: SentEntry | null,
     @Ip() ip: string,
-    @Body(new Valid(attachmentRequest)) { target, targetId, nature, fileName, content }: z.infer<typeof attachmentRequest>,
+    @Body(new Valid(attachmentRequest)) { target, targetId, nature, fileName, content, uploadId }: z.infer<typeof attachmentRequest>,
   ) {
+    // L'envoi par morceaux est dit par son identifiant, et un envoi direct par l'empreinte de ce qu'il contient.
+    const digest = content === undefined ? null : createHash('sha256').update(content).digest('hex');
+    const request = { kind: 'ATTACHMENT', content: [target, targetId, nature, fileName, uploadId ?? digest] };
+    if (entry) {
+      // Déjà joint : ni les morceaux, effacés depuis, ni l'antivirus ne sont relus.
+      const known = await this.backend.inActiveTenant(session, async (transaction, actor) =>
+        actor.kind === 'MEMBER' ? received(transaction, actor, entry, request) : null,
+      );
+      if (known) {
+        entry.tellAlreadyReceived();
+        return { attachmentId: known.response as AttachmentId };
+      }
+    }
+    const bytes =
+      uploadId === undefined
+        ? Buffer.from(content ?? '', 'base64')
+        : await this.backend.inActiveTenant(session, (transaction, actor) =>
+            assembled(transaction, writers(transaction, actor, session).uploads, uploadId),
+          );
     await this.limits.spend('upload', ip, session.userId);
     const attachmentId = await attachFile(
       this.backend.files,
       (work) => this.backend.inActiveTenant(session, (transaction, actor) => work(transaction, evidenceCaller(transaction, actor, session))),
       accessOf(session).tenantId,
-      { target: { kind: target, id: targetId }, nature, fileName, received: Buffer.from(content, 'base64') },
-    );
+      { target: { kind: target, id: targetId }, nature, fileName, received: bytes },
+      async (transaction, write) => {
+        const access = accessOf(session);
+        if (access.actor.kind !== 'MEMBER') return { id: await write(), written: true };
+        const { actor } = access;
+        const attach = async () => {
+          const id = await write();
+          if (uploadId !== undefined) await forgetUpload(transaction, actor, uploadId);
+          return id;
+        };
+        if (!entry) return { id: await attach(), written: true };
+        const { response, again } = await once(transaction, actor, entry, request, attach);
+        if (again) entry.tellAlreadyReceived();
+        return { id: response, written: !again };
+      },
+    ).catch(async (error: unknown) => {
+      // Refusé pour de bon : ses morceaux, jamais contrôlés ou infectés, ne restent pas. Une panne les garde.
+      if (uploadId !== undefined && (error instanceof RuleViolation || error instanceof AccessDenied)) {
+        await this.backend.inActiveTenant(session, (transaction, actor) => forgetUpload(transaction, writers(transaction, actor, session).uploads, uploadId));
+      }
+      throw error;
+    });
     return { attachmentId };
   }
 

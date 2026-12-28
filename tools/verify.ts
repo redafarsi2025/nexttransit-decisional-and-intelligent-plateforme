@@ -77,8 +77,15 @@ const checks: [name: string, check: () => string[] | Promise<string[]>][] = [
   ['Construction', () => run('pnpm exec turbo run build --concurrency=2')],
   ['Types', () => [...run('pnpm exec turbo run typecheck --concurrency=2'), ...run('pnpm exec tsc')]],
   // ESLint avec types charge un programme TypeScript par projet : au-delà de 2 Go dès la 2.3, la limite de tas
-  // par défaut d'une machine de 7 Go (CI) le fait tomber. 4 Go suffisent ; le contrôle reste le même.
-  ['Style de code', () => run('pnpm exec eslint . --max-warnings=0', { NODE_OPTIONS: lintNodeOptions() })],
+  // par défaut d'une machine de 7 Go (CI) le fait tomber. Depuis la 3.8, 4 Go ne suffisent plus pour tout le dépôt d'un
+  // coup : trois passages, le dernier prend tout ce que les deux premiers n'ont pas lu. Le contrôle reste le même.
+  [
+    'Style de code',
+    () =>
+      ['apps', 'tests', `. --ignore-pattern "apps/**" --ignore-pattern "tests/**"`].flatMap((part) =>
+        run(`pnpm exec eslint ${part} --max-warnings=0`, { NODE_OPTIONS: lintNodeOptions() }),
+      ),
+  ],
   ['Frontières', () => boundaryFaults(root)],
   ['Propriétaires', () => ownershipFaults(readOwnershipInputs(root))],
   [

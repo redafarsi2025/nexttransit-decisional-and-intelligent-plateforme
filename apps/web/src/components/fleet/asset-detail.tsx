@@ -42,6 +42,7 @@ export function AssetDetail({ id }: { id: string }) {
   const assets = useTranslations('Assets');
   const observe = useTranslations('Alerts.nav');
   const fuel = useTranslations('Fuel');
+  const field = useTranslations('Field.labels');
   const { active, failure } = useActive();
   const asset = useLoad<AssetSummaryResponse>(active ? `/assets/${id}` : null);
   const readings = useLoad<ReadingsResponse>(active ? `/assets/${id}/readings` : null);
@@ -101,6 +102,11 @@ export function AssetDetail({ id }: { id: string }) {
         {can('fuel.read') && data.meters.some(({ kind }) => kind !== 'CYCLES') && (
           <Link className="button secondary" href={`/fuel/${id}`}>
             {fuel('title')}
+          </Link>
+        )}
+        {data.lifecycle !== 'RETIRED' && (
+          <Link className="button secondary" href={`/assets/labels?asset=${id}`}>
+            {field('open')}
           </Link>
         )}
         {can('alert.treat') && (

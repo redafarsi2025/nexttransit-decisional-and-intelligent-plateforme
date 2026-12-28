@@ -97,5 +97,14 @@ export const listLimits = {
   comparedCosts: 10,
 } as const;
 
+/**
+ * Saisie sans réseau, côté téléphone, en secondes : attente avant un nouvel essai d'envoi, et avant d'ouvrir la page
+ * gardée quand le serveur ne répond pas. Le service worker (`apps/web/public/sw.js`) reprend la seconde valeur.
+ */
+export const fieldWait = { retrySeconds: 30, pageSeconds: 4 } as const;
+
+/** Un formulaire resté sans réponse et renvoyé à l'identique dans ce délai est la même saisie (HYPOTHÈSE). */
+export const repeatMinutes = 10;
+
 /** Au-delà, l'indicateur ne s'ouvre pas : la personne choisit une période plus courte. */
 export const indicatorLineLimit = 50_000;

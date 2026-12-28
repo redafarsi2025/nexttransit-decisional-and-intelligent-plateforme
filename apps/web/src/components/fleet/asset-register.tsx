@@ -12,6 +12,7 @@ const shownMeters: MeterKindCode[] = ['KM', 'HOURS'];
 export function AssetRegister() {
   const t = useTranslations('Fleet.register');
   const assets = useTranslations('Assets');
+  const field = useTranslations('Field.labels');
   const { active, failure } = useActive();
   const { data, failure: loadFailure } = useLoad<AssetsResponse>(active ? '/assets' : null);
   const problem = failure ?? loadFailure;
@@ -30,6 +31,11 @@ export function AssetRegister() {
         {can('import.manage') && (
           <Link className="button secondary" href="/imports">
             {t('import')}
+          </Link>
+        )}
+        {data.items.length > 0 && (
+          <Link className="button secondary" href="/assets/labels">
+            {field('title')}
           </Link>
         )}
       </PageHead>

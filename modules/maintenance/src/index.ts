@@ -24,13 +24,14 @@ export {
   addPart,
   declareNoParts,
   listWorkOrders,
+  moveSeenWorkOrder,
   moveWorkOrder,
   proposeWorkOrder,
   readWorkOrder,
   recordLabour,
   releaseWorkOrder,
 } from './work-orders.js';
-export type { ClosureElement, NewWorkOrder, WorkOrderDetail, WorkOrderMove, WorkOrderSummary } from './work-orders.js';
+export type { ClosureElement, MoveResult, NewWorkOrder, SeenOrder, WorkOrderDetail, WorkOrderMove, WorkOrderSummary } from './work-orders.js';
 export {
   changeServiceSetting,
   createServicePlan,
@@ -65,3 +66,5 @@ export type {
   WatchedMeasurement,
 } from './inspections.js';
 export { defectFileRights, inspectionFileRights, workOrderFileRights } from './file-rights.js';
+export { demandFieldFiles, fieldAssets, fieldWork, listToSettle, settleConflict, settleDouble } from './field.js';
+export type { FieldAsset } from './field.js';

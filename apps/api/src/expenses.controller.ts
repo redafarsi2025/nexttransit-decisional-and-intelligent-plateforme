@@ -31,6 +31,7 @@ import { CurrentSession } from './access.guard.js';
 import { page, pageSize } from './assets.controller.js';
 import { Backend } from './backend.js';
 import { readers, writers } from './callers.js';
+import { CurrentEntry, type SentEntry } from './entry.js';
 import { Valid } from './valid.pipe.js';
 
 const uuid = new Valid(z.uuid());
@@ -129,9 +130,13 @@ export class ExpensesController {
 
   @Post('expenses')
   @HttpCode(200)
-  record(@CurrentSession() session: Session, @Body(new Valid(expenseRequest)) body: z.infer<typeof expenseRequest>) {
-    return this.backend.inActiveTenant(session, (transaction, actor) =>
-      recordExpense(transaction, writers(transaction, actor, session).assets, body),
+  record(@CurrentSession() session: Session, @CurrentEntry() entry: SentEntry | null, @Body(new Valid(expenseRequest)) body: z.infer<typeof expenseRequest>) {
+    return this.backend.receive(
+      session,
+      entry,
+      { kind: 'EXPENSE', content: body },
+      (transaction, actor) => recordExpense(transaction, writers(transaction, actor, session).assets, body),
+      ({ outcome }) => outcome === 'RECORDED',
     );
   }
 

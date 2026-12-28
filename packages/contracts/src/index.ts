@@ -22,3 +22,4 @@ export * from './documents.js';
 export * from './custody.js';
 export * from './alerts.js';
 export * from './attachments.js';
+export * from './field.js';

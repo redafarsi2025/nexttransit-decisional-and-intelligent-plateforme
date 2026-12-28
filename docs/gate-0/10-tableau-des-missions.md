@@ -47,8 +47,8 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.36** Pièces jointes et photos | Fusionnée (57) | — | Un fichier piégé est refusé ; position et appareil retirés des photos ; un autre client ne l'ouvre pas, même avec son adresse | Redha | M | Avant |
 | **3.7** Documents, transferts, affectations | Fusionnée (52), sans les fichiers | 3.36 pour les fichiers | « Expiré », « bientôt » et « absent » sont trois états ; un transfert demande une arrivée confirmée ; on sait qui avait l'équipement à une date | Akram, Redha | G | Avant |
 | **3.4** Gasoil sans boîtier | Fusionnée (51) | *3.2* | Consommation entre deux pleins complets seulement ; plein plus grand que le réservoir signalé ; cumul des écarts en observation | Akram, Redha | M | Avant |
-| **3.12** Six règles CAE et indicateurs | Écrite, à fusionner | *3.2* à 3.7, *3.25* | Cinq cas de référence par règle (§33.2) ; FL-03, 04, 07, 14 et 15 refaits à la main | Akram, Redha | G | Avant |
-| **3.8** Saisie hors ligne et code QR | À faire | Contrats de *2.3* à 3.6 | Les neuf essais obligatoires du plan : aucune perte, aucun doublon, conflit montré | Akram, Redha | G | Avant |
+| **3.12** Six règles CAE et indicateurs | Fusionnée (60) | *3.2* à 3.7, *3.25* | Cinq cas de référence par règle (§33.2) ; FL-03, 04, 07, 14 et 15 refaits à la main | Akram, Redha | G | Avant |
+| **3.8** Saisie hors ligne et code QR | Écrite, à fusionner | Contrats de *2.3* à 3.6 | Les neuf essais obligatoires du plan : aucune perte, aucun doublon, conflit montré | Akram, Redha | G | Avant |
 | **3.29** Accueil par rôle, première partie | À faire | *3.1*, 3.5, 3.12, *3.25*, 3.35, *3.37* | Huit cartes au plus, dans le périmètre de la personne ; ce qui l'attend, d'abord | Akram | M | Avant |
 | **3.10** Pneus et chenilles, un par un | À faire | *3.2*, 3.6, calcul 3.20 | Un pneu garde son histoire en changeant de position ou de véhicule ; la période annoncée est gardée et porte sa mention (dossier 12) | Akram, Redha | G | Avant, transport et logistique |
 | **3.43** Budget prévisionnel d'entretien | À faire | *3.2*, *3.5*, *3.37* | Le budget d'un équipement se refait à la main depuis ses échéances et ses dépenses ; un coût, un dernier entretien ou un réglage absent rend le total « inconnu » ; aucune dépense comptée dans les deux parts ; risque de panne « non chiffré » | Akram, Redha | M | Pendant |
@@ -83,12 +83,12 @@ Les dépendances déjà fusionnées sont en italique.
 
 ## 3. Les chemins qui décident de la date
 
-- **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie. La 3.12 est écrite, à fusionner ; elle ouvre la 3.29. La 3.8 vient après la 3.6.
+- **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie. La 3.12 est fusionnée et ouvre la 3.29. La 3.8 est écrite, à fusionner.
 - **Volet transport et logistique** : le même chemin, plus 3.6 → 3.10.
 - **Contrat expliqué** : 3.27 → 3.26 → 3.28 → 3.29 seconde partie, indépendant du pilote.
 - **Hors du code** : hébergement et ANPDP (O-04), entreprise volontaire (O-01). Un retard sur l'un d'eux retarde le pilote plus sûrement qu'une mission.
 
-La 3.7 a livré les dates d'échéance ; la 3.36 apporte les fichiers. La photo après réparation, un des cinq éléments de clôture d'un ordre (§21), est proposée mais pas exigée : la rendre obligatoire attend la 3.8 et l'avis d'Akram.
+La 3.7 a livré les dates d'échéance ; la 3.36 apporte les fichiers. La photo après réparation, un des cinq éléments de clôture d'un ordre (§21), est proposée mais pas exigée : la rendre obligatoire attend l'avis d'Akram (la 3.8 la propose aussi sur le téléphone).
 
 ## 4. Ce que la fiche de chaque mission doit contenir
 

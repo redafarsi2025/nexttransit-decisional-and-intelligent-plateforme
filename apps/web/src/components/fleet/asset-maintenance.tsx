@@ -15,6 +15,7 @@ import {
   type DowntimesResponse,
   type MeasurementUnitsResponse,
   type ReportedDefectResponse,
+  type ToSettleResponse,
   type WorkOrdersResponse,
 } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
@@ -29,6 +30,7 @@ import { Failed, Instant, Labeled, Loading, nowIn, RefusalText, useCitedBounds, 
 import { DecisionCasesPanel } from './decision-cases';
 import { limitReached, useMeasure, type FollowedPoint } from './inspection-parts';
 import { WorkOrdersPanel } from './work-orders';
+import { settleCount, ToSettle } from './to-settle';
 import { ShortList, useShowView, View } from './views';
 
 type Defect = DefectsResponse['items'][number];
@@ -79,13 +81,16 @@ export function TimeField({
   value,
   onChange,
   required = true,
+  now = () => new Date(),
 }: {
   id: string;
   label: string;
-  active: Active;
+  active: Pick<Active, 'timeZone'>;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
+  /** L'heure juste, quand l'horloge du téléphone ne l'est pas. */
+  now?: () => Date;
 }) {
   const t = useTranslations('Maintenance.defects');
   const fleet = useTranslations('Fleet');
@@ -101,7 +106,7 @@ export function TimeField({
           value={value}
           onChange={(event) => { onChange(event.target.value); }}
         />
-        <button type="button" className="secondary" onClick={() => { onChange(nowIn(active.timeZone)); }}>
+        <button type="button" className="secondary" onClick={() => { onChange(nowIn(active.timeZone, now())); }}>
           {fleet('now')}
         </button>
       </div>
@@ -157,15 +162,16 @@ export function AssetMaintenance({
   const [draft, setDraft] = useState<Draft | null>(null);
   const readsCases = active.permissions.includes('decision_case.read');
   const cases = useLoad<DecisionCasesResponse>(readsCases ? `/assets/${assetId}/decision-cases` : null);
-  const problem = defects.failure ?? downtimes.failure ?? orders.failure ?? systems.failure ?? units.failure ?? cases.failure;
+  const settle = useLoad<ToSettleResponse>(`/assets/${assetId}/to-settle`);
+  const problem = settle.failure ?? defects.failure ?? downtimes.failure ?? orders.failure ?? systems.failure ?? units.failure ?? cases.failure;
   if (problem) return <Failed failure={problem} />;
-  if (!defects.data || !downtimes.data || !orders.data || !systems.data || !units.data || (readsCases && !cases.data)) return <Loading />;
+  if (!settle.data || !defects.data || !downtimes.data || !orders.data || !systems.data || !units.data || (readsCases && !cases.data)) return <Loading />;
   // Un ordre de travail ouvert : la remise en service passe par sa signature (M-10), pas par la fin directe.
   const orderOpen = orders.data.items.some(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED');
   const can = (permission: string) => active.permissions.includes(permission);
   const open = downtimes.data.items.find(({ endedAt }) => endedAt === null) ?? null;
   const reload = async () => {
-    await Promise.all([defects.reload(), downtimes.reload(), orders.reload(), cases.reload(), onChanged()]);
+    await Promise.all([settle.reload(), defects.reload(), downtimes.reload(), orders.reload(), cases.reload(), onChanged()]);
   };
   const report = ({ name, position, systemCode, unitCode, latest, limits }: FollowedPoint) => {
     if (!latest) return;
@@ -186,12 +192,14 @@ export function AssetMaintenance({
   };
   const canReport = !retired && can('defect.report');
   // Ce qui attend un geste se lit sur l'onglet, même fermé.
-  const toTreat = defects.data.items.filter(({ status }) => status === 'REPORTED' || status === 'TRIAGED').length + (open === null ? 0 : 1);
+  const toSettle = settleCount(settle.data);
+  const toTreat = toSettle + defects.data.items.filter(({ status }) => status === 'REPORTED' || status === 'TRIAGED').length + (open === null ? 0 : 1);
   const toService = services.items.filter(({ state }) => state === 'OVERDUE' || state === 'DUE').length + inspections.points.filter(limitReached).length;
   const ongoing = orders.data.items.filter(({ status }) => status !== 'CLOSED' && status !== 'CANCELLED').length;
   return (
     <>
     <View id="state" count={toTreat}>
+      {toSettle > 0 && <ToSettle data={settle.data} systems={systems.data.items} timeZone={active.timeZone} onSettled={reload} />}
       <div className="grid-2 align-start">
         <DowntimePanel
           assetId={assetId}
@@ -576,14 +584,14 @@ function ReportForm({
     event.preventDefault();
     const body = { severity, systemCode: systemCodeOf(system), description, observedAt, immobilize: canImmobilize && immobilize };
     send(`/assets/${assetId}/defects`, body, async (data) => {
-      const { downtimeId } = data as ReportedDefectResponse;
+      const { stop, maybeDouble } = data as ReportedDefectResponse;
       setSeverity('');
       setSystem('');
       setDescription('');
       setObservedAt('');
       setImmobilize(false);
       await onChanged();
-      return t(downtimeId === null ? 'reported' : 'reportedImmobilized');
+      return `${t(stop === null ? 'reported' : 'reportedImmobilized')}${maybeDouble ? ` ${t('maybeDouble')}` : ''}`;
     });
   };
   return (

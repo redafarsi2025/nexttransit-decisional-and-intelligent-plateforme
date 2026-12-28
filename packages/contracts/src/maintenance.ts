@@ -15,6 +15,9 @@ export const defectStatuses = ['REPORTED', 'TRIAGED', 'LINKED', 'RESOLVED', 'REJ
 /** §11.6 : une panne n'est pas planifiée ; un créneau d'atelier ou un contrôle légal réservé l'est. */
 export const downtimeCauses = ['BREAKDOWN', 'WORKSHOP_SLOT', 'LEGAL_INSPECTION'] as const;
 
+export const stopOutcomes = ['STARTED', 'ALREADY', 'TO_SETTLE'] as const;
+export type StopOutcome = (typeof stopOutcomes)[number];
+
 const severity = z.enum(defectSeverities);
 
 /** Ce que la personne a vu : plusieurs lignes permises, aucun autre caractère de contrôle. */
@@ -40,6 +43,11 @@ export const defectRequest = z.strictObject({
   observedAt: localDateTime,
   /** Déclarer en même temps l'actif immobilisé (panne), depuis l'heure où l'anomalie a été vue. */
   immobilize: z.boolean(),
+  /**
+   * Saisie sans réseau : la version des arrêts que la personne voyait (`GET /field`). Si elle a changé, l'anomalie est
+   * gardée et l'arrêt attend un choix. Absente : la personne est en ligne, un arrêt déjà ouvert se refuse.
+   */
+  seenStop: z.string().regex(/^\d{1,9}\/\d{1,9}$/).optional(),
 });
 export const triageRequest = z.strictObject({
   severity,
@@ -62,6 +70,10 @@ export const reportedDefectResponse = z.strictObject({
   defectId: id<DefectId>(),
   /** L'immobilisation déclarée avec l'anomalie ; `null` si aucune ne l'a été. */
   downtimeId: id<DowntimeEventId>().nullable(),
+  /** L'arrêt demandé : déclaré, déjà en cours, ou à trancher ; `null` : aucun n'a été demandé. */
+  stop: z.enum(stopOutcomes).nullable(),
+  /** Une autre personne avait déjà signalé une panne du même système : les deux sont gardées. */
+  maybeDouble: z.boolean(),
 });
 export const downtimeResponse = z.strictObject({ downtimeId: id<DowntimeEventId>() });
 
@@ -181,6 +193,11 @@ export const workOrderMoveRequest = z.strictObject({
   to: z.enum(workOrderMoves),
   /** Obligatoire pour annuler et pour renvoyer en cours après une vérification. */
   reason: optionalTextLine(textLimits.note),
+  /**
+   * Saisie sans réseau : l'état et le nombre de changements que la personne voyait (`GET /field`). S'ils ne sont plus les
+   * mêmes, rien n'est appliqué et les deux versions attendent un choix. Absent : la personne est en ligne.
+   */
+  seen: z.strictObject({ status: z.enum(workOrderStatuses), step: z.int().nonnegative() }).optional(),
 });
 export const labourRequest = z.strictObject({ startedAt: localDateTime, endedAt: localDateTime });
 export const partRequest = z.strictObject({
