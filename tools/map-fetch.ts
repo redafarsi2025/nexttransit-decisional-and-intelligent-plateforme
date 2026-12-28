@@ -66,7 +66,11 @@ renameSync(join(target, part), join(target, file));
 chmodSync(join(target, file), 0o644);
 
 const kept = readFileSync(envFile, 'utf8').replace(/^MAP_FILE=.*\r?\n?/gm, '');
-writeFileSync(envFile, `${kept}${kept.endsWith('\n') ? '' : '\n'}MAP_FILE='${join(target, file)}'\n`);
+// Écrit à côté puis renommé : un arrêt au mauvais moment ne coupe pas le fichier des secrets.
+const settingsFile = realpathSync(envFile);
+writeFileSync(`${settingsFile}.part`, `${kept}${kept.endsWith('\n') ? '' : '\n'}MAP_FILE='${join(target, file)}'\n`, { mode: 0o600 });
+chmodSync(`${settingsFile}.part`, statSync(settingsFile).mode);
+renameSync(`${settingsFile}.part`, settingsFile);
 
 // Les cartes précédentes de cet outil, et seulement elles. L'API qui tourne peut encore tenir la sienne.
 for (const old of readdirSync(target)) {

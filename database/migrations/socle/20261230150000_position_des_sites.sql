@@ -27,13 +27,27 @@ BEGIN
     NEW.positioned_by := OLD.positioned_by;
     RETURN NEW;
   END IF;
+  IF TG_OP = 'INSERT' AND num_nonnulls(NEW.latitude, NEW.longitude, NEW.positioned_at, NEW.positioned_by) = 0 THEN
+    RETURN NEW;
+  END IF;
+  IF NULLIF(current_setting('app.actor_kind', true), '') = 'SUPPORT' THEN
+    RAISE EXCEPTION 'Un accès support n''écrit pas' USING ERRCODE = 'check_violation', CONSTRAINT = 'org_node_position_support';
+  END IF;
+  -- Un lieu terminé, ou placé sous un lieu terminé, se lit et ne se modifie plus.
+  IF EXISTS (
+    WITH RECURSIVE line AS (
+      SELECT NEW.parent_id AS parent_id, NEW.valid_to AS valid_to
+      UNION ALL
+      SELECT n.parent_id, n.valid_to FROM line JOIN org.org_node n ON n.tenant_id = NEW.tenant_id AND n.id = line.parent_id
+    )
+    SELECT FROM line WHERE valid_to <= statement_timestamp()
+  ) THEN
+    RAISE EXCEPTION 'Ce lieu est terminé' USING ERRCODE = 'check_violation', CONSTRAINT = 'org_node_position_closed';
+  END IF;
   IF NEW.latitude IS NULL AND NEW.longitude IS NULL THEN
     NEW.positioned_at := NULL;
     NEW.positioned_by := NULL;
   ELSE
-    IF NULLIF(current_setting('app.actor_kind', true), '') = 'SUPPORT' THEN
-      RAISE EXCEPTION 'Un accès support n''écrit pas' USING ERRCODE = 'check_violation', CONSTRAINT = 'org_node_position_support';
-    END IF;
     IF actor IS NOT NULL AND NEW.positioned_by IS DISTINCT FROM actor THEN
       RAISE EXCEPTION 'Auteur inconnu' USING ERRCODE = 'check_violation', CONSTRAINT = 'org_node_position_actor';
     END IF;

@@ -222,6 +222,7 @@ function PlacedList({ sites, only, onOpen }: { sites: Placed[]; only: string[] |
     <>
       <h3>{only === null ? t('sites', { count: sites.length }) : t('groupTitle', { count: shown.length })}</h3>
       {only !== null && <BackToList onOpen={onOpen} />}
+      {shown.some(({ alerts }) => alerts === null) && <p className="hint">{t('alertsHiddenSome')}</p>}
       <ShortList key={only?.join() ?? ''} items={shown} tall text={({ name, code }) => [name, code]}>
         {(rows) => (
           <ul className="class-list">
@@ -359,7 +360,7 @@ function SiteContent({ data, active }: { data: MapSiteResponse; active: Active }
       {data.expected.length > 0 && (
         <>
           <h3>{t('expected')}</h3>
-          <ShortList items={data.expected} tall text={({ code, className }) => [code, className]}>
+          <ShortList items={data.expected} tall cut={data.expectedTruncated} text={({ code, className }) => [code, className]}>
             {(rows) => (
               <ul className="class-list">
                 {rows.map((one) => (

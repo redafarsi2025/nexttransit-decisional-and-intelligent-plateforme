@@ -69,8 +69,8 @@ const equipment = z.strictObject({
   assetId: id<AssetId>(),
   code: z.string(),
   className: z.string(),
-  /** « En transfert vers… » ; `null` : il est sur le site. */
-  transfer: z.strictObject({ to: place, departedAt: instant }).nullable(),
+  /** « En transfert vers… », le nom seul : la personne ne lit pas toujours ce site. `null` : il est sur le site. */
+  transfer: z.strictObject({ to: place.pick({ name: true }), departedAt: instant }).nullable(),
   /** Début de l'arrêt en cours ; `null` : aucun arrêt déclaré. */
   stoppedSince: instant.nullable(),
   alerts: z.array(mapAlert),
@@ -83,6 +83,8 @@ export const mapSiteResponse = place.extend({
   expected: z.array(
     z.strictObject({ assetId: id<AssetId>(), code: z.string(), className: z.string(), from: place, departedAt: instant }),
   ),
+  /** D'autres sont attendus : seuls les premiers sont rendus. */
+  expectedTruncated: z.boolean(),
   /** `false` : la personne n'a pas le droit de lire les alertes de ce site ; leur absence ne dit rien. */
   canReadAlerts: z.boolean(),
   /** Alertes du site qui ne portent sur aucun équipement de la liste : le site lui-même, un contrat, un chantier. */

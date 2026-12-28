@@ -92,6 +92,8 @@ export default function MapCanvas({
     drawn.addControl(new NavigationControl({ showCompass: false }));
     drawn.on('zoomend', () => { setZoom(drawn.getZoom()); });
     drawn.on('error', () => { setTrouble('unreachable'); });
+    // Un nouveau mouvement redemande les morceaux manquants : le message ne reste que s'ils manquent encore.
+    drawn.on('movestart', () => { setTrouble(null); });
     // Ouverte dans un onglet caché, la carte n'avait pas de taille : elle se cadre quand elle en reçoit une.
     let sized = holder.current.clientWidth > 0;
     drawn.on('resize', () => {

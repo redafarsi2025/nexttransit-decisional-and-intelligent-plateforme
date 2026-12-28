@@ -76,7 +76,7 @@ export class MapController {
       const { reader, sites } = await sitesOf(transaction, actor, id as OrgNodeId);
       const [site] = sites;
       if (!site) throw new AccessDenied();
-      const { equipment, truncated, expected } = await siteFleet(transaction, reader.assets, site.id, { limit: pageSize });
+      const { equipment, truncated, expected, expectedTruncated } = await siteFleet(transaction, reader.assets, site.id, { limit: pageSize });
       const stopped = await stoppedAmong(transaction, equipment.map(({ assetId }) => assetId));
       const alerts = await openAlertsAt(transaction, reader.decisions, site.id, { limit: pageSize });
       const listed = new Set<AssetId>(equipment.map(({ assetId }) => assetId));
@@ -91,6 +91,7 @@ export class MapController {
         })),
         truncated: truncated || alerts.truncated,
         expected,
+        expectedTruncated,
         canReadAlerts: site.canReadAlerts,
         otherAlerts: alerts.items
           .filter(({ assetId }) => !isListed(assetId))

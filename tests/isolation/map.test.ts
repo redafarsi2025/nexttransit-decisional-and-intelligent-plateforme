@@ -7,6 +7,7 @@ import { errorResponse, mapResponse, mapSiteResponse, type MapSite } from '@next
 import { settings } from '@nexttransit/settings';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { pageSize } from '../../apps/api/dist/assets.controller.js';
 import { Basemap } from '../../apps/api/dist/basemap.js';
 import { dataFrom, onlyTile, tinyBasemap } from './basemap.ts';
 import { fixture } from './fixture.ts';
@@ -96,11 +97,17 @@ describe('la carte', () => {
     expect((await find(cookie, fleet.site))?.equipment).toEqual({ onSite: 0, inTransfer: 1, stopped: 0 });
     expect((await find(cookie, other))?.equipment).toEqual({ onSite: 0, inTransfer: 0, stopped: 0 });
     const departedAt = expect.stringContaining('2026-12-03T07:00') as string;
-    expect((await siteOf(cookie, fleet.site)).equipment).toMatchObject([{ code: fleet.internalCode.toUpperCase(), transfer: { to: { id: other, name: 'Chantier fictif' }, departedAt } }]);
+    expect((await siteOf(cookie, fleet.site)).equipment).toMatchObject([{ code: fleet.internalCode.toUpperCase(), transfer: { to: { name: 'Chantier fictif' }, departedAt } }]);
     const target = await siteOf(cookie, other);
     expect(target.equipment).toEqual([]);
     expect(target.expected).toMatchObject([{ code: fleet.internalCode.toUpperCase(), from: { id: fleet.site }, departedAt }]);
-    await call(product, cookie, 'POST', `/movements/${movementId}/arrival`, { arrivedAt: '2026-12-03T12:00' });
+    // Annulé, un transfert ne compte plus ; un autre peut partir.
+    await call(product, cookie, 'POST', `/movements/${movementId}/cancellation`, { reason: 'Pas parti' });
+    expect((await find(cookie, fleet.site))?.equipment).toEqual({ onSite: 1, inTransfer: 0, stopped: 0 });
+    expect((await siteOf(cookie, fleet.site)).equipment).toMatchObject([{ transfer: null }]);
+    expect((await siteOf(cookie, other)).expected).toEqual([]);
+    const again = await call<{ movementId: string }>(product, cookie, 'POST', `/assets/${fleet.assetId}/movements`, { toSiteId: other, departedAt: '2026-12-03T08:00', reason: null });
+    await call(product, cookie, 'POST', `/movements/${again.movementId}/arrival`, { arrivedAt: '2026-12-03T12:00' });
     expect((await siteOf(cookie, fleet.site)).equipment).toEqual([]);
     expect(await siteOf(cookie, other)).toMatchObject({ equipment: [{ code: fleet.internalCode.toUpperCase(), transfer: null }], expected: [] });
   });
@@ -126,6 +133,21 @@ describe('la carte', () => {
       otherAlerts: [{ id: onSite, severity: 'MEDIUM', label: 'Dépôt fictif' }],
       canReadAlerts: true,
     });
+    // Remis en service, puis son alerte fermée : ni l'un ni l'autre ne se compte encore.
+    // L'arrêt vient de commencer et l'écran compte en minutes : il est reculé d'une heure pour pouvoir finir.
+    const superuser = await product.database.connect();
+    await superuser.query('BEGIN');
+    await superuser.query("SET LOCAL session_replication_role = 'replica'");
+    const { rows } = await superuser.query<{ id: string; now: string }>(
+      `UPDATE maintenance.downtime_event SET started_at = started_at - interval '1 hour' WHERE asset_id = $1
+       RETURNING id, to_char(now() AT TIME ZONE 'Africa/Algiers', 'YYYY-MM-DD"T"HH24:MI') AS now`,
+      [fleet.assetId],
+    );
+    await superuser.query('COMMIT');
+    await call(product, cookie, 'POST', `/downtimes/${rows[0]?.id ?? ''}/end`, { endedAt: rows[0]?.now, note: null });
+    await call(product, cookie, 'POST', `/alerts/${alertId}/actions`, { action: 'CLOSE', outcome: 'ACTION_DONE', verdict: 'CONFIRMED', note: null });
+    expect(await find(cookie, fleet.site)).toMatchObject({ equipment: { onSite: 1, stopped: 0 }, alerts: { open: 1, critical: 0 } });
+    expect((await siteOf(cookie, fleet.site)).equipment).toMatchObject([{ stoppedSince: null, alerts: [] }]);
     const { assetId } = await call<{ assetId: string }>(product, cookie, 'POST', '/assets', {
       siteNodeId: fleet.site,
       classId: fleet.classId,
@@ -141,7 +163,59 @@ describe('la carte', () => {
     expect((await find(cookie, fleet.site))?.equipment.onSite).toBe(2);
     await call(product, cookie, 'POST', `/assets/${assetId}/retire`, { exitedOn: null });
     expect((await find(cookie, fleet.site))?.equipment.onSite).toBe(1);
+    expect((await siteOf(cookie, fleet.site)).equipment.map((one) => one.assetId)).toEqual([fleet.assetId]);
   });
+
+  it('une alerte née de dépenses ne se compte ni ne se liste pour qui ne lit pas les dépenses', async () => {
+    const admin = await product.signUp();
+    const fleet = await fleetOf(product, admin.cookie);
+    await call(product, admin.cookie, 'POST', '/alert-policy', { criticalHours: 4, highDays: 2, mediumDays: 5, restDays: [5, 6], criticalBudget: 5 });
+    const { alertId } = await call<{ alertId: string }>(product, admin.cookie, 'POST', '/alerts', {
+      subject: { kind: 'NODE', id: fleet.site },
+      domain: 'EQUIPMENT',
+      severity: 'CRITICAL',
+      statement: 'Constat fictif',
+      observedOn: '2026-12-02',
+    });
+    const workshop = await product.colleague(admin, 'WORKSHOP_MANAGER');
+    const seen = async (cookie: string) => [(await find(cookie, fleet.site))?.alerts, (await siteOf(cookie, fleet.site)).otherAlerts.map(({ id }) => id)];
+    expect(await seen(workshop.cookie)).toEqual([{ open: 1, critical: 1 }, [alertId]]);
+    // Une règle qui lit les dépenses pose ce droit sur son alerte.
+    const superuser = await product.database.connect();
+    await superuser.query('BEGIN');
+    await superuser.query("SET LOCAL session_replication_role = 'replica'");
+    await superuser.query("UPDATE decision.alert SET permissions = '{expense.read}' WHERE id = $1", [alertId]);
+    await superuser.query('COMMIT');
+    expect(await seen(workshop.cookie)).toEqual([{ open: 0, critical: 0 }, []]);
+    expect(await seen(admin.cookie)).toEqual([{ open: 1, critical: 1 }, [alertId]]);
+  });
+
+  it('une liste coupée le dit, au départ comme à l’arrivée', async () => {
+    const { cookie } = await product.signUp();
+    const fleet = await fleetOf(product, cookie);
+    const other = await newSite(cookie, fleet, 'Grand chantier');
+    for (let index = 0; index < pageSize; index += 1) {
+      const { assetId } = await call<{ assetId: string }>(product, cookie, 'POST', '/assets', {
+        siteNodeId: fleet.site,
+        classId: fleet.classId,
+        internalCode: `SERIE-${String(index)}`,
+        identifiers: { REGISTRATION: `FICTIF-${String(index)}`, CHASSIS: null, SERIAL_NUMBER: null },
+        make: null,
+        model: null,
+        modelYear: null,
+        commissionedOn: null,
+        readings: [],
+      });
+      await call(product, cookie, 'POST', `/assets/${assetId}/activate`);
+      await call(product, cookie, 'POST', `/assets/${assetId}/movements`, { toSiteId: other, departedAt: '2026-12-03T08:00', reason: null });
+    }
+    const [from, partial] = [await siteOf(cookie, fleet.site), await siteOf(cookie, other)];
+    expect([from.equipment.length, from.truncated, partial.expected.length, partial.expectedTruncated]).toEqual([pageSize, true, pageSize, false]);
+    await call(product, cookie, 'POST', `/assets/${fleet.assetId}/activate`);
+    await call(product, cookie, 'POST', `/assets/${fleet.assetId}/movements`, { toSiteId: other, departedAt: '2026-12-03T08:00', reason: null });
+    const full = await siteOf(cookie, other);
+    expect([full.expected.length, full.expectedTruncated]).toEqual([pageSize, true]);
+  }, 120_000);
 
   it('chacun ne voit que ses sites ; sans droit sur les alertes, leur nombre est absent, jamais zéro', async () => {
     const admin = await product.signUp();
@@ -230,16 +304,44 @@ describe('la base tient la position', () => {
   it('l’auteur est la personne qui agit, et un accès support ne place rien', async () => {
     const { tenant, site, member } = await row();
     const other = (await make.member(tenant)).id;
-    const acting = (kind: string, actor: string, author: string) =>
+    const acting = (kind: string, actor: string, author: string | null, [latitude, longitude]: (number | null)[] = [36, 3]) =>
       verdict(() =>
         inTenant(owner, tenant, async () => {
           await owner.query("SELECT set_config('app.actor_kind', $1, true), set_config('app.actor_id', $2, true)", [kind, actor]);
-          await owner.query('UPDATE org.org_node SET latitude = 36, longitude = 3, positioned_by = $2 WHERE id = $1', [site.id, author]);
+          await owner.query('UPDATE org.org_node SET latitude = $3, longitude = $4, positioned_by = $2 WHERE id = $1', [site.id, author, latitude, longitude]);
         }),
       );
     expect(await acting('MEMBER', member, other)).toContain('org_node_position_actor');
     expect(await acting('SUPPORT', member, member)).toContain('org_node_position_support');
     expect(await acting('MEMBER', member, member)).toBe('accepté');
+    expect(await acting('SUPPORT', member, null, [null, null])).toContain('org_node_position_support');
+    expect(await acting('MEMBER', member, null, [null, null])).toBe('accepté');
+  });
+
+  it('un site créé avec une position suit les mêmes règles : l’auteur qui agit, l’heure de la base', async () => {
+    const { tenant, site, member } = await row();
+    const other = (await make.member(tenant)).id;
+    const create = (author: string) =>
+      inTenant(owner, tenant, async () => {
+        await owner.query("SELECT set_config('app.actor_kind', 'MEMBER', true), set_config('app.actor_id', $1, true)", [member]);
+        const { rows } = await owner.query<{ recent: boolean }>(
+          `INSERT INTO org.org_node (tenant_id, parent_id, parent_type, type, code, name, latitude, longitude, positioned_by, positioned_at)
+           SELECT tenant_id, parent_id, parent_type, type, $2, name, 36, 3, $3, '2020-01-01' FROM org.org_node WHERE id = $1
+           RETURNING positioned_at > now() - interval '1 minute' AS recent`,
+          [site.id, randomUUID().slice(0, 8), author],
+        );
+        return rows;
+      });
+    expect(await verdict(() => create(other))).toContain('org_node_position_actor');
+    expect(await create(member)).toEqual([{ recent: true }]);
+  });
+
+  it('un site terminé, ou sous un lieu terminé, garde sa position', async () => {
+    const { tenant, site, member } = await row();
+    expect(await set(tenant, site.id, 36, 3, member)).toBe('accepté');
+    await (await product.database.connect()).query('UPDATE org.org_node SET valid_to = clock_timestamp() WHERE id = (SELECT parent_id FROM org.org_node WHERE id = $1)', [site.id]);
+    expect(await set(tenant, site.id, 35, 3, member)).toContain('org_node_position_closed');
+    expect(await set(tenant, site.id, null, null, null)).toContain('org_node_position_closed');
   });
 });
 

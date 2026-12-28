@@ -28,11 +28,11 @@ export async function siteFleet(
   reader: Reader,
   site: OrgNodeId,
   { limit }: { limit: number },
-): Promise<{ equipment: Equipment[]; truncated: boolean; expected: MapSiteResponse['expected'] }> {
+): Promise<{ equipment: Equipment[]; truncated: boolean; expected: MapSiteResponse['expected']; expectedTruncated: boolean }> {
   const readable = reader.visibleNodes('asset.read');
   const { rows } = await sql<Equipment>`
     SELECT a.id AS "assetId", a.internal_code AS code, c.name AS "className",
-      (SELECT json_build_object('to', json_build_object('id', t.id, 'name', t.name), 'departedAt', m.departed_at)
+      (SELECT json_build_object('to', json_build_object('name', t.name), 'departedAt', m.departed_at)
         FROM assets.asset_movement m JOIN org.org_node t ON t.tenant_id = m.tenant_id AND t.id = m.to_node_id
         WHERE ${openMovement}) AS transfer
     FROM assets.asset a
@@ -48,6 +48,6 @@ export async function siteFleet(
     JOIN assets.asset_class c ON c.tenant_id = a.tenant_id AND c.id = a.class_id
     JOIN org.org_node f ON f.tenant_id = m.tenant_id AND f.id = m.from_node_id
     WHERE m.to_node_id = ${site} AND m.to_node_id IN ${readable} AND m.from_node_id IN ${readable}
-    ORDER BY m.departed_at, m.id LIMIT ${limit}`.execute(transaction);
-  return { equipment: rows.slice(0, limit), truncated: rows.length > limit, expected };
+    ORDER BY m.departed_at, m.id LIMIT ${limit + 1}`.execute(transaction);
+  return { equipment: rows.slice(0, limit), truncated: rows.length > limit, expected: expected.slice(0, limit), expectedTruncated: expected.length > limit };
 }

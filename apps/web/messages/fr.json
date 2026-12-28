@@ -4254,6 +4254,7 @@
     "otherAlerts": "Autres alertes du site",
     "alertNumber": "Alerte n° {number}",
     "alertsHidden": "Votre rôle ne permet pas de lire les alertes de ce site.",
+    "alertsHiddenSome": "Votre rôle ne permet pas de lire les alertes de tous ces sites : leur absence ne dit rien.",
     "placedOn": "Position enregistrée le <date></date>.",
     "notPlaced": "Ce site n'est pas encore placé sur la carte.",
     "place": "Placer sur la carte",
