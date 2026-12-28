@@ -3,7 +3,7 @@
 // lignes, comptées ou écartées : ici on compte des ordres et des échéances, jamais une part estimée.
 import { maintenanceFormulas, meanDuration, repairDuration, repeatedRepairs, shareOf, usagePerFailure } from '@nexttransit/calculation-engine';
 import type { IndicatorGap, IndicatorLine, IndicatorQuestion, IndicatorReading, IndicatorSubject } from '@nexttransit/contracts';
-import { sql, tenantToday, type TenantTransaction } from '@nexttransit/database';
+import { activeTenant, sql, tenantToday, type RawBuilder, type TenantTransaction } from '@nexttransit/database';
 import type { AssetId, OrgNodeId, WorkOrderId } from '@nexttransit/domain';
 import type { Reader } from './caller.js';
 import { closedRepairs, systemsOf, type ClosedRepair } from './repairs.js';
@@ -35,11 +35,11 @@ type PlacedDue = AssetServiceDue & { nodeId: OrgNodeId };
 async function duesOf(transaction: TenantTransaction, { subject }: IndicatorQuestion, equipment: readonly ServicedAsset[]) {
   const mine = equipment.filter(({ id, siteId, lifecycle }) => (lifecycle === 'ACTIVE' || lifecycle === 'IN_TRANSFER') && isIn(subject, id, siteId));
   const siteOf = new Map(mine.map(({ id, siteId }) => [id, siteId]));
-  const { today, dues } = await serviceDuesOf(transaction, mine);
-  return { today, dues: dues.flatMap((due): PlacedDue[] => {
+  const { dues } = await serviceDuesOf(transaction, mine);
+  return dues.flatMap((due): PlacedDue[] => {
     const nodeId = siteOf.get(due.asset.id);
     return nodeId === undefined ? [] : [{ ...due, nodeId }];
-  }) };
+  });
 }
 
 const dueLine = (due: PlacedDue, more: Pick<IndicatorLine, 'counted' | 'reason' | 'quantity' | 'base'>): IndicatorLine =>
@@ -55,6 +55,26 @@ const dueLine = (due: PlacedDue, more: Pick<IndicatorLine, 'counted' | 'reason' 
   });
 const unknownDue = (due: PlacedDue) => dueLine(due, { counted: false, reason: 'UNKNOWN_DUE', quantity: null, base: null });
 
+/** Un compteur valide, lu au plus tard ce jour-là, avait-il atteint cette valeur ? */
+const reachedBy = (tenant: RawBuilder<unknown>, asset: RawBuilder<unknown>, kind: RawBuilder<unknown>, value: RawBuilder<unknown>, day: string) =>
+  sql<boolean>`EXISTS (SELECT FROM assets.meter_points(${tenant}, ${asset}, ${kind}) m WHERE m.day <= ${day}::date AND m.value >= ${value})`;
+
+/** Les échéances en retard aujourd'hui dont le seuil était déjà atteint ce jour-là : à sa date, ou sur un compteur lu. */
+async function overdueSince<Due extends PlacedDue>(transaction: TenantTransaction, dues: readonly Due[], day: string): Promise<Due[]> {
+  const reached = dues.flatMap((due, position) =>
+    due.criteria.flatMap(({ state, kind, dueOn, dueValue }) =>
+      state === 'OVERDUE' ? [{ position, asset_id: due.asset.id, kind, due_on: kind === 'DAYS' ? dueOn : null, due_value: dueValue }] : [],
+    ),
+  );
+  const { rows } = await sql<{ position: number }>`
+    SELECT DISTINCT r.position FROM jsonb_to_recordset(${JSON.stringify(reached)}::jsonb)
+      AS r(position integer, asset_id uuid, kind text, due_on date, due_value numeric)
+    WHERE CASE WHEN r.kind = 'DAYS' THEN r.due_on <= ${day}::date
+      ELSE ${reachedBy(activeTenant, sql`r.asset_id`, sql`r.kind`, sql`r.due_value`, day)} END`.execute(transaction);
+  const kept = new Set(rows.map(({ position }) => position));
+  return dues.filter((_, position) => kept.has(position));
+}
+
 interface DoneService {
   id: WorkOrderId;
   assetId: AssetId;
@@ -66,7 +86,10 @@ interface DoneService {
   onTime: boolean | null;
 }
 
-/** Les entretiens faits par un ordre signé, dans la période, au site où était l'équipement ce jour-là. */
+/**
+ * Les entretiens faits par un ordre signé, au site où était l'équipement ce jour-là : ceux de la période, et ceux faits
+ * après, hors tolérance, dont l'échéance était déjà passée au dernier jour. Un retard rattrapé depuis reste un retard.
+ */
 async function servicesDone(transaction: TenantTransaction, reader: Reader, { subject, period }: IndicatorQuestion): Promise<DoneService[]> {
   const nodes = reader.visibleNodes('asset.read');
   const { rows } = await sql<DoneService>`
@@ -80,7 +103,11 @@ async function servicesDone(transaction: TenantTransaction, reader: Reader, { su
     JOIN assets.asset_stay s ON s.tenant_id = a.tenant_id AND s.asset_id = a.id
       AND (s.starts_at IS NULL OR s.starts_at <= w.closed_at) AND (s.ends_at IS NULL OR s.ends_at > w.closed_at)
     JOIN org.org_node n ON n.tenant_id = s.tenant_id AND n.id = s.org_node_id
-    WHERE b.source = 'WORK_ORDER' AND b.done_on BETWEEN ${period.firstDay}::date AND ${period.lastDay}::date
+    WHERE b.source = 'WORK_ORDER' AND b.done_on >= ${period.firstDay}::date AND (b.done_on <= ${period.lastDay}::date OR EXISTS (
+        SELECT FROM maintenance.due_item d
+        WHERE d.tenant_id = b.tenant_id AND d.work_order_id = b.work_order_id AND d.plan_id = b.plan_id AND NOT d.within_tolerance
+          AND CASE WHEN d.kind = 'DAYS' THEN ${period.lastDay}::date - d.reference_on >= d.interval_value
+            ELSE ${reachedBy(sql`d.tenant_id`, sql`d.asset_id`, sql`d.kind`, sql`d.reference_value + d.interval_value`, period.lastDay)} END))
       AND CASE WHEN ${subject.kind === 'ASSET' ? subject.id : null}::uuid IS NULL THEN s.org_node_id IN ${nodes}
         ELSE a.id = ${subject.kind === 'ASSET' ? subject.id : null}::uuid AND e.org_node_id IN ${nodes} END
     ORDER BY b.done_on DESC, w.number DESC, p.name`.execute(transaction);
@@ -88,8 +115,9 @@ async function servicesDone(transaction: TenantTransaction, reader: Reader, { su
 }
 
 /**
- * FL-03 : les entretiens faits dans leur tolérance, sur ceux faits dans la période et ceux qui y étaient dus et ne sont
- * toujours pas faits, tolérance passée. Un entretien dont la tolérance ne se vérifie pas est écarté et compté à part.
+ * FL-03 : les entretiens faits dans leur tolérance, sur ceux faits dans la période et ceux qui y étaient dus et ont dépassé
+ * leur tolérance, faits depuis ou non : un mois passé ne s'améliore pas parce qu'un retard est rattrapé plus tard. Un
+ * entretien dont la tolérance ne se vérifie pas est écarté et compté à part.
  */
 async function servicesOnTime(
   transaction: TenantTransaction,
@@ -98,10 +126,8 @@ async function servicesOnTime(
   equipment: readonly ServicedAsset[],
 ): Promise<IndicatorReading> {
   const done = await servicesDone(transaction, reader, question);
-  const { today, dues } = await duesOf(transaction, question, equipment);
-  const { lastDay } = question.period;
-  // Sans date d'échéance (compteur seul, usage inconnu), le retard n'est daté que d'aujourd'hui.
-  const late = dues.filter(({ state, dueOn }) => state === 'OVERDUE' && (dueOn ?? today) <= lastDay);
+  const dues = await duesOf(transaction, question, equipment);
+  const late = await overdueSince(transaction, dues.filter(({ state }) => state === 'OVERDUE'), question.period.lastDay);
   const judged = done.filter(({ onTime }) => onTime !== null);
   const kept = judged.filter(({ onTime }) => onTime).length;
   const whole = judged.length + late.length;
@@ -141,7 +167,7 @@ async function servicesOverdue(
 ): Promise<IndicatorReading> {
   const formula = maintenanceFormulas['FL-04'];
   if (question.period.lastDay < (await tenantToday(transaction))) return { formula, outcome: missing('TODAY'), lines: [], gaps: [], currencies: [] };
-  const { dues } = await duesOf(transaction, question, equipment);
+  const dues = await duesOf(transaction, question, equipment);
   const unknown = dues.filter(({ state }) => state === 'UNKNOWN');
   const late = dues.filter(({ state }) => state === 'OVERDUE');
   const known = dues.length > unknown.length;
@@ -179,37 +205,46 @@ const repairLine = (repair: ClosedRepair, more: Pick<IndicatorLine, 'counted' | 
 const repairsOf = (all: readonly ClosedRepair[], { subject }: IndicatorQuestion) =>
   all.filter(({ readable, assetId, nodeId }) => readable && isIn(subject, assetId, nodeId)).reverse();
 
-/**
- * FL-07 : les réparations d'un système déjà réparé peu avant sur le même équipement, sur toutes celles dont le système est
- * nommé. `windowDays` : les jours que le client a donnés à la règle CAE-03 ; `null` : pas réglé, aucun chiffre.
- */
-export async function repairsRepeated(
+/** Les réparations closes d'une période, et celles qui en répètent une autre. Se lit une fois, pour un lieu ou pour tous. */
+export interface RepairHistory {
+  repairs: readonly ClosedRepair[];
+  repeated: ReadonlySet<string>;
+  windowDays: number | null;
+}
+/** `windowDays` : les jours que le client a donnés à la règle CAE-03 ; `null` : pas réglé. */
+export async function repairHistory(
   transaction: TenantTransaction,
   reader: Reader,
-  question: IndicatorQuestion,
+  { from, to }: Pick<IndicatorQuestion['period'], 'from' | 'to'>,
   windowDays: number | null,
-): Promise<IndicatorReading> {
-  const { from, to } = question.period;
-  const all = await closedRepairs(transaction, reader, { from, to });
-  const mine = repairsOf(all, question);
+): Promise<RepairHistory> {
+  const repairs = await closedRepairs(transaction, reader, { from, to });
+  const named = repairs.filter((repair) => systemsOf(repair).length > 0);
+  if (windowDays === null || named.length === 0) return { repairs, repeated: new Set(), windowDays };
+  // Comparées à celles d'avant la période, aussi loin que la fenêtre remonte depuis l'ouverture la plus ancienne.
+  const earliest = Math.min(...named.map(({ openedAt }) => openedAt.getTime())) - windowDays * 86_400_000;
+  const before = earliest < from.getTime() ? await closedRepairs(transaction, reader, { from: new Date(earliest), to: from }) : [];
+  const repeated = repeatedRepairs(
+    [...before, ...repairs].flatMap((repair) =>
+      systemsOf(repair).map((system) => ({
+        id: repair.id,
+        key: `${repair.assetId} ${system}`,
+        openedAt: repair.openedAt.getTime(),
+        closedAt: repair.closedAt.getTime(),
+      })),
+    ),
+    windowDays,
+  );
+  return { repairs, repeated, windowDays };
+}
+
+/**
+ * FL-07 : les réparations d'un système déjà réparé peu avant sur le même équipement, sur toutes celles dont le système est
+ * nommé. Sans fenêtre donnée par le client, aucun chiffre.
+ */
+export function repairsRepeated({ repairs, repeated, windowDays }: RepairHistory, question: IndicatorQuestion): IndicatorReading {
+  const mine = repairsOf(repairs, question);
   const named = mine.filter((repair) => systemsOf(repair).length > 0);
-  let repeated = new Set<string>();
-  if (windowDays !== null && named.length > 0) {
-    // Comparées à celles d'avant la période, aussi loin que la fenêtre remonte depuis l'ouverture la plus ancienne.
-    const earliest = Math.min(...named.map(({ openedAt }) => openedAt.getTime())) - windowDays * 86_400_000;
-    const before = earliest < from.getTime() ? await closedRepairs(transaction, reader, { from: new Date(earliest), to: from }) : [];
-    repeated = repeatedRepairs(
-      [...before, ...all].flatMap((repair) =>
-        systemsOf(repair).map((system) => ({
-          id: repair.id,
-          key: `${repair.assetId} ${system}`,
-          openedAt: repair.openedAt.getTime(),
-          closedAt: repair.closedAt.getTime(),
-        })),
-      ),
-      windowDays,
-    );
-  }
   const again = named.filter(({ id }) => repeated.has(id)).length;
   const value = windowDays === null ? null : shareOf(again, named.length, 'DOWN');
   return {

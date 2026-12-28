@@ -9,7 +9,7 @@
 
 Les gravités et les formes ci-dessous sont des HYPOTHÈSES, à confirmer par Akram. Il reste aussi à fixer, pour chaque alerte croisée, son responsable et son délai (§14.11).
 
-**Seuils.** Les règles croisées n'ont aucune valeur par défaut : marges, délais, distances et montants viennent du client. Les règles CAE et celles du catalogue gardent les valeurs de départ de l'annexe P, qui fait foi, avec leur marque HYPOTHÈSE.
+**Seuils.** Les règles croisées n'ont aucune valeur par défaut : marges, délais, distances et montants viennent du client. Les règles CAE non plus depuis la mission 3.12 : l'annexe P n'y est pas reprise, et le client fixe chaque limite (écart n° 30).
 
 ## 1. Principes
 

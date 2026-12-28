@@ -2305,10 +2305,10 @@
         "rounding": "Arrondi à deux décimales."
       },
       "FL-03-v1": {
-        "text": "Entretiens faits dans leur tolérance, divisés par les entretiens faits dans la période et ceux qui y étaient dus et restent en retard.",
+        "text": "Entretiens faits dans leur tolérance, divisés par les entretiens faits dans la période et ceux qui y étaient dus et ont dépassé leur tolérance, même rattrapés depuis.",
         "source": "Plans d’entretien, ordres de travail signés, compteurs.",
         "numerator": "Entretiens faits dans leur tolérance",
-        "denominator": "Entretiens faits et vérifiables, plus ceux en retard dont l’échéance est passée dans la période ou avant",
+        "denominator": "Entretiens faits et vérifiables, plus ceux en retard, ou faits en retard depuis, dont l’échéance est passée dans la période ou avant",
         "excluded": "Les entretiens dont la tolérance ne se vérifie pas, faute de compteur lu pendant l’ordre.",
         "missing": "Sans entretien fait ni en retard, aucun chiffre. Un entretien déclaré sans ordre de travail ne compte pas : il n’est pas signé.",
         "rounding": "Taux arrondi vers le bas, au dixième."
@@ -2729,7 +2729,7 @@
       },
       "CAE-02": {
         "name": "Coût bien au-dessus des équipements comparables",
-        "meaning": "Les dépenses d’un équipement dépassent la médiane de sa classe du multiple que vous avez fixé. C’est un écart observé, pas une économie possible."
+        "meaning": "Les dépenses d’un équipement dépassent la médiane de sa classe, dans la même entité juridique, du multiple que vous avez fixé. C’est un écart observé, pas une économie possible. Seul qui lit les dépenses de toute l’entité voit ce constat."
       },
       "CAE-03": {
         "name": "Même système réparé plusieurs fois",
@@ -2764,7 +2764,7 @@
       "ACTION_OVERDUE": "Action {position} du dossier n° {number} : à faire avant le {date}, toujours pas faite.",
       "REVIEW_OVERDUE": "Dossier n° {number} : résultat à revoir le {date}, toujours pas dit.",
       "SERVICE_DUE": "{plan} : {state, select, OVERDUE {en retard, tolérance passée} DUE {échéance atteinte} SOON {bientôt dû} other {sans doute atteint}}. {side, select, DAYS {Échéance le {due}} LEFT {Il reste {amount}} NOW {Seuil atteint} other {Dépassé de {amount}}} (préavis {notice}, tolérance {tolerance}). Dernier entretien connu le {last}.{order, select, NONE {} other { L’ordre de travail n° {order}, déjà ouvert, le prévoit.}}",
-      "COST_ABOVE_GROUP": "{amount} de dépenses du {from} au {to}, pour une médiane de {median} parmi {compared, plural, one {# équipement} other {# équipements}} de la classe {class}. Limite fixée : {multiple} fois la médiane.{without, plural, =0 {} one { # équipement de la classe n’a aucune dépense enregistrée.} other { # équipements de la classe n’ont aucune dépense enregistrée.}}",
+      "COST_ABOVE_GROUP": "{amount} de dépenses du {from} au {to}, pour une médiane de {median} parmi {compared, plural, one {# équipement} other {# équipements}} de la classe {class}. Limite fixée : {multiple} fois la médiane.{without, plural, =0 {} one { # équipement de la classe n’est pas compté, faute de dépenses comparables.} other { # équipements de la classe ne sont pas comptés, faute de dépenses comparables.}}",
       "SAME_SYSTEM_REPAIRED": "{system} : {repairs, plural, one {# réparation close} other {# réparations closes}} entre le {from} et le {to}. Limite fixée : {limit, plural, one {# réparation} other {# réparations}} en {days, plural, one {# jour} other {# jours}}.",
       "STOPPED_TOO_LONG": "À l’arrêt depuis le {date}.{tooLong, select, yes { La limite fixée, {stopped, plural, one {# jour} other {# jours}} d’arrêt, est atteinte.} other {}}{withoutOrder, select, yes { Aucun ordre de travail ouvert depuis le début de l’arrêt{orderDays, plural, =0 {} one {, alors que vous l’attendez au bout de # jour} other {, alors que vous l’attendez au bout de # jours}}.} other {}}",
       "DOCUMENT_ENDING": "{document} : {expired, select, yes {expiré depuis le {until}} other {valable jusqu’au {until}}}.{notice, select, NONE {} other { Préavis fixé : {notice}.}}"
@@ -3385,9 +3385,9 @@
     "reducedReliability": "Fiabilité réduite",
     "doubt": {
       "ESTIMATED": "L’échéance est estimée d’après l’usage moyen : le dernier relevé est trop ancien pour l’affirmer.",
-      "MISSING_COSTS": "Des équipements de la même classe n’ont aucune dépense enregistrée : la médiane ne les compte pas.",
+      "MISSING_COSTS": "Des équipements de la même classe n’ont pas de dépenses comparables : la médiane ne les compte pas.",
       "DECLARED_SYSTEM": "Pour une partie des réparations, le système vient seulement du signalement, sans constat de l’atelier.",
-      "PLANNED_STOP": "L’arrêt était planifié : les jours se comptent depuis sa fin prévue.",
+      "PLANNED_STOP": "HYPOTHÈSE (O-03) : l’arrêt était planifié, les jours se comptent donc depuis sa fin prévue.",
       "UNDATED_DOCUMENT": "Un autre document de cette sorte n’a pas de date de fin : il est peut-être valable.",
       "METER_REPLACED": "Le compteur recule : il a peut-être été remplacé ou remis à zéro."
     }

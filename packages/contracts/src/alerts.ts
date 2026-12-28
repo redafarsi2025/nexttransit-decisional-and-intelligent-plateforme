@@ -335,8 +335,11 @@ export interface RuleFinding {
   recordId: string;
   /** La période jugée, ou `ongoing`. */
   periodKey: string;
-  /** L'entité opérationnelle en cause, ou à défaut un lieu : un seul des deux. */
-  subject: { entityId: OperationalEntityId } | { nodeId: OrgNodeId };
+  /**
+   * L'entité opérationnelle en cause, ou à défaut un lieu. Les droits se lisent sur le lieu de l'entité ; `readAt` en donne
+   * un autre, quand les faits en disent plus que ce lieu : une comparaison entre plusieurs sites.
+   */
+  subject: { entityId: OperationalEntityId; readAt?: OrgNodeId } | { nodeId: OrgNodeId };
   /** Un code ou un numéro, jamais une personne ni un tiers (loi 18-07). */
   label: string;
   /** Droits nécessaires en plus de ceux de la règle. */
@@ -373,7 +376,11 @@ export interface RuleReport {
   awaiting?: boolean;
   /** La preuve d'un constat, donnée avec ses faits, a-t-elle disparu ? Il n'est alors plus vérifié, même si tout paraît conforme. */
   undermined?: (recordId: string, periodKey: string, facts: Readonly<Record<string, unknown>>) => boolean;
-  /** Le fait qui range les preuves dans l'ordre. Une fois l'alerte close, seule une preuve plus récente en lève une autre. */
+  /**
+   * Le fait qui range les preuves dans l'ordre. Une fois l'alerte close, seule une preuve plus récente en lève une autre.
+   * `stage`, écrit « fait/degré », ne range que les degrés d'un même fait : l'alerte revient sur un degré plus haut, sur un
+   * autre fait, ou sur le même s'il avait cessé entre-temps.
+   */
   proof?: 'recordedAt' | 'stage' | 'lastAt';
 }
 export const judgedKey = (recordId: string, periodKey: string) => `${recordId}/${periodKey}`;

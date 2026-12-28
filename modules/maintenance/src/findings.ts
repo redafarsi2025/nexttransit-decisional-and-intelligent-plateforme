@@ -177,7 +177,8 @@ export async function systemsRepairedAgain(
 /**
  * CAE-04 : un équipement à l'arrêt depuis au moins les jours du client, ou en panne sans aucun ordre de travail ouvert depuis
  * le début de l'arrêt. Un arrêt planifié ne se compte qu'après sa fin prévue. Un ordre préparé d'avance, sans arrêt, ne
- * déclenche rien : la règle part de l'arrêt, jamais de l'ordre.
+ * déclenche rien : la règle part de l'arrêt, jamais de l'ordre. Un entretien prévu avant la panne ne la répare pas : seul
+ * un ordre correctif, ou un ordre ouvert depuis l'arrêt, dit que l'atelier s'en occupe.
  */
 export async function stopsTooLong(
   transaction: TenantTransaction,
@@ -189,7 +190,8 @@ export async function stopsTooLong(
     SELECT d.asset_id AS "assetId", d.started_at AS "startedAt", to_char(d.started_at AT TIME ZONE ${timeZone}::text, 'YYYY-MM-DD') AS "startedOn",
       c.since AS "countedFrom", floor(extract(epoch FROM statement_timestamp() - c.since) / 86400)::integer AS days, d.planned,
       EXISTS (SELECT FROM maintenance.work_order w WHERE w.tenant_id = d.tenant_id AND w.asset_id = d.asset_id
-        AND w.status <> 'CANCELLED' AND (w.closed_at IS NULL OR w.closed_at >= d.started_at)) AS "hasOrder"
+        AND w.status <> 'CANCELLED' AND (w.closed_at IS NULL OR w.closed_at >= d.started_at)
+        AND (w.kind = 'CORRECTIVE' OR w.proposed_at >= d.started_at)) AS "hasOrder"
     FROM maintenance.downtime_event d
     CROSS JOIN LATERAL (SELECT CASE WHEN d.planned THEN d.planned_end_at ELSE d.started_at END AS since) c
     WHERE d.ended_at IS NULL ORDER BY d.asset_id`.execute(transaction);

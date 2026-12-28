@@ -5,7 +5,7 @@
 import { addDocument, addDocumentType, setDocumentNotice, withdrawDocument } from '@nexttransit/assets';
 import { exceptionsResponse, type EngineRuleCode, type ExceptionsResponse, type IndicatorCode, type RuleParameters } from '@nexttransit/contracts';
 import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
-import { listAlerts, listExceptions, setAlertPolicy, setRule, treatAlert } from '@nexttransit/decision';
+import { listAlerts, listExceptions, openAlertCase, readAlert, readCase, setAlertPolicy, setRule, treatAlert } from '@nexttransit/decision';
 import {
   type AssetClassId,
   type AssetId,
@@ -17,7 +17,8 @@ import {
 } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
 import { setIndicator } from '@nexttransit/kpi';
-import { createServicePlan, declareServiceBaseline, reviseServicePlan, type PlanCriterion } from '@nexttransit/maintenance';
+import { changeServiceSetting, createServicePlan, declareServiceBaseline, reviseServicePlan, type PlanCriterion } from '@nexttransit/maintenance';
+import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readers, writers } from '../../apps/api/dist/callers.js';
@@ -26,6 +27,7 @@ import { runAlertEngine } from '../../apps/workers/dist/alerts.js';
 import { startProductDatabase, type ProductDatabase } from './database.ts';
 import { fixture } from './fixture.ts';
 import { testPolicy } from './policy.ts';
+import { pastTransfer } from './transfer.ts';
 
 let database: ProductDatabase;
 let api: Database;
@@ -125,11 +127,11 @@ const reading = (org: Company, { meter }: Truck, value: string, ago: number, rea
     [org.tenant, meter, value, at(ago), reason === null ? 'VALID' : 'QUARANTINED', reason, org.admin.id],
   );
 /** Une dépense payée à un fournisseur dont le nom ne doit sortir nulle part. */
-const spend = (org: Company, { id }: Truck, amount: number, ago = 5, currency = 'DZD') =>
+const spend = (org: Company, { id }: Truck, amount: number, ago = 5, currency = 'DZD', place = org.site) =>
   history(
     `INSERT INTO assets.expense (tenant_id, spent_on, category_id, org_node_id, asset_id, amount, currency, supplier, source_level, created_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7, 'Garage de M. Untel', 'N0', $8)`,
-    [org.tenant, day(ago), org.parts, org.site, id, amount, currency, org.admin.id],
+    [org.tenant, day(ago), org.parts, place, id, amount, currency, org.admin.id],
   );
 const stop = (org: Company, { id }: Truck, ago: number, plannedEnd: number | null = null) =>
   history(
@@ -145,12 +147,13 @@ interface Repaired {
   found?: string | null;
   declared?: string | null;
   status?: 'IN_PROGRESS' | 'CANCELLED' | 'CLOSED';
+  kind?: 'CORRECTIVE' | 'PREVENTIVE';
 }
-async function order(org: Company, { id }: Truck, { opened, closed = null, found = null, declared = null, status = closed === null ? 'IN_PROGRESS' : 'CLOSED' }: Repaired) {
+async function order(org: Company, { id }: Truck, { opened, closed = null, found = null, declared = null, status = closed === null ? 'IN_PROGRESS' : 'CLOSED', kind = 'CORRECTIVE' }: Repaired) {
   const work = await history(
     `INSERT INTO maintenance.work_order (tenant_id, number, asset_id, kind, description, status, proposed_by, proposed_at, status_by, closed_at)
-     VALUES ($1, $2, $3, 'CORRECTIVE', 'Travail fictif', $4, $5, $6, $5, $7)`,
-    [org.tenant, (numbers += 1), id, status, org.admin.id, at(opened), closed === null ? null : at(closed)],
+     VALUES ($1, $2, $3, $8, 'Travail fictif', $4, $5, $6, $5, $7)`,
+    [org.tenant, (numbers += 1), id, status, org.admin.id, at(opened), closed === null ? null : at(closed), kind],
   );
   if (found !== null) {
     await history(
@@ -188,8 +191,8 @@ async function rule(org: Company, code: EngineRuleCode, parameters: RuleParamete
 }
 const register = (org: Company, state: 'open' | 'ended' = 'open', member = org.admin) =>
   as(org, member, async (t, read) => exceptionsResponse.parse(sent(await listExceptions(t, read.decisions, { state, page: 1, size: 50 }))));
-const alerts = async (org: Company) =>
-  (await as(org, org.admin, (t, read) => listAlerts(t, read.decisions, { scope: 'all', state: 'open', page: 1, size: 50 }))).items;
+const alerts = async (org: Company, member = org.admin) =>
+  (await as(org, member, (t, read) => listAlerts(t, read.decisions, { scope: 'all', state: 'open', page: 1, size: 50 }))).items;
 const close = async (org: Company) => {
   for (const { id } of await alerts(org)) {
     await as(org, org.admin, (t, _, write) => treatAlert(t, write.decisions, id, { action: 'CLOSE', outcome: 'ACTION_DONE', verdict: 'CONFIRMED', note: null }));
@@ -276,6 +279,38 @@ describe('CAE-01, un entretien approche, est dû ou en retard', () => {
     await judged(org, code);
     expect(await alerts(org)).toMatchObject([{ facts: { state: 'OVERDUE' } }]);
   });
+
+  it('alerte close, entretien déclaré fait, puis déclaration corrigée : le retard revenu se signale à nouveau', async () => {
+    const org = await company();
+    const one = await truck(org, 'TR-1');
+    const service = await plan(org, one);
+    await served(org, service, one, 380);
+    await rule(org, code, {}, 'ACTIVE');
+    await judged(org, code);
+    await close(org);
+    await judged(org, code);
+    expect(await alerts(org)).toEqual([]);
+    await served(org, service, one, 1);
+    expect((await judged(org, code)).found).toEqual([]);
+    await served(org, service, one, 380);
+    await judged(org, code);
+    expect(await alerts(org)).toMatchObject([{ facts: { state: 'OVERDUE', lastDoneOn: day(380) } }]);
+  });
+
+  it('une échéance seulement estimée se signale avec son doute, et un relevé la dément', async () => {
+    const org = await company();
+    const one = await truck(org, 'TR-1');
+    await as(org, org.admin, (t, _, write) => changeServiceSetting(t, write.maintenance, 90));
+    const service = await plan(org, one, [{ kind: 'KM', interval: '20000', notice: '2000', tolerance: '1000' }]);
+    await reading(org, one, '100000', 60);
+    await served(org, service, one, 60, '100000');
+    // Cinq cents kilomètres par jour jusqu'il y a quarante jours : l'échéance est sans doute passée.
+    await reading(org, one, '110000', 40);
+    expect((await judged(org, code)).facts).toMatchObject([{ state: 'UPCOMING', projected: true, doubt: 'ESTIMATED' }]);
+    await reading(org, one, '110500', 1);
+    expect((await judged(org, code)).found).toEqual([]);
+    expect(await ended(org)).toEqual(['TR-1 PASS']);
+  });
 });
 
 // ————— CAE-02 —————
@@ -335,6 +370,62 @@ describe('CAE-02, un coût bien au-dessus de la classe', () => {
     await rule(org, code, limits);
     expect((await judged(org, code)).labels).toEqual(['CHER']);
     await history(`UPDATE assets.expense SET cancelled_at = now(), cancelled_by = created_by, cancel_reason = 'Erreur' WHERE id = $1`, [wrong]);
+    expect((await judged(org, code)).found).toEqual([]);
+    expect(await ended(org)).toEqual(['CHER NO_LONGER_CHECKED']);
+  });
+
+  it('un équipement sorti du parc n’a pas vu son coût baisser', async () => {
+    const org = await company();
+    const dear = await truck(org, 'CHER');
+    for (const name of ['A', 'B', 'C']) await spend(org, await truck(org, name, { like: dear }), 100);
+    await spend(org, dear, 900);
+    await rule(org, code, limits);
+    expect((await judged(org, code)).labels).toEqual(['CHER']);
+    await retire(dear);
+    expect((await judged(org, code)).found).toEqual([]);
+    expect(await ended(org)).toEqual(['CHER NO_LONGER_CHECKED']);
+  });
+
+  it('se compare dans l’entité juridique, et ne se lit qu’avec les dépenses de toute l’entité', async () => {
+    const org = await company();
+    const { nodeId: otherEntity } = await make.legalEntity(org.tenant);
+    const far = (await make.node(org.tenant, 'SITE', { id: otherEntity, type: 'LEGAL_ENTITY' })).id;
+    const dear = await truck(org, 'CHER');
+    // Les comparables sont sur un autre site de la même entité.
+    for (const name of ['A', 'B']) await spend(org, await truck(org, name, { like: dear, site: org.otherSite }), 100, 5, 'DZD', org.otherSite);
+    // Ceux d'une autre entité juridique ne comptent pas : ils feraient taire la règle.
+    for (const name of ['X', 'Y', 'Z']) await spend(org, await truck(org, name, { like: dear, site: far }), 9000, 5, 'DZD', far);
+    // Une dépense payée par l'autre entité ne se compare pas, et ne se dit pas.
+    const shared = await truck(org, 'PARTAGE', { like: dear });
+    await spend(org, shared, 5000);
+    await spend(org, shared, 1, 5, 'DZD', far);
+    await spend(org, dear, 900);
+    await rule(org, code, limits, 'ACTIVE');
+    const { found, insufficient } = await judged(org, code);
+    expect(insufficient).toBe(1);
+    expect(found).toMatchObject([
+      { subject: { kind: 'ASSET', id: dear.id, nodeId: org.entity }, record: { label: 'CHER' }, facts: { amount: '900', median: '100', compared: 3, without: 1 } },
+    ]);
+    const onSite = await memberWith(org, 'FLEET_MANAGER', org.site);
+    const elsewhere = await memberWith(org, 'FLEET_MANAGER', otherEntity);
+    const whole = await memberWith(org, 'FLEET_MANAGER', org.entity);
+    for (const member of [onSite, elsewhere]) {
+      expect((await register(org, 'open', member)).items).toEqual([]);
+      expect(await alerts(org, member)).toEqual([]);
+    }
+    expect((await register(org, 'open', whole)).items).toHaveLength(1);
+    const [alert] = await alerts(org, whole);
+    if (!alert) throw new Error('aucune alerte');
+    await expect(as(org, onSite, (t, read) => readAlert(t, read.decisions, alert.id))).rejects.toThrow();
+    // Le dossier porte sur l'équipement : qui n'en lit que le site voit le dossier, pas l'alerte ni ses montants.
+    const { caseId } = await as(org, org.admin, (t, _, write) =>
+      openAlertCase(t, write.decisions, { alertId: alert.id, question: 'Que faire ?', dueAt: new Date(Date.now() + 5 * 24 * hour), related: [], causes: [], options: [] }),
+    );
+    const seen = JSON.stringify(await as(org, onSite, (t, read) => readCase(t, read.decisions, caseId)));
+    expect(seen).toContain('CHER');
+    expect(seen).not.toContain('COST_ABOVE_GROUP');
+    // Passé à l'autre entité, il n'est plus comparé aux mêmes : rien n'a baissé.
+    await history('UPDATE org.operational_entity SET org_node_id = $2 WHERE id = (SELECT entity_id FROM assets.asset WHERE id = $1)', [dear.id, far]);
     expect((await judged(org, code)).found).toEqual([]);
     expect(await ended(org)).toEqual(['CHER NO_LONGER_CHECKED']);
   });
@@ -439,6 +530,38 @@ describe('CAE-04, un arrêt trop long ou sans ordre', () => {
     expect((await judged(org, code)).found).toEqual([]);
     expect(await ended(org)).toEqual(['DEBORDE NO_LONGER_CHECKED']);
   });
+
+  it('un entretien préparé avant la panne ne la couvre pas ; un ordre ouvert depuis, de quelque sorte, la couvre', async () => {
+    const org = await company();
+    const [before, since] = [await truck(org, 'AVANT'), await truck(org, 'DEPUIS')];
+    for (const one of [before, since]) await stop(org, one, 5);
+    await order(org, before, { opened: 12, kind: 'PREVENTIVE' });
+    await order(org, since, { opened: 2, kind: 'PREVENTIVE' });
+    await rule(org, code, { withoutOrderDays: '3' });
+    expect((await judged(org, code)).labels).toEqual(['AVANT']);
+  });
+
+  it('alerte close : elle revient si l’ordre est annulé, puis si l’arrêt devient trop long', async () => {
+    const org = await company();
+    const one = await truck(org, 'TR-1');
+    await stop(org, one, 5);
+    await rule(org, code, { withoutOrderDays: '3', stoppedDays: '10' }, 'ACTIVE');
+    await judged(org, code);
+    await close(org);
+    await judged(org, code);
+    expect(await alerts(org)).toEqual([]);
+    const work = await order(org, one, { opened: 2 });
+    expect((await judged(org, code)).found).toEqual([]);
+    await history(`UPDATE maintenance.work_order SET status = 'CANCELLED' WHERE id = $1`, [work]);
+    await judged(org, code);
+    expect(await alerts(org)).toMatchObject([{ facts: { tooLong: false, withoutOrder: true } }]);
+    await close(org);
+    await judged(org, code);
+    expect(await alerts(org)).toEqual([]);
+    await rule(org, code, { withoutOrderDays: '3', stoppedDays: '5' }, 'ACTIVE');
+    await judged(org, code);
+    expect(await alerts(org)).toMatchObject([{ facts: { tooLong: true } }]);
+  });
 });
 
 // ————— CAE-05 —————
@@ -488,6 +611,28 @@ describe('CAE-05, un document expiré ou bientôt expiré', () => {
     expect((await judged(org, code)).found).toEqual([]);
     expect(await ended(org)).toEqual(['BIENTOT NO_LONGER_CHECKED', 'EXPIRE NO_LONGER_CHECKED']);
   });
+
+  it('alerte close : un préavis changé ne la ramène pas ; un document plus récent et déjà expiré, si', async () => {
+    const org = await company();
+    const one = await truck(org, 'TR-1');
+    const insurance = await kind(org, 10);
+    await document(org, one, insurance, 5);
+    await rule(org, code, {}, 'ACTIVE');
+    await judged(org, code);
+    await close(org);
+    for (const notice of [2, 10]) {
+      await as(org, org.admin, (t, _, write) => setDocumentNotice(t, write.assets, insurance, notice));
+      expect((await judged(org, code)).labels).toEqual(notice === 2 ? [] : ['TR-1']);
+      expect(await alerts(org)).toEqual([]);
+    }
+    const expired = await truck(org, 'TR-2');
+    await document(org, expired, insurance, -10);
+    await judged(org, code);
+    await close(org);
+    await document(org, expired, insurance, -2);
+    await judged(org, code);
+    expect(await alerts(org)).toMatchObject([{ facts: { until: day(2), expired: true } }]);
+  });
 });
 
 // ————— CAE-06 —————
@@ -514,6 +659,65 @@ describe('CAE-06, un relevé de compteur incohérent', () => {
     await judged(org, 'CAE-06');
     expect(await ended(org)).toEqual(['RECULE NO_LONGER_CHECKED', 'SAUTE PASS']);
   });
+
+  it('alerte close : elle ne revient que sur un relevé douteux de plus', async () => {
+    const org = await company();
+    const one = await truck(org, 'TR-1');
+    await reading(org, one, '1000', 9);
+    await reading(org, one, '10', 5, 'DECREASE');
+    await rule(org, 'CAE-06', {}, 'ACTIVE');
+    await judged(org, 'CAE-06');
+    await close(org);
+    await judged(org, 'CAE-06');
+    expect(await alerts(org)).toEqual([]);
+    await reading(org, one, '20', 1, 'DECREASE');
+    await judged(org, 'CAE-06');
+    expect(await alerts(org)).toMatchObject([{ facts: { readings: 2 } }]);
+  });
+
+  it('reprend chez chaque client le registre et le réglage de l’ancienne règle DQ-RDG-01', async () => {
+    const orgs = [await company(), await company()];
+    for (const org of orgs) {
+      const one = await truck(org, 'TR-1');
+      for (const [value, ago, reason] of [['1000', 9, null], ['10', 5, 'DECREASE']] as const) await reading(org, one, value, ago, reason);
+      await rule(org, 'CAE-06');
+      expect((await judged(org, 'CAE-06')).labels).toEqual(['TR-1']);
+    }
+    const file = readFileSync('database/migrations/socle/20261229150000_regles_cae_et_indicateurs.sql', 'utf8');
+    const last = "DELETE FROM decision.rule WHERE code = 'DQ-RDG-01';";
+    const takeover = file.slice(file.indexOf('DO $$'), file.indexOf(last) + last.length);
+    const tables = ['rule_setting', 'rule_run', 'rule_exception', 'rule_evaluation'];
+    const rows = async () => {
+      const read: { line: { facts?: object } }[][] = [];
+      for (const table of tables) {
+        read.push((await admin.query<{ line: { facts?: object } }>(`SELECT to_jsonb(x) AS line FROM decision.${table} x WHERE tenant_id = ANY ($1) AND rule_code IN ('CAE-06', 'DQ-RDG-01') ORDER BY id`, [orgs.map(({ tenant }) => tenant)])).rows);
+      }
+      return read;
+    };
+    const now = await rows();
+    expect(now.map((lines) => lines.length)).toEqual([2, 2, 2, 2]);
+    await admin.query('BEGIN');
+    try {
+      // La base d'avant la mission, chez les deux clients.
+      await admin.query('SET LOCAL session_replication_role = replica');
+      await admin.query(`INSERT INTO decision.rule (code, domain, source, permissions, suggested_severity, raises, position)
+        VALUES ('DQ-RDG-01', 'DATA', 'ENGINE', '{asset.read}', 'MEDIUM', false, 98)`);
+      await admin.query(`INSERT INTO decision.rule_version (rule_code, version, since) VALUES ('DQ-RDG-01', 1, '2026-12-24')`);
+      for (const table of tables) await admin.query(`UPDATE decision.${table} SET rule_code = 'DQ-RDG-01' WHERE rule_code = 'CAE-06'`);
+      for (const table of tables.slice(2)) await admin.query(`UPDATE decision.${table} SET facts = facts - 'doubt' WHERE rule_code = 'DQ-RDG-01'`);
+      await admin.query('SET LOCAL session_replication_role = origin');
+      await admin.query('SET LOCAL ROLE nt_owner');
+      await admin.query(takeover);
+      await admin.query('RESET ROLE');
+      const { rows: left } = await admin.query(`SELECT code FROM decision.rule WHERE code = 'DQ-RDG-01'`);
+      expect(left).toEqual([]);
+      // La fiabilité, que l'ancienne règle ne disait pas, reste non dite.
+      const undoubted = now.map((lines, index) => (index < 2 ? lines : lines.map(({ line }) => ({ line: { ...line, facts: { ...line.facts, doubt: null } } }))));
+      expect(await rows()).toEqual(undoubted);
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+  });
 });
 
 // ————— Les cinq indicateurs, refaits à la main —————
@@ -524,11 +728,17 @@ const linesOf = ({ lines }: Awaited<ReturnType<typeof compute>>) =>
   lines.map(({ label, reason, counted, quantity, base }) => `${counted ? '+' : '-'} ${label} ${reason} ${quantity?.value ?? ''}/${base ?? ''}`).sort();
 
 /** Un entretien signé par un ordre, avec ce que la base en a gardé. */
-async function serviceDone(org: Company, one: Truck, planId: ServicePlanId, { before, done, exact = true }: { before: number; done: number; exact?: boolean }) {
+async function serviceDone(org: Company, one: Truck, planId: ServicePlanId, { before, done, exact = true, km }: { before: number; done: number; exact?: boolean; km?: [string, string] }) {
   const work = await order(org, one, { opened: done + 1, closed: done });
   await history(`UPDATE maintenance.work_order SET kind = 'PREVENTIVE' WHERE id = $1`, [work]);
   await history(`INSERT INTO maintenance.work_order_service (tenant_id, work_order_id, asset_id, plan_id, plan_version, plan_name, plan_work) VALUES ($1, $2, $3, $4, 1, 'Vidange', 'Travail')`, [org.tenant, work, one.id, planId]);
-  if (exact) {
+  if (km) {
+    await history(
+      `INSERT INTO maintenance.due_item (tenant_id, plan_id, plan_version, asset_id, work_order_id, kind, interval_value, tolerance, reference_value, reference_on, done_value, done_on, done_exact)
+       VALUES ($1, $2, 1, $3, $4, 'KM', 20000, 1000, $5, $6, $7, $8, true)`,
+      [org.tenant, planId, one.id, work, km[0], day(before), km[1], day(done)],
+    );
+  } else if (exact) {
     await history(
       `INSERT INTO maintenance.due_item (tenant_id, plan_id, plan_version, asset_id, work_order_id, kind, interval_value, tolerance, reference_on, done_on, done_exact)
        VALUES ($1, $2, 1, $3, $4, 'DAYS', 365, 7, $5, $6, true)`,
@@ -568,6 +778,60 @@ describe('les indicateurs d’entretien', () => {
     expect((await compute(org, 'FL-03', { node: org.site })).outcome).toMatchObject({ value: '50' });
     expect((await compute(org, 'FL-04', { asset: missed.id })).outcome).toMatchObject({ value: '1' });
     expect((await compute(org, 'FL-04', {}, { from: day(100), to: day(1) })).outcome).toEqual({ status: 'INSUFFICIENT_DATA', missing: 'TODAY' });
+    // Sorti du parc, il n'a plus rien à faire.
+    await retire(missed);
+    expect((await compute(org, 'FL-04')).outcome).toMatchObject({ value: '0' });
+    expect((await compute(org, 'FL-03')).outcome).toMatchObject({ value: '50' });
+  });
+
+  it('FL-03 : un mois passé garde ses retards, même rattrapés depuis', async () => {
+    const org = await company();
+    const good = await truck(org, 'BON');
+    const [caught, later] = [await truck(org, 'RATTRAPE', { like: good }), await truck(org, 'PLUS-TARD', { like: good })];
+    const service = await plan(org, good);
+    const past = { from: day(100), to: day(5) };
+    await serviceDone(org, good, service, { before: 370, done: 10 });
+    // Dû il y a trois jours, après la période : fait à temps depuis, il ne la concerne pas.
+    await serviceDone(org, later, service, { before: 368, done: 2 });
+    await served(org, service, caught, 400);
+    const before = await compute(org, 'FL-03', {}, past);
+    expect(before.outcome).toMatchObject({ value: '50', numerator: '1', denominator: '2' });
+    await serviceDone(org, caught, service, { before: 400, done: 2 });
+    const after = await compute(org, 'FL-03', {}, past);
+    expect(after.outcome).toEqual(before.outcome);
+    expect(linesOf(after)).toEqual(['+ BON · Vidange ON_TIME 1/1', '+ RATTRAPE · Vidange LATE 0/1']);
+  });
+
+  it('FL-03 : au compteur, le retard date du relevé qui atteint l’échéance, avant comme après l’entretien', async () => {
+    const org = await company();
+    const one = await truck(org, 'TR-1');
+    const service = await plan(org, one, [{ kind: 'KM', interval: '20000', notice: '2000', tolerance: '1000' }]);
+    await reading(org, one, '100000', 60);
+    await served(org, service, one, 60, '100000');
+    await reading(org, one, '119999', 20);
+    await reading(org, one, '121500', 10);
+    const upTo = async (ago: number) => (await compute(org, 'FL-03', {}, { from: day(100), to: day(ago) })).outcome;
+    const expected = [{ status: 'INSUFFICIENT_DATA', missing: 'SERVICES' }, { status: 'COMPUTED', value: '0', numerator: '0', denominator: '1' }];
+    expect([await upTo(15), await upTo(5)]).toEqual(expected);
+    await serviceDone(org, one, service, { before: 60, done: 2, km: ['100000', '121500'] });
+    expect([await upTo(15), await upTo(5)]).toEqual(expected);
+  });
+
+  it('une cible manquée un mois passé ne se dit pas redevenue conforme quand l’équipement en retard sort du parc', async () => {
+    const org = await company();
+    const good = await truck(org, 'BON');
+    const missed = await truck(org, 'OUBLIE', { like: good });
+    const service = await plan(org, good);
+    const [year, month] = day(0).split('-').map(Number) as [number, number];
+    const done = Math.round((Date.now() - Date.UTC(year, month - 2, 10, 8)) / (24 * hour));
+    await serviceDone(org, good, service, { before: done + 365, done });
+    await served(org, service, missed, 500);
+    await as(org, org.admin, (t, _, write) => setIndicator(t, write.indicators, 'FL-03', { target: '90', responsibleId: null }));
+    expect((await judged(org, 'KP-TGT-01')).facts).toMatchObject([{ indicator: 'FL-03', value: '50', target: '90' }]);
+    await retire(missed);
+    expect((await judged(org, 'KP-TGT-01')).found).toEqual([]);
+    const { items } = await register(org, 'ended');
+    expect(items.filter(({ ruleCode }) => ruleCode === 'KP-TGT-01')).toMatchObject([{ endReason: 'NO_LONGER_CHECKED' }]);
   });
 });
 
@@ -626,6 +890,8 @@ describe('les indicateurs de réparation', () => {
     // Annulé, d'avant le premier compteur, d'après le dernier, ou d'un équipement sans usage : pas compté.
     await order(org, one, { opened: 30, status: 'CANCELLED' });
     await order(org, one, { opened: 95, closed: 94 });
+    // Le jour du premier compteur : ouverte avant ou après le relevé, personne ne le sait.
+    await order(org, one, { opened: 90, closed: 89 });
     await order(org, one, { opened: 2 });
     await order(org, still, { opened: 30, closed: 29 });
     const few = await compute(org, 'FL-15', { asset: one.id });
@@ -692,7 +958,9 @@ describe('droits et isolation', () => {
     expect(codes(workshop)).toEqual(all.filter((code) => code !== 'CAE-02'));
     expect(JSON.stringify(workshop)).not.toContain('COST_ABOVE_GROUP');
     expect(codes(await seen('WORKSHOP_MANAGER', org.otherSite))).toEqual([]);
-    expect(codes(await seen('FLEET_MANAGER', org.site))).toEqual(all);
+    expect(codes(await seen('FLEET_MANAGER', org.entity))).toEqual(all);
+    // La médiane vient aussi des autres sites : le droit sur un seul ne suffit pas.
+    expect(codes(await seen('FLEET_MANAGER', org.site))).toEqual(all.filter((code) => code !== 'CAE-02'));
     expect(JSON.stringify(await register(org))).not.toContain('Untel');
   });
 
@@ -728,5 +996,32 @@ describe('droits et isolation', () => {
     expect(read.gaps).toContainEqual({ code: 'READABLE_PLACES_ONLY' });
     expect((await compute(org, 'FL-14', { node: org.site }, undefined, local)).lines.map(({ label }) => label)).toEqual(['ICI']);
     await expect(compute(org, 'FL-14', { node: org.otherSite }, undefined, local)).rejects.toThrow();
+    // Sans choisir de lieu, seuls ses sites entrent dans le chiffre.
+    const service = await plan(org, here);
+    for (const one of [here, there]) await serviceDone(org, one, service, { before: 300, done: 20 });
+    await rule(org, 'CAE-03', { repairCount: '9', windowDays: '30' });
+    for (const code of ['FL-03', 'FL-07', 'FL-14'] as const) {
+      const { lines } = await compute(org, code, {}, undefined, local);
+      expect(new Set(lines.map(({ label }) => label.split(' ')[0])), code).toEqual(new Set(['ICI']));
+      expect(new Set((await compute(org, code)).lines.map(({ label }) => label.split(' ')[0])), code).toEqual(new Set(['ICI', 'AILLEURS']));
+    }
+  });
+
+  it('une réparation et un entretien restent au site où ils ont été faits, et suivent l’équipement pour qui le lit', async () => {
+    const org = await company();
+    const one = await truck(org, 'MUTE', { site: org.otherSite });
+    const service = await plan(org, one);
+    await order(org, one, { opened: 21, closed: 20, found: 'BRAKES' });
+    await serviceDone(org, one, service, { before: 300, done: 20 });
+    await pastTransfer(admin, { tenant: org.tenant, asset: one.id, from: org.otherSite, to: org.site, by: org.admin.id, arrivedAt: at(10) });
+    await order(org, one, { opened: 6, closed: 5, found: 'ENGINE' });
+    await rule(org, 'CAE-03', { repairCount: '9', windowDays: '30' });
+    const local = await memberWith(org, 'WORKSHOP_MANAGER', org.site);
+    const count = async (code: IndicatorCode, choice: Parameters<typeof compute>[2], member = org.admin) => (await compute(org, code, choice, undefined, member)).lines.length;
+    for (const [code, there, here] of [['FL-07', 1, 1], ['FL-14', 1, 1], ['FL-03', 1, 0]] as const) {
+      expect([await count(code, { node: org.otherSite }), await count(code, { node: org.site })], code).toEqual([there, here]);
+      expect(await count(code, { asset: one.id }, local), code).toBe(there + here);
+    }
+    expect(await count('FL-03', {}, local)).toBe(0);
   });
 });

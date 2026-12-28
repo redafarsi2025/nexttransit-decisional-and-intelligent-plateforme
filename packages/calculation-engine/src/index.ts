@@ -13,6 +13,7 @@ export {
 } from './availability.js';
 export {
   caeRuleVersions,
+  classMedian,
   judgeCost,
   judgeDocument,
   judgeMeter,

@@ -19,6 +19,12 @@ const factOf = (facts: unknown, name: string) => (facts as Record<string, unknow
 const keyOf = (one: { recordType: string; recordId: string; periodKey: string }) =>
   `${one.recordType}/${one.recordId}/${one.periodKey}`;
 
+/** La preuve d'un constat en dit-elle plus que celle qu'une personne a déjà vue ? « fait/degré » pour `stage`. */
+function saysMore(proof: NonNullable<RuleReport['proof']>, facts: unknown, seen: unknown): boolean {
+  const [now, before] = [String(factOf(facts, proof)), String(factOf(seen, proof))];
+  return proof === 'stage' ? now.split('/')[0] !== before.split('/')[0] || now > before : now > before;
+}
+
 /** Un seul passage à la fois par client et par règle ; le second s'en va, sans attendre. */
 async function alone(transaction: TenantTransaction, what: string): Promise<boolean> {
   const { rows } = await sql<{ alone: boolean }>`
@@ -96,7 +102,7 @@ export async function applyReport(
     const known = open.get(keyOf(finding));
     open.delete(keyOf(finding));
     // Une preuve plus récente, après que l'alerte a été close : le fait est revenu, il se signale à nouveau.
-    const renewed = known?.settled === true && proof !== undefined && String(factOf(finding.facts, proof)) > String(factOf(known.facts, proof));
+    const renewed = known?.settled === true && proof !== undefined && saysMore(proof, finding.facts, known.facts);
     if (known && !renewed) {
       await updateException(transaction, version, known, finding);
       continue;
@@ -148,7 +154,7 @@ async function openException(
       record_id: recordId,
       period_key: periodKey,
       entity_id: 'entityId' in subject ? subject.entityId : null,
-      org_node_id: 'nodeId' in subject ? subject.nodeId : null,
+      org_node_id: 'nodeId' in subject ? subject.nodeId : (subject.readAt ?? null),
       label,
       permissions: [...(permissions ?? [])],
       responsible_id: responsibleId,
@@ -185,7 +191,8 @@ async function updateException(
 /**
  * Une alerte par exception en cours qui n'en a jamais eu, passé le temps d'attente choisi par le client. Quand la règle
  * range ses preuves, une alerte close sur le même enregistrement ne revient pas sur une preuve qu'une personne a déjà vue,
- * même si l'exception a cessé puis repris entre-temps.
+ * même si l'exception a cessé puis repris entre-temps. Pour « fait/degré », une correction constatée depuis efface ce qui a
+ * été vu : le même fait revenu est un fait nouveau.
  */
 async function raiseAlerts(transaction: TenantTransaction, engine: Engine, code: EngineRuleCode, proof: string | null): Promise<number> {
   const { rows } = await sql<{
@@ -195,10 +202,17 @@ async function raiseAlerts(transaction: TenantTransaction, engine: Engine, code:
     candidates: (MembershipId | null)[];
   }>`
     WITH seen AS MATERIALIZED (
-      SELECT a.record_type, a.record_id, a.period_key, max(greatest(a.facts ->> ${proof}, y.facts ->> ${proof}) COLLATE "C") AS last
+      SELECT a.record_type, a.record_id, a.period_key, p.base, max(p.proof COLLATE "C") AS last
       FROM decision.alert a LEFT JOIN decision.rule_exception y ON y.tenant_id = a.tenant_id AND y.id = a.exception_id
+      CROSS JOIN LATERAL (
+        SELECT f.proof, CASE WHEN ${proof}::text = 'stage' THEN split_part(f.proof, '/', 1) ELSE '' END AS base
+        FROM (VALUES (a.facts ->> ${proof}), (y.facts ->> ${proof})) f (proof) WHERE f.proof IS NOT NULL
+      ) p
       WHERE a.rule_code = ${code} AND a.status = 'CLOSED' AND ${proof}::text IS NOT NULL
-      GROUP BY a.record_type, a.record_id, a.period_key
+        AND NOT (${proof}::text = 'stage' AND EXISTS (SELECT FROM decision.rule_exception c
+          WHERE c.tenant_id = a.tenant_id AND c.rule_code = a.rule_code AND c.record_type = a.record_type AND c.record_id = a.record_id
+            AND c.period_key = a.period_key AND c.end_reason = 'PASS' AND c.ended_at >= a.raised_at))
+      GROUP BY a.record_type, a.record_id, a.period_key, p.base
     )
     SELECT x.id, coalesce(x.org_node_id, e.org_node_id) AS place, x.permissions,
       ARRAY[x.responsible_id, s.responsible_id] AS candidates
@@ -212,7 +226,8 @@ async function raiseAlerts(transaction: TenantTransaction, engine: Engine, code:
       AND x.opened_at <= statement_timestamp() - make_interval(days => s.wait_days)
       AND NOT EXISTS (SELECT FROM decision.alert a WHERE a.tenant_id = x.tenant_id AND a.exception_id = x.id)
       AND NOT EXISTS (SELECT FROM seen WHERE seen.record_type = x.record_type AND seen.record_id = x.record_id
-        AND seen.period_key = x.period_key AND (x.facts ->> ${proof}) COLLATE "C" <= seen.last)
+        AND seen.period_key = x.period_key AND (x.facts ->> ${proof}) COLLATE "C" <= seen.last
+        AND seen.base = CASE WHEN ${proof}::text = 'stage' THEN split_part(x.facts ->> ${proof}, '/', 1) ELSE '' END)
     ORDER BY x.id`.execute(transaction);
   for (const { id, place, permissions, candidates } of rows) {
     // Le responsable de l'enregistrement d'abord, puis celui de la règle ; aucun des deux n'a le droit : personne.

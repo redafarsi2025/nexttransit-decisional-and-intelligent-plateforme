@@ -34,17 +34,16 @@ export function judgeService({ state, likelyReached }: { readonly state: Service
 export interface CostInput {
   /** Dépenses de l'équipement sur la période ; `null` : aucune, ce qui n'est pas un coût nul. */
   readonly amount: string | null;
-  /** Dépenses de chaque équipement de la classe qui en a, celui-ci compris. */
-  readonly group: readonly string[];
+  /** `null` : effectif insuffisant. */
+  readonly median: ClassMedian | null;
   /** Équipements de la classe sans aucune dépense : la médiane ne les voit pas. */
   readonly without: number;
   readonly multiple: string;
-  readonly minimumGroup: number;
 }
-export interface CostJudgement {
-  readonly result: RuleResult;
-  /** `null` : effectif insuffisant. */
-  readonly median: string | null;
+export interface ClassMedian {
+  readonly value: string;
+  /** Le double de la médiane, en millionièmes : la moyenne de deux montants reste exacte. */
+  readonly twice: bigint;
 }
 
 /** Millionièmes : `parseDecimal` refuse les grandes sommes, `sumExact` a déjà vérifié la forme. */
@@ -53,18 +52,21 @@ function micro(value: string): bigint {
   return BigInt(whole + fraction.padEnd(6, '0'));
 }
 
-export function judgeCost({ amount, group, without, multiple, minimumGroup }: CostInput): CostJudgement {
-  if (group.length < minimumGroup) return { result: 'INSUFFICIENT_DATA', median: null };
+/** La médiane des dépenses de chaque équipement qui en a, celui qu'on juge compris. Se calcule une fois par classe. */
+export function classMedian(group: readonly string[], minimumGroup: number): ClassMedian | null {
+  if (group.length < minimumGroup) return null;
   const sorted = group.map(micro).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const middle = sorted.length >> 1;
-  // Le double de la médiane : la moyenne de deux montants reste exacte.
   const twice = (sorted[middle] ?? 0n) + (sorted[sorted.length % 2 === 0 ? middle - 1 : middle] ?? 0n);
   const digits = (twice * 5n).toString().padStart(8, '0');
-  const median = sumExact([`${digits.slice(0, -7)}.${digits.slice(-7, -1)}`]);
-  if (amount === null || twice === 0n) return { result: 'INSUFFICIENT_DATA', median };
+  return { value: sumExact([`${digits.slice(0, -7)}.${digits.slice(-7, -1)}`]), twice };
+}
+
+export function judgeCost({ amount, median, without, multiple }: CostInput): RuleResult {
+  if (median === null || amount === null || median.twice === 0n) return 'INSUFFICIENT_DATA';
   // « Au-delà » : à la limite exacte, rien n'est signalé.
-  const beyond = 2n * micro(amount) * 1_000_000n > micro(multiple) * twice;
-  return { result: beyond ? signalled(without > 0) : 'PASS', median };
+  const beyond = 2n * micro(amount) * 1_000_000n > micro(multiple) * median.twice;
+  return beyond ? signalled(without > 0) : 'PASS';
 }
 
 // ————— CAE-03, même panne —————

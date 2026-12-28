@@ -1,10 +1,10 @@
 // Ce que ce module donne aux règles CAE (annexe H) : le coût d'un équipement face à sa classe (CAE-02), les documents qui
 // expirent (CAE-05) et les relevés de compteur en quarantaine (CAE-06). Des faits datés et les limites du client : jamais
 // une cause, une personne, un fournisseur ni un gain.
-import { documentCover, judgeCost, judgeDocument, judgeMeter, type MeterInput, type RuleResult } from '@nexttransit/calculation-engine';
+import { classMedian, documentCover, judgeCost, judgeDocument, judgeMeter, type MeterInput, type RuleResult } from '@nexttransit/calculation-engine';
 import { judgedKey, ongoing, type RuleFinding, type RuleReport } from '@nexttransit/contracts';
 import { shiftDay, sql, tenantCurrency, tenantTimeZone, tenantToday, type TenantTransaction } from '@nexttransit/database';
-import type { AssetClassId, AssetId, OperationalEntityId } from '@nexttransit/domain';
+import type { AssetClassId, AssetId, OperationalEntityId, OrgNodeId } from '@nexttransit/domain';
 import type { Reader } from './caller.js';
 import { trackedOf } from './documents.js';
 
@@ -18,9 +18,10 @@ export interface CostLimits {
 }
 
 /**
- * CAE-02 : les dépenses d'un équipement sur les derniers jours, comparées à la médiane des équipements de sa classe en
- * service depuis le début de ces jours. Celui qui n'a aucune dépense, ou une dans une autre devise, n'entre pas dans la
- * médiane : ce n'est pas un coût nul. Le total suit l'équipement, quel que soit le site qui a payé.
+ * CAE-02 : les dépenses d'un équipement sur les derniers jours, comparées à la médiane des équipements de sa classe, dans la
+ * même entité juridique, en service depuis le début de ces jours. Celui qui n'a aucune dépense, ou une dans une autre devise
+ * ou payée par une autre entité, n'entre pas dans la médiane : ce n'est pas un coût nul. Le total et la médiane réunissent
+ * plusieurs sites : le constat ne se lit qu'avec le droit de lire les dépenses de toute l'entité.
  */
 export async function costsAboveGroup(transaction: TenantTransaction, limits: CostLimits): Promise<RuleReport> {
   const today = await tenantToday(transaction);
@@ -30,6 +31,7 @@ export async function costsAboveGroup(transaction: TenantTransaction, limits: Co
   const { rows } = await sql<{
     id: AssetId;
     entityId: OperationalEntityId;
+    legalNode: OrgNodeId;
     code: string;
     classId: AssetClassId;
     className: string;
@@ -37,60 +39,75 @@ export async function costsAboveGroup(transaction: TenantTransaction, limits: Co
     amount: string | null;
     cancelled: { spentOn: string; cancelledOn: string }[];
   }>`
-    SELECT a.id, a.entity_id AS "entityId", a.internal_code AS code, c.id AS "classId", c.name AS "className",
+    WITH RECURSIVE place AS (
+      SELECT n.id, n.id AS root FROM org.org_node n WHERE n.parent_id IS NULL
+      UNION ALL
+      SELECT n.id, place.root FROM place JOIN org.org_node n ON n.parent_id = place.id
+    )
+    SELECT a.id, a.entity_id AS "entityId", h.root AS "legalNode", a.internal_code AS code, c.id AS "classId", c.name AS "className",
       (a.activated_at AT TIME ZONE ${timeZone}::text)::date <= ${firstDay}::date AS whole, s.amount, s.cancelled
     FROM assets.asset a
     JOIN assets.asset_class c ON c.tenant_id = a.tenant_id AND c.id = a.class_id
+    JOIN org.operational_entity o ON o.tenant_id = a.tenant_id AND o.id = a.entity_id
+    JOIN place h ON h.id = o.org_node_id
     CROSS JOIN LATERAL (
-      SELECT CASE WHEN bool_and(e.currency = ${currency}) FILTER (WHERE e.cancelled_at IS NULL)
+      SELECT CASE WHEN bool_and(e.currency = ${currency} AND p.root = h.root) FILTER (WHERE e.cancelled_at IS NULL)
           THEN trim_scale(sum(e.amount) FILTER (WHERE e.cancelled_at IS NULL))::text END AS amount,
         coalesce(json_agg(json_build_object('spentOn', to_char(e.spent_on, 'YYYY-MM-DD'),
           'cancelledOn', to_char(e.cancelled_at AT TIME ZONE ${timeZone}::text, 'YYYY-MM-DD'))) FILTER (WHERE e.cancelled_at IS NOT NULL), '[]') AS cancelled
-      FROM assets.expense e
+      FROM assets.expense e JOIN place p ON p.id = e.org_node_id
       WHERE e.tenant_id = a.tenant_id AND e.asset_id = a.id AND e.spent_on BETWEEN ${firstDay}::date AND ${today}::date
     ) s
     WHERE a.lifecycle IN ('ACTIVE', 'IN_TRANSFER') ORDER BY a.id`.execute(transaction);
-  const groups = new Map<AssetClassId, { amounts: string[]; without: number }>();
-  for (const { classId, whole, amount } of rows) {
-    if (!whole) continue;
-    const group = groups.get(classId) ?? { amounts: [], without: 0 };
-    if (amount === null) group.without += 1;
-    else group.amounts.push(amount);
-    groups.set(classId, group);
+  const groupOf = ({ legalNode, classId }: Pick<(typeof rows)[number], 'legalNode' | 'classId'>) => `${legalNode} ${classId}`;
+  const totals = new Map<string, { amounts: string[]; without: number }>();
+  for (const row of rows) {
+    if (!row.whole) continue;
+    const group = totals.get(groupOf(row)) ?? { amounts: [], without: 0 };
+    if (row.amount === null) group.without += 1;
+    else group.amounts.push(row.amount);
+    totals.set(groupOf(row), group);
   }
+  const groups = new Map(
+    [...totals].map(([key, { amounts, without }]) => [key, { compared: amounts.length, without, median: classMedian(amounts, limits.minimumGroup) }]),
+  );
+  // Un constat par équipement et par entité juridique : passé à une autre, il n'est plus comparé aux mêmes.
+  const periodOf = (node: OrgNodeId) => node.toUpperCase();
   const { costMultiple, minimumGroup, periodDays } = limits;
   const settings = { costMultiple, minimumGroup, periodDays };
   const findings: RuleFinding[] = [];
   const insufficient: RuleReport['insufficient'] = [];
   const followed = new Set<string>();
-  const cancellations = new Map<string, (typeof rows)[number]['cancelled']>(rows.map(({ id, cancelled }) => [id, cancelled]));
+  const known = new Map<string, (typeof rows)[number]>(rows.map((row) => [row.id, row]));
   let unseen = 0;
-  for (const { id, entityId, code, classId, className, whole, amount } of rows) {
-    const group = groups.get(classId);
+  for (const row of rows) {
+    const { id, entityId, legalNode, code, className, whole, amount } = row;
+    const group = groups.get(groupOf(row));
     // En service depuis trop peu de jours, ou sans dépense comparable : rien à dire de son coût.
     if (!whole || amount === null || group === undefined) {
       unseen += 1;
       continue;
     }
     followed.add(id);
-    const { result, median } = judgeCost({ amount, group: group.amounts, without: group.without, multiple: costMultiple, minimumGroup });
-    if (result === 'INSUFFICIENT_DATA') insufficient.push({ recordId: id, periodKey: ongoing });
+    const { compared, without, median } = group;
+    const result = judgeCost({ amount, median, without, multiple: costMultiple });
+    if (result === 'INSUFFICIENT_DATA') insufficient.push({ recordId: id, periodKey: periodOf(legalNode) });
     if (!isSignalled(result) || median === null) continue;
     findings.push({
       recordType: 'ASSET',
       recordId: id,
-      periodKey: ongoing,
-      subject: { entityId },
+      periodKey: periodOf(legalNode),
+      subject: { entityId, readAt: legalNode },
       label: code,
       responsibleId: null,
       facts: {
         kind: 'COST_ABOVE_GROUP',
         className,
         amount,
-        median,
+        median: median.value,
         currency,
-        compared: group.amounts.length,
-        without: group.without,
+        compared,
+        without,
         firstDay,
         lastDay: today,
         ...settings,
@@ -99,10 +116,17 @@ export async function costsAboveGroup(transaction: TenantTransaction, limits: Co
       window: { from: firstDay, to: today },
     });
   }
-  // Une dépense annulée depuis le constat : le coût a été mal écrit, il n'a pas baissé.
-  const undermined: RuleReport['undermined'] = (assetId, _period, facts) =>
-    (cancellations.get(assetId) ?? []).some(({ spentOn, cancelledOn }) => cancelledOn >= String(facts['lastDay']) && spentOn >= String(facts['firstDay']));
-  return { findings, periods: [ongoing], insufficient, unseen, settings, followed, undermined };
+  // Une dépense annulée depuis le constat, ou un passage à une autre entité : le coût n'a pas baissé.
+  const undermined: RuleReport['undermined'] = (assetId, periodKey, facts) => {
+    const row = known.get(assetId);
+    if (row === undefined) return false;
+    return (
+      periodOf(row.legalNode) !== periodKey ||
+      row.cancelled.some(({ spentOn, cancelledOn }) => cancelledOn >= String(facts['lastDay']) && spentOn >= String(facts['firstDay']))
+    );
+  };
+  const periods = [...new Set(rows.map(({ legalNode }) => periodOf(legalNode)))];
+  return { findings, periods, insufficient, unseen, settings, followed, undermined };
 }
 
 /**
@@ -155,9 +179,7 @@ export async function documentsEnding(transaction: TenantTransaction, reader: Re
   // Rien n'est renouvelé si la fin n'est pas plus tardive : le document du constat a été écarté.
   const undermined: RuleReport['undermined'] = (assetId, periodKey, facts) => {
     const cover = covers.get(judgedKey(assetId, periodKey));
-    if (cover === undefined || cover.state === 'UNDATED') return false;
-    if (cover.state !== 'VALID') return true;
-    return cover.until !== null && cover.until <= String(facts['until']);
+    return cover?.state === 'VALID' && cover.until !== null && cover.until <= String(facts['until']);
   };
   return {
     findings,

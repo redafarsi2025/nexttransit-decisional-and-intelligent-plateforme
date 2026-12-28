@@ -20,6 +20,9 @@ export interface DocumentInput {
   documents: readonly CoverDocument[];
 }
 
+/** Les dépenses de la classe, dont la règle tire la médiane. */
+export type CostCase = Omit<CostInput, 'median'> & { group: readonly string[]; minimumGroup: number };
+
 const today = '2026-12-01';
 /** Vidange tous les 10 000 km, préavis 1 000 km, tolérance 500 km ; faite le 1er juin à 100 000 km. */
 const oil = { kind: 'KM', interval: '10000', notice: '1000', tolerance: '500' } as const;
@@ -33,7 +36,7 @@ const service = (last: string | null, on = today): ServiceDueInput => ({
 const document = (id: string, from: string | null, to: string | null): CoverDocument => ({ id, from, to, withoutExpiry: false });
 const insurance = (documents: readonly CoverDocument[]): DocumentInput => ({ today, noticeDays: 30, documents });
 
-const cost = (amount: string | null, more: Partial<CostInput> = {}): CostInput => ({
+const cost = (amount: string | null, more: Partial<CostCase> = {}): CostCase => ({
   amount,
   group: ['100000', '120000', '140000', ...(amount === null ? [] : [amount])],
   without: 0,
@@ -46,7 +49,7 @@ const repeat = (more: Partial<RepeatInput>): RepeatInput => ({ found: 0, declare
 
 export const caeCases: {
   'CAE-01': CaseSet<ServiceDueInput>;
-  'CAE-02': CaseSet<CostInput>;
+  'CAE-02': CaseSet<CostCase>;
   'CAE-03': CaseSet<RepeatInput>;
   'CAE-04': CaseSet<StopInput>;
   'CAE-05': CaseSet<DocumentInput>;

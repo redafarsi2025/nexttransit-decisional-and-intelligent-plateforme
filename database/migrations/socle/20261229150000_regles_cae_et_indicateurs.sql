@@ -121,6 +121,39 @@ BEGIN
 END
 $$;
 
+-- ————— Un équipement en cause, des faits qui se lisent plus haut —————
+
+-- CAE-02 compare un équipement à ceux d'autres sites : le constat garde l'équipement pour sujet, et se lit au niveau de
+-- l'entité juridique. L'entité et le lieu ne s'excluent donc plus ; quand le lieu est écrit, c'est lui qui porte les droits.
+ALTER TABLE decision.rule_exception DROP CONSTRAINT rule_exception_scope;
+ALTER TABLE decision.rule_exception ADD CONSTRAINT rule_exception_scope CHECK (num_nonnulls(entity_id, org_node_id) >= 1);
+ALTER TABLE decision.alert DROP CONSTRAINT alert_scope;
+ALTER TABLE decision.alert ADD CONSTRAINT alert_scope CHECK (num_nonnulls(entity_id, org_node_id) >= 1);
+
+-- Reprend le déclencheur de la mission 3.25 : deux alertes d'un même équipement se rapprochent, où qu'elles se lisent.
+CREATE OR REPLACE FUNCTION decision.follow_alert() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE
+  place uuid := coalesce(NEW.org_node_id, (SELECT e.org_node_id FROM org.operational_entity e
+    WHERE e.tenant_id = NEW.tenant_id AND e.id = NEW.entity_id));
+BEGIN
+  INSERT INTO decision.alert_event (tenant_id, alert_id, kind, actor_id, owner_id)
+  VALUES (NEW.tenant_id, NEW.id, 'RAISED', NEW.raised_by, NEW.owner_id);
+  INSERT INTO decision.alert_link (tenant_id, alert_id, related_id, reason)
+  SELECT NEW.tenant_id, NEW.id, a.id, CASE WHEN x.same_subject THEN 'SAME_SUBJECT' ELSE 'SAME_PLACE' END
+  FROM decision.alert a
+  LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
+  CROSS JOIN LATERAL (
+    SELECT a.entity_id IS NOT DISTINCT FROM NEW.entity_id
+        AND (NEW.entity_id IS NOT NULL OR a.org_node_id IS NOT DISTINCT FROM NEW.org_node_id) AS same_subject,
+      coalesce(a.org_node_id, e.org_node_id) = place AS same_place
+  ) x
+  WHERE a.tenant_id = NEW.tenant_id AND a.id <> NEW.id AND a.status <> 'CLOSED'
+    AND daterange(a.window_from, a.window_to, '[]') && daterange(NEW.window_from, NEW.window_to, '[]')
+    AND (x.same_subject OR (x.same_place AND (a.domain <> NEW.domain OR a.org_node_id IS NOT NULL OR NEW.org_node_id IS NOT NULL)));
+  RETURN NULL;
+END
+$$;
+
 -- ————— Les indicateurs —————
 
 -- SHARE : une part d'un nombre d'enregistrements ; COUNT : ce nombre ; USE_PER_FAILURE : l'usage entre deux pannes.

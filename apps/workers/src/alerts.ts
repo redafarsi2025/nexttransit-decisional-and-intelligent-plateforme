@@ -3,6 +3,7 @@
 import { documentsEnding, fillsOverTank, findQuarantinedReadings, fuelToExplain, listMeteredAssets, listTracking } from '@nexttransit/assets';
 import { findContractsPastEnd } from '@nexttransit/commercial';
 import {
+  judgedKey,
   ongoing,
   type EngineRuleCode,
   type IndicatorCode,
@@ -36,7 +37,7 @@ import { RuleViolation, type TenantId } from '@nexttransit/domain';
 import { membersWith } from '@nexttransit/identity';
 import { findBlockedBatches } from '@nexttransit/ingestion';
 import { listTargets, targetReached, verifyReading, type IndicatorTarget } from '@nexttransit/kpi';
-import { downtimeIndicators, findMeasurementsAtLimit, repairsRepeated, serviceIndicators, servicesDue, serviceUsageDays } from '@nexttransit/maintenance';
+import { downtimeIndicators, findMeasurementsAtLimit, repairHistory, repairsRepeated, serviceIndicators, servicesDue, serviceUsageDays } from '@nexttransit/maintenance';
 import { settings } from '@nexttransit/settings';
 import type { JobsOptions } from 'bullmq';
 import { costAboveGroup, sameSystemRepaired, stoppedTooLong } from './cae-rules.js';
@@ -126,7 +127,11 @@ function describe(error: unknown): string {
 
 type Tracked = Awaited<ReturnType<typeof listTracking>>;
 /** Lit une fois ce que tous les lieux partagent, puis répond lieu par lieu. */
-type TargetSource = (transaction: TenantTransaction, tracked: Tracked) => Promise<(question: IndicatorQuestion) => Promise<IndicatorReading>>;
+type TargetSource = (
+  transaction: TenantTransaction,
+  tracked: Tracked,
+  period: IndicatorQuestion['period'],
+) => Promise<(question: IndicatorQuestion) => Promise<IndicatorReading> | IndicatorReading>;
 
 /** Où se calcule un indicateur qui peut avoir une cible. Un indicateur absent d'ici n'est pas vérifié. */
 const targeted: Partial<Record<IndicatorCode, TargetSource>> = {
@@ -135,18 +140,31 @@ const targeted: Partial<Record<IndicatorCode, TargetSource>> = {
     const equipment = await meteredAssets(transaction);
     return (question) => serviceIndicators['FL-03'](transaction, everything, question, equipment);
   },
-  'FL-07': async (transaction) => {
+  'FL-07': async (transaction, _tracked, period) => {
     const windowDays = (await readRuleParameters(transaction, 'CAE-03'))?.windowDays;
-    return (question) => repairsRepeated(transaction, everything, question, windowDays === undefined ? null : Number(windowDays));
+    const history = await repairHistory(transaction, everything, period, windowDays === undefined ? null : Number(windowDays));
+    return (question) => repairsRepeated(history, question);
   },
 };
 
+/** `computed` : les lieux et les mois dont le chiffre a pu être calculé (`judgedKey`). */
+type MonthlyReport = RuleReport & { periods: string[]; computed: Set<string> };
+
 /**
  * KP-TGT-01 : le chiffre du registre, lieu par lieu, comparé à la cible du client. Le mois en cours n'est pas jugé : seul
- * le dernier mois complet l'est, et ceux dont une alerte est encore ouverte. Sans donnée, rien n'est conclu.
+ * le dernier mois complet l'est, et ceux dont une alerte est encore ouverte. Sans donnée, rien n'est conclu. Les ordres d'un
+ * mois passé ne changent plus : sa part d'entretiens à temps ou de réparations répétées ne remonte que si un réglage ou le
+ * parc a changé. Ce n'est pas une correction. Un arrêt déclaré après coup, lui, corrige le mois (FL-01).
  */
 async function indicatorsBelowTarget(transaction: TenantTransaction): Promise<RuleReport> {
-  const report: RuleReport & { periods: string[] } = { findings: [], periods: [], insufficient: [] };
+  const computed = new Set<string>();
+  const report: MonthlyReport = {
+    findings: [],
+    periods: [],
+    insufficient: [],
+    computed,
+    undermined: (siteId, periodKey) => !periodKey.startsWith('FL-01:') && computed.has(judgedKey(siteId, periodKey)),
+  };
   const targets = (await listTargets(transaction)).filter(({ code }) => targeted[code] !== undefined);
   if (targets.length === 0) return report;
   const followed = await followedPeriods(transaction, 'KP-TGT-01');
@@ -163,7 +181,7 @@ async function judgeMonth(
   transaction: TenantTransaction,
   target: IndicatorTarget,
   month: string,
-  report: RuleReport & { periods: string[] },
+  report: MonthlyReport,
 ): Promise<void> {
   const source = targeted[target.code];
   const [year, number] = month.split('-').map(Number) as [number, number];
@@ -174,7 +192,7 @@ async function judgeMonth(
   report.periods.push(periodKey);
   const tracked = await listTracking(transaction, everything, { from: period.from, until: period.to });
   const currency = await tenantCurrency(transaction);
-  const read = await source(transaction, tracked);
+  const read = await source(transaction, tracked, period);
   for (const [siteId, label] of new Map(tracked.map((asset) => [asset.siteId, asset.siteName]))) {
     const question: IndicatorQuestion = { subject: { kind: 'NODE', id: siteId, nodes: [siteId] }, period, currency, meter: null };
     const reading = await read(question);
@@ -182,6 +200,7 @@ async function judgeMonth(
       report.insufficient.push({ recordId: siteId, periodKey });
       continue;
     }
+    report.computed.add(judgedKey(siteId, periodKey));
     const { value } = reading.outcome;
     if (targetReached(target, value, target.target) !== false) continue;
     report.findings.push({

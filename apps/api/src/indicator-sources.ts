@@ -25,6 +25,7 @@ import { AccessDenied, type AssetId, type ContractId, type OrgNodeId } from '@ne
 import { checkReading, demandReadable, readDefinition, type CheckedReading } from '@nexttransit/kpi';
 import {
   downtimeIndicators,
+  repairHistory,
   repairsRepeated,
   repairTime,
   serviceIndicators,
@@ -72,7 +73,8 @@ const onServices =
 /** FL-07 : la fenêtre est celle que le client a donnée à la règle CAE-03, pour que l'alerte et le taux disent la même chose. */
 const repeated: Source = async (transaction, reader, question) => {
   const rule = await readRuleParameters(transaction, 'CAE-03');
-  return repairsRepeated(transaction, reader.maintenance, question, rule?.windowDays === undefined ? null : Number(rule.windowDays));
+  const windowDays = rule?.windowDays === undefined ? null : Number(rule.windowDays);
+  return repairsRepeated(await repairHistory(transaction, reader.maintenance, question.period, windowDays), question);
 };
 
 /** FL-15 : demandé pour un équipement, calculé sur sa classe ; un seul équipement a trop peu de pannes pour une moyenne. */

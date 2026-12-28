@@ -2305,10 +2305,10 @@
         "rounding": "Rounded to two decimals."
       },
       "FL-03-v1": {
-        "text": "Services done within tolerance, divided by the services done in the period and those that were due in it and are still overdue.",
+        "text": "Services done within tolerance, divided by the services done in the period and those that were due in it and exceeded their tolerance, even if done since.",
         "source": "Service plans, signed work orders, meters.",
         "numerator": "Services done within tolerance",
-        "denominator": "Services done that can be checked, plus overdue ones whose due point fell in the period or before",
+        "denominator": "Services done that can be checked, plus those overdue, or done late since, whose due point fell in the period or before",
         "excluded": "Services whose tolerance cannot be checked because the meter was not read during the order.",
         "missing": "With no service done or overdue, there is no figure. A service declared without a work order does not count: it is not signed.",
         "rounding": "Rate rounded down, to one decimal."
@@ -2729,7 +2729,7 @@
       },
       "CAE-02": {
         "name": "Cost well above comparable equipment",
-        "meaning": "The expenses of a piece of equipment exceed the median of its class by the multiple you set. It is an observed gap, not a possible saving."
+        "meaning": "The expenses of a piece of equipment exceed the median of its class, within the same legal entity, by the multiple you set. It is an observed gap, not a possible saving. Only people who can read the expenses of the whole entity see it."
       },
       "CAE-03": {
         "name": "Same system repaired several times",
@@ -2764,7 +2764,7 @@
       "ACTION_OVERDUE": "Action {position} of case #{number}: due by {date}, still not done.",
       "REVIEW_OVERDUE": "Case #{number}: result due for review on {date}, still not recorded.",
       "SERVICE_DUE": "{plan}: {state, select, OVERDUE {overdue, past its tolerance} DUE {due point reached} SOON {due soon} other {probably reached}}. {side, select, DAYS {Due on {due}} LEFT {{amount} left} NOW {Limit reached} other {{amount} past due}} (notice {notice}, tolerance {tolerance}). Last known service on {last}.{order, select, NONE {} other { Work order no. {order}, already open, includes it.}}",
-      "COST_ABOVE_GROUP": "{amount} of expenses from {from} to {to}, against a median of {median} among {compared, plural, one {# piece of equipment} other {# pieces of equipment}} of class {class}. Limit set: {multiple} times the median.{without, plural, =0 {} one { # piece of equipment of the class has no recorded expense.} other { # pieces of equipment of the class have no recorded expense.}}",
+      "COST_ABOVE_GROUP": "{amount} of expenses from {from} to {to}, against a median of {median} among {compared, plural, one {# piece of equipment} other {# pieces of equipment}} of class {class}. Limit set: {multiple} times the median.{without, plural, =0 {} one { # piece of equipment of the class is not counted, for lack of comparable expenses.} other { # pieces of equipment of the class are not counted, for lack of comparable expenses.}}",
       "SAME_SYSTEM_REPAIRED": "{system}: {repairs, plural, one {# closed repair} other {# closed repairs}} between {from} and {to}. Limit set: {limit, plural, one {# repair} other {# repairs}} in {days, plural, one {# day} other {# days}}.",
       "STOPPED_TOO_LONG": "Stopped since {date}.{tooLong, select, yes { The limit set, {stopped, plural, one {# day} other {# days}} of stop, is reached.} other {}}{withoutOrder, select, yes { No work order open since the stop began{orderDays, plural, =0 {} one {, while you expect one after # day} other {, while you expect one after # days}}.} other {}}",
       "DOCUMENT_ENDING": "{document}: {expired, select, yes {expired since {until}} other {valid until {until}}}.{notice, select, NONE {} other { Notice set: {notice}.}}"
@@ -3385,9 +3385,9 @@
     "reducedReliability": "Reduced reliability",
     "doubt": {
       "ESTIMATED": "The due point is estimated from average use: the latest reading is too old to confirm it.",
-      "MISSING_COSTS": "Some equipment of the same class has no recorded expense: the median leaves it out.",
+      "MISSING_COSTS": "Some equipment of the same class has no comparable expenses: the median leaves it out.",
       "DECLARED_SYSTEM": "For some repairs, the system comes only from the report, with no workshop finding.",
-      "PLANNED_STOP": "The stop was planned: days count from its planned end.",
+      "PLANNED_STOP": "HYPOTHESIS (O-03): the stop was planned, so days count from its planned end.",
       "UNDATED_DOCUMENT": "Another document of this kind has no end date: it may be valid.",
       "METER_REPLACED": "The meter goes backwards: it may have been replaced or reset."
     }

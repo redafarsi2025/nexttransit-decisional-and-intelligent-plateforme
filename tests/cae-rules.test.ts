@@ -2,6 +2,7 @@
 // sans eux, ou passée à une autre version sans les revoir, fait échouer ce contrôle.
 import {
   caeRuleVersions,
+  classMedian,
   documentCover,
   judgeCost,
   judgeDocument,
@@ -14,7 +15,7 @@ import {
 } from '@nexttransit/calculation-engine';
 import { ruleCodes } from '@nexttransit/contracts';
 import { describe, expect, it } from 'vitest';
-import { caeCases, type CaseKind, type DocumentInput } from './fixtures/cae-cases.ts';
+import { caeCases, type CaseKind, type CostCase, type DocumentInput } from './fixtures/cae-cases.ts';
 
 type CaeCode = keyof typeof caeCases;
 const codes = Object.keys(caeCases) as CaeCode[];
@@ -22,7 +23,7 @@ const kinds: CaseKind[] = ['PASS', 'FAIL', 'REVIEW_REQUIRED', 'INSUFFICIENT_DATA
 
 const judges: { [Code in CaeCode]: (input: (typeof caeCases)[Code]['cases'][number]['input']) => RuleResult } = {
   'CAE-01': (input) => judgeService(serviceDue(input)).result,
-  'CAE-02': (input) => judgeCost(input).result,
+  'CAE-02': ({ group, minimumGroup, ...input }: CostCase) => judgeCost({ ...input, median: classMedian(group, minimumGroup) }),
   'CAE-03': judgeRepeat,
   'CAE-04': (input) => judgeStop(input).result,
   'CAE-05': (input: DocumentInput) => judgeDocument(documentCover(input), input.documents).result,
@@ -48,7 +49,7 @@ describe('cas de référence des règles CAE', () => {
   }
 
   it('CAE-02 rend la médiane exacte, même entre deux montants', () => {
-    const of = (group: string[]) => judgeCost({ amount: '1', group, without: 0, multiple: '1', minimumGroup: 3 }).median;
+    const of = (group: string[]) => classMedian(group, 3)?.value;
     expect(of(['3', '1', '2.5'])).toBe('2.5');
     expect(of(['1', '2', '2.000001', '9'])).toBe('2');
     expect(of(['1', '2', '2.5', '99999999999999.99'])).toBe('2.25');
