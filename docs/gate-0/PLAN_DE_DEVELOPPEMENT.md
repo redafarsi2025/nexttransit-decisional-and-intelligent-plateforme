@@ -21,7 +21,7 @@
 >
 > L'ordre des vagues 3 à 7 change : **l'entretien et la maintenance passent devant**, base du pilote choisie par le porteur. Le MVP complet reste l'objectif : aucune mission n'est retirée. La fusion de cette révision vaut accord sur l'ordre et sur le contenu du pilote ; les seuils attendent encore Akram.
 
-> **Révision du 28/12/2026, acceptée par le porteur (« oui »).** Une mission s'ajoute, la **3.43 Budget prévisionnel d'entretien**, calculé pour chaque équipement à partir des plans d'entretien et des dépenses passées. L'étape 3 passe à 43 missions. Contenu et limites : « Le budget prévisionnel d'entretien », étape 3. La fusion de cette révision vaut accord sur le contenu et sur la place.
+> **Révision du 28/12/2026.** Le porteur a accepté (« oui ») d'ajouter une mission, la **3.43 Budget prévisionnel d'entretien**, calculé pour chaque équipement à partir des plans d'entretien et des dépenses passées. L'étape 3 passe à 43 missions. Contenu et limites : « Le budget prévisionnel d'entretien », étape 3. La fusion de cette révision vaut accord sur le contenu et sur la place.
 
 # 1. Le nouveau dépôt
 
@@ -267,7 +267,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.41 Application du chauffeur | Terrain, avec Socle pour les comptes | Installée sur le téléphone, en trois langues : son véhicule, puis compteur, panne, plein, contrôle avant départ et mission, saisis même sans réseau ; ses envois en attente, reçus ou refusés | 3.7, 3.8 ; chaque bouton attend sa mission : 3.4, 3.6, 3.26, 3.36 pour les photos |
 | **6. Acheter, stocker, prévoir** | 3.30 Achats et fournisseurs | Gestion | Commandes, réceptions et factures fournisseurs importées, avec leur échéance ; prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | 3.2, 3.24, 3.25 |
 | | 3.31 Stocks | Gestion | Rupture probable avec une fourchette, article qui dort, sortie sans ordre de travail | 3.25, 3.30 |
-| | 3.32 Budget et engagements | Gestion | Budget, dépensé et engagé, par poste et par mois | 3.2, 3.25, 3.30 |
+| | 3.32 Budget et engagements | Gestion | Budget, dépensé et engagé, par poste et par mois | 3.2, 3.25, 3.30 ; 3.43 facultative |
 | | 3.33 Trésorerie prévue | Gestion | Encaissements et paiements attendus, par semaine, avec une fourchette : factures, et charges fixes saisies par le client (salaires en montant global, loyers, crédits, impôts). Une charge fixe non renseignée est signalée, car la prévision serait trop favorable | 3.27, 3.30 |
 | | 3.34 Obligations de l'entreprise | Gestion | Assurances, licences, cautions, déclarations et contrats qui expirent : échéance, responsable et preuve ; aucun montant calculé | 3.24, 3.25, 3.36 |
 | | 3.39 Distances par la route (Valhalla) | Opérations, avec Socle pour la position des sites | Distance prévue entre deux sites, kilomètres à vide, coût estimé d'une mission avant de l'accepter, écart avec le compteur ; commence par un essai mesuré | 3.2, 3.24, 3.26 ; accord de Redha |
@@ -285,7 +285,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 - **Fin de la vague 1** : équipements, arrêts, dépenses et contrats, chaque chiffre ouvert sur ses lignes.
 - **Fin de la vague 2, première démonstration qui nous distingue** : un camion déclaré à l'arrêt a pris du gasoil ; l'alerte montre les deux preuves ; « Décider » ouvre un dossier avec quatre choix chiffrés ; un dossier plus ancien montre le coût prévu à côté du coût réel. Le même dossier, de la décision au résultat, s'ouvre aussi depuis un contrat, avec des coûts saisis par le client.
 - **Fin de la vague 3** : l'entretien complet, d'une échéance ou d'une panne signalée sans réseau jusqu'à la remise en service signée. **La version pilote « engins » est prête**, une fois faites l'étape 4 pour ce secteur, l'étape 5 et les formalités ANPDP.
-- **Vague 4** : après la 3.10, l'usure d'un pneu mesurée à la main et la période où il atteindrait la limite du client. **La version pilote « transport et logistique » est prête**, aux mêmes conditions. Ensuite, les pièces sous garantie, les pannes qui reviennent et ce que les alertes valaient.
+- **Vague 4** : après la 3.10, l'usure d'un pneu mesurée à la main et la période où il atteindrait la limite du client. **La version pilote « transport et logistique » est prête**, aux mêmes conditions. Ensuite, le budget prévisionnel d'entretien, les pièces sous garantie, les pannes qui reviennent et ce que les alertes valaient.
 - **Fin de la vague 5, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire. Le coût de l'équipement vient de la 3.13, les autres sont saisis par le client. En BTPH, le contrat devient un chantier.
 
 La vague 5 n'écrit pas dans les mêmes modules que les vagues 3 et 4 et n'en dépend pas, sauf la première partie de la 3.29 et l'application du chauffeur (3.41) : elle peut avancer en parallèle, avec l'accord séparé pour plusieurs agents. La 3.41 remonte avant le pilote si les conducteurs du client saisissent eux-mêmes ; sinon la saisie par l'atelier et le responsable de parc suffit (3.8).
@@ -326,7 +326,7 @@ La 3.24 le fait la première, pour le contrat et le chantier. Sans elle, la dém
 
 ### Le budget prévisionnel d'entretien (3.43)
 
-La question du client : « combien l'entretien de cet équipement va-t-il me coûter dans les prochains mois ? » Aujourd'hui, le produit connaît les échéances (3.5) et les dépenses (3.2), sans les relier.
+La question du client : « combien l'entretien de cet équipement va-t-il me coûter dans les prochains mois ? » Aujourd'hui, le produit connaît la prochaine échéance de chaque entretien (3.5) et les dépenses (3.2), sans les relier. Le calcul des échéances suivantes, jusqu'à la fin de la période, est à écrire.
 
 **Deux parts, jamais mélangées**
 
@@ -340,16 +340,16 @@ L'usage prévu est l'usage moyen déjà mesuré (3.5), ou celui que le client sa
 **Règles**
 
 - **Aucun coût inventé.** Ni prix de constructeur, ni moyenne du marché, ni hausse des prix ajoutée. Un entretien sans coût est « non chiffré ».
-- **L'inconnu reste inconnu.** Un seul entretien non chiffré, ou un usage inconnu, rend inconnu le total de l'équipement ; la partie connue s'affiche avec ce qui manque. Le total du parc dit combien d'équipements sont chiffrés.
+- **L'inconnu reste inconnu.** Le total d'un équipement n'existe que si les deux parts sont connues. Un entretien non chiffré, un dernier entretien ou un usage inconnu, ou un passé pas encore réglé, et le total est « inconnu » ; la partie connue s'affiche avec ce qui manque. Le total du parc dit combien d'équipements sont chiffrés.
 - **Rien n'est compté deux fois.** Une dépense passée peut avoir payé un entretien prévu, et rien ne le dit aujourd'hui. Le client la rattache à son ordre de travail, ou dit s'il s'agissait d'un entretien prévu. Tant que ce tri n'est pas fini, les deux parts restent côte à côte, sans total. Une dépense exceptionnelle s'écarte avec un motif.
 - **Le risque de panne n'est pas chiffré.** Aucune probabilité, aucune provision. L'écran le dit. Le coût des jours d'arrêt (3.1) reste à part.
-- **Une prévision, pas un budget approuvé.** Elle se recalcule. Une personne peut en retenir une version : datée et figée, elle est comparée à ce qui a été dépensé, sans décomposer l'écart (O-11). La 3.32 la lira comme budget du poste entretien, sans nouvelle saisie.
-- **Mention « estimation, pas encore vérifiée »**, tant qu'Akram n'a pas fixé de seuil dans `12-seuils-de-validation.md`.
+- **Une prévision, pas un budget approuvé.** Elle se recalcule. Une personne peut en retenir une version : datée et figée, elle est comparée à ce qui a été dépensé, sans décomposer l'écart (O-11). La 3.32 pourra la proposer pour le poste entretien ; une personne l'approuve alors, et ce budget est un autre enregistrement, que la prévision ne modifie plus.
+- **Un montant, pas une fourchette**, avec la mention « estimation, pas encore vérifiée » tant que le seuil du dossier 12, ouvert, n'est pas fixé et atteint.
 - Deux devises ne s'additionnent jamais. Les montants demandent le droit de lire les dépenses : l'atelier voit les échéances, pas les coûts.
 
-**Place : en tête de la vague 4, juste après la 3.10.** Tout ce qu'elle attend est déjà fusionné : elle peut remonter si un client la demande avant. La mettre plus haut retarderait le départ du pilote ; après la 3.32, elle attendrait les achats, dont elle n'a pas besoin. Les missions suivantes reculent d'une place.
+**Place : deuxième de la vague 4, juste après la 3.10, pendant le pilote.** Tout ce qu'elle attend est déjà fusionné : elle peut remonter si un client la demande avant, avec l'accord du porteur. La mettre plus haut retarderait le départ du pilote ; après la 3.32, elle attendrait les achats, dont elle n'a pas besoin. Les missions suivantes reculent d'une place.
 
-**À confirmer dans la fiche** : par Akram, les postes d'entretien, la reprise du passé au km ou à l'heure et qui retient une version ; par Redha, le lien facultatif entre une dépense et son ordre de travail, qui touche la table du module Actifs. En attendant, ces choix sont pris par Claude, sur délégation du porteur du 27/12/2026, et se modifient.
+**À confirmer dans la fiche** : par Akram, les postes d'entretien, la reprise du passé au km ou à l'heure et qui retient une version ; par Redha, le module `modules/management-control`, à créer, l'endroit où vit le coût d'un entretien (plans du module Maintenance) et la forme du lien entre une dépense et son ordre de travail (module Actifs ; une dépense enregistrée ne se modifie pas). En attendant, ces choix sont pris par Claude, sur délégation du porteur du 27/12/2026, et se modifient.
 
 ### Limites des nouveaux domaines
 

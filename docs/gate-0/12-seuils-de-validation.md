@@ -31,6 +31,7 @@ Un total de dépenses ou de jours d'arrêt est un **résultat calculé** : il n'
 | **Trésorerie à 4 semaines** | 3.33 | Semaines dont le solde des mouvements réels tombe dans la fourchette | 12 semaines closes | 10 sur 12 | 8 sur 12 ou moins, ou plus de 5 % d'écart dans le même sens trois mois de suite (SD-32) |
 | **Distance par la route** | 3.39 | Écart avec un trajet connu | 20 trajets, pistes comptées à part | Écart médian de 5 % au plus, et 18 trajets sur 20 à moins de 10 % | Sinon, la distance reste saisie |
 | **Coût prévu d'une décision** | 3.13, 3.35 | Écart entre coût prévu et coût réel | 10 décisions revues | Écart médian de 20 % au plus | Plus de 40 % |
+| **Budget prévisionnel d'entretien** (ajouté le 28/12/2026) | 3.43 | Écart entre version retenue et dépensé, par équipement | OUVERT | OUVERT | OUVERT |
 
 **Pourquoi 30 cas et 70 %.** Avec 21 alertes justes sur 30, le vrai taux se situe entre 52 et 83 % environ (intervalle à 95 %) : on peut dire que la règle a raison plus souvent que tort. Avec 14 sur 20, il descend jusqu'à 48 % : on ne le peut pas. Les pannes manquées suivent la même règle, à l'envers.
 
@@ -63,6 +64,6 @@ Probablement peu de taux vérifiés : 60 jours donnent rarement 30 cas par règl
 
 ## 6. À trancher par Akram
 
-- Les cas au minimum et les seuils de la partie 2.
+- Les cas au minimum et les seuils de la partie 2, dont ceux de la 3.43, laissés ouverts.
 - Le délai de 30 jours avant une panne : le même pour tous les systèmes, ou un par système ?
 - Les minimums de la partie 3, d'après ce que les ateliers notent vraiment.

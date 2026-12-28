@@ -242,7 +242,7 @@ Après un avis d'expert sur le plan, le porteur a demandé de préparer les corr
 
 | Passage | Écart | Accord |
 |---|---|---|
-| §3.4 ; chapitre 26 (« Exclu, réservé à V3 : prévision ») | Une prévision du coût d'entretien par équipement entre à l'étape 3 (mission 3.43), sans attendre le contrôle de gestion complet. Elle additionne des échéances et des coûts donnés par le client, et des dépenses passées. Ni prévision statistique, ni scénario, ni enveloppe, ni décomposition d'écart, ni risque de panne chiffré | Ajout au plan : porteur, le 28/12/2026 (« oui »). Contenu et place : porteur, par la fusion. Méthode : Akram ; lien entre dépense et ordre de travail : Redha |
+| §3.4 ; chapitre 26 (« Exclu, réservé à V3 : prévision ») ; annexe N.3 (prévision glissante exclue du premier lot) | Une prévision du coût d'entretien par équipement entre à l'étape 3 (mission 3.43), sans attendre le contrôle de gestion complet. Elle additionne des échéances et des coûts donnés par le client, et des dépenses passées. Une projection simple et transparente, comme le chapitre 18 la permet : ni modèle, ni probabilité, ni scénario, ni enveloppe, ni décomposition d'écart, ni risque de panne chiffré | Ajout au plan : porteur, le 28/12/2026 (« oui »). Contenu et place : porteur, par la fusion. À confirmer : méthode, par Akram ; module, place du coût d'un entretien et lien entre dépense et ordre de travail, par Redha |
 
 ---
 
