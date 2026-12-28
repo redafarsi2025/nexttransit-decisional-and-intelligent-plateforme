@@ -7,7 +7,7 @@
 | État | PROPOSÉ. La fusion vaut accord sur le contenu. Les cibles de la partie 5 sont des HYPOTHÈSES, à fixer avec le client (O-24) |
 | Référence | Document maître, §29.9, §38.5, §38.6 ; plan, étapes 3 à 5 |
 
-Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 43 missions. La version pilote en est la **première livraison à un vrai client**. Elle est étroite, mais rien n'y est à moitié fini.
+Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 44 missions. La version pilote en est la **première livraison à un vrai client**. Elle est étroite, mais rien n'y est à moitié fini.
 
 ## 1. Pour qui
 
@@ -50,9 +50,10 @@ Les fiches de contrats et de chantiers (3.24) sont déjà écrites : le client s
 
 ## 3. Ce que le pilote ne contient pas
 
-- Factures clients, missions et tournées, marge, achats, stocks, budget de l'entreprise et engagements (3.32), trésorerie, obligations, cartes : vagues 5 et 6, qui avancent sans attendre la fin du pilote.
+- Factures clients, missions et tournées, marge, achats, stocks, budget de l'entreprise et engagements (3.32), trésorerie, obligations : vagues 5 et 6, qui avancent sans attendre la fin du pilote.
 - Suivi par conducteur (3.17), note ou classement de personnes.
-- GPS, Traccar, Flespi, capteurs.
+- Positions GPS (3.44), Traccar, Flespi, capteurs : éteints pour un vrai client tant que les formalités ne sont pas faites.
+- Carte des sites (3.40) et distances (3.39) : livrées avant la 3.10, à la demande du porteur du 28/12/2026. Le client peut voir la carte, mais elle n'est pas un critère du pilote. Avec la 3.44, elles retardent le volet transport ; le volet engins n'en dépend pas.
 - Une durée de vie restante, une probabilité de panne, ou une prédiction dite « fiable » : voir la partie 6.
 - Comptabilité, impôts, paie, commandes envoyées à un fournisseur.
 
