@@ -7,7 +7,7 @@
 | État | PROPOSÉ. La fusion vaut accord sur le contenu. Les cibles de la partie 5 sont des HYPOTHÈSES, à fixer avec le client (O-24) |
 | Référence | Document maître, §29.9, §38.5, §38.6 ; plan, étapes 3 à 5 |
 
-Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 44 missions. La version pilote en est la **première livraison à un vrai client**. Elle est étroite, mais rien n'y est à moitié fini.
+Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 45 missions. La version pilote en est la **première livraison à un vrai client**. Elle est étroite, mais rien n'y est à moitié fini.
 
 ## 1. Pour qui
 
@@ -16,7 +16,7 @@ Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 
 | Secteur | BTPH | Transport, logistique |
 | Contenu | Gestion de flotte, entretien et maintenance | Gestion de flotte, entretien et maintenance, **prédiction** |
 | Compteur | Heures moteur, km si besoin | Kilomètres, heures si besoin |
-| Prêt après | Vague 3 | Vague 3 et mission 3.10 |
+| Prêt après | Vague 3 et mission 3.45 | Vague 3, missions 3.45 et 3.10 |
 
 **Un seul produit, un seul code.** Le secteur change les réglages : classes d'équipements, compteurs, plans, vocabulaire. La prédiction ne se bloque pas pour les engins, elle n'y est simplement pas promise au départ.
 
@@ -38,11 +38,12 @@ Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 
 | Être alerté : entretien dû, panne qui revient, équipement bloqué, document qui expire, coût anormal, compteur douteux, faits qui se contredisent | 3.12, 3.23 première partie, 3.25 | Les deux |
 | **Décider** : réparer, reporter, remplacer ou ne rien faire ; agir, puis comparer le résultat à ce qui était prévu | 2.5, 3.13, 3.35, 3.37 | Les deux |
 | Voir en arrivant ce qu'on doit traiter | 3.29 première partie | Les deux |
+| Inviter son équipe et régler les rôles, à partir de ceux proposés pour son activité | 3.45 | Les deux |
 | **Prévoir l'usure des pneus** : période où chacun atteindrait la limite du client | 3.10, avec le calcul de la 3.20 | Transport et logistique |
 
 Les fiches de contrats et de chantiers (3.24) sont déjà écrites : le client s'en sert s'il le souhaite. Elles ne sont pas un critère du pilote.
 
-**Dix-huit missions avant le pilote** pour le volet transport, dix-sept pour le volet engins. Au 28/12/2026, quinze sont fusionnées, la 3.23 première partie, la 3.35, la 3.5, la 3.13, la 3.6, la 3.4, la 3.7, la 3.36 et la 3.12 comprises ; trois restent à finir : 3.8 (écrite, à fusionner), 3.29 première partie, puis 3.10.
+**Dix-neuf missions avant le pilote** pour le volet transport, dix-huit pour le volet engins : la 3.45, rôles réglés par le client, s'ajoute le 28/12/2026. Ce jour-là, seize sont fusionnées, la 3.8 comprise ; trois restent à finir : 3.29 première partie, 3.45, puis 3.10 pour le transport.
 
 **Livré pendant le pilote, sans bloquer son départ** : 3.43 (budget prévisionnel d'entretien, ajouté le 28/12/2026), 3.9 (pièces et garantie), 3.20 (plaquettes et batterie), 3.11 (réparation qui n'a pas tenu), 3.21 (appoints anormaux), 3.22 et 3.23 seconde partie (autres règles), 3.38 (ce que valaient les alertes). Chaque livraison est annoncée au client.
 
@@ -53,7 +54,7 @@ Les fiches de contrats et de chantiers (3.24) sont déjà écrites : le client s
 - Factures clients, missions et tournées, marge, achats, stocks, budget de l'entreprise et engagements (3.32), trésorerie, obligations : vagues 5 et 6, qui avancent sans attendre la fin du pilote.
 - Suivi par conducteur (3.17), note ou classement de personnes.
 - Positions GPS (3.44), Traccar, Flespi, capteurs : éteints pour un vrai client tant que les formalités ne sont pas faites.
-- Carte des sites (3.40) et distances (3.39) : livrées avant la 3.10, à la demande du porteur du 28/12/2026. Le client peut voir la carte, mais elle n'est pas un critère du pilote. Avec la 3.44, elles retardent le volet transport ; le volet engins n'en dépend pas.
+- Carte des sites (3.40) et distances (3.39) : livrées avant la 3.10, à la demande du porteur du 28/12/2026. Le client peut voir la carte, mais elle n'est pas un critère du pilote. Avec la 3.44, elles retardent le volet transport. Le volet engins n'en a pas besoin, mais la 3.45, qu'il attend, vient après elles, sauf si une entreprise volontaire se présente.
 - Une durée de vie restante, une probabilité de panne, ou une prédiction dite « fiable » : voir la partie 6.
 - Comptabilité, impôts, paie, commandes envoyées à un fournisseur.
 
