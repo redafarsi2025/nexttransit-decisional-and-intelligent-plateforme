@@ -252,6 +252,14 @@ Après un avis d'expert sur le plan, le porteur a demandé de préparer les corr
 | §10.9, S-21 | Aucun changement de règle. Lecture retenue : une position en `TEST_ONLY` peut s'afficher sur la carte, marquée « essai », sans aucun effet métier. En attendant la console (3.18), le mode se règle par une commande sur le serveur, inscrite au journal | Décidé par Claude sur délégation du 27/12/2026 ; à revoir par Redha |
 | §32.9 | La carte (3.40) n'attend plus l'essai de Valhalla, qui garde sa place avant le code de la 3.39. Chaque site peut porter une position, posée à la main | Ordre : porteur, le 28/12/2026. Colonne commune : décidé par Claude sur délégation ; à revoir par Redha |
 
+## 4.10 Rôles réglés par chaque client, demandés le 28/12/2026
+
+| Passage | Écart | Accord |
+|---|---|---|
+| §31.5, O-07 ; schéma du noyau (`iam.role`, `iam.role_permission`, communs à tous) | Les rôles du §31.5 deviennent des modèles, rangés par activité. Chaque client copie, renomme et règle les siens (mission 3.45) ; le rôle administrateur reste fixe. Le détail des tables s'ajoutera à la partie 5 avec la mission | Porteur, le 28/12/2026 (« ok ») ; contenu et place : porteur, par la fusion. Modèles à confirmer par Akram, tables par Redha |
+| ARB-21, §1.7, §6.6 : trois packs sectoriels | Les modèles de rôles accompagnent les packs, et existent aussi pour la distribution, qui n'a pas de pack. Aucun quatrième pack | Porteur, le 28/12/2026 (« ok ») |
+| §14.10 : limites selon le montant, la criticité, la sécurité ou l'obligation | Aucun changement : un seul montant maximum par rôle (3.35), tous domaines confondus. La 3.45 le montre avec les droits, sans ajouter d'autre limite | PROPOSÉ, à confirmer par Akram |
+
 ---
 
 # 5. Corrections à reporter dans le document maître

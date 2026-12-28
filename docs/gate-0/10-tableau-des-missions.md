@@ -1,8 +1,8 @@
-# Tableau des 44 missions de l'étape 3
+# Tableau des 45 missions de l'étape 3
 
 | Champ | Valeur |
 |---|---|
-| Date | État relevé sur GitHub le 24 décembre 2026 ; missions 3.43 et 3.44 ajoutées, carte avancée le 28 décembre 2026 |
+| Date | État relevé sur GitHub le 24 décembre 2026 ; missions 3.43 à 3.45 ajoutées, carte avancée le 28 décembre 2026 |
 | Rôle | Dire pour chaque mission où elle en est, ce qu'elle attend, quand elle est acceptée et par qui. Ce que le client voit reste dans `PLAN_DE_DEVELOPPEMENT.md`, qui fixe aussi l'ordre |
 | Mise à jour | À chaque fusion, par la mission suivante, avec `docs/HANDOFF.md` |
 
@@ -53,6 +53,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.40** Carte des sites et des équipements | À faire, attend le fond de carte | *3.1*, *3.7*, *3.24*, *3.25* | Lisible en arabe ; rien n'est demandé à un serveur extérieur ; un site sans position est dans « à placer », jamais caché ; un équipement en transfert le dit ; un équipement hors de son périmètre n'apparaît pas | Akram, Redha | M | Hors pilote |
 | **3.44** Positions GPS | À faire, attend le compte Flespi | 3.40 | Doublon, désordre, trou et boîtier inconnu essayés ; positions d'essai sans effet métier (S-21) ; refusées par le serveur pour un vrai client sans récépissé ; lectures au carnet | Akram, Redha | G | Hors pilote |
 | **3.39** Distances par la route | À faire, essai d'abord | *3.2*, *3.24*, 3.40, accord de Redha ; 3.26 pour les missions | Vingt trajets connus comparés selon le dossier 12 ; hors route : « non calculable » | Redha | M | Hors pilote |
+| **3.45** Rôles réglés par le client | À faire | *1.2*, *1.3*, *3.35* | Le rôle d'un client est invisible et sans effet chez un autre ; après la reprise, chaque personne a exactement les mêmes droits ; personne ne donne plus que ce qu'il a ; le dernier administrateur reste ; un droit retiré est refusé dès la requête suivante | Akram, Redha | G | Avant |
 | **3.10** Pneus et chenilles, un par un | À faire | *3.2*, 3.6, calcul 3.20 | Un pneu garde son histoire en changeant de position ou de véhicule ; la période annoncée est gardée et porte sa mention (dossier 12) | Akram, Redha | G | Avant, transport et logistique |
 | **3.43** Budget prévisionnel d'entretien | À faire | *3.2*, *3.5*, *3.37* | Le budget d'un équipement se refait à la main depuis ses échéances et ses dépenses ; un coût, un dernier entretien ou un réglage absent rend le total « inconnu » ; aucune dépense comptée dans les deux parts ; risque de panne « non chiffré » | Akram, Redha | M | Pendant |
 | **3.9** Pièce remplacée et garantie | À faire | *3.2*, 3.6 | Une pièce rachetée sous garantie est signalée ; un remplacement ouvre une nouvelle série de mesures | Akram, Redha | M | Pendant |
@@ -80,12 +81,12 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.18** Console de la plateforme | À faire | Socle | L'équipe NextTransit ne voit aucune donnée d'un client sans accès accordé et visible ; second facteur obligatoire | Redha | G | Après, avant le deuxième client |
 | **3.19** Rapport mensuel, Excel et PDF | À faire, attend O-44 | *3.25*, 3.29, 3.35, *3.37* | Chiffres égaux à l'écran ; relu avant envoi ; formules dangereuses neutralisées dans l'export | Akram, Redha | G | Après |
 
-**Missions prêtes à partir**, sans changer l'ordre du plan : 3.40 après la 3.29 première partie, dès que le fond de carte est accessible ; 3.30 et 3.18 dès maintenant, 3.43 aussi mais sans passer devant le pilote ; 3.27 une fois son module nommé (O-45).
+**Missions prêtes à partir**, sans changer l'ordre du plan : 3.40 après la 3.29 première partie, dès que le fond de carte est accessible ; 3.30, 3.18 et 3.45 dès maintenant, 3.43 aussi mais sans passer devant le pilote ; 3.27 une fois son module nommé (O-45).
 
 ## 3. Les chemins qui décident de la date
 
-- **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie. La 3.12 est fusionnée et ouvre la 3.29. La 3.8 est fusionnée ; la 3.29 première partie est écrite, à fusionner.
-- **Volet transport et logistique** : le même chemin, plus 3.6 → 3.10. La carte (3.40, 3.44, 3.39), avancée le 28/12/2026, passe avant la 3.10 et retarde ce volet ; le volet engins n'en dépend pas.
+- **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie, puis à la 3.45. La 3.12 est fusionnée et ouvre la 3.29. La 3.8 est fusionnée ; la 3.29 première partie est écrite, à fusionner.
+- **Volet transport et logistique** : le même chemin, 3.45 comprise, plus 3.6 → 3.10. La carte (3.40, 3.44, 3.39), avancée le 28/12/2026, passe avant la 3.10 et retarde ce volet. Le volet engins n'en a pas besoin, mais il attend la 3.45, placée après elle ; la 3.45 passe devant si une entreprise volontaire se présente.
 - **Contrat expliqué** : 3.27 → 3.26 → 3.28 → 3.29 seconde partie, indépendant du pilote.
 - **Hors du code** : hébergement et ANPDP (O-04), entreprise volontaire (O-01). Un retard sur l'un d'eux retarde le pilote plus sûrement qu'une mission.
 
