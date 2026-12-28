@@ -244,6 +244,14 @@ Après un avis d'expert sur le plan, le porteur a demandé de préparer les corr
 |---|---|---|
 | §3.4 ; chapitre 26 (« Exclu, réservé à V3 : prévision ») ; annexe N.3 (prévision glissante exclue du premier lot) | Une prévision du coût d'entretien par équipement entre à l'étape 3 (mission 3.43), sans attendre le contrôle de gestion complet. Elle additionne des échéances et des coûts donnés par le client, et des dépenses passées. Une projection simple et transparente, comme le chapitre 18 la permet : ni modèle, ni probabilité, ni scénario, ni enveloppe, ni décomposition d'écart, ni risque de panne chiffré | Ajout au plan : porteur, le 28/12/2026 (« oui »). Contenu et place : porteur, par la fusion. À confirmer : méthode, par Akram ; module, place du coût d'un entretien et lien entre dépense et ordre de travail, par Redha |
 
+## 4.9 Carte et positions GPS avancées, demandées le 28/12/2026
+
+| Passage | Écart | Accord |
+|---|---|---|
+| §3.4 (G4 après la première mise en service), §38.2, ARB-22 ; §4.3 de ce dossier | Le Gate G4 passe avant la mise en service, par la mission 3.44. Il s'appuie sur le G1, fait, pour la réception ; pour l'affichage, la carte de la 3.40 précède la fin du G3. Le parcours sans GPS reste complet. Les positions restent éteintes pour un vrai client | Porteur, le 28/12/2026 (« ok ») ; texte : porteur, par la fusion |
+| §10.9, S-21 | Aucun changement de règle. Lecture retenue : une position en `TEST_ONLY` peut s'afficher sur la carte, marquée « essai », sans aucun effet métier. En attendant la console (3.18), le mode se règle par une commande sur le serveur, inscrite au journal | Décidé par Claude sur délégation du 27/12/2026 ; à revoir par Redha |
+| §32.9 | La carte (3.40) n'attend plus l'essai de Valhalla, qui garde sa place avant le code de la 3.39. Chaque site peut porter une position, posée à la main | Ordre : porteur, le 28/12/2026. Colonne commune : décidé par Claude sur délégation ; à revoir par Redha |
+
 ---
 
 # 5. Corrections à reporter dans le document maître

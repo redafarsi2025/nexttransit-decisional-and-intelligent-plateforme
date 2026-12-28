@@ -23,6 +23,8 @@
 
 > **Révision du 28/12/2026.** Le porteur a accepté (« oui ») d'ajouter une mission, la **3.43 Budget prévisionnel d'entretien**, calculé pour chaque équipement à partir des plans d'entretien et des dépenses passées. L'étape 3 passe à 43 missions. Contenu et limites : « Le budget prévisionnel d'entretien », étape 3. La fusion de cette révision vaut accord sur le contenu et sur la place.
 
+> **Seconde révision du 28/12/2026 : la carte passe en priorité.** Demandée et acceptée par le porteur (« ok »). Ordre : **3.40**, carte des sites et des équipements, sans boîtier, juste après la 3.29 première partie ; **3.44**, positions GPS, mission nouvelle ; puis **3.39**, distances par la route. L'étape 3 passe à 44 missions. La 3.10 (pneus) et la 3.43 (budget d'entretien) reculent de trois places, comme toute la suite. Contenu et limites : « Cartes, positions et distances », étape 3.
+
 # 1. Le nouveau dépôt
 
 | Sujet | Proposition |
@@ -59,7 +61,7 @@ Chaque étape finit par une preuve et par votre accord. La suivante ne commence 
 
 ### La version pilote, première livraison
 
-Le premier client n'attend pas les 43 missions. Il reçoit une version plus étroite, mais finie : gestion de flotte, entretien et maintenance.
+Le premier client n'attend pas les 44 missions. Il reçoit une version plus étroite, mais finie : gestion de flotte, entretien et maintenance.
 
 | Volet | Contenu | Prêt après |
 |---|---|---|
@@ -112,7 +114,7 @@ Chaque domaine montre ses faits, leur coût, trois règles au plus et un dossier
 | Domaine | Ce que le client voit | Décision aidée | Mission |
 |---|---|---|---|
 | **Clients, contrats et chantiers** | Recettes, dépenses rattachées, marge observée, factures en retard, contrats qui expirent | Renégocier, relancer, arrêter | 3.24, 3.27, 3.28, 3.34 |
-| **Opérations** | Missions ou rotations en retard et leur motif, retours à vide, travail fait mais non facturé ; kilomètres prévus et carte | Réaffecter, regrouper, refuser | 3.26, 3.39, 3.40 |
+| **Opérations** | Missions ou rotations en retard et leur motif, retours à vide, travail fait mais non facturé ; kilomètres prévus, carte et positions | Réaffecter, regrouper, refuser | 3.26, 3.39, 3.40, 3.44 |
 | **Achats et fournisseurs** | Prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | Changer, négocier, grouper | 3.30 |
 | **Stocks** | Rupture probable, article qui dort, sortie sans ordre de travail | Commander, transférer, solder | 3.31 |
 | **Budget** | Dépensé et engagé, comparés au budget de chaque poste | Autoriser, reporter, réaffecter | 3.32 ; pour l'entretien, 3.43 |
@@ -199,7 +201,7 @@ Aucun ne dépend de la flotte ou de la maintenance. Un nouveau domaine (finance,
 | **C. Décision** | Moteurs de règles et de calcul, indicateurs, salle de contrôle | Six règles CAE, règles du catalogue et règles croisées, alertes, indicateurs, rapports, calcul des jours d'arrêt, prix de l'attente, données qui manquent, passeport |
 | **D. Terrain et interface** | `packages/ui`, saisie mobile, synchronisation | Nouveau logo « NextTransit » à faire approuver, couleurs et polices Cadran, arabe de droite à gauche, hors ligne, application du chauffeur |
 | **E. Console de la plateforme** | Écrans et routes de l'administrateur du SaaS | Création et suspension des clients, abonnements, choix de la source télématique, supervision |
-| **F. Opérations** | `modules/operations` et ses écrans | Missions, tournées et rotations ; distances et carte |
+| **F. Opérations** | `modules/operations` et ses écrans | Missions, tournées et rotations ; carte, positions et distances |
 | **G. Gestion** | `modules/inventory` (achats, stocks), `modules/management-control` (marge, budget, trésorerie) ; module des factures clients et des obligations à nommer avec Redha | Factures et retards de paiement, marge observée, achats, stocks, budget, trésorerie, obligations |
 | **Contrôleur** | N'écrit aucun code de module | Relit, cherche à casser l'isolation et les calculs, accepte ou refuse |
 
@@ -228,6 +230,8 @@ Parc, entretiens, dépenses, stock et coût par chantier existent déjà, y comp
 
 **La 3.23 en deux parties.** Les règles 1, 3, 4 et 5 lisent des données qui existent déjà : immobilisations, compteurs, dépenses, ordres et dossiers. Les règles 2 et 6 attendent les documents (3.7) et les échéances (3.5). La jonction de la règle 1 avec DQ-ODO-01 vient avec la 3.22.
 
+**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.10 et la suite reculent de trois places. Le volet « engins » du pilote n'attend pas la 3.10, il n'est donc pas retardé. **Le volet « transport et logistique » l'est** : il part après la 3.10.
+
 ### Ordre des missions
 
 Une mission, une branche, un contrôle séparé, une demande de fusion. Les missions d'une même vague peuvent avancer en parallèle si elles n'ont aucun fichier en commun.
@@ -251,6 +255,9 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.12 Six règles CAE et indicateurs | Décision | Les six règles et les indicateurs du premier lot, posés sur le moteur d'alertes | 3.2 à 3.7, 3.25 |
 | | 3.8 Interface commune, saisie hors ligne et code QR sur l'actif | Terrain | Signaler une panne depuis le téléphone, sans réseau ; aucun doublon, conflit montré, reprise après coupure (voir « Saisie hors ligne ») | Contrats de 2.3 à 3.6 |
 | | 3.29 Accueil par rôle, première partie | Décision | Ce que chacun doit traiter dans son périmètre : alertes, entretiens dus, ordres, actions et revues ; chaque chiffre s'ouvre sur ses preuves | 3.1, 3.5, 3.12, 3.25, 3.35, 3.37 |
+| **3 bis. La carte, demandée en priorité** | 3.40 Carte des sites et des équipements, sans boîtier | Opérations, avec Socle pour la position des sites | Une carte de l'Algérie hébergée chez nous, en trois langues : chaque équipement sur son site, avec ses alertes et ses arrêts ; un clic ouvre sa fiche ; une personne place les sites à la main | 3.1, 3.7, 3.24, 3.25 ; fond de carte à télécharger |
+| | 3.44 Positions GPS | Socle pour la réception, puis Opérations pour l'écran | Dernière position, heure du dernier signal, source et trajet du jour ; sans boîtier, la carte de la 3.40 continue. Essais avec des positions fictives | 3.40 ; compte et jeton Flespi ; image de Traccar |
+| | 3.39 Distances par la route (Valhalla) | Opérations | Distance entre deux sites et coût estimé d'un trajet ; commence par un essai mesuré. Les kilomètres à vide et l'écart avec le compteur d'une mission s'y ajoutent avec la 3.26 | 3.2, 3.24, 3.40 ; accord de Redha |
 | **4. Prédire et apprendre de l'atelier** | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés ; **écran de tendance d'usure du pneu**, avec le calcul de la 3.20 ; chaque période annoncée est gardée pour être comparée au remplacement réel | 3.2, 3.6, calcul 3.20 |
 | | 3.43 Budget prévisionnel d'entretien | Gestion | Ce que l'entretien de chaque équipement devrait coûter sur la période choisie, puis ce qu'il a coûté ; ce qui n'est pas chiffré est dit | 3.2, 3.5, 3.37 |
 | | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
@@ -270,8 +277,6 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.32 Budget et engagements | Gestion | Budget, dépensé et engagé, par poste et par mois | 3.2, 3.25, 3.30 ; 3.43 facultative |
 | | 3.33 Trésorerie prévue | Gestion | Encaissements et paiements attendus, par semaine, avec une fourchette : factures, et charges fixes saisies par le client (salaires en montant global, loyers, crédits, impôts). Une charge fixe non renseignée est signalée, car la prévision serait trop favorable | 3.27, 3.30 |
 | | 3.34 Obligations de l'entreprise | Gestion | Assurances, licences, cautions, déclarations et contrats qui expirent : échéance, responsable et preuve ; aucun montant calculé | 3.24, 3.25, 3.36 |
-| | 3.39 Distances par la route (Valhalla) | Opérations, avec Socle pour la position des sites | Distance prévue entre deux sites, kilomètres à vide, coût estimé d'une mission avant de l'accepter, écart avec le compteur ; commence par un essai mesuré | 3.2, 3.24, 3.26 ; accord de Redha |
-| | 3.40 Carte des sites et des missions | Opérations | Sites, chantiers et missions sur une carte de l'Algérie, en trois langues ; pointer un lieu sur la carte | 3.39 |
 | **7. Aller plus loin** | 3.14 Ce que vous ne voyez pas encore | Décision | La prochaine donnée à saisir pour répondre à une question | 3.12 |
 | | 3.15 État de santé par système | Maintenance | Critique, à surveiller, contrôlé sans anomalie ou inconnu ; aucun score | 3.5, 3.6, 3.9 |
 | | 3.16 Passeport de l'équipement | Décision | Historique vérifiable par code QR, à montrer à un acheteur ou à un donneur d'ordre | 3.9 ; contrôle de sécurité de l'accès externe |
@@ -285,12 +290,13 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 - **Fin de la vague 1** : équipements, arrêts, dépenses et contrats, chaque chiffre ouvert sur ses lignes.
 - **Fin de la vague 2, première démonstration qui nous distingue** : un camion déclaré à l'arrêt a pris du gasoil ; l'alerte montre les deux preuves ; « Décider » ouvre un dossier avec quatre choix chiffrés ; un dossier plus ancien montre le coût prévu à côté du coût réel. Le même dossier, de la décision au résultat, s'ouvre aussi depuis un contrat, avec des coûts saisis par le client.
 - **Fin de la vague 3** : l'entretien complet, d'une échéance ou d'une panne signalée sans réseau jusqu'à la remise en service signée. **La version pilote « engins » est prête**, une fois faites l'étape 4 pour ce secteur, l'étape 5 et les formalités ANPDP.
+- **Vague 3 bis** : après la 3.40, le parc sur la carte de l'Algérie, sans boîtier. Après la 3.44, un véhicule fictif se déplace sur cette carte.
 - **Vague 4** : après la 3.10, l'usure d'un pneu mesurée à la main et la période où il atteindrait la limite du client. **La version pilote « transport et logistique » est prête**, aux mêmes conditions. Ensuite, le budget prévisionnel d'entretien, les pièces sous garantie, les pannes qui reviennent et ce que les alertes valaient.
 - **Fin de la vague 5, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire. Le coût de l'équipement vient de la 3.13, les autres sont saisis par le client. En BTPH, le contrat devient un chantier.
 
 La vague 5 n'écrit pas dans les mêmes modules que les vagues 3 et 4 et n'en dépend pas, sauf la première partie de la 3.29 et l'application du chauffeur (3.41) : elle peut avancer en parallèle, avec l'accord séparé pour plusieurs agents. La 3.41 remonte avant le pilote si les conducteurs du client saisissent eux-mêmes ; sinon la saisie par l'atelier et le responsable de parc suffit (3.8).
 
-**À retirer d'abord si le délai se tend** : 3.42, puis 3.40 et 3.39, puis 3.15, 3.16 et 3.14, puis 3.21. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
+**À retirer d'abord si le délai se tend** : 3.42, puis 3.39, puis 3.15, 3.16 et 3.14, puis 3.21. Parmi les règles croisées : aucun plein enregistré, deux entretiens en un seul arrêt, prix au litre.
 
 Le calcul de la 3.20 ne lit ni la base ni les écrans : il peut être écrit et testé à part, avant les missions qui lui fournissent des mesures.
 
@@ -308,7 +314,7 @@ Un seul fichier suffit pour commencer : date, équipement ou site, contrat ou ch
 | Accidents, amendes | Montant | Prise en charge par l'assurance, après la mise en service |
 | Location d'engins | Montant | Engin loué alors qu'un engin à soi est libre, après la mise en service |
 | Équipement qui dort | — | Jours payés sans travail, après la mise en service : demande des relevés réguliers |
-| Kilomètres à vide | — | 3.26 (OPS-13), puis 3.39 |
+| Kilomètres à vide | — | 3.26 (OPS-13), avec le calcul de la 3.39 |
 | Salaires | Montant global par site, contrat ou chantier, jamais par personne | — |
 | Sous-traitance, loyers, frais généraux | Montant par site, contrat ou chantier | 3.28, 3.32 |
 
@@ -347,7 +353,7 @@ L'usage prévu est l'usage moyen déjà mesuré (3.5), ou celui que le client sa
 - **Un montant, pas une fourchette**, avec la mention « estimation, pas encore vérifiée » tant que le seuil du dossier 12, ouvert, n'est pas fixé et atteint.
 - Deux devises ne s'additionnent jamais. Les montants demandent le droit de lire les dépenses : l'atelier voit les échéances, pas les coûts.
 
-**Place : deuxième de la vague 4, juste après la 3.10, pendant le pilote.** Tout ce qu'elle attend est déjà fusionné : elle peut remonter si un client la demande avant, avec l'accord du porteur. La mettre plus haut retarderait le départ du pilote ; après la 3.32, elle attendrait les achats, dont elle n'a pas besoin. Les missions suivantes reculent d'une place.
+**Place : deuxième de la vague 4, juste après la 3.10, pendant le pilote ; la vague 3 bis passe avant.** Tout ce qu'elle attend est déjà fusionné : elle peut remonter si un client la demande avant, avec l'accord du porteur. La mettre plus haut retarderait le départ du pilote ; après la 3.32, elle attendrait les achats, dont elle n'a pas besoin. Les missions suivantes reculent d'une place.
 
 **À confirmer dans la fiche** : par Akram, les postes d'entretien, la reprise du passé au km ou à l'heure et qui retient une version ; par Redha, le module `modules/management-control`, à créer, l'endroit où vit le coût d'un entretien (plans du module Maintenance) et la forme du lien entre une dépense et son ordre de travail (module Actifs ; une dépense enregistrée ne se modifie pas). En attendant, ces choix sont pris par Claude, sur délégation du porteur du 27/12/2026, et se modifient.
 
@@ -372,7 +378,31 @@ Les règles de chaque domaine se choisissent dans la réserve de `08-regles-du-m
 - **Le passeport prouve que l'historique n'a pas changé après la saisie**, pas que la saisie était vraie.
 - **Comparer deux marques ou deux fournisseurs** demande assez de cas ; sinon « données insuffisantes ».
 
-### Cartes et distances
+### Cartes, positions et distances
+
+**La carte des sites et des équipements (3.40)**
+
+- **Pourquoi elle peut partir maintenant.** Le plan la faisait attendre la 3.39, donc la 3.26 et les factures (3.27). Elle n'en a pas besoin : le site de chaque équipement, ses arrêts et ses alertes existent déjà. Il lui manque deux choses : la position des sites et le fond de carte. Les missions s'y afficheront avec la 3.26.
+- **Position d'un site** : facultative, posée ou corrigée à la main sur la carte, avec auteur et date. Table commune, donc écrite par Socle ; choix pris par Claude sur délégation du porteur du 27/12/2026, modifiable par Redha.
+- **La carte dit « sur le site », jamais « ici ».** Sans boîtier, l'équipement est montré sur son site enregistré. Un site sans position reste dans une liste « à placer », avec ses équipements ; il n'est ni caché, ni placé au hasard.
+- Chacun ne voit que son périmètre. L'atelier ne voit aucun montant.
+- **Fond de carte** : un extrait de l'Algérie du fond [Protomaps](https://docs.protomaps.com/basemaps/downloads), tiré d'OpenStreetMap, dans un seul fichier sur notre serveur. Le navigateur n'appelle aucun service extérieur, polices comprises. Tracé des frontières et noms arabes relus par le porteur avant toute démonstration.
+
+**Les positions GPS (3.44)**, en deux demandes de fusion
+
+1. **Réception et essai par Flespi.** Boîte de réception commune, rattachement d'un boîtier à un équipement, quarantaine d'un boîtier inconnu, puis affichage. Les positions fictives viennent de [TrackBox](https://flespi.com/blog/trackbox-gps-tracking-device-emulator), l'émulateur gratuit de Flespi. **La plateforme va chercher les positions chez Flespi** : aucun accès de plus n'est ouvert sur le serveur.
+2. **Traccar, source principale**, sur notre serveur, avec sa propre base ; rattrapage des trous ; Flespi en secours. Essais avec des trames fictives envoyées par nos tests.
+
+- **À l'écran** : dernière position, heure du dernier signal, source, trajet du jour. Un signal ancien montre son âge. Aucune position reçue : l'équipement reste montré sur son site.
+- **Modes de Flespi (§10.9)** : éteint au départ. En mode essai, les positions portent la marque « essai », dans un client de démonstration ; elles ne changent ni alerte, ni indicateur, ni compteur. L'administrateur du SaaS choisit le mode ; en attendant la console (3.18), par une commande sur le serveur, inscrite au journal.
+- **Offre gratuite de Flespi** ([limites](https://flespi.com/en/docs/restrictions), lues le 28/12/2026) : deux appareils, donc deux véhicules fictifs au plus ; compte supprimé après 60 jours sans activité.
+- **Jeton Flespi** : à droits limités, lecture seule des messages, distinct de celui que TrackBox utilise. Il se saisit sur le serveur, jamais dans le dépôt, ni dans une conversation. Les essais automatiques n'en ont pas besoin.
+- **Acceptée quand** les essais du Gate G4 et S-21 passent : doublon, désordre, trou, boîtier inconnu, deux clients isolés, retour de Flespi à Traccar sans doublon.
+- **Exclus** : zones et alertes d'entrée ou de sortie, vitesse, suivi, note ou classement des conducteurs. La vitesse n'est ni affichée ni conservée.
+
+**Loi 18-07 : les positions restent éteintes pour un vrai client.** Une position dit où se trouve la personne qui conduit. Pour les allumer, il faut le récépissé ANPDP, l'information des conducteurs et la durée de conservation (90 jours proposés, §37.1) ; pour Flespi, service tiers dont le lieu d'hébergement reste à établir, aussi l'analyse de transfert (O-34). Aucun réglage ne contourne ce verrou. La carte de la 3.40, elle, ne montre aucune position de personne.
+
+**Les distances (3.39)**
 
 Demandées par le porteur le 23/12/2026. Étude, sources et essai : [Valhalla dans NextTransit](https://claude.ai/artifact/WQfXSPGdbJ7XW6aGKSsLcr).
 
@@ -383,6 +413,7 @@ Demandées par le porteur le 23/12/2026. Étude, sources et essai : [Valhalla da
 - **Aucun itinéraire « autorisé aux poids lourds »** : les limites de poids et de hauteur manquent presque partout en Algérie dans OpenStreetMap.
 - **Un écart avec le compteur est à expliquer**, il n'accuse personne. Sa limite est réglée par le client.
 - Valhalla n'est pas ouvert sur Internet, ne reçoit aucun nom de client ou de conducteur, et ne garde aucune position dans ses journaux. S'il s'arrête, les missions continuent.
+- **Sans la 3.26**, la 3.39 compare un trajet entre deux sites ; le calcul propre à une mission attend la 3.26.
 - La mention « © OpenStreetMap », avec son lien, s'affiche sur chaque carte et dans chaque rapport qui en montre une.
 
 ### Saisie hors ligne
@@ -560,8 +591,8 @@ Le contenu livré et les critères proposés sont dans `09-version-pilote.md`. U
 
 | Ordre | Travail | Condition |
 |---|---|---|
-| 1 | Traccar, avec Flespi pour les essais et le secours | Gate G4 |
-| 2 | Trajets GPS replacés sur les routes par Valhalla, kilomètres mesurés, part de piste là où la surface est connue | Traccar ; un point toutes les 1 à 10 secondes ; missions 3.39 et 3.40 ; conditions du suivi par conducteur |
+| 1 | Positions GPS chez un vrai client : Traccar, avec Flespi en secours | Construites par la 3.44 ; formalités ANPDP, et O-34 pour Flespi |
+| 2 | Trajets GPS replacés sur les routes par Valhalla, kilomètres mesurés, part de piste là où la surface est connue | Traccar ; un point toutes les 1 à 10 secondes ; missions 3.39, 3.40 et 3.44 ; conditions du suivi par conducteur |
 | 3 | Conduite : vitesse, freinages, accélérations, ralenti ; baisse brutale du niveau de carburant | Boîtier qui transmet ces mesures, conducteur identifié, conditions du suivi par conducteur |
 | 4 | Optimisation des intervalles, analyse de survie, consommation de pièces | Assez de pannes et de remplacements enregistrés |
 | 5 | Registre des modèles, puis premiers algorithmes : refroidissement et carburant | Mesures réelles d'un véhicule ; voir le tableau ci-dessous |
@@ -634,7 +665,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 # 4. Délai et coût
 
 - **Étape 0 :** quelques heures de travail de ma part, hors téléchargements, avis juridique et vos relectures.
-- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 42 missions, celle du 28/12/2026 à 43 : ses vagues permettent de montrer le produit avant la fin.
+- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 42 missions, celles du 28/12/2026 à 44 : ses vagues permettent de montrer le produit avant la fin.
 - **Ce qui décidera du délai :** votre temps de relecture, les formalités ANPDP et la relecture en arabe et en anglais. Ajouter des agents n'y change rien.
 - **Taille de chaque mission** : petite, moyenne ou grande, dans `10-tableau-des-missions.md`, comparée aux missions déjà écrites. Ce n'est pas une durée.
 - **Coût :** aucun logiciel payant n'est prévu. Les agents consomment l'usage de votre abonnement Claude, davantage à l'étape 3.
@@ -676,8 +707,10 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.43 une par une, dans l'ordre du 24/12/2026 complété le 28/12/2026, une fois cette révision fusionnée | Oui |
-| Télécharger dans le cloud, pour l'essai de la 3.39, la carte de l'Algérie, le fond de carte et l'image de Valhalla (environ 1,2 Go) | Oui |
+| Lancer les missions 3.1 à 3.44 une par une, dans l'ordre du 24/12/2026 modifié le 28/12/2026, une fois cette révision fusionnée | Oui |
+| Télécharger dans le cloud le fond de carte (3.40), puis la carte de l'Algérie et l'image de Valhalla pour l'essai de la 3.39 (environ 1,2 Go en tout) | Oui |
+| Télécharger dans le cloud l'image de Traccar pour la 3.44 (216 Mo) | Oui |
+| Recevoir la position d'un vrai véhicule, ou payer une offre Flespi | **Non : accord séparé, après les formalités** |
 | Commencer un travail de la feuille de route « après le MVP », dont le test d'intrusion, ou un pilote avec des données réelles | **Non : accord séparé** |
 | Ouvrir un compte de développeur Google, payer son inscription et publier l'application (3.42) | **Non : accord séparé** |
 | Télécharger d'autres images lourdes, lancer quatre agents à l'étape 3, fusionner, déployer, supprimer, payer | **Non : accord séparé** |

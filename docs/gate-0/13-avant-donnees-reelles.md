@@ -14,7 +14,7 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 - Une délibération de l'ANPDP fixe les conditions de désignation du délégué, selon [TSA, 28/12/2025](https://www.tsa-algerie.com/protection-de-donnees-personnelles-nouvelle-obligation-en-algerie/). À obtenir auprès de l'autorité.
 - Selon une [analyse non officielle](https://www.upgrowth.dz/journal-officiel/loi-25-11-delegue-protection-donnees-personnelles), la loi ne prévoit ni seuil de taille pour ce délégué, ni période de transition. À confirmer par le juriste.
 - Le délai de **cinq jours** pour déclarer une violation est dans la partie pénale du texte (art. 45 bis 8). Son application à notre service reste à confirmer ; en attendant, nous prévenons le client dès que nous savons.
-- Aucun texte de l'ANPDP sur la géolocalisation des véhicules n'a été trouvé. Le pilote n'en a pas besoin.
+- Aucun texte de l'ANPDP sur la géolocalisation des véhicules n'a été trouvé. Le pilote n'en a pas besoin : les positions GPS (3.44) restent éteintes pour un vrai client tant que cette question, les formalités et, pour Flespi, l'analyse de transfert (O-34) ne sont pas réglées.
 
 | ☐ | Exigence | État au 24/12/2026 | Preuve attendue | Qui |
 |---|---|---|---|---|

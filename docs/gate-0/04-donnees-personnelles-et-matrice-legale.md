@@ -23,7 +23,9 @@
 | D-16 | Code et nom d'un client ou d'un fournisseur, s'il est une personne physique | Clients et fournisseurs particuliers | `commercial.third_party` ; copies dans `ingest` et dans le fournisseur écrit sur une dépense (`assets.expense`) | Rattacher contrats et dépenses | Client | Courante ; ni coordonnées, ni numéro fiscal ; lecture au carnet |
 | D-11 | Identifiants fiscaux d'une entreprise individuelle | Entrepreneurs | `org.legal_entity` | Identification | Client | Courante |
 
-**Absent du premier lot :** position GPS, biométrie, santé, permis de conduire, note individuelle de conduite ou de travail.
+**Position d'un véhicule (3.44).** Donnée personnelle dès qu'une personne conduit : **déplacements, profilage possible**. Positions fictives seulement ; éteinte pour un vrai client sans récépissé ANPDP, information des conducteurs et durée de conservation. Flespi est un service tiers, au lieu d'hébergement à établir : analyse de transfert d'abord (O-34). Ligne à ajouter au tableau avec la mission.
+
+**Absent du premier lot :** biométrie, santé, permis de conduire, note individuelle de conduite ou de travail.
 
 ## 2. Règles appliquées dès la conception
 

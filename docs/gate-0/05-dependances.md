@@ -18,7 +18,7 @@ Versions et licences relevées le 19/12/2026 dans le registre npm et sur Docker 
 | Caddy, relais du **serveur d'essai** seulement | 2.11.9 ; **accord à donner avec la demande de fusion qui l'ajoute** | Apache-2.0 | `caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0` | 25 Mo | Essais |
 | SeaweedFS, pièces jointes | 4.59, mission 3.36, ADR-009 | Apache-2.0 | `chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef` | 301 Mo | 3 |
 | ClamAV, antivirus | 1.5.5, mission 3.36, accord du 27/12/2026 | GPL-2.0, service séparé et non modifié | `clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd` | 160 Mo | 3 |
-| Traccar | 6.18.1 | À archiver avec la version | `traccar/traccar:6.18.1` | 216 Mo | G4 |
+| Traccar | 6.18.1 | À archiver avec la version | `traccar/traccar:6.18.1` | 216 Mo | 3.44 |
 | Valhalla (distances, trajets GPS) | 3.9.3, à figer après l'essai | MIT ; contient GEOS, LGPL-2.1 : **accord de Redha à donner** | `ghcr.io/valhalla/valhalla:3.9.3` | 249 Mo | 3.39 |
 
 Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai de l'étape 0 demande environ 320 Mo.** PostGIS n'est utile qu'avec les cartes et la télématique ; le prendre dès le départ évite un changement d'image plus tard.
@@ -50,7 +50,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Parcours navigateur | `@playwright/test` | 1.66.1 | Apache-2.0 |
 | Qualité | `eslint`, `typescript-eslint`, `dependency-cruiser` | 10.17.0, 8.76.0, 18.9.1 | MIT |
 | Cartes (3.40) | `maplibre-gl` | 6.23.0 | BSD-3-Clause |
-| Cartes (3.40), proposés | `pmtiles`, `@mapbox/mapbox-gl-rtl-text` (arabe) | 4.5.0, 1.0.0 | BSD-3-Clause, BSD-2-Clause |
+| Cartes (3.40), proposés | `pmtiles`, `@protomaps/basemaps` (style), `@mapbox/mapbox-gl-rtl-text` (arabe) | 4.5.0, 5.7.2, 1.0.0 | BSD-3-Clause pour les deux premiers, BSD-2-Clause |
 
 **Polices :** IBM Plex Sans et IBM Plex Sans Arabic, SIL OFL 1.1, servies localement avec leur licence.
 
@@ -68,6 +68,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | `@nestjs/cli` | `npm audit` signale `minimatch`, gravité basse | Outil de construction seulement ; corrigé par une version forcée ou accepté par écrit |
 | Toute dépendance en faille ou abandonnée | E-03, §32.6 | Analyse à chaque envoi ; faille haute : correction, remplacement ou exception datée signée par Redha ; le code passe par une interface interne pour pouvoir changer |
 | Valhalla | GEOS, sous LGPL, est nécessaire à sa construction ; l'image PostGIS le contient déjà | Service séparé et non modifié. Ne pas installer `@valhallajs/valhallajs`, qui l'intégrerait à notre code |
+| Fond de carte Protomaps (3.40) | Extrait de l'Algérie, à copier chez nous : l'éditeur déconseille l'appel direct et ne garde les versions quotidiennes qu'une semaine | Garder le fichier, sa date et son empreinte hors du dépôt ; taille à mesurer |
 | Données OpenStreetMap | Licence ODbL | Mention « © OpenStreetMap » avec lien ; données non modifiées, sinon la version modifiée doit pouvoir être fournie |
 | PostGIS | Licence GPL | Utilisé comme service séparé ; obligations à confirmer avant toute distribution d'image |
 | Flyway | Licence de l'édition gratuite et prise en charge de PostgreSQL 19 non confirmées le 19/12/2026 | Écarté au profit de `dbmate` |

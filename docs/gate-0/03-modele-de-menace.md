@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Méthode | Parcours des flux du premier lot, avec les six familles STRIDE |
-| Portée | Application web, API, jobs, base, fichiers, saisie mobile, imports, sauvegardes. Hors portée : Traccar et Flespi, traités au Gate 4 |
+| Portée | Application web, API, jobs, base, fichiers, saisie mobile, imports, sauvegardes. Hors portée : Traccar et Flespi, dont les menaces s'ajoutent ici avec la mission 3.44, avant son code |
 | Révision | À chaque gate et à chaque changement d'architecture |
 | État | À signer par Redha |
 

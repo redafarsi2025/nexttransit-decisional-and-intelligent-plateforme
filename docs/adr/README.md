@@ -10,7 +10,7 @@ Les 24 décisions du §39.2, rédigées pour signature. « Proposée » : la rec
 | 004 | Machines à états internes, définitions versionnées | Une instance garde sa version | Pas d'éditeur visuel en H1 | Acceptée |
 | 005 | Identité globale et appartenances ; aucun `tenant_id` sur l'utilisateur | Une personne peut travailler pour plusieurs organisations | Une étape de choix de l'organisation | Acceptée |
 | 006 | RLS forcée et contexte par transaction ; quatre rôles de base distincts | L'isolation ne dépend pas d'un oubli dans le code | Toute requête passe par une transaction | Acceptée, essai réussi |
-| 007 | Traccar auto-hébergé, base séparée, webhook et réconciliation ; Flespi en essais et secours | §10 | Hors du premier lot | Acceptée |
+| 007 | Traccar auto-hébergé, base séparée, webhook et réconciliation ; Flespi en essais et secours | §10 | Avancé le 28/12/2026 : mission 3.44 | Acceptée |
 | 008 | Jumeau DT-0 et DT-1 en H1 | Suffit aux décisions du premier lot | Aucune simulation | Acceptée |
 | 009 | Fichiers derrière une interface compatible S3. SeaweedFS avec la mission 3.36, y compris en développement | Même comportement partout | 301 Mo de plus à télécharger | Acceptée le 27/12/2026 |
 | 010 | Valkey et BullMQ pour les tâches ; la base reste la source de vérité | Libre, répandu | Un service de plus à surveiller | Acceptée, essai réussi |
