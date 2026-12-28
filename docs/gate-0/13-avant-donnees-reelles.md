@@ -26,7 +26,8 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 | ☐ ⛔ | **Deux registres des traitements**, responsable et sous-traitant (art. 41 bis 2) | Inventaire dans le dossier 04 ; pas de registre | Registres remplis | Akram |
 | ☐ ⛔ | **Carnet automatisé**, consultations comprises (art. 41 bis 3) | Construit, en ajout seul. **Manque** : les communications (e-mails), que la loi couvre ; le nom d'un fournisseur lu sur une dépense (O-40), et une revue de toutes les lectures de personnes | Essai S-04 sur chaque écran qui montre une personne | Redha |
 | ☐ ⛔ | **Personnes informées** : salariés, conducteurs, techniciens | Rien | Texte dans leur langue, date | Client, juriste |
-| ☐ ⛔ | **Droits des personnes** : accès, rectification, opposition, avec un registre des demandes (dossier 04, partie 4) | Rien | Contact publié, délais validés, essai d'une demande | Akram, juriste |
+| ☐ ⛔ | **Droits des personnes** : accès, rectification, opposition, avec un registre des demandes (dossier 04, partie 4) | **Partiel au 28/12/2026** : correction d'une personne ou d'un tiers seulement ; ni demande, ni extrait, ni opposition, ni effacement. Détail : plan, étape 5 | Contact publié, délais validés (dix jours pour rectifier ou effacer, art. 35, à confirmer), essai d'une demande chez un client sans effet chez un autre | Akram, juriste, Redha |
+| ☐ ⛔ | **Données personnelles dans le journal d'audit**, où rien ne s'efface : adresses d'invitation, textes libres, identifiants fiscaux | Elles y sont copiées (constaté le 28/12/2026) | Choix écrit, colonne par colonne ; essai : une adresse invitée n'est plus dans `ops.audit_log` | Redha |
 | ☐ ⛔ | **Durées de conservation** approuvées, et effacement à l'échéance (§37.1, O-17) | Proposées ; **aucun effacement automatique dans le code** | Durées signées ; essai d'effacement et d'anonymisation | Juriste, Redha |
 | ☐ ⛔ | **Aucun flux hors d'Algérie** sans autorisation : e-mails, sauvegardes, support (art. 44 et 45) | Dépend du serveur (O-04) | Matrice des flux signée | Redha, juriste |
 | ☐ | **Étude d'impact** pour les traitements proches du profilage | Portée à confirmer (art. 45 bis 6) | Étude, ou avis écrit qu'elle n'est pas due | Juriste |
@@ -39,7 +40,7 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 
 | ☐ | Exigence | État au 24/12/2026 | Preuve attendue | Qui |
 |---|---|---|---|---|
-| ☐ ⛔ | **Isolation entre clients** essayée sur chaque table, route et tâche | En place : `verify` tourne sur chaque demande. **Mais `main` n'est pas protégée** : GitHub laisserait fusionner malgré un échec | `verify` réussi sur la version livrée ; aucune ligne « non couvert » pour une fonction livrée ; `main` protégée, `verify` exigé | Contrôleur, Redha |
+| ☐ ⛔ | **Isolation entre clients** essayée sur chaque table, route et tâche | En place : `verify` tourne sur chaque demande. **Mais `main` n'est pas protégée** : GitHub laisserait fusionner malgré un échec | `verify` réussi sur la version livrée ; aucune ligne « non couvert » pour une fonction livrée ; essai sur trois clients fictifs (plan, « Quand l'étape 3 est finie ») ; `main` protégée, `verify` exigé | Contrôleur, Redha |
 | ☐ ⛔ | **Pièces jointes** : analyse antivirus, type réel vérifié, accès par droit, essai entre deux clients | Fait dans la 3.36, à fusionner. Reste : sauvegarder le volume des fichiers avec la base, et dire combien de temps ils se gardent | `tests/isolation/attachments.test.ts` ; essai de restauration des fichiers | Redha |
 | ☐ ⛔ | **Fichiers exportés** : droits de la personne, formules neutralisées, effacement (7 jours proposés, §37.1), export inscrit au journal | Aucun export n'existe | Essais avec le premier export | Redha |
 | ☐ ⛔ | **Second facteur** pour les rôles privilégiés et le support | En place | Essai sur le serveur réel | Redha |
@@ -63,6 +64,7 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 | ☐ | Exigence | État au 24/12/2026 | Preuve attendue | Qui |
 |---|---|---|---|---|
 | ☐ ⛔ | **Surveillance** : service arrêté, disque, file bloquée, sauvegarde ratée, connexions refusées, journal des événements altéré | Une seule adresse de contrôle (`/health`) ; aucune alerte | Panne provoquée, alerte reçue | Redha |
+| ☐ | **Suivi par client** : erreurs, charge, stockage, et alerte sur celui qui ralentit les autres | **Absent au 28/12/2026** ; les journaux ne disent pas quel client est touché. Détail : plan, étape 5 | Panne provoquée chez un client fictif, retrouvée par son identifiant ; mesures lues pour trois clients | Redha |
 | ☐ ⛔ | **Procédure d'incident de sécurité** : qui décide, qui prévient le client et l'autorité, comment on isole | Niveaux d'incident écrits (§35.3) ; pas de procédure | **Un exercice** de violation de données, avec son compte rendu (§29.9) | Redha, Akram |
 | ☐ ⛔ | **Journal de sécurité** : connexions, échecs, changements de droits, avec durée de garde | Journal d'audit en place ; connexions et adresse réseau absentes | Essai de lecture | Redha |
 | ☐ | **Charge** : palier pilote du §34.2, avec un vrai mois de saisies, dix personnes en même temps et un gros import pendant l'usage | Rien de mesuré sur un serveur | Rapport face aux objectifs du §34.3 | Redha |

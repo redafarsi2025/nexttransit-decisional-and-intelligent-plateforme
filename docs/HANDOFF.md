@@ -40,6 +40,10 @@
 | 3.12 Six règles CAE et cinq indicateurs | Fusionnée dans `main` (demande 60, le 28/12/2026) ; fiche `docs/missions/3.12-six-regles-cae-et-indicateurs.md`. Débloque la 3.29 première partie, la 3.23 seconde partie, la fin de la 3.22 et la 3.14 |
 | 3.8 Saisie sans réseau et code QR | Écrite, à fusionner ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41. Suite : 3.29 première partie |
 
+## Étape 3 en cours
+
+**Critère de fin : isolation testée sur trois clients fictifs.** Un essai lancé par `pnpm verify`, sur un vrai PostgreSQL (Testcontainers), charge les trois clients de `demo:load` et prouve qu'aucun n'atteint les deux autres, sur chaque table, chaque route et chaque tâche de fond. À écrire avant la version pilote. Pas encore atteint au 28/12/2026 : les attaques se font aujourd'hui entre deux clients. Texte complet : `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`, « Quand l'étape 3 est finie ». Hors de l'étape 3, à faire avant le premier client réel : droits des personnes et suivi par client (même document, étape 5).
+
 ## Ce qu'apporte la 1.3b
 
 - Second facteur TOTP (application d'authentification) obligatoire pour un rôle qui a une permission privilégiée (`iam.permission.privileged`) et pour un accès support. Connexion en deux temps : `POST /session/open` rend 202, puis `POST /session/second-factor`. Le jeton change à la vérification du code et à l'activation.

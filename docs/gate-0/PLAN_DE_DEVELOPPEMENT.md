@@ -109,6 +109,16 @@ Missions restantes : **2.5** dossier et décision, **2.6** disponibilité calcul
 
 Le produit aide à décider dans **toute l'activité de l'entreprise** : argent, clients, contrats et chantiers, opérations, achats, stocks, équipements, obligations. La maintenance est un domaine parmi d'autres. Tout ce qui suit marche sans boîtier, avec des saisies et des fichiers. Une donnée absente s'affiche « non renseignée », jamais zéro.
 
+### Quand l'étape 3 est finie
+
+Critère de fin, ajouté par le porteur le 28/12/2026 : **l'isolation est testée sur trois clients fictifs.** Toutes les missions de l'étape sont fusionnées, et un essai de `tests/isolation/`, lancé par `pnpm verify` sur le dernier commit de `main`, réussit ceci :
+
+1. il démarre un vrai PostgreSQL avec Testcontainers et y charge les trois clients de `pnpm demo:load` (transport, logistique, BTPH) ;
+2. il ajoute une ligne chez chacun dans toute table que la démonstration laisse vide ; puis, depuis chacun, sur chaque table d'un client, chaque route et chaque tâche de fond, il vise un enregistrement existant des deux autres, en lecture, en modification et en suppression. L'accès est refusé ou ne touche aucune ligne, aucune réponse ne contient un identifiant des deux autres, et leurs données n'ont pas changé ;
+3. il échoue si une table, une route ou une tâche manque à sa liste ; il retire lui-même la règle d'isolation d'une table, dans une transaction annulée, et constate la fuite.
+
+**État au 28/12/2026 : pas encore atteint.** Les attaques, table par table et route par route, se font entre deux clients (`tables.test.ts`, `http.test.ts`). `demo.test.ts` charge les trois clients fictifs, mais ne tente aucun accès de l'un à l'autre. Il reste à réunir les deux dans un seul essai. Le premier client n'attend pas la fin de l'étape 3 : cet essai s'écrit donc avant la version pilote, puis reste vert jusqu'à la fin de l'étape.
+
 ### Une même méthode dans chaque domaine
 
 Chaque domaine montre ses faits, leur coût, trois règles au plus et un dossier de décision, à partir de fichiers importés ou de saisies. Il est assez complet pour décider ; il ne remplace pas le logiciel de comptabilité ou de magasin du client.
@@ -608,6 +618,44 @@ Chaque pack propose les postes de dépense, les systèmes et les points de mesur
 La liste complète, à cocher avant toute donnée réelle, est dans `13-avant-donnees-reelles.md`. Elle ajoute à cette étape des travaux absents du code au 24/12/2026 : registres et désignations exigés par les lois 18-07 et 25-11, verrou des formalités (S-08), effacement à l'échéance, surveillance et procédure d'incident.
 
 Sauvegarde et restauration chronométrées, test de charge, contrôle de sécurité, guide de démarrage, export des données d'un client. Le choix du serveur et les formalités ANPDP (O-04) doivent être réglés avant toute donnée réelle. Le déploiement demande un accord séparé.
+
+### Avant le premier client réel : trois points vérifiés dans le code
+
+Demandés par le porteur le 28/12/2026, vérifiés le même jour sur `main` à `6d07d81`, en lisant le code, en lançant les essais et en provoquant des pannes sur un serveur local avec les trois clients fictifs. Les points 1 et 2 ne sont **pas** dans l'étape 3 et ne retardent pas la carte. Leurs cases sont dans `13-avant-donnees-reelles.md`.
+
+| Point | Verdict |
+|---|---|
+| 1. Demandes d'accès, de rectification et d'effacement | **Partiel** : une partie de la rectification existe, le reste est absent |
+| 2. Suivi par client : erreurs, charge, stockage | **Absent**, sauf une trace d'erreur en base |
+| 3. Critère de fin de l'étape 3 | **Était absent**, écrit le 28/12/2026 : « Quand l'étape 3 est finie » |
+
+**1. Droits des personnes** (loi 18-07, art. 34 à 36)
+
+| Maillon | Verdict | Preuve |
+|---|---|---|
+| Recevoir une demande liée à un client et à une personne | Absent | Aucune route ni écran ; table `privacy.data_subject_request` prévue au dossier 01, dans aucune migration |
+| Accès : rendre à une personne tout ce qui la concerne | Absent | Aucun export, aucune recherche par personne |
+| Rectification | Partiel | Fait pour une personne à qui l'on confie un équipement (`correctPerson`, `modules/organization/src/people.ts`) et pour un tiers (`POST /third-parties/:id/details`). Absent pour le nom et l'adresse e-mail d'un utilisateur |
+| Effacement ou anonymisation | Absent | L'application n'a le droit de supprimer ni fiche de personne, ni compte, ni membre, ni invitation (`database/isolation.json` ; refus constaté dans la base pour une fiche) |
+| Opposition | Absent | Aucune route, aucun réglage par personne. Le client peut seulement interdire de nommer toute personne (`org.person_policy`) |
+| Essai : une demande chez A ne touche pas B | Fait pour ces deux rectifications ; aucun pour l'effacement, qui n'existe pas | `tests/isolation/http.test.ts`, « la session d'un autre client n'atteint rien, route par route » |
+| Trace : qui, quand, sur quoi, résultat | Partiel | La correction est au journal d'audit, sans le nom (`custody.test.ts`, `contracts.test.ts`), en ajout seul (`journal.test.ts`). Celle d'une personne est aussi inscrite au carnet, lu dans le code mais sans essai. La demande, sa date et son résultat ne sont écrits nulle part, et aucun écran ne lit ces journaux |
+
+À construire : le registre des demandes avec leur échéance, l'extrait d'une personne, la correction d'un compte, l'opposition, l'anonymisation, et l'essai de A vers B pour chacun. Deux points à trancher d'abord :
+
+- **Délai.** L'article 35 donne dix jours pour rectifier ou effacer, sans frais. Sa portée après la loi 25-11 est à confirmer par le juriste.
+- **Données qui ne s'effacent pas.** Le journal d'audit copie des lignes entières, et la base y refuse toute modification. Il garde ainsi l'adresse e-mail de chaque invitation, des textes libres qui peuvent citer quelqu'un (description d'une anomalie, motif) et les identifiants fiscaux d'une entreprise. C'est contraire au dossier 04, partie 2, qui veut des données effaçables sans casser l'historique ; la limite est déjà notée dans `docs/security/matrice-isolation.md`. À corriger avant la première donnée réelle : ensuite, ces lignes ne pourront plus être nettoyées. Choix à faire par Redha.
+
+**2. Suivi par client**
+
+| Maillon | Verdict | Preuve |
+|---|---|---|
+| Client dans les journaux | Absent | La même panne provoquée chez deux clients écrit deux fois la même ligne : `Erreur interne : error 42501`, puis la pile, sans client, route ni numéro de requête. Même chose dans le service de fond : `Règle CAE-01 non vérifiée : error, 42501`. Le client en est retiré exprès (`apps/workers/src/alerts.ts`, `events.ts`). Une requête réussie ou refusée n'écrit rien |
+| Requêtes et erreurs comptées par client | Absent | Aucun compteur de requêtes ni d'erreurs, même global ; seulement des limites de tentatives par réseau et par personne (`apps/api/src/limits.ts`). Seule trace par client, en base : `decision.rule_run`, qui dit quelle règle n'a pas été vérifiée. `events.dead_letter` est prête, mais aucun consommateur n'est encore branché |
+| Stockage par client | Absent | Aucune requête de taille, même globale. La base étant commune, `pg_total_relation_size` donne la taille d'une table, pas celle d'un client. `evidence.attachment.size_bytes` permettrait déjà la somme des fichiers |
+| Client qui ralentit les autres | Absent | Ni seuil ni alerte ; `statement_timeout` vaut 0, une requête peut durer sans fin. Seul plafond par client : 1 Gio de photos en cours d'envoi (`pendingTenantMebibytes`) |
+
+À construire : une ligne de journal structurée avec l'identifiant du client, jamais son nom ; requêtes, erreurs et durée comptées par client ; lignes et fichiers par client, mesurés chaque jour ; une alerte au-delà d'un seuil réglable, à fixer par Redha ; une durée maximale par requête, des limites par client et des files équitables (menace T-27, dossier 03).
 
 ### Restauration testée avant le premier client
 
