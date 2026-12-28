@@ -10,6 +10,7 @@ import { AssetsController } from './assets.controller.js';
 import { attachmentRoute, AttachmentsController } from './attachments.controller.js';
 import { AvailabilityController } from './availability.controller.js';
 import { Backend } from './backend.js';
+import { Basemap } from './basemap.js';
 import type { ApiConfig } from './config.js';
 import { ContractsController } from './contracts.controller.js';
 import { CustodyController } from './custody.controller.js';
@@ -26,6 +27,7 @@ import { IndicatorsController } from './indicators.controller.js';
 import { InspectionsController } from './inspections.controller.js';
 import { LanguagesController } from './languages.controller.js';
 import { MaintenanceController } from './maintenance.controller.js';
+import { MapController } from './map.controller.js';
 import { Limits } from './limits.js';
 import { MembersController } from './members.controller.js';
 import { OrganizationController } from './organization.controller.js';
@@ -35,7 +37,7 @@ import { SessionController } from './session.controller.js';
 
 @Module({})
 class AppModule {
-  static with(backend: Backend): DynamicModule {
+  static with(backend: Backend, basemap: Basemap): DynamicModule {
     return {
       module: AppModule,
       controllers: [
@@ -63,9 +65,11 @@ class AppModule {
         IndicatorsController,
         FieldController,
         AttachmentsController,
+        MapController,
       ],
       providers: [
         { provide: Backend, useValue: backend },
+        { provide: Basemap, useValue: basemap },
         { provide: Limits, useValue: new Limits(backend.valkey) },
       ],
     };
@@ -74,6 +78,7 @@ class AppModule {
 
 export async function createApp(config: ApiConfig): Promise<NestFastifyApplication> {
   const backend = new Backend(config);
+  const basemap = await Basemap.open(config.mapFile);
   // Aucun formulaire n'envoie plus que quelques champs.
   const formLimit = settings.api.formMaxKibibytes * 1024;
   const adapter = new FastifyAdapter({ bodyLimit: formLimit, trustProxy: config.trustProxy });
@@ -89,7 +94,7 @@ export async function createApp(config: ApiConfig): Promise<NestFastifyApplicati
     const fileRoute = fileRoutes.find(({ method, url }) => [route.method].flat().includes(method) && route.url === url);
     if (fileRoute) route.bodyLimit = fileRoute.limit;
   });
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(backend), adapter);
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(backend, basemap), adapter);
   app.useGlobalGuards(new AccessGuard(app.get(Reflector), backend));
   app.useGlobalFilters(new ErrorsFilter());
   app.enableShutdownHooks();

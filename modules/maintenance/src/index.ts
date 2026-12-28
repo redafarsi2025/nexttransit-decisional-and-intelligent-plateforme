@@ -15,7 +15,7 @@ export { repairTime, repairHistory, repairsRepeated, serviceIndicators, usageBet
 export type { ClassUse } from './work-indicators.js';
 export { listDefects, rejectDefect, reportDefect, triageDefect } from './defects.js';
 export type { DefectChange, DefectSummary, NewDefect, ReportedDefect, Triage } from './defects.js';
-export { declareDowntime, endDowntime, listDowntimes } from './downtimes.js';
+export { declareDowntime, endDowntime, listDowntimes, stoppedAmong } from './downtimes.js';
 export type { DowntimeEnd, DowntimeSummary, NewDowntime } from './downtimes.js';
 export { listMeasurementUnits, listSystems } from './systems.js';
 export type { AssetSystem, ListedCode, MeasurementUnit } from './systems.js';

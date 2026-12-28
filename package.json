@@ -20,6 +20,7 @@
     "db:init": "node tools/db-init.ts",
     "db:migrate": "node tools/db-migrate.ts",
     "db:seal": "node tools/db-seal.ts",
+    "map:fetch": "node tools/map-fetch.ts",
     "demo:load": "node tools/demo.ts load",
     "demo:remove": "node tools/demo.ts remove",
     "demo:reset": "node tools/demo.ts reset",

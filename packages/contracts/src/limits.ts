@@ -108,3 +108,6 @@ export const repeatMinutes = 10;
 
 /** Au-delà, l'indicateur ne s'ouvre pas : la personne choisit une période plus courte. */
 export const indicatorLineLimit = 50_000;
+
+/** Position d'un site en degrés décimaux (WGS 84). Six décimales : une dizaine de centimètres. */
+export const positionLimits = { latitude: 90, longitude: 180, decimals: 6 } as const;

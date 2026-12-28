@@ -54,6 +54,7 @@
     "assets": [1, 20000],
     "workOrders": [1, 5000]
   },
+  "map": { "tileDays": [1, 365] },
   "worker": { "databaseConnections": [1, 100] },
   "indicators": { "minimumFailures": [2, 100] },
   "proposals": {

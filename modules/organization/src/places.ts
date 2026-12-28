@@ -9,6 +9,7 @@ export const organizationRefusals = [
   'organization.person_not_allowed',
   'organization.person_closed',
   'organization.person_holds_asset',
+  'organization.not_a_site',
 ] as const;
 
 /** Un code de nœud est unique chez le client, terminé ou non : il désigne un lieu dans les imports et les rapports. */

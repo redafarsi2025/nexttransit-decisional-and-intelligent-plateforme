@@ -9,7 +9,7 @@ import { authorize, membersWith, type Actor, type Session } from '@nexttransit/i
 import type { Caller as ImportCaller, Reader as ImportReader } from '@nexttransit/ingestion';
 import type { Caller as IndicatorCaller, Reader as IndicatorReader } from '@nexttransit/kpi';
 import type { Caller as MaintenanceCaller, Reader as MaintenanceReader } from '@nexttransit/maintenance';
-import type { Caller as OrganizationCaller, PeopleCaller } from '@nexttransit/organization';
+import type { Caller as OrganizationCaller, PeopleCaller, PositionCaller } from '@nexttransit/organization';
 import { Refusal } from './refusal.js';
 
 /** Une écriture est signée par une appartenance : un accès support lit, il n'écrit pas chez le client. */
@@ -65,6 +65,7 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
     can: (permission, node) => authorization.can(permission, node),
     visibleNodes: (permission) => authorization.visibleNodes(permission),
   };
+  const positions: PositionCaller = { membershipId, can: (permission, node) => authorization.can(permission, node) };
   const maintenance: MaintenanceCaller = {
     membershipId,
     userId: session.userId,
@@ -93,5 +94,5 @@ export function writers(transaction: TenantTransaction, actor: Actor, session: S
     can: (permission, node) => authorization.can(permission, node),
     somewhere: async () => new Set(await authorization.somewhere()),
   };
-  return { assets, imports, organization, people, maintenance, decisions, contracts, indicators, uploads: { membershipId } };
+  return { assets, imports, organization, people, positions, maintenance, decisions, contracts, indicators, uploads: { membershipId } };
 }

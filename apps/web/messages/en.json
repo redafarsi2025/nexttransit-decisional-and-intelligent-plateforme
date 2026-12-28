@@ -1204,6 +1204,7 @@
     "nav": {
       "label": "Main navigation",
       "assets": "Fleet",
+      "map": "Map",
       "custody": "Assignments",
       "documents": "Documents",
       "indicators": "Indicators",
@@ -1225,7 +1226,8 @@
       "code_in_use": "This code is already used by another place.",
       "person_not_allowed": "Your company has not allowed naming people. The administrator allows it in “Assignments”, with the reference of the formality.",
       "person_closed": "This person is no longer on the list.",
-      "person_holds_asset": "This person still has equipment. Record its return first."
+      "person_holds_asset": "This person still has equipment. Record its return first.",
+      "not_a_site": "This place is not a site: only a site can be placed on the map."
     },
     "register": {
       "title": "Fleet register",
@@ -4056,7 +4058,9 @@
       "required": "Documents required",
       "enter": "Enter",
       "sent": "Sent items",
-      "settle": "To settle"
+      "settle": "To settle",
+      "map": "Map",
+      "unplaced": "To place"
     }
   },
   "Field": {
@@ -4207,5 +4211,73 @@
       "uploads_full": "Too many photos are half sent. Sending will resume by itself.",
       "upload_part_small": "The photo arrived in parts that are too small. Take it again."
     }
+  },
+  "Map": {
+    "title": "Map",
+    "lead": "Your sites, and the equipment assigned to them.",
+    "mapTitle": "Sites and equipment",
+    "noTracking": "Each piece of equipment is shown at its recorded site. Its actual position is not tracked.",
+    "noBackground": "The background map is not installed on this server. Sites and their equipment remain in the list below.",
+    "canvas": "Map of sites",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "showAll": "Show all sites",
+    "placeAtCentre": "Place at the centre of the map",
+    "trouble": {
+      "unsupported": "This browser cannot draw the map. Sites and their equipment remain in the list.",
+      "unreachable": "Part of the background map did not arrive. The sites are still correct."
+    },
+    "legend": "The number on a marker is the equipment on site; “!” means an open alert.",
+    "dataFrom": "data from <date></date>",
+    "borders": "Lines and names supplied by OpenStreetMap, with no official status.",
+    "groupName": "{count, plural, one {# site} other {# sites}}",
+    "groupLabel": "{count, plural, one {# site} other {# sites}}: {names}. Zoom in here.",
+    "groupTitle": "{count, plural, one {# site in this place} other {# sites in this place}}",
+    "sites": "{count, plural, one {# site on the map} other {# sites on the map}}",
+    "backToList": "All sites",
+    "closed": "closed",
+    "onSite": "{count, plural, =0 {no equipment on site} one {# piece of equipment on site} other {# pieces of equipment on site}}",
+    "leaving": "{count} in transfer",
+    "stopped": "{count} stopped",
+    "openAlerts": "{count, plural, one {# open alert} other {# open alerts}}",
+    "critical": "{count, plural, one {including # critical} other {including # critical}}",
+    "nothingPlaced": "No site has been placed on the map yet.",
+    "seeUnplaced": "See sites to place",
+    "noEquipment": "No equipment is assigned to this site.",
+    "equipmentHere": "Equipment assigned to this site",
+    "here": "On site",
+    "transferTo": "In transfer to <site></site>",
+    "since": "since <date></date>",
+    "isStopped": "Stopped",
+    "expected": "Expected at this site",
+    "comingFrom": "Coming from <site></site>",
+    "otherAlerts": "Other alerts for this site",
+    "alertNumber": "Alert no. {number}",
+    "alertsHidden": "Your role does not allow reading this site's alerts.",
+    "placedOn": "Position recorded on <date></date>.",
+    "notPlaced": "This site has not been placed on the map yet.",
+    "place": "Place on the map",
+    "correct": "Correct the position",
+    "remove": "Remove from the map",
+    "removeHint": "The site goes back to the “To place” list. The former position stays in the audit log.",
+    "removeSubmit": "Remove the position",
+    "saved": "Position saved.",
+    "removed": "Position removed: the site is to be placed.",
+    "placeTitle": "Place <site></site>",
+    "placeHint": "Click the map, drag the pin, or type the site's position.",
+    "placeHintNoMap": "Type the site's position, taken from another map.",
+    "latitude": "Latitude (north or south)",
+    "latitudeHint": "In degrees, between -{limit} and {limit}. Example: 36.7538",
+    "longitude": "Longitude (east or west)",
+    "longitudeHint": "In degrees, between -{limit} and {limit}; negative to the west. Example: 3.0588",
+    "wrongPosition": "This position cannot be read: type two numbers in degrees, such as 36.7538 and 3.0588.",
+    "save": "Save the position",
+    "cancel": "Cancel",
+    "unplacedTitle": "Sites to place",
+    "unplacedLead": "These sites have no position yet. Their equipment is counted here, not on the map.",
+    "noSite": "No site to show: your company has none yet, or your role covers none.",
+    "allPlaced": "All your sites are on the map.",
+    "cannotPlace": "The fleet manager places sites on the map.",
+    "credit": "© OpenStreetMap"
   }
 }

@@ -32,6 +32,8 @@ scp nexttransit.tar.gz infra/trial/install.sh SERVEUR:
 # 4. Sur le serveur
 sudo bash install.sh nexttransit.tar.gz https://ADRESSE
 cd /opt/nexttransit/app && sudo /opt/nexttransit/node/bin/node tools/demo.ts reset
+# 5. Le fond de carte, 250 Mo, une seule fois : une mise à jour le garde
+sudo /opt/nexttransit/node/bin/node tools/map-fetch.ts && sudo systemctl restart nexttransit-api
 ```
 
 `install.sh` s'arrête sans rien changer si un port nécessaire sert déjà. Il ne dit « Installé » qu'après avoir reçu, par l'adresse publique, la réponse de la porte d'entrée. Interrompu, il se relance. Les mots de passe se lisent sur le serveur, en root : porte d'entrée dans `/root/nexttransit-acces.txt`, comptes de démonstration dans `/opt/nexttransit/app/comptes-demo.txt`. **Ne pas les recopier dans une conversation.**
@@ -42,6 +44,7 @@ cd /opt/nexttransit/app && sudo /opt/nexttransit/node/bin/node tools/demo.ts res
 |---|---|
 | Mettre à jour | Refaire les étapes 3 et 4 : mots de passe et base sont gardés, le site s'arrête quelques minutes |
 | Remettre la démonstration à la date du jour | `node tools/demo.ts reset`, comme à l'étape 4 |
+| Mettre à jour le fond de carte | Refaire l'étape 5. Le serveur doit joindre `build.protomaps.com` ; sans fond, l'écran « Carte » montre la liste des sites |
 | Voir une erreur | `journalctl -u 'nexttransit-*' -n 100` |
 | Lire les e-mails d'essai | Depuis le PC : `ssh -L 8026:127.0.0.1:8026 SERVEUR`, puis http://127.0.0.1:8026 |
 | Tout arrêter | `systemctl stop nexttransit-web nexttransit-api nexttransit-workers`, puis `docker stop nexttransit-relay-relay-1` |
