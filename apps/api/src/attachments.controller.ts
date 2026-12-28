@@ -62,11 +62,11 @@ export class AttachmentsController {
     if (entry) {
       // Déjà joint : ni les morceaux, effacés depuis, ni l'antivirus ne sont relus.
       const known = await this.backend.inActiveTenant(session, async (transaction, actor) =>
-        actor.kind === 'MEMBER' ? received<AttachmentId>(transaction, actor, entry, request) : null,
+        actor.kind === 'MEMBER' ? received(transaction, actor, entry, request) : null,
       );
       if (known) {
         entry.tellAlreadyReceived();
-        return { attachmentId: known.response };
+        return { attachmentId: known.response as AttachmentId };
       }
     }
     const bytes =

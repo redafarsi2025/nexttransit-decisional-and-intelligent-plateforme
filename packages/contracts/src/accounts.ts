@@ -94,6 +94,8 @@ export const meResponse = z.strictObject({
   active: z
     .strictObject({
       tenantId: id<TenantId>(),
+      /** L'appartenance de la personne chez ce client : l'auteur de ses saisies. `null` pour un accès support. */
+      membershipId: id<MembershipId>().nullable(),
       /** Langue affichée : `personalLocale`, sinon `defaultLocale`. */
       locale: z.enum(locales),
       defaultLocale: z.enum(locales),

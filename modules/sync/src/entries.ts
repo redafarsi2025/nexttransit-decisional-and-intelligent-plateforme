@@ -39,12 +39,12 @@ export async function happenedAt(transaction: TenantTransaction, held: Held | nu
 }
 
 /** La première réponse, si cette saisie est déjà reçue. */
-export async function received<T>(
+export async function received(
   transaction: TenantTransaction,
   { membershipId }: Caller,
   { id, held }: Entry,
   request: Request,
-): Promise<{ response: T } | null> {
+): Promise<{ response: unknown } | null> {
   // Un téléphone partagé garde l'auteur de chaque saisie : elle ne part jamais sous le nom d'un autre.
   if (held && held.author !== membershipId) refuse('sync.other_author');
   const known = await transaction
@@ -55,7 +55,7 @@ export async function received<T>(
   if (!known) return null;
   if (known.created_by !== membershipId) refuse('sync.other_author');
   if (known.request_sha256 !== fingerprint(request)) refuse('sync.entry_changed');
-  return { response: known.response as T };
+  return { response: known.response };
 }
 
 /**
@@ -74,8 +74,8 @@ export async function once<T>(
   await sql`SELECT pg_advisory_xact_lock(hashtextextended('ops.sync_operation:' || ${activeTenant}::text || ${entry.id}, 0))`.execute(
     transaction,
   );
-  const known = await received<T>(transaction, caller, entry, request);
-  if (known) return { ...known, again: true };
+  const known = await received(transaction, caller, entry, request);
+  if (known) return { response: known.response as T, again: true };
   const response = await work();
   if (!written(response)) return { response, again: false };
   await transaction

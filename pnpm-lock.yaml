@@ -173,6 +173,9 @@ importers:
       '@nexttransit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      idb:
+        specifier: 8.0.4
+        version: 8.0.4
       next:
         specifier: 16.5.3
         version: 16.5.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1972,6 +1975,9 @@ packages:
   hookified@3.3.0:
     resolution: {integrity: sha512-7itCHBx6OrPuJRWo+0DpqQUg5D065a+njwbfZnjg6+Hkhvrsgbo5B9ZLRVn6EaAIzy94pqPp9YuOPPtfQsBg0Q==}
     engines: {node: '>=22.18.0'}
+
+  idb@8.0.4:
+    resolution: {integrity: sha512-jd0ITCrN+Zah4J7R/Z2jnR3W7A4BXDAjmo62MwWuSjxCiueUAf7X5rbodEdidWzeknwXHmLpdZkoiiCppNi30Q==}
 
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
@@ -4479,6 +4485,8 @@ snapshots:
   hookified@1.15.1: {}
 
   hookified@3.3.0: {}
+
+  idb@8.0.4: {}
 
   ieee754@1.2.1: {}
 

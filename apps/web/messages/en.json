@@ -322,7 +322,9 @@
       "limits_changed": "Someone changed these limits after you opened them. Reload the page, then try again.",
       "value_invalid": "Invalid measurement: a number, with at most three decimals.",
       "inspection_empty": "Give at least one measurement.",
-      "measurement_discarded": "This measurement has already been set aside."
+      "measurement_discarded": "This measurement has already been set aside.",
+      "already_settled": "Someone else has already settled this. Reload the page.",
+      "needs_network": "Approving, cancelling, checking and signing need a network: do it from the order page."
     },
     "system": {
       "label": "System affected",
@@ -366,7 +368,8 @@
       "rejectReason": "Rejection reason",
       "rejectSubmit": "Reject the defect",
       "rejectedDone": "Defect rejected.",
-      "lowerNotAllowed": "You reported this defect: a lower severity is not offered to you."
+      "lowerNotAllowed": "You reported this defect: a lower severity is not offered to you.",
+      "maybeDouble": "Someone else had already reported a breakdown of this system: say at the top of this tab whether it is the same."
     },
     "downtime": {
       "title": "Downtime",
@@ -1215,7 +1218,8 @@
       "contracts": "Contracts",
       "alerts": "Alerts",
       "services": "Preventive maintenance",
-      "inspections": "Inspections"
+      "inspections": "Inspections",
+      "field": "Field entry"
     },
     "refusal": {
       "code_in_use": "This code is already used by another place.",
@@ -1566,7 +1570,10 @@
           "saved": "The company default language is saved."
         }
       },
-      "openFleet": "Open the fleet register"
+      "openFleet": "Open the fleet register",
+      "unsent": "{count, plural, one {# entry has not been sent yet. Signing out erases it from this phone.} other {# entries have not been sent yet. Signing out erases them from this phone.}}",
+      "unsentSee": "See these entries",
+      "unsentLeave": "Sign out and lose them"
     },
     "errors": {
       "invalid_request": "Check the form fields.",
@@ -4046,7 +4053,154 @@
       "route": "En route",
       "people": "People",
       "types": "Documents tracked",
-      "required": "Documents required"
+      "required": "Documents required",
+      "enter": "Enter",
+      "sent": "Sent items",
+      "settle": "To settle"
+    }
+  },
+  "Field": {
+    "title": "Field entry",
+    "lead": "Report a breakdown, read a meter, record an inspection or move a work order forward, even without a network.",
+    "unsupported": "This browser cannot keep entries without a network. Use a recent version of Chrome, Edge, Firefox or Safari, outside private browsing.",
+    "empty": "Nothing is kept on this phone. Open this page once with a network: it will then work without one.",
+    "kept": "Entry kept on this phone. It leaves as soon as the network answers.",
+    "notKept": "The entry could not be kept: the phone may be out of space. Free some space, then try again; your form is still filled in.",
+    "status": {
+      "offline": "The server does not answer. You can carry on: everything is kept on this phone.",
+      "signedOut": "Your session has ended. Your entries are kept and will leave after you sign in.",
+      "signIn": "Sign in",
+      "waiting": "{count, plural, one {# entry is} other {# entries are}} waiting to be sent.",
+      "refused": "{count, plural, one {# refused entry needs correcting.} other {# refused entries need correcting.}}",
+      "allSent": "Everything is sent.",
+      "others": "{count, plural, one {# entry from someone else is} other {# entries from other people are}} waiting on this phone. They will leave when those people sign in here again.",
+      "readAt": "Information read on <date></date>: it may have changed since.",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing…",
+      "see": "Open field entry"
+    },
+    "drafts": {
+      "title": "Forms you started",
+      "open": "Resume",
+      "drop": "Discard"
+    },
+    "asset": {
+      "choose": "Choose equipment",
+      "scanHint": "The QR code on the equipment chooses it for you: scan it with the phone’s camera.",
+      "unknown": "The equipment on this QR code is not in your list. It has left the fleet, belongs to another site, or was added since you last had a network.",
+      "none": "No equipment is open to your entries.",
+      "change": "Change equipment",
+      "known": "What is already known",
+      "noDefect": "No open defect.",
+      "nothing": "Your rights allow no entry on this equipment.",
+      "gestures": "What do you want to do?",
+      "gesture": {
+        "DEFECT": "Breakdown",
+        "READING": "Meter",
+        "INSPECTION": "Inspection",
+        "ORDERS": "Work orders"
+      }
+    },
+    "defect": {
+      "alike": "Already reported: <severity></severity> {system}, on <date></date>. If it is the same breakdown, there is no need to report it again.",
+      "immobilizeHint": "If the equipment must not be used before it is repaired. The stop begins when you press “Report”, even if the entry is sent later."
+    },
+    "reading": {
+      "last": "Last valid reading: <value></value>, on <date></date>.",
+      "noLast": "No valid reading for this meter."
+    },
+    "order": {
+      "add": "Add to this order",
+      "photoAfter": "Photo after repair"
+    },
+    "photo": {
+      "label": "Photos",
+      "hint": "Optional. JPEG or PNG, {size} at most each.",
+      "tooLarge": "One photo is over {size}: it was not added. Lower the quality in the camera, then take it again.",
+      "unreadable": "This photo cannot be read. Take it again.",
+      "remove": "Remove"
+    },
+    "queue": {
+      "title": "Your entries on this phone",
+      "none": "No entry waiting.",
+      "kind": {
+        "DEFECT": "Breakdown",
+        "READING": "Meter reading",
+        "INSPECTION": "Inspection",
+        "WORK_ORDER_STATUS": "Work order status",
+        "LABOUR": "Time spent",
+        "PART": "Part",
+        "NO_PARTS": "No parts",
+        "FINDING": "Finding",
+        "PHOTO": "Photo"
+      },
+      "state": {
+        "WAITING": "Waiting",
+        "RECEIVED": "✓ Received",
+        "TO_SETTLE": "To settle",
+        "REFUSED": "✗ Refused"
+      },
+      "at": "Entered on <date></date>",
+      "blocked": "It is waiting for a refused entry: correct that one first.",
+      "blockedGone": "The entry it needs was deleted: it will not leave.",
+      "toSettle": "Received, but the situation had changed. Someone chooses in the “To settle” tab.",
+      "correct": "Correct",
+      "retry": "Send again",
+      "drop": "Delete",
+      "dropWarning": "{count, plural, one {This entry will be deleted from this phone. The server has not kept it: it will be lost.} other {This entry and those that depend on it (# in all) will be deleted from this phone. The server has not kept them: they will be lost.}}",
+      "dropConfirm": "Delete for good"
+    },
+    "settle": {
+      "title": "To settle",
+      "none": "Nothing to settle.",
+      "needsNetwork": "Settling needs a network: you have to see the situation as it is now.",
+      "lead": "Two versions contradict each other. Nothing was decided for you.",
+      "order": "Order no. {number}",
+      "stop": "Stop requested without a network",
+      "fromField": "From the field",
+      "found": "In NextTransit",
+      "stopAsked": "Equipment stopped:",
+      "by": "<name></name>, on <date></date>",
+      "orderFound": "The person saw “{seen}”; the order was already “{found}”.",
+      "orderNow": "It is now “{status}”.",
+      "stoppedSince": "Stopped since <date></date>.",
+      "neverStopped": "No stop recorded.",
+      "stopFound": "Another stop began on <from></from> and ended on <to></to>.",
+      "startedAt": "Start of the stop",
+      "startedAtHint": "Time from the field, to correct if needed ({timeZone}). Two stops cannot overlap.",
+      "applyOrder": "Move the order to “{status}”",
+      "keepOrder": "Keep “{status}”",
+      "applyStop": "Record this stop",
+      "keepStop": "Record no stop",
+      "notYours": "Someone with this right on this site will choose.",
+      "double": "The same breakdown?",
+      "reason": "Reason",
+      "reasonHint": "Required only if it is the same breakdown. One defect remains, the other is rejected with this reason.",
+      "same": "It is the same",
+      "different": "These are two breakdowns",
+      "notYoursDouble": "The person who triages defects on this site will choose."
+    },
+    "labels": {
+      "open": "QR label",
+      "title": "QR labels",
+      "lead": "To stick on each piece of equipment. Scanned, the code opens field entry on that equipment; without an account it opens nothing.",
+      "back": "Back to the register",
+      "choose": "Equipment to print",
+      "all": "Choose all ({count})",
+      "noneChosen": "Choose none",
+      "empty": "No equipment to label.",
+      "print": "{count, plural, =0 {Print} one {Print # label} other {Print # labels}}",
+      "code": "QR code of {code}",
+      "scan": "Scan to report a breakdown",
+      "addressHint": "The codes lead to {address}. If the NextTransit address changes, the labels must be made again."
+    },
+    "refusal": {
+      "entry_changed": "Another version of this entry was already received. Delete this one if it is a duplicate.",
+      "other_author": "This entry belongs to someone else: it will leave when that person signs in again.",
+      "upload_gap": "A piece of the photo is missing. Sending will resume by itself.",
+      "upload_missing": "The photo is no longer on this phone or did not arrive whole. Take it again.",
+      "upload_too_large": "The file is over the allowed size.",
+      "uploads_full": "Too many photos are half sent. Sending will resume by itself."
     }
   }
 }

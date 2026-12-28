@@ -322,7 +322,9 @@
       "limits_changed": "Quelqu'un a changé ces limites depuis que vous les avez ouvertes. Rechargez la page, puis recommencez.",
       "value_invalid": "Mesure invalide : un nombre, avec trois décimales au plus.",
       "inspection_empty": "Donnez au moins une mesure.",
-      "measurement_discarded": "Cette mesure est déjà écartée."
+      "measurement_discarded": "Cette mesure est déjà écartée.",
+      "already_settled": "Une autre personne a déjà tranché. Rechargez la page.",
+      "needs_network": "Approuver, annuler, vérifier et signer demandent le réseau : faites-le depuis la fiche de l'ordre."
     },
     "system": {
       "label": "Système touché",
@@ -366,7 +368,8 @@
       "rejectReason": "Motif du rejet",
       "rejectSubmit": "Rejeter l'anomalie",
       "rejectedDone": "Anomalie rejetée.",
-      "lowerNotAllowed": "Vous avez signalé cette anomalie : une gravité plus basse ne vous est pas proposée."
+      "lowerNotAllowed": "Vous avez signalé cette anomalie : une gravité plus basse ne vous est pas proposée.",
+      "maybeDouble": "Une autre personne avait déjà signalé une panne de ce système : dites en haut de cet onglet si c'est la même."
     },
     "downtime": {
       "title": "Immobilisation",
@@ -1215,7 +1218,8 @@
       "contracts": "Contrats",
       "alerts": "Alertes",
       "services": "Entretiens",
-      "inspections": "Inspections"
+      "inspections": "Inspections",
+      "field": "Saisie terrain"
     },
     "refusal": {
       "code_in_use": "Ce code est déjà utilisé par un autre lieu.",
@@ -1566,7 +1570,10 @@
           "saved": "La langue par défaut de l'entreprise est enregistrée."
         }
       },
-      "openFleet": "Ouvrir le registre du parc"
+      "openFleet": "Ouvrir le registre du parc",
+      "unsent": "{count, plural, one {# saisie n’est pas encore envoyée. Vous déconnecter l’efface de ce téléphone.} other {# saisies ne sont pas encore envoyées. Vous déconnecter les efface de ce téléphone.}}",
+      "unsentSee": "Voir ces saisies",
+      "unsentLeave": "Se déconnecter et les perdre"
     },
     "errors": {
       "invalid_request": "Vérifiez les champs du formulaire.",
@@ -4046,7 +4053,154 @@
       "route": "En route",
       "people": "Personnes",
       "types": "Documents suivis",
-      "required": "Documents exigés"
+      "required": "Documents exigés",
+      "enter": "Saisir",
+      "sent": "Envois",
+      "settle": "À trancher"
+    }
+  },
+  "Field": {
+    "title": "Saisie terrain",
+    "lead": "Signalez une panne, relevez un compteur, faites un contrôle ou avancez un ordre de travail, même sans réseau.",
+    "unsupported": "Ce navigateur ne sait pas garder des saisies sans réseau. Utilisez une version récente de Chrome, Edge, Firefox ou Safari, hors navigation privée.",
+    "empty": "Rien n’est gardé sur ce téléphone. Ouvrez cette page une première fois avec le réseau : elle marchera ensuite sans lui.",
+    "kept": "Saisie gardée sur ce téléphone. Elle part dès que le réseau répond.",
+    "notKept": "La saisie n’a pas pu être gardée : le téléphone manque peut-être de place. Libérez de la place, puis recommencez ; votre formulaire est resté rempli.",
+    "status": {
+      "offline": "Le serveur ne répond pas. Vous pouvez continuer : tout est gardé sur ce téléphone.",
+      "signedOut": "Votre session a pris fin. Vos saisies sont gardées et partiront après votre connexion.",
+      "signIn": "Se connecter",
+      "waiting": "{count, plural, one {# saisie attend} other {# saisies attendent}} l’envoi.",
+      "refused": "{count, plural, one {# saisie refusée est à corriger.} other {# saisies refusées sont à corriger.}}",
+      "allSent": "Tout est envoyé.",
+      "others": "{count, plural, one {# saisie d’une autre personne attend} other {# saisies d’autres personnes attendent}} sur ce téléphone. Elles partiront quand elles se reconnecteront ici.",
+      "readAt": "Informations lues le <date></date> : elles ont pu changer depuis.",
+      "refresh": "Actualiser",
+      "refreshing": "Actualisation…",
+      "see": "Voir la saisie terrain"
+    },
+    "drafts": {
+      "title": "Formulaires commencés",
+      "open": "Reprendre",
+      "drop": "Abandonner"
+    },
+    "asset": {
+      "choose": "Choisir un équipement",
+      "scanHint": "Le code QR collé sur l’équipement le choisit pour vous : scannez-le avec l’appareil photo du téléphone.",
+      "unknown": "L’équipement de ce code QR n’est pas dans votre liste. Il est sorti du parc, d’un autre site que le vôtre, ou ajouté depuis votre dernière connexion au réseau.",
+      "none": "Aucun équipement n’est ouvert à votre saisie.",
+      "change": "Changer d’équipement",
+      "known": "Ce qui est déjà connu",
+      "noDefect": "Aucune anomalie ouverte.",
+      "nothing": "Vos droits ne permettent aucune saisie sur cet équipement.",
+      "gestures": "Que voulez-vous faire ?",
+      "gesture": {
+        "DEFECT": "Panne",
+        "READING": "Compteur",
+        "INSPECTION": "Contrôle",
+        "ORDERS": "Ordres de travail"
+      }
+    },
+    "defect": {
+      "alike": "Déjà signalée : <severity></severity> {system}, le <date></date>. Si c’est la même panne, inutile de la signaler de nouveau.",
+      "immobilizeHint": "Si l’équipement ne doit plus servir avant réparation. L’arrêt commence à l’heure où vous appuyez sur « Signaler », même si l’envoi se fait plus tard."
+    },
+    "reading": {
+      "last": "Dernier relevé valide : <value></value>, le <date></date>.",
+      "noLast": "Aucun relevé valide pour ce compteur."
+    },
+    "order": {
+      "add": "Ajouter à cet ordre",
+      "photoAfter": "Photo après réparation"
+    },
+    "photo": {
+      "label": "Photos",
+      "hint": "Facultatif. JPEG ou PNG, {size} au plus chacune.",
+      "tooLarge": "Une photo dépasse {size} : elle n’est pas ajoutée. Réduisez la qualité dans l’appareil photo, puis reprenez-la.",
+      "unreadable": "Cette photo ne se lit pas. Reprenez-la.",
+      "remove": "Retirer"
+    },
+    "queue": {
+      "title": "Vos saisies sur ce téléphone",
+      "none": "Aucune saisie en attente.",
+      "kind": {
+        "DEFECT": "Panne",
+        "READING": "Relevé de compteur",
+        "INSPECTION": "Contrôle",
+        "WORK_ORDER_STATUS": "État d’un ordre",
+        "LABOUR": "Temps passé",
+        "PART": "Pièce",
+        "NO_PARTS": "Aucune pièce",
+        "FINDING": "Constat",
+        "PHOTO": "Photo"
+      },
+      "state": {
+        "WAITING": "En attente",
+        "RECEIVED": "✓ Reçue",
+        "TO_SETTLE": "À trancher",
+        "REFUSED": "✗ Refusée"
+      },
+      "at": "Saisie le <date></date>",
+      "blocked": "Elle attend une saisie refusée : corrigez d’abord celle-ci.",
+      "blockedGone": "La saisie dont elle a besoin a été supprimée : elle ne partira pas.",
+      "toSettle": "Reçue, mais la situation avait changé. Une personne choisit dans l’onglet « À trancher ».",
+      "correct": "Corriger",
+      "retry": "Renvoyer",
+      "drop": "Supprimer",
+      "dropWarning": "{count, plural, one {Cette saisie sera supprimée de ce téléphone. Le serveur ne l’a pas gardée : elle sera perdue.} other {Cette saisie et celles qui en dépendent (# en tout) seront supprimées de ce téléphone. Le serveur ne les a pas gardées : elles seront perdues.}}",
+      "dropConfirm": "Supprimer pour toujours"
+    },
+    "settle": {
+      "title": "À trancher",
+      "none": "Rien à trancher.",
+      "needsNetwork": "Trancher demande le réseau : il faut voir la situation du moment.",
+      "lead": "Deux versions se contredisent. Rien n’a été décidé à votre place.",
+      "order": "Ordre n° {number}",
+      "stop": "Arrêt demandé sans réseau",
+      "fromField": "Du terrain",
+      "found": "Dans NextTransit",
+      "stopAsked": "Équipement à l’arrêt :",
+      "by": "<name></name>, le <date></date>",
+      "orderFound": "La personne voyait « {seen} » ; l’ordre était déjà « {found} ».",
+      "orderNow": "Il est maintenant « {status} ».",
+      "stoppedSince": "À l’arrêt depuis le <date></date>.",
+      "neverStopped": "Aucun arrêt enregistré.",
+      "stopFound": "Un autre arrêt a commencé le <from></from> et s’est terminé le <to></to>.",
+      "startedAt": "Début de l’arrêt",
+      "startedAtHint": "Heure du terrain, à corriger si besoin ({timeZone}). Deux arrêts ne peuvent pas se chevaucher.",
+      "applyOrder": "Passer l’ordre à « {status} »",
+      "keepOrder": "Garder « {status} »",
+      "applyStop": "Enregistrer cet arrêt",
+      "keepStop": "Ne pas enregistrer d’arrêt",
+      "notYours": "Une personne qui a ce droit sur ce site choisira.",
+      "double": "La même panne ?",
+      "reason": "Motif",
+      "reasonHint": "Demandé seulement si c’est la même panne. Une seule anomalie reste, l’autre est rejetée avec ce motif.",
+      "same": "C’est la même",
+      "different": "Ce sont deux pannes",
+      "notYoursDouble": "La personne qui trie les anomalies de ce site choisira."
+    },
+    "labels": {
+      "open": "Étiquette QR",
+      "title": "Étiquettes QR",
+      "lead": "À coller sur chaque équipement. Scanné, le code ouvre la saisie terrain sur cet équipement ; sans compte, il n’ouvre rien.",
+      "back": "Retour au registre",
+      "choose": "Équipements à imprimer",
+      "all": "Tout choisir ({count})",
+      "noneChosen": "Ne rien choisir",
+      "empty": "Aucun équipement à étiqueter.",
+      "print": "{count, plural, =0 {Imprimer} one {Imprimer # étiquette} other {Imprimer # étiquettes}}",
+      "code": "Code QR de {code}",
+      "scan": "Scannez pour signaler une panne",
+      "addressHint": "Les codes mènent à {address}. Si l’adresse de NextTransit change, les étiquettes sont à refaire."
+    },
+    "refusal": {
+      "entry_changed": "Une autre version de cette saisie a déjà été reçue. Supprimez celle-ci si elle fait double emploi.",
+      "other_author": "Cette saisie est à une autre personne : elle partira quand cette personne se reconnectera.",
+      "upload_gap": "Un morceau de la photo manque. L’envoi reprendra seul.",
+      "upload_missing": "La photo n’est plus sur ce téléphone ou n’est pas arrivée en entier. Reprenez-la.",
+      "upload_too_large": "Le fichier dépasse la taille permise.",
+      "uploads_full": "Trop de photos sont à moitié envoyées. L’envoi reprendra seul."
     }
   }
 }

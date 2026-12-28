@@ -1,7 +1,7 @@
 // La file des saisies gardées sur le téléphone (§9.6). Ce moteur ne connaît ni le navigateur ni la page : il lit et écrit
 // par `HeldStore`, il envoie par `Transport`. Chaque saisie part avec son identifiant : la renvoyer ne crée rien de plus.
 import { entryHeaders } from '@nexttransit/contracts';
-import type { Answer } from './api';
+import type { Answer } from './api.js';
 
 export const heldKinds = ['DEFECT', 'READING', 'INSPECTION', 'WORK_ORDER_STATUS', 'LABOUR', 'PART', 'NO_PARTS', 'FINDING', 'PHOTO'] as const;
 export type HeldKind = (typeof heldKinds)[number];
@@ -33,6 +33,8 @@ export interface HeldEntry {
   /** Pour la reconnaître dans la liste : l'équipement, l'ordre. */
   about: string;
   state: HeldState;
+  /** Heure de la réponse, à l'horloge du téléphone. */
+  receivedAt?: string;
   refusal?: Refusal;
   response?: unknown;
 }
@@ -143,9 +145,8 @@ export async function sendHeld(store: HeldStore, transport: Transport, owner: Ow
     if (before.some((one) => one === undefined || !isSettled(one))) continue;
     const answer = await sendOne(entry, filled(entry, known), store, transport, phone);
     if (answer.ok) {
-      const { refusal: _refusal, ...rest } = entry;
-      known.set(id, { ...rest, state: toSettle(answer.data) ? 'TO_SETTLE' : 'RECEIVED', response: answer.data });
-      await store.put(known.get(id) ?? entry);
+      const received = { state: toSettle(answer.data) ? 'TO_SETTLE' : 'RECEIVED', receivedAt: phone.now().toISOString(), response: answer.data } as const;
+      await settle(entry, received);
       if (entry.fileName !== undefined) await store.dropFile(id);
       continue;
     }

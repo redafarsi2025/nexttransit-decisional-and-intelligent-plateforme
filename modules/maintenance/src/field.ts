@@ -7,7 +7,7 @@ import type {
   FieldResponse,
   ToSettleResponse,
 } from '@nexttransit/contracts';
-import { activeTenant, recordProcessing, sql, type DefectStatus, type TenantTransaction } from '@nexttransit/database';
+import { recordProcessing, sql, type DefectStatus, type TenantTransaction } from '@nexttransit/database';
 import {
   AccessDenied,
   type AssetId,
@@ -153,9 +153,10 @@ export async function listToSettle(
     doubles: [],
     truncated: conflicts.rows.length > limit || doubles.rows.length > limit,
   };
-  for (const { site, author: _author, ...conflict } of conflicts.rows.slice(0, limit)) {
+  for (const conflict of conflicts.rows.slice(0, limit)) {
+    const { id, assetId, assetCode, kind, reportedBy, workOrder } = conflict;
     result.conflicts.push({
-      ...conflict,
+      ...{ id, assetId, assetCode, kind, reportedBy, workOrder },
       happenedAt: new Date(conflict.happenedAt).toISOString(),
       reportedAt: new Date(conflict.reportedAt).toISOString(),
       stop: conflict.stop && {
@@ -164,12 +165,12 @@ export async function listToSettle(
         lastStoppedAt: iso(conflict.stop.lastStoppedAt),
         lastReleasedAt: iso(conflict.stop.lastReleasedAt),
       },
-      canSettle: await settles(conflict.kind, site),
+      canSettle: await settles(kind, conflict.site),
     });
   }
-  for (const { site, authors: _authors, ...double } of doubles.rows.slice(0, limit)) {
+  for (const { id, assetId, assetCode, defect, other, site } of doubles.rows.slice(0, limit)) {
     const canSettle = await reader.can('defect.triage', site);
-    result.doubles.push({ ...double, defect: dated(double.defect), other: dated(double.other), canSettle });
+    result.doubles.push({ id, assetId, assetCode, defect: dated(defect), other: dated(other), canSettle });
   }
   return result;
 }

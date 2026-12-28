@@ -52,6 +52,13 @@ export default defineConfig(
     },
   },
   {
+    // Le service worker de la saisie terrain : le navigateur le lit tel quel, avec ses propres noms.
+    files: ['apps/web/public/sw.js'],
+    languageOptions: {
+      globals: Object.fromEntries(['self', 'caches', 'fetch', 'URL', 'Response', 'setTimeout'].map((name) => [name, 'readonly'])),
+    },
+  },
+  {
     files: ['{apps,packages,modules}/**'],
     rules: { 'no-restricted-syntax': ['error', ...hiddenImports, ...tenantContext] },
   },
