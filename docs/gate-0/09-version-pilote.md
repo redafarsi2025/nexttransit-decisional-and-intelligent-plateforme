@@ -29,6 +29,7 @@ Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 
 | Fonction | Missions | Volet |
 |---|---|---|
 | Importer son parc, relever les compteurs, connaître la disponibilité | 2.1, 2.2, 2.6 | Les deux |
+| Importer un fichier Excel sans le convertir, puis lire ce que ses données permettent déjà de décider (ajouté le 28/12/2026, accord du porteur) | Plan, étape 5 | Les deux |
 | Suivre documents à échéance, transferts et affectations | 3.7 | Les deux |
 | **Planifier l'entretien** en km, en heures ou en jours, et voir ce qui est dû | 3.5 | Les deux |
 | **Inspecter et mesurer**, comparer à sa propre limite | 3.6 | Les deux |
