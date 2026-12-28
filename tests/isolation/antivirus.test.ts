@@ -14,11 +14,12 @@ it('relit une fois ses signatures avant d’être déclaré prêt', { timeout: 1
     await expect.poll(async () => (await container.exec(['sh', '-c', ready])).exitCode, { timeout: 120_000, interval: 1000 }).toBe(0);
 
     expect((await container.exec(['clamdscan', '--stream', '--no-summary', '/tmp/essai'])).output).toContain('Essai.Tardif');
-    // Prêt, il ne les relit plus à chaque vérification.
-    expect((await container.exec(['sh', '-c', ready])).exitCode).toBe(0);
-    // Une lecture au démarrage, une avant d'être prêt.
-    const { output } = await container.exec(['grep', '-c', 'Reading databases', '/var/log/clamav/clamd.log']);
-    expect(output.trim()).toBe('2');
+    // Prêt, il ne les relit plus à chaque vérification, même si tout s'est joué dans la même seconde.
+    const again = await container.exec(['sh', '-c', `touch -r /tmp/clamd.sock /tmp/reloaded; ${ready} && ! [ /tmp/reloaded -nt /tmp/clamd.sock ]`]);
+    expect(again.exitCode, again.output).toBe(0);
+    // Après un redémarrage, il les relit : la marque est plus ancienne que lui.
+    const restarted = await container.exec(['sh', '-c', `touch -d '2026-01-01 00:00' /tmp/reloaded; ${ready} && ! [ /tmp/clamd.sock -nt /tmp/reloaded ]`]);
+    expect(restarted.exitCode, restarted.output).toBe(0);
   } finally {
     await container.stop();
   }
