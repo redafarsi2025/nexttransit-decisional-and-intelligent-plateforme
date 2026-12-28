@@ -1,8 +1,8 @@
-# Tableau des 42 missions de l'étape 3
+# Tableau des 43 missions de l'étape 3
 
 | Champ | Valeur |
 |---|---|
-| Date | État relevé sur GitHub le 24 décembre 2026 |
+| Date | État relevé sur GitHub le 24 décembre 2026 ; mission 3.43 ajoutée le 28 décembre 2026 |
 | Rôle | Dire pour chaque mission où elle en est, ce qu'elle attend, quand elle est acceptée et par qui. Ce que le client voit reste dans `PLAN_DE_DEVELOPPEMENT.md`, qui fixe aussi l'ordre |
 | Mise à jour | À chaque fusion, par la mission suivante, avec `docs/HANDOFF.md` |
 
@@ -51,6 +51,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.8** Saisie hors ligne et code QR | À faire | Contrats de *2.3* à 3.6 | Les neuf essais obligatoires du plan : aucune perte, aucun doublon, conflit montré | Akram, Redha | G | Avant |
 | **3.29** Accueil par rôle, première partie | À faire | *3.1*, 3.5, 3.12, *3.25*, 3.35, *3.37* | Huit cartes au plus, dans le périmètre de la personne ; ce qui l'attend, d'abord | Akram | M | Avant |
 | **3.10** Pneus et chenilles, un par un | À faire | *3.2*, 3.6, calcul 3.20 | Un pneu garde son histoire en changeant de position ou de véhicule ; la période annoncée est gardée et porte sa mention (dossier 12) | Akram, Redha | G | Avant, transport et logistique |
+| **3.43** Budget prévisionnel d'entretien | À faire | *3.2*, *3.5*, *3.37* | Le budget d'un équipement se refait à la main depuis ses échéances et ses dépenses ; un coût, un dernier entretien ou un réglage absent rend le total « inconnu » ; aucune dépense comptée dans les deux parts ; risque de panne « non chiffré » | Akram, Redha | M | Pendant |
 | **3.9** Pièce remplacée et garantie | À faire | *3.2*, 3.6 | Une pièce rachetée sous garantie est signalée ; un remplacement ouvre une nouvelle série de mesures | Akram, Redha | M | Pendant |
 | **3.20** Tendance d'usure | **Calcul fait, fusionné ; écrans absents** | 3.6, 3.9, 3.10 | Écran des pneus livré avec la 3.10 ; ici, plaquettes et batterie, avec le même calcul | Akram, Redha | P | Pendant |
 | **3.11** La réparation qui n'a pas tenu | À faire | *3.3*, 3.9 | Même système en panne dans le délai réglé : reliée à la précédente, sans fusion des dossiers | Akram | P | Pendant |
@@ -78,7 +79,7 @@ Les dépendances déjà fusionnées sont en italique.
 | **3.18** Console de la plateforme | À faire | Socle | L'équipe NextTransit ne voit aucune donnée d'un client sans accès accordé et visible ; second facteur obligatoire | Redha | G | Après, avant le deuxième client |
 | **3.19** Rapport mensuel, Excel et PDF | À faire, attend O-44 | *3.25*, 3.29, 3.35, *3.37* | Chiffres égaux à l'écran ; relu avant envoi ; formules dangereuses neutralisées dans l'export | Akram, Redha | G | Après |
 
-**Missions prêtes à partir**, sans changer l'ordre du plan : 3.30 et 3.18 dès maintenant ; 3.27 une fois son module nommé (O-45).
+**Missions prêtes à partir**, sans changer l'ordre du plan : 3.30 et 3.18 dès maintenant, 3.43 aussi mais sans passer devant le pilote ; 3.27 une fois son module nommé (O-45).
 
 ## 3. Les chemins qui décident de la date
 

@@ -99,7 +99,7 @@ Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.m
 
 ### Lot 4 — Pendant le pilote / avant le 2e client (ne pas démarrer avant)
 
-- `3.9` (garantie pièces), `3.11` (récidive panne), `3.21` (appoints), `3.22`, `3.23 p.2`, `3.38`.
+- `3.43` (budget prévisionnel d'entretien, plus tôt seulement si le porteur le demande), `3.9` (garantie pièces), `3.11` (récidive panne), `3.21` (appoints), `3.22`, `3.23 p.2`, `3.38`.
 - **Pentest indépendant**, **`3.18` (Console plateforme)**, **`3.19` (Exports PDF/Excel)**, verrou `S-08`.
 
 ---

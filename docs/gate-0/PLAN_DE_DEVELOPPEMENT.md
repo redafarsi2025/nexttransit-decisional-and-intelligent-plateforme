@@ -3,7 +3,7 @@
 
 | Champ | Valeur |
 |---|---|
-| Date | 19 décembre 2026 ; révisé les 22, 23 et 24 décembre 2026 |
+| Date | 19 décembre 2026 ; révisé les 22, 23, 24 et 28 décembre 2026 |
 | Référence | Document maître v1.0 – 12.2027, édition 8 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
 | État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord.** **Le même jour, il a demandé pourquoi un client nous choisirait ; fusion de la demande 33 (nouvel ordre des vagues 2 à 7).** **Le même jour, il a accepté d'ajouter quatre points (hors ligne, mesure des prédictions, restauration testée, pilote mesuré) et une feuille de route « après le MVP » ; la fusion de cette révision vaut accord, sans mission ajoutée** |
@@ -20,6 +20,8 @@
 > 5. la **liste à cocher avant toute donnée réelle**, loi 25-11 comprise : `13-avant-donnees-reelles.md`.
 >
 > L'ordre des vagues 3 à 7 change : **l'entretien et la maintenance passent devant**, base du pilote choisie par le porteur. Le MVP complet reste l'objectif : aucune mission n'est retirée. La fusion de cette révision vaut accord sur l'ordre et sur le contenu du pilote ; les seuils attendent encore Akram.
+
+> **Révision du 28/12/2026.** Le porteur a accepté (« oui ») d'ajouter une mission, la **3.43 Budget prévisionnel d'entretien**, calculé pour chaque équipement à partir des plans d'entretien et des dépenses passées. L'étape 3 passe à 43 missions. Contenu et limites : « Le budget prévisionnel d'entretien », étape 3. La fusion de cette révision vaut accord sur le contenu et sur la place.
 
 # 1. Le nouveau dépôt
 
@@ -57,7 +59,7 @@ Chaque étape finit par une preuve et par votre accord. La suivante ne commence 
 
 ### La version pilote, première livraison
 
-Le premier client n'attend pas les 42 missions. Il reçoit une version plus étroite, mais finie : gestion de flotte, entretien et maintenance.
+Le premier client n'attend pas les 43 missions. Il reçoit une version plus étroite, mais finie : gestion de flotte, entretien et maintenance.
 
 | Volet | Contenu | Prêt après |
 |---|---|---|
@@ -113,10 +115,10 @@ Chaque domaine montre ses faits, leur coût, trois règles au plus et un dossier
 | **Opérations** | Missions ou rotations en retard et leur motif, retours à vide, travail fait mais non facturé ; kilomètres prévus et carte | Réaffecter, regrouper, refuser | 3.26, 3.39, 3.40 |
 | **Achats et fournisseurs** | Prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | Changer, négocier, grouper | 3.30 |
 | **Stocks** | Rupture probable, article qui dort, sortie sans ordre de travail | Commander, transférer, solder | 3.31 |
-| **Budget** | Dépensé et engagé, comparés au budget de chaque poste | Autoriser, reporter, réaffecter | 3.32 |
+| **Budget** | Dépensé et engagé, comparés au budget de chaque poste | Autoriser, reporter, réaffecter | 3.32 ; pour l'entretien, 3.43 |
 | **Trésorerie** | Semaines où les paiements prévus dépassent les encaissements prévus | Avancer une relance, décaler un achat | 3.33 |
 | **Obligations de l'entreprise** | Assurances, licences, cautions et déclarations à échéance, saisies par le client | Qui s'en occupe, avant quelle date | 3.34 |
-| **Équipements** | Arrêts, dépenses, entretien, pneus, gasoil | Réparer, reporter, remplacer | 3.1 à 3.23 |
+| **Équipements** | Arrêts, dépenses, entretien et son budget prévisionnel, pneus, gasoil | Réparer, reporter, remplacer | 3.1 à 3.23, 3.43 |
 
 **Le contrat ou le chantier relie les domaines.** Une dépense, une mission, une facture ou un arrêt s'y rattache quand le client le sait. Sans ce lien, le produit serait une suite de tableaux.
 
@@ -250,6 +252,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.8 Interface commune, saisie hors ligne et code QR sur l'actif | Terrain | Signaler une panne depuis le téléphone, sans réseau ; aucun doublon, conflit montré, reprise après coupure (voir « Saisie hors ligne ») | Contrats de 2.3 à 3.6 |
 | | 3.29 Accueil par rôle, première partie | Décision | Ce que chacun doit traiter dans son périmètre : alertes, entretiens dus, ordres, actions et revues ; chaque chiffre s'ouvre sur ses preuves | 3.1, 3.5, 3.12, 3.25, 3.35, 3.37 |
 | **4. Prédire et apprendre de l'atelier** | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés ; **écran de tendance d'usure du pneu**, avec le calcul de la 3.20 ; chaque période annoncée est gardée pour être comparée au remplacement réel | 3.2, 3.6, calcul 3.20 |
+| | 3.43 Budget prévisionnel d'entretien | Gestion | Ce que l'entretien de chaque équipement devrait coûter sur la période choisie, puis ce qu'il a coûté ; ce qui n'est pas chiffré est dit | 3.2, 3.5, 3.37 |
 | | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
 | | 3.20 Tendance d'usure, suite | Décision | La même tendance pour les plaquettes et la batterie ; l'écran des pneus est livré avec la 3.10 | 3.6, 3.9, 3.10 |
 | | 3.11 La réparation qui n'a pas tenu | Maintenance | Même système en panne sous 30 jours : cause, pièce, fournisseur (M-09, CAE-03) | 3.3, 3.9 |
@@ -264,7 +267,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | | 3.41 Application du chauffeur | Terrain, avec Socle pour les comptes | Installée sur le téléphone, en trois langues : son véhicule, puis compteur, panne, plein, contrôle avant départ et mission, saisis même sans réseau ; ses envois en attente, reçus ou refusés | 3.7, 3.8 ; chaque bouton attend sa mission : 3.4, 3.6, 3.26, 3.36 pour les photos |
 | **6. Acheter, stocker, prévoir** | 3.30 Achats et fournisseurs | Gestion | Commandes, réceptions et factures fournisseurs importées, avec leur échéance ; prix qui monte, livraison en retard, facture sans réception ; part de chaque fournisseur | 3.2, 3.24, 3.25 |
 | | 3.31 Stocks | Gestion | Rupture probable avec une fourchette, article qui dort, sortie sans ordre de travail | 3.25, 3.30 |
-| | 3.32 Budget et engagements | Gestion | Budget, dépensé et engagé, par poste et par mois | 3.2, 3.25, 3.30 |
+| | 3.32 Budget et engagements | Gestion | Budget, dépensé et engagé, par poste et par mois | 3.2, 3.25, 3.30 ; 3.43 facultative |
 | | 3.33 Trésorerie prévue | Gestion | Encaissements et paiements attendus, par semaine, avec une fourchette : factures, et charges fixes saisies par le client (salaires en montant global, loyers, crédits, impôts). Une charge fixe non renseignée est signalée, car la prévision serait trop favorable | 3.27, 3.30 |
 | | 3.34 Obligations de l'entreprise | Gestion | Assurances, licences, cautions, déclarations et contrats qui expirent : échéance, responsable et preuve ; aucun montant calculé | 3.24, 3.25, 3.36 |
 | | 3.39 Distances par la route (Valhalla) | Opérations, avec Socle pour la position des sites | Distance prévue entre deux sites, kilomètres à vide, coût estimé d'une mission avant de l'accepter, écart avec le compteur ; commence par un essai mesuré | 3.2, 3.24, 3.26 ; accord de Redha |
@@ -282,7 +285,7 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 - **Fin de la vague 1** : équipements, arrêts, dépenses et contrats, chaque chiffre ouvert sur ses lignes.
 - **Fin de la vague 2, première démonstration qui nous distingue** : un camion déclaré à l'arrêt a pris du gasoil ; l'alerte montre les deux preuves ; « Décider » ouvre un dossier avec quatre choix chiffrés ; un dossier plus ancien montre le coût prévu à côté du coût réel. Le même dossier, de la décision au résultat, s'ouvre aussi depuis un contrat, avec des coûts saisis par le client.
 - **Fin de la vague 3** : l'entretien complet, d'une échéance ou d'une panne signalée sans réseau jusqu'à la remise en service signée. **La version pilote « engins » est prête**, une fois faites l'étape 4 pour ce secteur, l'étape 5 et les formalités ANPDP.
-- **Vague 4** : après la 3.10, l'usure d'un pneu mesurée à la main et la période où il atteindrait la limite du client. **La version pilote « transport et logistique » est prête**, aux mêmes conditions. Ensuite, les pièces sous garantie, les pannes qui reviennent et ce que les alertes valaient.
+- **Vague 4** : après la 3.10, l'usure d'un pneu mesurée à la main et la période où il atteindrait la limite du client. **La version pilote « transport et logistique » est prête**, aux mêmes conditions. Ensuite, le budget prévisionnel d'entretien, les pièces sous garantie, les pannes qui reviennent et ce que les alertes valaient.
 - **Fin de la vague 5, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire. Le coût de l'équipement vient de la 3.13, les autres sont saisis par le client. En BTPH, le contrat devient un chantier.
 
 La vague 5 n'écrit pas dans les mêmes modules que les vagues 3 et 4 et n'en dépend pas, sauf la première partie de la 3.29 et l'application du chauffeur (3.41) : elle peut avancer en parallèle, avec l'accord séparé pour plusieurs agents. La 3.41 remonte avant le pilote si les conducteurs du client saisissent eux-mêmes ; sinon la saisie par l'atelier et le responsable de parc suffit (3.8).
@@ -321,12 +324,39 @@ Avec la 2.5, un dossier s'ouvre à l'écran depuis une anomalie seulement, et sa
 
 La 3.24 le fait la première, pour le contrat et le chantier. Sans elle, la démonstration de la vague 5 ne peut pas aller jusqu'à la décision.
 
+### Le budget prévisionnel d'entretien (3.43)
+
+La question du client : « combien l'entretien de cet équipement va-t-il me coûter dans les prochains mois ? » Aujourd'hui, le produit connaît la prochaine échéance de chaque entretien (3.5) et les dépenses (3.2), sans les relier. Le calcul des échéances suivantes, jusqu'à la fin de la période, est à écrire.
+
+**Deux parts, jamais mélangées**
+
+| Part | Calcul | Ce que le client donne |
+|---|---|---|
+| **Entretiens prévus** | Chaque échéance du plan qui tombe dans la période, multipliée par le coût de cet entretien. Un entretien en retard compte au début de la période et se voit à part | Le coût de chaque entretien, avec sa devise, sa date et son origine : devis, facture ou estimation d'une personne |
+| **Autres dépenses d'entretien** | Les réparations, pièces et huiles déjà payées sur une période passée, ramenées au km ou à l'heure, puis appliquées à l'usage prévu | Les postes qui comptent comme entretien, et la période passée à reprendre. Sans ces deux réglages, le passé est montré, pas reconduit |
+
+L'usage prévu est l'usage moyen déjà mesuré (3.5), ou celui que le client saisit s'il connaît son prochain chantier ou contrat. Le résultat se lit par équipement, puis par classe, par site et pour le parc. Chaque montant s'ouvre sur ses échéances et ses dépenses.
+
+**Règles**
+
+- **Aucun coût inventé.** Ni prix de constructeur, ni moyenne du marché, ni hausse des prix ajoutée. Un entretien sans coût est « non chiffré ».
+- **L'inconnu reste inconnu.** Le total d'un équipement n'existe que si les deux parts sont connues. Un entretien non chiffré, un dernier entretien ou un usage inconnu, ou un passé pas encore réglé, et le total est « inconnu » ; la partie connue s'affiche avec ce qui manque. Le total du parc dit combien d'équipements sont chiffrés.
+- **Rien n'est compté deux fois.** Une dépense passée peut avoir payé un entretien prévu, et rien ne le dit aujourd'hui. Le client la rattache à son ordre de travail, ou dit s'il s'agissait d'un entretien prévu. Tant que ce tri n'est pas fini, les deux parts restent côte à côte, sans total. Une dépense exceptionnelle s'écarte avec un motif.
+- **Le risque de panne n'est pas chiffré.** Aucune probabilité, aucune provision. L'écran le dit. Le coût des jours d'arrêt (3.1) reste à part.
+- **Une prévision, pas un budget approuvé.** Elle se recalcule. Une personne peut en retenir une version : datée et figée, elle est comparée à ce qui a été dépensé, sans décomposer l'écart (O-11). La 3.32 pourra la proposer pour le poste entretien ; une personne l'approuve alors, et ce budget est un autre enregistrement, que la prévision ne modifie plus.
+- **Un montant, pas une fourchette**, avec la mention « estimation, pas encore vérifiée » tant que le seuil du dossier 12, ouvert, n'est pas fixé et atteint.
+- Deux devises ne s'additionnent jamais. Les montants demandent le droit de lire les dépenses : l'atelier voit les échéances, pas les coûts.
+
+**Place : deuxième de la vague 4, juste après la 3.10, pendant le pilote.** Tout ce qu'elle attend est déjà fusionné : elle peut remonter si un client la demande avant, avec l'accord du porteur. La mettre plus haut retarderait le départ du pilote ; après la 3.32, elle attendrait les achats, dont elle n'a pas besoin. Les missions suivantes reculent d'une place.
+
+**À confirmer dans la fiche** : par Akram, les postes d'entretien, la reprise du passé au km ou à l'heure et qui retient une version ; par Redha, le module `modules/management-control`, à créer, l'endroit où vit le coût d'un entretien (plans du module Maintenance) et la forme du lien entre une dépense et son ordre de travail (module Actifs ; une dépense enregistrée ne se modifie pas). En attendant, ces choix sont pris par Claude, sur délégation du porteur du 27/12/2026, et se modifient.
+
 ### Limites des nouveaux domaines
 
 - **Comptabilité et fiscalité** : aucune écriture, aucun bilan, aucun impôt calculé, aucun avis juridique. Le logiciel du client reste la source légale.
 - **Stocks et achats** : lecture et décision. Aucune réservation de pièce, aucune commande envoyée.
 - **Opérations** : import, saisie et constat. Une distance par la route peut être calculée (3.39). Aucun calcul de tournée, aucune heure d'arrivée prédite, aucune performance individuelle. Un motif de retard est saisi, jamais déduit.
-- **Budget** : comparaison budget, dépensé, engagé. La décomposition des écarts reste au lot V1B, avec sa condition (O-11).
+- **Budget** : comparaison budget, dépensé, engagé (3.32) ; pour l'entretien seulement, une prévision par équipement (3.43). La décomposition des écarts reste au lot V1B, avec sa condition (O-11).
 - **Marge observée** : une dépense commune n'est pas répartie. Le montant non rattaché s'affiche à côté de la marge ; sans clé approuvée par le client, aucune marge complète.
 - **Trésorerie et rupture** : une fourchette, ou « données insuffisantes ».
 - **Personnel** : ni paie, ni dossier d'employé, ni classement.
@@ -604,7 +634,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 # 4. Délai et coût
 
 - **Étape 0 :** quelques heures de travail de ma part, hors téléchargements, avis juridique et vos relectures.
-- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 42 missions : ses vagues permettent de montrer le produit avant la fin.
+- **Étapes 3 à 5 :** aucune date promise. Une estimation suit la fin de l'étape 2, à partir du temps mesuré. Les révisions du 22/12/2026 et du 23/12/2026 portent l'étape 3 à 42 missions, celle du 28/12/2026 à 43 : ses vagues permettent de montrer le produit avant la fin.
 - **Ce qui décidera du délai :** votre temps de relecture, les formalités ANPDP et la relecture en arabe et en anglais. Ajouter des agents n'y change rien.
 - **Taille de chaque mission** : petite, moyenne ou grande, dans `10-tableau-des-missions.md`, comparée aux missions déjà écrites. Ce n'est pas une durée.
 - **Coût :** aucun logiciel payant n'est prévu. Les agents consomment l'usage de votre abonnement Claude, davantage à l'étape 3.
@@ -646,7 +676,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.42 une par une, dans l'ordre du 24/12/2026, une fois cette révision fusionnée | Oui |
+| Lancer les missions 3.1 à 3.43 une par une, dans l'ordre du 24/12/2026 complété le 28/12/2026, une fois cette révision fusionnée | Oui |
 | Télécharger dans le cloud, pour l'essai de la 3.39, la carte de l'Algérie, le fond de carte et l'image de Valhalla (environ 1,2 Go) | Oui |
 | Commencer un travail de la feuille de route « après le MVP », dont le test d'intrusion, ou un pilote avec des données réelles | **Non : accord séparé** |
 | Ouvrir un compte de développeur Google, payer son inscription et publier l'application (3.42) | **Non : accord séparé** |
