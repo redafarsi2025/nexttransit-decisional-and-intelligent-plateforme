@@ -1,4 +1,4 @@
-# NextTransit Decisional and Intelligent Plateforme
+# NextTransit Decision Intelligence
 ## Plan de développement
 
 | Champ | Valeur |

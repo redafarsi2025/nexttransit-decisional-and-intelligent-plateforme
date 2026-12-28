@@ -1,6 +1,6 @@
 {
   "Home": {
-    "title": "NextTransit Decisional and Intelligent Plateforme",
+    "title": "NextTransit Decision Intelligence",
     "languages": "Langues",
     "login": "Se connecter",
     "signup": "Créer un compte"
@@ -1595,7 +1595,7 @@
   },
   "Showcase": {
     "brand": "NextTransit",
-    "productLine": "Decisional and Intelligent Plateforme",
+    "productLine": "Decision Intelligence",
     "eyebrow": "Intelligence opérationnelle et décisionnelle",
     "headline": "Des données de terrain aux décisions mesurées",
     "lead": "Suivez votre parc, planifiez la maintenance et décidez sur des preuves, avec ou sans télématique.",
