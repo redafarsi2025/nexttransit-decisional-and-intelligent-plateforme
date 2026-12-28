@@ -7,7 +7,7 @@
 | État | PROPOSÉ. La fusion vaut accord sur le contenu. Les cibles de la partie 5 sont des HYPOTHÈSES, à fixer avec le client (O-24) |
 | Référence | Document maître, §29.9, §38.5, §38.6 ; plan, étapes 3 à 5 |
 
-Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 42 missions. La version pilote en est la **première livraison à un vrai client**. Elle est étroite, mais rien n'y est à moitié fini.
+Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 43 missions. La version pilote en est la **première livraison à un vrai client**. Elle est étroite, mais rien n'y est à moitié fini.
 
 ## 1. Pour qui
 
@@ -44,13 +44,13 @@ Les fiches de contrats et de chantiers (3.24) sont déjà écrites : le client s
 
 **Dix-huit missions avant le pilote** pour le volet transport, dix-sept pour le volet engins. Au 27/12/2026, treize sont fusionnées, la 3.23 première partie, la 3.35, la 3.5, la 3.13, la 3.6, la 3.4 et la 3.7 comprises ; cinq restent à finir : 3.36 (écrite, à fusionner), 3.12, 3.8, 3.29 première partie, puis 3.10.
 
-**Livré pendant le pilote, sans bloquer son départ** : 3.9 (pièces et garantie), 3.20 (plaquettes et batterie), 3.11 (réparation qui n'a pas tenu), 3.21 (appoints anormaux), 3.22 et 3.23 seconde partie (autres règles), 3.38 (ce que valaient les alertes). Chaque livraison est annoncée au client.
+**Livré pendant le pilote, sans bloquer son départ** : 3.43 (budget prévisionnel d'entretien, ajouté le 28/12/2026), 3.9 (pièces et garantie), 3.20 (plaquettes et batterie), 3.11 (réparation qui n'a pas tenu), 3.21 (appoints anormaux), 3.22 et 3.23 seconde partie (autres règles), 3.38 (ce que valaient les alertes). Chaque livraison est annoncée au client.
 
 **Selon le client** : 3.41, l'application du chauffeur, seulement si ses conducteurs saisissent eux-mêmes. Son compte sans e-mail et ses règles sont encore à trancher (O-36 à O-38).
 
 ## 3. Ce que le pilote ne contient pas
 
-- Factures clients, missions et tournées, marge, achats, stocks, budget, trésorerie, obligations, cartes : vagues 5 et 6, qui avancent sans attendre la fin du pilote.
+- Factures clients, missions et tournées, marge, achats, stocks, budget de l'entreprise et engagements (3.32), trésorerie, obligations, cartes : vagues 5 et 6, qui avancent sans attendre la fin du pilote.
 - Suivi par conducteur (3.17), note ou classement de personnes.
 - GPS, Traccar, Flespi, capteurs.
 - Une durée de vie restante, une probabilité de panne, ou une prédiction dite « fiable » : voir la partie 6.
