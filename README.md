@@ -1,4 +1,4 @@
-# NextTransit Decisional and Intelligent Plateforme
+# NextTransit Decision Intelligence
 
 Plateforme d'intelligence opérationnelle et décisionnelle, multi-tenant et multi-activité, avec ou sans télématique.
 

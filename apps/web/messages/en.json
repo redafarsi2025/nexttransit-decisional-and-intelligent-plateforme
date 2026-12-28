@@ -1,6 +1,6 @@
 {
   "Home": {
-    "title": "NextTransit Decisional and Intelligent Plateforme",
+    "title": "NextTransit Decision Intelligence",
     "languages": "Languages",
     "login": "Sign in",
     "signup": "Create an account"
@@ -1595,7 +1595,7 @@
   },
   "Showcase": {
     "brand": "NextTransit",
-    "productLine": "Decisional and Intelligent Plateforme",
+    "productLine": "Decision Intelligence",
     "eyebrow": "Operational and decision intelligence",
     "headline": "From field data to measured decisions",
     "lead": "Track your fleet, plan maintenance and decide on evidence, with or without telematics.",
