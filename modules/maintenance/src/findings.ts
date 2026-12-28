@@ -37,14 +37,14 @@ function decidingCriterion({ state, deciding, criteria }: AssetServiceDue) {
  * recommence le cycle. Sans dernier entretien ou sans compteur, rien n'est conclu. `equipment` vient du module Actifs.
  */
 export async function servicesDue(transaction: TenantTransaction, equipment: readonly ServicedAsset[]): Promise<RuleReport> {
-  const assets = await assetsInService(transaction);
+  const inService = await assetsInService(transaction);
   const { dues, assetsWithoutPlan } = await serviceDuesOf(transaction, equipment);
   const findings: RuleFinding[] = [];
   const insufficient: RuleReport['insufficient'] = [];
   const judged = new Map<string, Readonly<Record<string, unknown>>>();
   const lastDone = new Map<string, string>();
   for (const due of dues) {
-    const asset = assets.get(due.asset.id);
+    const asset = inService.get(due.asset.id);
     if (!asset) continue;
     // Un constat par équipement et par plan : la clé de période porte le plan.
     const periodKey = due.plan.id.toUpperCase();
@@ -115,7 +115,7 @@ export async function systemsRepairedAgain(
   reader: Reader,
   settings: { repairCount: number; windowDays: number },
 ): Promise<RuleReport> {
-  const assets = await assetsInService(transaction);
+  const inService = await assetsInService(transaction);
   const { rows: systems } = await sql<{ code: string; label: { fr: string; ar: string; en: string } }>`
     SELECT i.code, json_build_object('fr', i.label_fr, 'ar', i.label_ar, 'en', i.label_en) AS label
     FROM packs.taxonomy_item i WHERE i.taxonomy = 'ASSET_SYSTEM' ORDER BY i.position`.execute(transaction);
@@ -126,7 +126,7 @@ export async function systemsRepairedAgain(
   const findings: RuleFinding[] = [];
   const insufficient: RuleReport['insufficient'] = [];
   let unseen = 0;
-  for (const [assetId, asset] of assets) {
+  for (const [assetId, asset] of inService) {
     const mine = repairs.filter((repair) => repair.assetId === assetId);
     const unnamed = mine.filter((repair) => systemsOf(repair).length === 0).length;
     const touched = new Set(mine.flatMap(systemsOf));
@@ -167,7 +167,7 @@ export async function systemsRepairedAgain(
     insufficient,
     unseen,
     settings,
-    followed: new Set(assets.keys()),
+    followed: new Set(inService.keys()),
     proof: 'lastAt',
   };
 }
@@ -183,7 +183,7 @@ export async function stopsTooLong(
   transaction: TenantTransaction,
   settings: { stoppedDays: number | null; withoutOrderDays: number | null },
 ): Promise<RuleReport> {
-  const assets = await assetsInService(transaction);
+  const inService = await assetsInService(transaction);
   const timeZone = await tenantTimeZone(transaction);
   const { rows } = await sql<{ assetId: AssetId; startedAt: Date; startedOn: string; countedFrom: Date; days: number; planned: boolean; hasOrder: boolean }>`
     SELECT d.asset_id AS "assetId", d.started_at AS "startedAt", to_char(d.started_at AT TIME ZONE ${timeZone}::text, 'YYYY-MM-DD') AS "startedOn",
@@ -195,7 +195,7 @@ export async function stopsTooLong(
     WHERE d.ended_at IS NULL ORDER BY d.asset_id`.execute(transaction);
   const findings: RuleFinding[] = [];
   for (const { assetId, startedAt, startedOn, countedFrom, ...stop } of rows) {
-    const asset = assets.get(assetId);
+    const asset = inService.get(assetId);
     const { result, tooLong, withoutOrder } = judgeStop({ ...stop, ...settings });
     if (!asset || !isSignalled(result)) continue;
     findings.push({
@@ -219,5 +219,5 @@ export async function stopsTooLong(
       window: { from: startedOn, to: null },
     });
   }
-  return { findings, periods: [ongoing], insufficient: [], settings, followed: new Set(assets.keys()), proof: 'stage' };
+  return { findings, periods: [ongoing], insufficient: [], settings, followed: new Set(inService.keys()), proof: 'stage' };
 }

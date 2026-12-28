@@ -24,7 +24,8 @@ export async function recordDecisionEvent(
 ): Promise<void> {
   await recordEvent(transaction, {
     event_type: event.type,
-    schema_version: 1,
+    // Version 2 des alertes : le code d'une règle CAE.
+    schema_version: event.type === 'AlertRaised' || event.type === 'AlertClosed' ? 2 : 1,
     // Chacun de ces événements n'arrive qu'une fois à son objet.
     idempotency_key: `decision:${event.aggregateType}:${event.aggregateId}:${event.type}:1`,
     occurred_at: event.occurredAt.toISOString(),

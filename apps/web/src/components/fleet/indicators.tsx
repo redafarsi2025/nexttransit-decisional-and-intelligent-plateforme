@@ -155,13 +155,15 @@ export function IndicatorRegistry() {
           <View id={domain.toLowerCase()} key={domain}>
             <section {...card(domainTone[domain])} aria-labelledby={`domain-${domain}`}>
               <h2 id={`domain-${domain}`}>{t(`domain.${domain}`)}</h2>
-              <ul className="defect-list">
-                {data.indicators
-                  .filter((one) => one.domain === domain)
-                  .map((one) => (
-                    <RegistryItem key={one.code} one={one} registry={data} active={active} onChanged={reload} />
-                  ))}
-              </ul>
+              <ShortList items={data.indicators.filter((one) => one.domain === domain)} tall>
+                {(shown) => (
+                  <ul className="defect-list">
+                    {shown.map((one) => (
+                      <RegistryItem key={one.code} one={one} registry={data} active={active} onChanged={reload} />
+                    ))}
+                  </ul>
+                )}
+              </ShortList>
             </section>
           </View>
         ))}

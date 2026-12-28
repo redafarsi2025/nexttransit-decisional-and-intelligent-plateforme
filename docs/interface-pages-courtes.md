@@ -31,6 +31,8 @@ Mesurée dans Chromium avec la démonstration Transport, compte `direction`, à 
 | Dépenses, vue d'ensemble | 5,3 | 2,1 | 6,7 | 2,8 |
 | Fiche d'un équipement | 4,9 | 1,0 | 7,2 | 1,5 |
 | Indicateurs | 3,7 | 1,5 | 5,4 | 1,7 |
+| Indicateurs, avec la 3.12 | 3,0 | 2,2 | 3,5 | 2,0 |
+| Règles d'alerte, avec la 3.12 | 2,5 | 1,6 | 3,9 | 2,0 |
 | Entretien préventif | 2,8 | 1,7 | 3,5 | 2,0 |
 | Disponibilité | 2,7 | 1,4 | 3,5 | 2,0 |
 | Jours d'arrêt | 2,7 | 1,2 | 4,4 | 1,9 |

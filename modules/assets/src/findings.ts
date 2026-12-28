@@ -3,7 +3,7 @@
 // une cause, une personne, un fournisseur ni un gain.
 import { documentCover, judgeCost, judgeDocument, judgeMeter, type MeterInput, type RuleResult } from '@nexttransit/calculation-engine';
 import { judgedKey, ongoing, type RuleFinding, type RuleReport } from '@nexttransit/contracts';
-import { shiftDay, sql, tenantCurrency, tenantToday, type TenantTransaction } from '@nexttransit/database';
+import { shiftDay, sql, tenantCurrency, tenantTimeZone, tenantToday, type TenantTransaction } from '@nexttransit/database';
 import type { AssetClassId, AssetId, OperationalEntityId } from '@nexttransit/domain';
 import type { Reader } from './caller.js';
 import { trackedOf } from './documents.js';
@@ -25,6 +25,7 @@ export interface CostLimits {
 export async function costsAboveGroup(transaction: TenantTransaction, limits: CostLimits): Promise<RuleReport> {
   const today = await tenantToday(transaction);
   const currency = await tenantCurrency(transaction);
+  const timeZone = await tenantTimeZone(transaction);
   const firstDay = shiftDay(today, 1 - limits.periodDays);
   const { rows } = await sql<{
     id: AssetId;
@@ -37,15 +38,14 @@ export async function costsAboveGroup(transaction: TenantTransaction, limits: Co
     cancelled: { spentOn: string; cancelledOn: string }[];
   }>`
     SELECT a.id, a.entity_id AS "entityId", a.internal_code AS code, c.id AS "classId", c.name AS "className",
-      (a.activated_at AT TIME ZONE t.timezone)::date <= ${firstDay}::date AS whole, s.amount, s.cancelled
+      (a.activated_at AT TIME ZONE ${timeZone}::text)::date <= ${firstDay}::date AS whole, s.amount, s.cancelled
     FROM assets.asset a
-    JOIN iam.tenant t ON t.tenant_id = a.tenant_id
     JOIN assets.asset_class c ON c.tenant_id = a.tenant_id AND c.id = a.class_id
     CROSS JOIN LATERAL (
       SELECT CASE WHEN bool_and(e.currency = ${currency}) FILTER (WHERE e.cancelled_at IS NULL)
           THEN trim_scale(sum(e.amount) FILTER (WHERE e.cancelled_at IS NULL))::text END AS amount,
         coalesce(json_agg(json_build_object('spentOn', to_char(e.spent_on, 'YYYY-MM-DD'),
-          'cancelledOn', to_char(e.cancelled_at AT TIME ZONE t.timezone, 'YYYY-MM-DD'))) FILTER (WHERE e.cancelled_at IS NOT NULL), '[]') AS cancelled
+          'cancelledOn', to_char(e.cancelled_at AT TIME ZONE ${timeZone}::text, 'YYYY-MM-DD'))) FILTER (WHERE e.cancelled_at IS NOT NULL), '[]') AS cancelled
       FROM assets.expense e
       WHERE e.tenant_id = a.tenant_id AND e.asset_id = a.id AND e.spent_on BETWEEN ${firstDay}::date AND ${today}::date
     ) s
@@ -176,10 +176,10 @@ export async function documentsEnding(transaction: TenantTransaction, reader: Re
  * le maximum quotidien de la classe. Un relevé valide plus récent a déjà répondu à la question.
  */
 export async function findQuarantinedReadings(transaction: TenantTransaction): Promise<RuleReport> {
+  const timeZone = await tenantTimeZone(transaction);
   const { rows } = await sql<{ id: AssetId; entityId: OperationalEntityId; code: string; meters: (MeterInput & { firstDay: string | null })[] }>`
     SELECT a.id, a.entity_id AS "entityId", a.internal_code AS code, m.meters
     FROM assets.asset a
-    JOIN iam.tenant t ON t.tenant_id = a.tenant_id
     CROSS JOIN LATERAL (
       SELECT coalesce(json_agg(json_build_object('lastValidAt', to_char(v.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
         'quarantined', q.readings, 'firstDay', q.first_day)), '[]') AS meters
@@ -191,7 +191,7 @@ export async function findQuarantinedReadings(transaction: TenantTransaction): P
       CROSS JOIN LATERAL (
         SELECT coalesce(json_agg(json_build_object('at', to_char(r.read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
             'reason', r.quality_reason)), '[]') AS readings,
-          to_char(min(r.read_at) AT TIME ZONE t.timezone, 'YYYY-MM-DD') AS first_day
+          to_char(min(r.read_at) AT TIME ZONE ${timeZone}::text, 'YYYY-MM-DD') AS first_day
         FROM assets.meter_reading r
         WHERE r.tenant_id = k.tenant_id AND r.asset_meter_id = k.id AND r.quality = 'QUARANTINED' AND (v.at IS NULL OR r.read_at >= v.at)
       ) q

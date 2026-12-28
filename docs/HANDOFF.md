@@ -1,6 +1,6 @@
 # Passation
 
-État au 27/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 28/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
@@ -36,7 +36,8 @@
 | 3.7 Documents, transferts, affectations | Fusionnée dans `main` (demande 52, le 27/12/2026), sans fichiers (3.36) ; fiche `docs/missions/3.7-documents-et-affectations.md`. Suite fusionnée (demande 54, le 27/12/2026) : chaque arrêt compte sur le site où il a eu lieu, fiche `docs/missions/3.7b-arrets-par-site.md`. Débloque, avec la 3.6 et la 3.4, la 3.12 ; sert à la 3.23 seconde partie |
 | Pages courtes (demande du porteur) | Fusionnée dans `main` (demande 53, le 27/12/2026) ; règle dans `docs/interface-pages-courtes.md` |
 | 3.22 Alertes d'inspection et de gasoil, première partie | Fusionnée dans `main` (demande 56, le 27/12/2026) ; fiche `docs/missions/3.22-alertes-de-limite-partie-1.md` |
-| 3.36 Pièces jointes et photos | Écrite, à fusionner ; fiche `docs/missions/3.36-pieces-jointes.md`. Débloque, avec la 3.6 et la 3.7, la 3.8. Suite : 3.12 |
+| 3.36 Pièces jointes et photos | Fusionnée dans `main` (demande 57, le 28/12/2026) ; fiche `docs/missions/3.36-pieces-jointes.md`. Débloque, avec la 3.6 et la 3.7, la 3.8 |
+| 3.12 Six règles CAE et cinq indicateurs | Écrite, à fusionner ; fiche `docs/missions/3.12-six-regles-cae-et-indicateurs.md`. Débloque la 3.29 première partie, la 3.23 seconde partie, la fin de la 3.22 et la 3.14. Suite : 3.8 |
 
 ## Ce qu'apporte la 1.3b
 
@@ -117,6 +118,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Alertes de limite (3.22) : quand la limite vient de chaque équipement et non de la règle, le rapport donne `judged`, une clé par `judgedKey` ; un réglage changé finit alors « plus vérifié » pour lui seul. `proof` range les preuves dans l'ordre : une alerte close ne revient que sur une preuve plus récente. `undermined` dit que la preuve d'un constat a disparu (mesure écartée, plein réécrit) : il finit « plus vérifié ». `awaiting` dit qu'aucune limite n'existe. Une consommation se lit avec `fuel.read` ; un montant demande toujours `expense.read` et se retire dans la requête SQL, pas à l'écran.
 - Séjours (3.7b) : `assets.asset_stay` dit sur quel site était un équipement, et de quand à quand. `listTracking` rend une ligne par séjour : un équipement transféré y revient donc plusieurs fois, compter les équipements par `id`. Un chiffre daté par site part de là, jamais de `operational_entity.org_node_id`, qui est le site d'aujourd'hui. Un essai écrit un transfert passé avec `tests/isolation/transfer.ts`.
 - Pièces jointes (3.36) : un nouvel enregistrement qui accepte des fichiers demande sa colonne et sa clé dans `evidence.attachment`, sa branche dans `evidence.target_open`, ses genres dans `naturesOf` et son `…FileRights` dans son module. Le contrôle et l'envoi se font hors transaction : le droit se revérifie avant d'écrire la fiche. Les essais prennent `startFileServices` (SeaweedFS et ClamAV réels), `startStorageOnly` ou `noFileServices` dans `tests/isolation/files.ts`. Next coupe un envoi au-delà de `proxyClientMaxBodySize` (`apps/web/next.config.ts`), tiré de la borne de `files.maxMebibytes`. Sans accès à `database.clamav.net`, les signatures de l'image vieillissent et un dépôt est refusé : pour un essai local seulement, `PLATFORM_SETTINGS_FILE` désigne une copie des réglages avec un `signatureMaxDays` plus grand.
+- Six règles CAE (3.12) : le calcul est dans `packages/calculation-engine/src/cae-rules.ts`, sans base ; le module lit et range, le worker réunit. Une donnée fragile n'arrête pas un constat : `facts.doubt` dit pourquoi, et l'écran l'affiche ; une donnée absente va dans `insufficient` ou `unseen`. Un constat dont la source disparaît (plan changé, dépense annulée, document retiré) finit « plus vérifié ». Un indicateur de maintenance rend ses lignes avec `quantity` et `base` ; `verifyReading` refait la division. FL-07 lit la fenêtre de CAE-03 : la changer change le chiffre, et la lecture le dit.
 - Démonstration (`tools/demo/`) : une mission qui apporte un écran ajoute son chapitre, voir `docs/missions/donnees-de-demonstration.md`. Une requête qui convertit un texte en `uuid` dans une jointure (`x = g.id::uuid`) peut échouer selon le plan de PostgreSQL, même si une autre condition écarte la ligne : comparer en texte, et essayer après `ANALYZE`.
 - Sous Windows avec Git Bash : `MSYS_NO_PATHCONV=1` devant `docker` seulement ; exporté, il casse `pnpm`.
 
