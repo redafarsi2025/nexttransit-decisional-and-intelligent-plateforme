@@ -5,6 +5,7 @@ import {
   textLimits,
   alertDataPermissions,
   observationRule,
+  type alertScopes,
   type AlertDataPermission,
   type AlertDomain,
   type AlertOutcome,
@@ -14,6 +15,7 @@ import {
   type AlertStatus,
   type AlertSummary,
   type AlertVerdict,
+  type HomeCardOf,
 } from '@nexttransit/contracts';
 import { activeTenant, recordProcessing, sql, type RawBuilder, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type AlertId, type AssetId, type ContractId, type MembershipId, type OrgNodeId } from '@nexttransit/domain';
@@ -71,7 +73,7 @@ type Row<T> = { [K in keyof T]: Extract<T[K], null> extends never ? T[K] : T[K] 
 type AlertRow = Row<AlertSummary>;
 
 export interface AlertFilter {
-  scope: 'all' | 'mine';
+  scope: (typeof alertScopes)[number];
   state: 'open' | 'closed';
   domain?: AlertDomain | undefined;
   severity?: AlertSeverity | undefined;
@@ -79,9 +81,62 @@ export interface AlertFilter {
   size: number;
 }
 
+/** Celles dont la personne répond, et celles qui lui ont été remontées, délai passé. */
+const followedBy = (reader: Reader) =>
+  sql<boolean>`(a.owner_id = ${reader.self} OR (a.escalated_at IS NOT NULL AND a.escalation_id = ${reader.self}))`;
+/** Celles qui attendent un geste de la personne : à suivre par elle, ou sans responsable, là où elle a le droit de les traiter. */
+const awaited = (reader: Reader) => sql<boolean>`(a.status IN ('RAISED', 'ACKNOWLEDGED')
+  AND coalesce(${followedBy(reader)} OR a.owner_id IS NULL, false) AND ${readableRow(reader, 'alert.treat', placeOf, sql`a.permissions`)})`;
+const byUrgency = sql`${severityOrder}, a.due_at NULLS LAST, a.id`;
+
+/** Lieux où les alertes critiques que la personne lit dépassent le budget que le client a confirmé (S-19). */
+export async function alertTriage(transaction: TenantTransaction, reader: Reader): Promise<AlertsResponse['triage']> {
+  const { rows } = await sql<AlertsResponse['triage'][number]>`
+    SELECT n.name AS place, count(*)::integer AS critical, p.critical_budget AS budget
+    FROM decision.alert a ${subjectJoins}
+    CROSS JOIN (SELECT p.critical_budget FROM decision.alert_policy p ORDER BY p.created_at DESC, p.id DESC LIMIT 1) p
+    WHERE ${readableRow(reader, 'alert.read', placeOf, sql`a.permissions`)} AND a.status <> 'CLOSED' AND a.severity = 'CRITICAL'
+    GROUP BY n.id, n.name, p.critical_budget HAVING count(*) > p.critical_budget ORDER BY 2 DESC, 1`.execute(transaction);
+  return rows;
+}
+
+type AwaitedAlert = Omit<HomeCardOf<'ALERTS'>['lines'][number], 'dueAt'> & { dueAt: Date | null };
+
+/**
+ * Les alertes qui attendent la personne (`listAlerts`, portée `waiting`), sans aucun nom ; et ce que le moteur a vraiment
+ * vérifié : sans règle active, ou sans passage réussi, « aucune alerte » ne veut rien dire.
+ */
+export async function awaitedAlerts(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { limit }: { limit: number },
+): Promise<Omit<HomeCardOf<'ALERTS'>, 'kind' | 'lines' | 'checkedAt'> & { checkedAt: Date | null; lines: AwaitedAlert[] }> {
+  const waiting = sql`${readableRow(reader, 'alert.read', placeOf, sql`a.permissions`)} AND ${awaited(reader)}`;
+  const { rows: lines } = await sql<AwaitedAlert>`
+    SELECT a.id, a.number, a.rule_code AS "ruleCode", a.domain, a.severity, coalesce(s.internal_code, k.code, e.label, n.name) AS subject,
+      n.name AS place, a.statement, a.due_at AS "dueAt", ${isOverdue} AS overdue, coalesce(${followedBy(reader)}, false) AS mine
+    FROM decision.alert a ${subjectJoins} WHERE ${waiting} ORDER BY ${byUrgency} LIMIT ${limit}`.execute(transaction);
+  const { rows: counts } = await sql<{ waiting: number; critical: number }>`
+    SELECT count(*)::integer AS waiting, (count(*) FILTER (WHERE a.severity = 'CRITICAL'))::integer AS critical
+    FROM decision.alert a LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
+    WHERE ${waiting}`.execute(transaction);
+  const { rows: engine } = await sql<{ activeRules: number; unchecked: number; checkedAt: Date | null }>`
+    SELECT count(*)::integer AS "activeRules", (count(*) FILTER (WHERE u.status IS DISTINCT FROM 'OK'))::integer AS unchecked,
+      min(u.succeeded_at) AS "checkedAt"
+    FROM decision.rule r
+    CROSS JOIN LATERAL (SELECT g.mode FROM decision.rule_setting g WHERE g.rule_code = r.code ORDER BY g.created_at DESC, g.id DESC LIMIT 1) g
+    LEFT JOIN decision.rule_run u ON u.rule_code = r.code
+    WHERE g.mode = 'ACTIVE'`.execute(transaction);
+  return {
+    ...(counts[0] ?? { waiting: 0, critical: 0 }),
+    ...(engine[0] ?? { activeRules: 0, unchecked: 0, checkedAt: null }),
+    lines,
+  };
+}
+
 /**
  * Les alertes que la personne peut lire. Ouvertes : sans responsable d'abord, puis la plus grave, puis la plus urgente.
- * « À suivre par moi » : celles dont elle répond, et celles qui lui ont été remontées, délai passé.
+ * « À suivre par moi » : `followedBy` ; « en attente de moi » : `awaited`, la plus grave d'abord.
  */
 export async function listAlerts(
   transaction: TenantTransaction,
@@ -89,17 +144,20 @@ export async function listAlerts(
   { scope, state, domain, severity, page, size }: AlertFilter,
 ): Promise<AlertsResponse> {
   const readable = readableRow(reader, 'alert.read', placeOf, sql`a.permissions`);
-  const mine = sql`(a.owner_id = ${reader.self} OR (a.escalated_at IS NOT NULL AND a.escalation_id = ${reader.self}))`;
+  const mine = followedBy(reader);
+  const chosen = { all: sql`true`, mine, waiting: awaited(reader) }[scope];
   const { rows } = await sql<AlertRow>`
     SELECT ${summaryColumns(reader)} FROM decision.alert a ${subjectJoins}
     WHERE ${readable} AND (a.status = 'CLOSED') = ${state === 'closed'}
-      AND (${scope === 'all'} OR ${mine})
+      AND ${chosen}
       AND (${domain ?? null}::text IS NULL OR a.domain = ${domain ?? null})
       AND (${severity ?? null}::text IS NULL OR a.severity = ${severity ?? null})
     ORDER BY ${
       state === 'closed'
         ? sql`a.closed_at DESC, a.id DESC`
-        : sql`a.status = 'SNOOZED', a.owner_id IS NOT NULL, ${severityOrder}, a.due_at NULLS LAST, a.id`
+        : scope === 'waiting'
+          ? byUrgency
+          : sql`a.status = 'SNOOZED', a.owner_id IS NOT NULL, ${byUrgency}`
     }
     LIMIT ${size + 1} OFFSET ${(page - 1) * size}`.execute(transaction);
   const { rows: counts } = await sql<AlertsResponse['open']>`
@@ -108,12 +166,6 @@ export async function listAlerts(
       (count(*) FILTER (WHERE a.severity = 'CRITICAL'))::integer AS critical
     FROM decision.alert a LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
     WHERE ${readable} AND a.status <> 'CLOSED'`.execute(transaction);
-  const { rows: triage } = await sql<AlertsResponse['triage'][number]>`
-    SELECT n.name AS place, count(*)::integer AS critical, p.critical_budget AS budget
-    FROM decision.alert a ${subjectJoins}
-    CROSS JOIN (SELECT p.critical_budget FROM decision.alert_policy p ORDER BY p.created_at DESC, p.id DESC LIMIT 1) p
-    WHERE ${readable} AND a.status <> 'CLOSED' AND a.severity = 'CRITICAL'
-    GROUP BY n.id, n.name, p.critical_budget HAVING count(*) > p.critical_budget ORDER BY 2 DESC, 1`.execute(transaction);
   await namesRead(transaction, reader, rows.flatMap(({ owner }) => (owner === null ? [] : [owner.membershipId])));
   const { rows: treats } = await sql<{ somewhere: boolean }>`SELECT EXISTS ${reader.visibleNodes('alert.treat')} AS somewhere`.execute(transaction);
   return {
@@ -121,7 +173,7 @@ export async function listAlerts(
     page,
     truncated: rows.length > size,
     open: counts[0] ?? { total: 0, mine: 0, unowned: 0, overdue: 0, critical: 0 },
-    triage,
+    triage: await alertTriage(transaction, reader),
     canObserve: reader.self !== null && treats[0]?.somewhere === true,
   };
 }

@@ -535,3 +535,20 @@ details.card[open] > summary::after { transform: translateY(25%) rotate(-135deg)
 @media (forced-colors: active) {
   .card > h2:first-child::before, .card > summary::before, .card > legend::before { forced-color-adjust: none; background: CanvasText; }
 }
+
+/* Accueil (mission 3.29) : des cartes côte à côte, chacune de trois lignes au plus. */
+.home-cards { display: grid; gap: 1rem; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); }
+.home-counts { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.75rem 0; }
+.home-counts strong { font-size: 1.5rem; color: var(--tone); }
+.home-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.home-lines li { background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius-sm); padding: 0.5rem 0.75rem; overflow-wrap: anywhere; }
+.home-lines li[aria-current='step'] { border-color: var(--tone); border-width: 2px; }
+.home-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.home-cards .card > .warning, .home-cards .card > p:last-child:not(:first-child), .home-lines + .hint, .card > .hint + .home-lines { margin-block: 0.75rem 0; }
+.home-cards .card > .tiles { margin-block: 0.75rem 0; }
+.home-cards > [data-wide] { grid-column: 1 / -1; }
+.home-checked { list-style: none; margin: 0.75rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
+@media (max-width: 40rem) {
+  /* Au téléphone, une ligne par carte après la première : le nombre au-dessus ouvre toute la liste. */
+  .home-cards > section:not(:first-child) > .home-lines > li + li { display: none; }
+}

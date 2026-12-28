@@ -1,10 +1,11 @@
 import { AppShell } from '../../../../components/app-shell';
 import { FollowUpRegister } from '../../../../components/fleet/decision-follow-up';
 
-export default function Page() {
+export default async function Page({ searchParams }: PageProps<'/[locale]/decision-cases/follow-up'>) {
+  const { show } = await searchParams;
   return (
     <AppShell section="decisions">
-      <FollowUpRegister />
+      <FollowUpRegister asked={show} />
     </AppShell>
   );
 }

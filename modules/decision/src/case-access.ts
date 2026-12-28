@@ -56,6 +56,27 @@ export function readableCase(reader: Reader): RawBuilder<boolean> {
     AND (c.contract_id IS NULL OR decision.case_place(c) IN ${reader.visibleNodes('contract.read')}))`;
 }
 
+/** Les gestes qu'un dossier « c » attend de la personne, parmi ceux qu'elle lit : en décider, ou l'instruire. */
+export function awaitedCase(reader: Reader, gesture: 'decide' | 'prepare'): RawBuilder<boolean> {
+  return gesture === 'decide'
+    ? sql<boolean>`(c.status = 'PREPARED' AND decision.case_place(c) IN ${reader.visibleNodes('decision_case.decide')})`
+    : sql<boolean>`(c.status IN ('OPEN', 'ABSTAINED') AND decision.case_place(c) IN ${reader.visibleNodes('decision_case.prepare')})`;
+}
+
+/** Les mêmes personnes que decision.guard_decision : celles qui ont instruit le dossier « c », une par ligne. */
+export const instructors = sql`(SELECT c.opened_by AS id
+  UNION SELECT i.added_by FROM decision.case_item i WHERE i.tenant_id = c.tenant_id AND i.case_id = c.id
+  UNION SELECT o.added_by FROM decision.decision_option o WHERE o.tenant_id = c.tenant_id AND o.case_id = c.id
+  UNION SELECT h.added_by FROM decision.case_hypothesis h WHERE h.tenant_id = c.tenant_id AND h.case_id = c.id
+  UNION SELECT s.actor_id FROM decision.case_transition s
+    WHERE s.tenant_id = c.tenant_id AND s.case_id = c.id AND s.to_status = 'PREPARED')`;
+
+/** Ce que vise le dossier « c », en un mot : un code d'actif ou de contrat, ou le nom d'un lieu. */
+export const caseSubject = sql`coalesce(
+  (SELECT s.internal_code FROM assets.asset s WHERE s.tenant_id = c.tenant_id AND s.id = c.asset_id),
+  (SELECT k.code FROM commercial.contract k WHERE k.tenant_id = c.tenant_id AND k.id = c.contract_id),
+  (SELECT n.name FROM org.org_node n WHERE n.tenant_id = c.tenant_id AND n.id = c.org_node_id))`;
+
 /** Ce qu'il faut pour répondre d'une action de ce dossier : la faire, et lire le dossier. */
 export const ownerPermissions = (target: Target): NodePermission[] => [
   'decision_action.execute',

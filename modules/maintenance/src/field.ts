@@ -22,6 +22,7 @@ import { refuse, translated, type Caller, type Reader } from './caller.js';
 import { rejectDefect } from './defects.js';
 import { openDowntime } from './downtimes.js';
 import { targetOf } from './places.js';
+import { choosable } from './register.js';
 import { pastInstant } from './values.js';
 import { moveWorkOrder, movesWithoutReason } from './work-orders.js';
 
@@ -137,10 +138,7 @@ export async function listToSettle(
     FROM maintenance.defect_double x ${place}
     JOIN maintenance.defect d ON d.tenant_id = x.tenant_id AND d.id = x.defect_id
     JOIN maintenance.defect o ON o.tenant_id = x.tenant_id AND o.id = x.other_id
-    WHERE x.verdict IS NULL AND ${visible}
-      -- Rejetée, résolue ou déjà en réparation des deux côtés : il n'y a plus rien à choisir.
-      AND d.status IN ('REPORTED', 'TRIAGED', 'LINKED') AND o.status IN ('REPORTED', 'TRIAGED', 'LINKED')
-      AND NOT (d.status = 'LINKED' AND o.status = 'LINKED')
+    WHERE ${choosable} AND ${visible}
     ORDER BY x.detected_at, x.id LIMIT ${limit + 1}`.execute(transaction);
   await recordAuthors(transaction, reader, [
     ...conflicts.rows.map(({ author }) => author),

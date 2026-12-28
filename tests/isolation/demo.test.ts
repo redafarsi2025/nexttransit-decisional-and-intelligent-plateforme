@@ -13,6 +13,7 @@ import {
   decisionCaseResponse,
   decisionCasesResponse,
   defectsResponse,
+  homeResponse,
   indicatorResponse,
   indicatorsResponse,
   assetFuelResponse,
@@ -259,6 +260,16 @@ describe('Données de démonstration', () => {
     const { conflicts, doubles } = toSettleResponse.parse(await call(product, await product.logIn(emailOf(sector, 'atelier'), password), 'GET', '/to-settle'));
     expect(doubles.map(({ assetCode, canSettle }) => [assetCode, canSettle])).toEqual([[sector.cast.toTriage, true]]);
     expect(conflicts).toMatchObject([{ assetCode: sector.cast.repeat, workOrder: { requested: 'IN_PROGRESS', seen: 'APPROVED', status: 'WAITING_PARTS' }, canSettle: true }]);
+    // L'accueil de l'atelier a de quoi montrer chaque geste, et celui du parc une décision à prendre.
+    const homeOf = async (role: 'atelier' | 'parc') => homeResponse.parse(await call(product, await product.logIn(emailOf(sector, role), password), 'GET', '/home'));
+    const workshop = await homeOf('atelier');
+    expect(workshop.question).toBe('WORKSHOP');
+    expect(workshop.cards.find(({ kind }) => kind === 'ORDERS')).toMatchObject({ release: 1, approve: 1, work: 1 });
+    expect(workshop.cards.find(({ kind }) => kind === 'DEFECTS')).toMatchObject({ toTriage: 2 });
+    expect(workshop.cards.find(({ kind }) => kind === 'SETTLE')).toMatchObject({ toSettle: 2 });
+    const fleet = await homeOf('parc');
+    expect([fleet.question, fleet.start]).toEqual(['DECIDE', null]);
+    expect(fleet.cards.find(({ kind }) => kind === 'CASES')).toMatchObject({ toDecide: 2 });
     const orders = workOrdersResponse.parse(await get(`/assets/${idOf(sector.cast.toSign)}/work-orders`)).items;
     const signed = await Promise.all(orders.map(async ({ id }) => workOrderResponse.parse(await get(`/work-orders/${id}`))));
     expect(signed.flatMap(({ findings }) => findings.map(({ systemCode }) => systemCode))).toContain(toSign.repaired);

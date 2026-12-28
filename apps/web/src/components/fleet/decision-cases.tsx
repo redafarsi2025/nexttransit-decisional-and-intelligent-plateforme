@@ -5,6 +5,7 @@
 import {
   earliestDay,
   textLimits,
+  decisionCaseShows,
   decisionStrengths,
   isPerUse,
   lineUnitOf,
@@ -31,6 +32,7 @@ import { card } from '../card';
 import { AlertSeverityBadge, AlertStatusBadge, Facts, WindowText } from './alert-parts';
 import { Done, SeverityBadge, Submit, useSubmit } from './asset-maintenance';
 import {
+  askedOf,
   CalendarDate,
   dateText,
   Failed,
@@ -45,6 +47,7 @@ import {
   useActive,
   useLoad,
   type Active,
+  type Asked,
 } from './common';
 import { AttachmentsCard } from './attachments';
 import { Hypothesis } from './availability';
@@ -149,19 +152,21 @@ function CasesTable({ list, active, withSubject }: { list: DecisionCasesResponse
 
 // ————— Liste de tous les dossiers visibles —————
 
-export function DecisionCaseRegister() {
+export function DecisionCaseRegister({ asked }: { asked: Asked }) {
   const t = useTranslations('Decision.cases');
   const { active, failure } = useActive();
-  const cases = useLoad<DecisionCasesResponse>(active ? '/decision-cases' : null);
+  const [show, setShow] = useState(askedOf(decisionCaseShows, asked) ?? 'all');
+  const cases = useLoad<DecisionCasesResponse>(active ? `/decision-cases?show=${show}` : null);
   const problem = failure ?? cases.failure;
   if (problem) return <Failed failure={problem} />;
   if (!active || !cases.data) return <Loading />;
+  const offered = { all: true, decide: active.permissions.includes('decision_case.decide'), prepare: active.permissions.includes('decision_case.prepare') };
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')}>
         <DecisionLinks current="cases" />
       </PageHead>
-      {cases.data.items.length === 0 ? (
+      {show === 'all' && cases.data.items.length === 0 ? (
         <div className="empty">
           <p>{t('empty')}</p>
           <p className="hint">{t('emptyHint')}</p>
@@ -169,7 +174,18 @@ export function DecisionCaseRegister() {
       ) : (
         <section {...card('decision')} aria-labelledby="case-list-title">
           <h2 id="case-list-title">{t('list')}</h2>
-          <CasesTable list={cases.data} active={active} withSubject />
+          {(offered.decide || offered.prepare) && (
+            <div className="filters" role="group" aria-label={t('filters')}>
+              {decisionCaseShows
+                .filter((one) => offered[one])
+                .map((one) => (
+                  <button key={one} type="button" className="secondary" aria-pressed={show === one} onClick={() => { setShow(one); }}>
+                    {t(`show.${one}`)}
+                  </button>
+                ))}
+            </div>
+          )}
+          {cases.data.items.length === 0 ? <p className="muted">{t('noneWaiting')}</p> : <CasesTable key={show} list={cases.data} active={active} withSubject />}
         </section>
       )}
     </div>

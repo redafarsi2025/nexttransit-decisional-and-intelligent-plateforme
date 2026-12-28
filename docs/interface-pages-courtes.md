@@ -44,6 +44,9 @@ Mesurée dans Chromium avec la démonstration Transport, compte `direction`, à 
 | Documents | – | 1,6 | – | 2,6 |
 | Saisie terrain, avec la 3.8 | – | – | – | 1,5 |
 | Étiquettes QR, avec la 3.8 | – | 1,5 | – | 1,4 |
+| Accueil, chef d'atelier, le plus rempli (3.29) | – | 2,2 | – | 3,9 |
+| Accueil, direction (3.29) | – | 1,2 | – | 2,1 |
+| Ordres de travail (3.29) | – | 1,0 | – | – |
 
 Le dossier de décision reste plus long que les autres : ses choix se comparent côte à côte, les couper en pages empêcherait de choisir. La page des alertes montre dix alertes d'un coup, ce qui explique sa hauteur au téléphone.
 

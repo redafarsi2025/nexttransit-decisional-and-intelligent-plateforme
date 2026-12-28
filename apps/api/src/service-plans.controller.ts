@@ -15,6 +15,7 @@ import type { AssetId, ServicePlanId } from '@nexttransit/domain';
 import type { Session } from '@nexttransit/identity';
 import {
   changeServiceSetting,
+  awaitedServices,
   createServicePlan,
   declareServiceBaseline,
   listCompletedServices,
@@ -38,7 +39,7 @@ import { Valid } from './valid.pipe.js';
 
 const uuid = new Valid(z.uuid());
 /** Le calcul rend des listes figées ; le contrat, des listes. */
-const itemOf = (due: AssetServiceDue) => ({ ...due, criteria: [...due.criteria] });
+export const itemOf = (due: AssetServiceDue) => ({ ...due, criteria: [...due.criteria] });
 
 @Controller()
 export class ServicePlansController {
@@ -109,7 +110,7 @@ export class ServicePlansController {
   @Get('service-dues')
   dues(
     @CurrentSession() session: Session,
-    @Query(new Valid(serviceDuesQuery)) { state, page }: z.infer<typeof serviceDuesQuery>,
+    @Query(new Valid(serviceDuesQuery)) { show, state, page }: z.infer<typeof serviceDuesQuery>,
   ): Promise<ServiceDuesResponse> {
     return this.backend.inActiveTenant(session, async (transaction, actor) => {
       const reader = readers(transaction, actor);
@@ -117,7 +118,9 @@ export class ServicePlansController {
       const usageDays = await serviceUsageDays(transaction);
       const assets = await listMeteredAssets(transaction, reader.assets, { usageDays });
       const { today, dues, assetsWithoutPlan } = await serviceDuesOf(transaction, assets);
-      const chosen = state === undefined ? dues : dues.filter((due) => due.state === state);
+      const waiting = await awaitedServices(transaction, reader.maintenance, assets, dues);
+      const listed = show === 'waiting' ? waiting : dues;
+      const chosen = state === undefined ? listed : listed.filter((due) => due.state === state);
       const count = (wanted: AssetServiceDue['state']) => dues.filter((due) => due.state === wanted).length;
       return {
         formula: serviceDueFormula,
@@ -131,6 +134,7 @@ export class ServicePlansController {
           UNKNOWN: count('UNKNOWN'),
         },
         likelyReached: dues.filter((due) => due.likelyReached).length,
+        waiting: waiting.length,
         assetsWithoutPlan,
         plans,
         state: state ?? null,

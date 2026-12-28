@@ -287,6 +287,82 @@ export const workOrderResponse = z.strictObject({
     .nullable(),
 });
 
+// ————— Registre de l'atelier (mission 3.29) —————
+
+/** Le geste qu'un ordre attend : signer la remise en service, approuver, faire avancer le travail. */
+export const workOrderGestures = ['release', 'approve', 'work'] as const;
+export type WorkOrderGesture = (typeof workOrderGestures)[number];
+export const workOrderShows = ['all', ...workOrderGestures] as const;
+export type WorkOrderShow = (typeof workOrderShows)[number];
+export const workOrderRegisterQuery = z.strictObject({ show: z.enum(workOrderShows).default('all') });
+
+const placedAsset = z.strictObject({ id: id<AssetId>(), internalCode: z.string(), siteName: z.string() });
+/** Un ordre ouvert, sans aucun nom de personne. */
+export const openWorkOrder = z.strictObject({
+  id: id<WorkOrderId>(),
+  number: z.int().positive(),
+  asset: placedAsset,
+  kind: z.enum(workOrderKinds),
+  description: z.string(),
+  status: workOrderStatus,
+  /** Depuis quand l'ordre est dans cet état. */
+  since: instant,
+  /** La plus haute gravité des anomalies qu'il traite ; `null` : il n'en traite aucune. */
+  severity: severity.nullable(),
+  /** L'équipement est à l'arrêt depuis ; `null` : il ne l'est pas. */
+  stoppedSince: instant.nullable(),
+});
+export const openWorkOrdersResponse = z.strictObject({
+  /** Équipement à l'arrêt d'abord, puis la plus haute gravité, puis le plus ancien. */
+  items: z.array(openWorkOrder),
+  truncated: z.boolean(),
+  open: z.int().nonnegative(),
+  /** Ordres qui attendent ce geste de la personne ; `null` : elle n'a ce droit nulle part. */
+  waiting: z.strictObject({
+    release: z.int().nonnegative().nullable(),
+    approve: z.int().nonnegative().nullable(),
+    work: z.int().nonnegative().nullable(),
+  }),
+});
+export const defectToTriage = z.strictObject({
+  id: id<DefectId>(),
+  asset: placedAsset,
+  severity,
+  systemCode: assetSystemCode.nullable(),
+  description: z.string(),
+  observedAt: instant,
+  stoppedSince: instant.nullable(),
+});
+/** Anomalies signalées que la personne a le droit de trier, la plus grave d'abord. */
+export const defectsToTriageResponse = z.strictObject({
+  /** `null` : elle n'a ce droit nulle part. */
+  total: z.int().nonnegative().nullable(),
+  items: z.array(defectToTriage),
+  truncated: z.boolean(),
+});
+export const stoppedAsset = z.strictObject({
+  id: id<DowntimeEventId>(),
+  asset: placedAsset,
+  cause: z.enum(downtimeCauses),
+  planned: z.boolean(),
+  startedAt: instant,
+  plannedEndAt: instant.nullable(),
+  /** La fin prévue est passée. */
+  late: z.boolean(),
+});
+/** Équipements visibles à l'arrêt en ce moment, sans fin déclarée ; le plus ancien arrêt d'abord. */
+export const stoppedAssetsResponse = z.strictObject({
+  total: z.int().nonnegative(),
+  items: z.array(stoppedAsset),
+  truncated: z.boolean(),
+});
+
+export type OpenWorkOrder = z.infer<typeof openWorkOrder>;
+export type OpenWorkOrdersResponse = z.infer<typeof openWorkOrdersResponse>;
+export type DefectToTriage = z.infer<typeof defectToTriage>;
+export type DefectsToTriageResponse = z.infer<typeof defectsToTriageResponse>;
+export type StoppedAsset = z.infer<typeof stoppedAsset>;
+export type StoppedAssetsResponse = z.infer<typeof stoppedAssetsResponse>;
 export type DefectSeverityCode = (typeof defectSeverities)[number];
 export type DefectStatusCode = (typeof defectStatuses)[number];
 export type DowntimeCauseCode = (typeof downtimeCauses)[number];

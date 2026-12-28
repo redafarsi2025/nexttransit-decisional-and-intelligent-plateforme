@@ -152,6 +152,10 @@ const summary = z.strictObject({
   dueAt: instant,
   openedAt: instant,
 });
+/** `decide` : prêts, et la personne a le droit d'en décider ; `prepare` : à instruire, et elle a le droit de le faire. */
+export const decisionCaseShows = ['all', 'decide', 'prepare'] as const;
+export type DecisionCaseShow = (typeof decisionCaseShows)[number];
+export const decisionCasesQuery = z.strictObject({ show: z.enum(decisionCaseShows).default('all') });
 export const decisionCasesResponse = z.strictObject({ items: z.array(summary), truncated: z.boolean() });
 
 const evidenceBase = {

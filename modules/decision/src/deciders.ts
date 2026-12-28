@@ -4,6 +4,7 @@ import { ongoing, type RuleFinding } from '@nexttransit/contracts';
 import { sql, tenantTimeZone, type TenantTransaction } from '@nexttransit/database';
 import type { DecisionCaseId, MembershipId, OperationalEntityId, OrgNodeId } from '@nexttransit/domain';
 import type { MembersWith } from './caller.js';
+import { instructors } from './case-access.js';
 
 export async function findCasesWithoutDecider(transaction: TenantTransaction, membersWith: MembersWith): Promise<RuleFinding[]> {
   const { rows } = await sql<{
@@ -26,17 +27,7 @@ export async function findCasesWithoutDecider(transaction: TenantTransaction, me
       SELECT max(s.at) AS at FROM decision.case_transition s
       WHERE s.tenant_id = c.tenant_id AND s.case_id = c.id AND s.to_status = 'PREPARED'
     ) p
-    -- Les mêmes personnes que decision.guard_decision : celles qui ont instruit le dossier.
-    CROSS JOIN LATERAL (
-      SELECT array_agg(x.id) AS involved FROM (
-        SELECT c.opened_by AS id
-        UNION SELECT i.added_by FROM decision.case_item i WHERE i.tenant_id = c.tenant_id AND i.case_id = c.id
-        UNION SELECT o.added_by FROM decision.decision_option o WHERE o.tenant_id = c.tenant_id AND o.case_id = c.id
-        UNION SELECT h.added_by FROM decision.case_hypothesis h WHERE h.tenant_id = c.tenant_id AND h.case_id = c.id
-        UNION SELECT s.actor_id FROM decision.case_transition s
-          WHERE s.tenant_id = c.tenant_id AND s.case_id = c.id AND s.to_status = 'PREPARED'
-      ) x
-    ) w
+    CROSS JOIN LATERAL (SELECT array_agg(x.id) AS involved FROM ${instructors} x) w
     WHERE c.status = 'PREPARED' ORDER BY c.id`.execute(transaction);
   // Beaucoup de dossiers partagent le même lieu : la question des droits ne se pose qu'une fois par lieu.
   const deciders = new Map<string, readonly MembershipId[]>();

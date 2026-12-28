@@ -38,7 +38,8 @@
 | 3.22 Alertes d'inspection et de gasoil, première partie | Fusionnée dans `main` (demande 56, le 27/12/2026) ; fiche `docs/missions/3.22-alertes-de-limite-partie-1.md` |
 | 3.36 Pièces jointes et photos | Fusionnée dans `main` (demande 57, le 28/12/2026) ; fiche `docs/missions/3.36-pieces-jointes.md`. Débloque, avec la 3.6 et la 3.7, la 3.8 |
 | 3.12 Six règles CAE et cinq indicateurs | Fusionnée dans `main` (demande 60, le 28/12/2026) ; fiche `docs/missions/3.12-six-regles-cae-et-indicateurs.md`. Débloque la 3.29 première partie, la 3.23 seconde partie, la fin de la 3.22 et la 3.14 |
-| 3.8 Saisie sans réseau et code QR | Écrite, à fusionner ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41. Suite : 3.29 première partie |
+| 3.8 Saisie sans réseau et code QR | Fusionnée dans `main` (demande 62, le 28/12/2026) ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41 |
+| 3.29 Accueil de chacun, première partie | Écrite, à fusionner ; fiche `docs/missions/3.29-accueil-de-chacun.md`. Une nouvelle liste à traiter ajoute sa carte à `home.ts` (contrats) et sa condition dans son module, la même pour le nombre et la liste |
 
 ## Ce qu'apporte la 1.3b
 
