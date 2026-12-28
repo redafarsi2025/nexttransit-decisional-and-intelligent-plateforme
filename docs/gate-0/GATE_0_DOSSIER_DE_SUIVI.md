@@ -260,6 +260,13 @@ Après un avis d'expert sur le plan, le porteur a demandé de préparer les corr
 | ARB-21, §1.7, §6.6 : trois packs sectoriels | Les modèles de rôles accompagnent les packs, et existent aussi pour la distribution, qui n'a pas de pack. Aucun quatrième pack | Porteur, le 28/12/2026 (« ok ») |
 | §14.10 : limites selon le montant, la criticité, la sécurité ou l'obligation | Aucun changement : un seul montant maximum par rôle (3.35), tous domaines confondus. La 3.45 le montre avec les droits, sans ajouter d'autre limite | PROPOSÉ, à confirmer par Akram |
 
+## 4.11 Ajouts tirés de l'avis d'un expert, acceptés le 28/12/2026
+
+| Passage | Écart | Accord |
+|---|---|---|
+| §31.6 : menu « Accueil, Parc, Préventif, Ordres de travail, Pilotage », regroupement final avec l'accueil par rôle | L'accueil reste en tête, puis quatre groupes : Décider, Agir, Analyser, Régler. Fait avec la 3.45, pas avec la 3.29 | Porteur, le 28/12/2026 (« Tout inscrire »). Pages de chaque groupe à confirmer par Akram |
+| §9.1, O-44 : lecture des fichiers XLSX | Placée à l'étape 5, avant le premier client réel, au lieu de l'étape 3 | Porteur, le même jour. Lecteur à choisir par Redha |
+
 ---
 
 # 5. Corrections à reporter dans le document maître
