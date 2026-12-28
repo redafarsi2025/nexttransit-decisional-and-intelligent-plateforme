@@ -42,7 +42,7 @@
 
 ## Étape 3 en cours
 
-**Critère de fin : isolation testée sur trois clients fictifs.** Un essai lancé par `pnpm verify`, sur un vrai PostgreSQL (Testcontainers), charge les trois clients de `demo:load` et prouve qu'aucun n'atteint les deux autres, sur chaque table et chaque route. Pas encore atteint au 28/12/2026 : les attaques se font aujourd'hui entre deux clients. Texte complet : `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`, « Quand l'étape 3 est finie ». Hors de l'étape 3, à faire avant le premier client réel : droits des personnes et suivi par client (même document, étape 5).
+**Critère de fin : isolation testée sur trois clients fictifs.** Un essai lancé par `pnpm verify`, sur un vrai PostgreSQL (Testcontainers), charge les trois clients de `demo:load` et prouve qu'aucun n'atteint les deux autres, sur chaque table, chaque route et chaque tâche de fond. À écrire avant la version pilote. Pas encore atteint au 28/12/2026 : les attaques se font aujourd'hui entre deux clients. Texte complet : `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`, « Quand l'étape 3 est finie ». Hors de l'étape 3, à faire avant le premier client réel : droits des personnes et suivi par client (même document, étape 5).
 
 ## Ce qu'apporte la 1.3b
 
