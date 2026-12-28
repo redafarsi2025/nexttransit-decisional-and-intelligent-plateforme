@@ -1,4 +1,4 @@
-# NextTransit Decisional and Intelligent Plateforme — instructions de travail du nouveau dépôt
+# NextTransit Decision Intelligence — instructions de travail du nouveau dépôt
 
 Réponds toujours en français.
 
@@ -8,7 +8,7 @@ Réponds toujours en français.
 - L'ancien dépôt sert seulement aux fiches de reprise et à la démonstration. Ne copie aucun de ses fichiers hors de ce que les fiches autorisent.
 
 ## Nom
-Produit : « NextTransit Decisional and Intelligent Plateforme », abrégé en « NextTransit ». Ne pas utiliser « DocteurFlotte » dans le code, les écrans ou les documents, sauf pour citer l'ancien dépôt.
+Produit : « NextTransit Decision Intelligence », abrégé en « NextTransit ». Ne pas utiliser « DocteurFlotte » dans le code, les écrans ou les documents, sauf pour citer l'ancien dépôt.
 
 ## Objectif
 Une plateforme SaaS d'intelligence opérationnelle et décisionnelle, avec ou sans télématique. Algérie d'abord : transport, logistique et BTPH, sur un seul parcours commun.

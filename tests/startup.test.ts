@@ -145,7 +145,7 @@ describe('site', () => {
     const html = await response.text();
     expect(response.status).toBe(200);
     expect(html).toContain(`<html lang="${locale}" dir="${direction}"`);
-    expect(html).toContain('<h1>NextTransit Decisional and Intelligent Plateforme</h1>');
+    expect(html).toContain('<h1>NextTransit Decision Intelligence</h1>');
     expect(html).toContain(`aria-label="${label}"`);
   });
 
