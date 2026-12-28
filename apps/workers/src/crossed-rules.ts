@@ -4,12 +4,12 @@
 import { repairExpenses, useSinceFuel, useWhileStopped } from '@nexttransit/assets';
 import { compareExact } from '@nexttransit/calculation-engine';
 import { ongoing, type RuleFinding, type RuleParameters, type RuleReport } from '@nexttransit/contracts';
-import { tenantCurrency, tenantToday, type TenantTransaction } from '@nexttransit/database';
+import { shiftDay, tenantCurrency, tenantToday, type TenantTransaction } from '@nexttransit/database';
 import { readRuleParameters } from '@nexttransit/decision';
 import { coveredByOrder, firstOrderDay, openStops } from '@nexttransit/maintenance';
 
 /** En attente de réglage : aucune période jugée, une exception d'avant s'arrête sans être dite corrigée. */
-const awaiting: RuleReport = { findings: [], periods: [], insufficient: [] };
+export const awaiting: RuleReport = { findings: [], periods: [], insufficient: [] };
 /** Les mêmes noms que dans les faits du constat : le moteur les compare. */
 const judging = <Settings extends Record<string, unknown>>(settings: Settings) => ({
   findings: [] as RuleFinding[],
@@ -136,7 +136,7 @@ export async function repairedWithoutOrder(transaction: TenantTransaction): Prom
   const report = judging({ minimumAmount, nearbyDays: days });
   const from = await firstOrderDay(transaction);
   const currency = await tenantCurrency(transaction);
-  const until = dayBefore(await tenantToday(transaction), days + 1);
+  const until = shiftDay(await tenantToday(transaction), -days - 1);
   const expenses = await repairExpenses(transaction, { until, minimum: minimumAmount, currency });
   const dated = expenses.flatMap(({ id, asset, spentOn }) => (asset === null ? [] : [{ id, assetId: asset.id, on: spentOn }]));
   const covered = await coveredByOrder(transaction, dated, days);
@@ -159,10 +159,4 @@ export async function repairedWithoutOrder(transaction: TenantTransaction): Prom
     });
   }
   return report;
-}
-
-function dayBefore(day: string, days: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - days);
-  return date.toISOString().slice(0, 10);
 }

@@ -10,6 +10,7 @@ import {
   alertStatuses,
   alertVerdicts,
   ruleCodes,
+  ruleDoubts,
   ruleFacts,
   ruleParameterCodes,
 } from '@nexttransit/contracts';
@@ -29,6 +30,7 @@ const expected: Record<string, readonly string[]> = {
   link: alertLinkReasons,
   record: alertRecords,
   rule: ruleCodes,
+  doubt: ruleDoubts,
   facts: ruleFacts.options.map(({ shape }) => shape.kind.value),
 };
 /** Les causes par règle, comme dans apps/web/src/components/fleet/alert-detail.tsx ; « other » n'en connaît aucune. */
@@ -44,6 +46,12 @@ const prefilled: Record<string, readonly string[]> = {
   'P0-INS-04': ['a', 'b', 'c'],
   'P0-FUL-01': ['a', 'b', 'c', 'd'],
   'P0-FUL-02': ['a', 'b', 'c'],
+  'CAE-01': ['a', 'b', 'c', 'd'],
+  'CAE-02': ['a', 'b', 'c', 'd'],
+  'CAE-03': ['a', 'b', 'c', 'd'],
+  'CAE-04': ['a', 'b', 'c', 'd'],
+  'CAE-05': ['a', 'b', 'c', 'd'],
+  'CAE-06': ['a', 'b', 'c'],
 };
 const option = { summary: expect.any(String) as string, consequences: expect.any(String) as string };
 

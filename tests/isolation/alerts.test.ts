@@ -549,8 +549,8 @@ it('remplit le registre des dossiers sans suite et des relevés mis de côté, s
   await pass(org);
   const { items } = await register(org);
   expect(items.map(({ ruleCode, facts }) => [ruleCode, facts.kind]).sort()).toEqual([
+    ['CAE-06', 'READINGS_QUARANTINED'],
     ['DC-OPN-01', 'CASE_OVERDUE'],
-    ['DQ-RDG-01', 'READINGS_QUARANTINED'],
   ]);
   expect(items.find(({ ruleCode }) => ruleCode === 'DC-OPN-01')?.responsible?.membershipId).toBe(org.admin.id);
   // Un relevé valide plus récent répond à la question.

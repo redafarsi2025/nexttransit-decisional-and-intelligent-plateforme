@@ -1,6 +1,6 @@
 // Documents d'un équipement et leurs échéances (§20, M-04, S-FL-09). Le client dit quelles sortes il suit, avec quel
 // préavis, et ce que chaque classe exige : sans cela, rien n'est dit « bientôt » ni « absent ». Un renouvellement est un
-// nouveau document ; une erreur s'écarte avec son motif. Aucun fichier (3.36), aucune alerte (3.12).
+// nouveau document ; une erreur s'écarte avec son motif. L'alerte est la règle CAE-05 (findings.ts).
 import { documentCover, type Cover, type CoverDocument } from '@nexttransit/calculation-engine';
 import {
   documentStates,
@@ -18,6 +18,7 @@ import {
   type AssetDocumentId,
   type AssetId,
   type DocumentTypeId,
+  type OperationalEntityId,
   type OrgNodeId,
 } from '@nexttransit/domain';
 import { randomUUID } from 'node:crypto';
@@ -213,6 +214,7 @@ export async function withdrawDocument(
 
 interface Tracked {
   assetId: AssetId;
+  entityId: OperationalEntityId;
   code: string;
   className: string;
   place: string;
@@ -225,13 +227,13 @@ interface Tracked {
  * Chaque couple équipement et sorte de document à suivre : ce que sa classe exige, et ce que quelqu'un a écrit. Une
  * sorte que le client ne suit plus n'y est pas, un document écarté non plus.
  */
-async function trackedOf(
+export async function trackedOf(
   transaction: TenantTransaction,
   reader: Reader,
   { assetId = null, typeId = null }: { assetId?: AssetId | null; typeId?: string | null },
 ): Promise<Tracked[]> {
   const { rows } = await sql<Tracked>`
-    SELECT a.id AS "assetId", a.internal_code AS code, c.name AS "className", n.name AS place,
+    SELECT a.id AS "assetId", a.entity_id AS "entityId", a.internal_code AS code, c.name AS "className", n.name AS place,
       json_build_object('id', t.id, 'nature', t.nature, 'name', t.name, 'noticeDays', t.notice_days) AS type,
       need.required, coalesce(d.documents, '[]') AS documents
     FROM assets.asset a
@@ -268,9 +270,9 @@ export async function listDocuments(
 ): Promise<DocumentsResponse> {
   const { items: types } = await listDocumentTypes(transaction, reader);
   const today = await tenantToday(transaction);
-  const tracked = (await trackedOf(transaction, reader, { typeId: typeId ?? null })).map(({ documents, ...one }) => ({
-    ...one,
-    ...stateOf(documentCover({ today, noticeDays: one.type.noticeDays, documents })),
+  const tracked = (await trackedOf(transaction, reader, { typeId: typeId ?? null })).map(({ assetId, code, className, place, type, required, documents }) => ({
+    ...{ assetId, code, className, place, type, required },
+    ...stateOf(documentCover({ today, noticeDays: type.noticeDays, documents })),
   }));
   const counts: DocumentsResponse['counts'] = { EXPIRED: 0, ABSENT: 0, UNDATED: 0, UPCOMING: 0, EXPIRING: 0, VALID: 0 };
   for (const one of tracked) counts[one.state] += 1;

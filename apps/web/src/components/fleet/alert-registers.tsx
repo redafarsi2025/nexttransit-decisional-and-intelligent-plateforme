@@ -5,6 +5,7 @@ import {
   alertDomains,
   alertSeverities,
   alertPolicyMaximum,
+  isWholeUnit,
   waitDaysMaximum,
   type AlertDomain,
   type AlertRulesResponse,
@@ -488,7 +489,7 @@ function RuleForm({ one, data, onChanged }: { one: Rule; data: AlertRulesRespons
                     dir="ltr"
                     min={minimum}
                     max={maximum}
-                    step={unit === 'DAYS' ? 1 : 0.01}
+                    step={isWholeUnit(unit) ? 1 : 0.01}
                     required={mode === 'ACTIVE' && one.parameters.every((other) => other.choice !== choice || (values[other.code] ?? '') === '')}
                     aria-describedby={`${id(code)}-hint`}
                     value={values[code] ?? ''}

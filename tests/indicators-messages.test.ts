@@ -49,7 +49,9 @@ describe('textes des indicateurs', () => {
     }
     const [estimate, hypothesis] = marks[locale];
     expect((section['nature'] as Tree)['ESTIMATED']).toBe(estimate);
-    expect((section['assumption'] as Tree)['O-03']).toMatch(new RegExp(`^${String(hypothesis)}.*O-03`));
+    const assumptions = section['assumption'] as Record<string, string>;
+    expect(Object.keys(assumptions)).toEqual(['O-03', 'SD-18']);
+    for (const [code, text] of Object.entries(assumptions)) expect(text).toMatch(new RegExp(`^${String(hypothesis)}.*${code}`));
   });
 
   it.each(['fr', 'ar', 'en'] as const)('%s : deux indicateurs n’ont jamais le même nom', (locale) => {

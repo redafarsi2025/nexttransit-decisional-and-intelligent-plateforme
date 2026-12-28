@@ -16,7 +16,7 @@ export {
 export { cancelMovement, confirmArrival, startMovement } from './movements.js';
 export { assignAsset, endAssignment, voidAssignment } from './assignments.js';
 export { listCustody, readAssetCustody } from './custody.js';
-export { readCosts } from './expense-costs.js';
+export { classUsage, readCosts } from './expense-costs.js';
 export type { AssetCost, CostSummary, CurrencyCosts } from './expense-costs.js';
 export {
   closeExpenseCategory,
@@ -29,7 +29,8 @@ export {
 export type { CategorySummary, ExpenseSettings, NewCategory, NewReferencePrice } from './expense-settings.js';
 export { cancelExpense, listExpenses, listUnregisteredContracts, recordExpense } from './expenses.js';
 export type { ExpenseFilter, ExpenseOutcome, ExpensePage, ExpenseSummary, NewExpense, UnregisteredContract } from './expenses.js';
-export { findQuarantinedReadings } from './findings.js';
+export { costsAboveGroup, documentsEnding, findQuarantinedReadings } from './findings.js';
+export type { CostLimits } from './findings.js';
 export { repairExpenses, useSinceFuel, useWhileStopped } from './crossed.js';
 export type { RepairExpense, Stop, UseSinceFuel, UseWhileStopped } from './crossed.js';
 export { fuelMeterOf, listFuel, litresPerUse, readAssetFuel, setFuelSetting } from './fuel.js';

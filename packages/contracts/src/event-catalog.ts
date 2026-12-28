@@ -77,7 +77,7 @@ const utc = z.iso.datetime();
 /** Code stable en majuscules ; son libellé vient d'un référentiel traduit. */
 const code = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
 /** Code d'une règle du catalogue (« CN-END-01 »). */
-const ruleCode = z.string().regex(/^[A-Z0-9]{2}-[A-Z]{3}-\d{2}$/);
+const ruleCode = z.string().regex(/^(CAE|[A-Z0-9]{2}-[A-Z]{3})-\d{2}$/);
 /** Décimale exacte, en texte : jamais un nombre flottant. */
 const decimal = z.string().regex(/^-?\d{1,18}(\.\d{1,6})?$/);
 

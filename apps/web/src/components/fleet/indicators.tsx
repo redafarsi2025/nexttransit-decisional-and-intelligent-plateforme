@@ -3,7 +3,7 @@
 // définition, ce qu'il ne voit pas, et les lignes qu'il compte ou écarte. Le même panneau sert au chiffre du moment et au
 // chiffre figé dans un dossier.
 import {
-  isPerUse,
+  baseUnitOf,
   lineUnitOf,
   type IndicatorCode,
   type IndicatorGap,
@@ -70,9 +70,23 @@ export function LitresPerUse({ value, meter }: { value: string; meter: Indicator
   return <bdi className="number">{meter === null ? decimalText(locale, value) : t(meter, { value: decimalText(locale, value) })}</bdi>;
 }
 
+/** Un nombre d'enregistrements, sans unité : la colonne ou le titre dit lesquels. */
+function Count({ value }: { value: string }) {
+  return <bdi className="number">{decimalText(useLocale(), value)}</bdi>;
+}
+
+interface QuantityProps {
+  value: string;
+  unit: IndicatorLineUnit;
+  currency: string | null;
+  meter: IndicatorMeter | null;
+}
+
 /** La part d'une ligne, ou leur somme, dans l'unité qu'elles portent. */
-function Quantity({ value, unit, currency }: { value: string; unit: IndicatorLineUnit; currency: string | null }) {
+function Quantity({ value, unit, currency, meter }: QuantityProps) {
   if (unit === 'LITRES') return <Litres value={value} />;
+  if (unit === 'COUNT') return <Count value={value} />;
+  if (unit === 'USE') return <Usage value={value} meter={meter} />;
   return unit === 'MONEY' ? <Money amount={value} currency={currency ?? ''} /> : <Duration value={value} />;
 }
 
@@ -82,7 +96,9 @@ function IndicatorValue({ unit, value, currency, meter }: Pick<IndicatorSummary,
   const t = useTranslations('Indicators');
   if (unit === 'DURATION') return <Duration value={value} />;
   if (unit === 'LITRES_PER_USE') return <LitresPerUse value={value} meter={meter} />;
-  if (unit === 'PERCENT') {
+  if (unit === 'COUNT') return <Count value={value} />;
+  if (unit === 'USE_PER_FAILURE') return <Usage value={value} meter={meter} />;
+  if (unit === 'PERCENT' || unit === 'SHARE') {
     const format = new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
     return <bdi className="number">{format.format(Number(value) / 100)}</bdi>;
   }
@@ -579,7 +595,7 @@ function Method({ data }: { data: IndicatorResponse }) {
     [t('panel.formula'), t(`formula.${key}.text`)],
     [
       t(denominator === null ? 'panel.sum' : 'panel.numerator'),
-      term(t(`formula.${key}.numerator`), computed && <Quantity unit={lineUnitOf[unit]} value={computed.numerator} currency={currency} />),
+      term(t(`formula.${key}.numerator`), computed && <Quantity unit={lineUnitOf[unit]} value={computed.numerator} currency={currency} meter={meter} />),
     ],
     ...(denominator === null
       ? []
@@ -588,7 +604,7 @@ function Method({ data }: { data: IndicatorResponse }) {
             t('panel.denominator'),
             term(
               denominator,
-              computed && computed.denominator !== null && (isPerUse(unit) ? <Usage value={computed.denominator} meter={meter} /> : <Duration value={computed.denominator} />),
+              computed && computed.denominator !== null && <Quantity unit={baseUnitOf[unit]} value={computed.denominator} currency={currency} meter={meter} />,
             ),
           ],
         ] satisfies [string, ReactNode][])),
@@ -614,7 +630,7 @@ function Method({ data }: { data: IndicatorResponse }) {
         ))}
       </dl>
       {data.nature === 'ESTIMATED' && <p className="hint">{t('natureHint')}</p>}
-      {data.assumption !== null && <p className="hint">{t(`assumption.${data.assumption as 'O-03'}`)}</p>}
+      {data.assumption !== null && <p className="hint">{t(`assumption.${data.assumption as 'O-03' | 'SD-18'}`)}</p>}
     </section>
   );
 }
@@ -689,7 +705,9 @@ function recordHref({ recordType, recordId, parentId, day }: Line): string | nul
   if (recordType === 'EXPENSE' || recordType === 'EXPENSE_METER') {
     return day === null ? null : listHref({ from: day, to: day, ...(parentId !== null && { asset: parentId }) });
   }
+  if (recordType === 'WORK_ORDER') return recordId === null ? null : `/work-orders/${recordId}`;
   const asset = recordType === 'ASSET' ? recordId : parentId;
+  if (recordType === 'SERVICE' && asset !== null) return `/assets/${asset}?view=care`;
   return asset === null ? null : `/assets/${asset}`;
 }
 
@@ -715,11 +733,11 @@ function LineRow({ line, data, active, based }: { line: Line; data: IndicatorRes
       </td>
       <td>{t(`reason.${line.reason}`)}</td>
       <td className="number-cell">
-        {line.quantity === null || line.unit === null ? none : <Quantity value={line.quantity} unit={line.unit} currency={line.currency} />}
+        {line.quantity === null || line.unit === null ? none : <Quantity value={line.quantity} unit={line.unit} currency={line.currency} meter={data.meter} />}
       </td>
       {based && (
         <td className="number-cell">
-          {line.base === null ? none : isPerUse(data.unit) ? <Usage value={line.base} meter={data.meter} /> : <Duration value={line.base} />}
+          {line.base === null ? none : <Quantity value={line.base} unit={baseUnitOf[data.unit]} currency={data.currency} meter={data.meter} />}
         </td>
       )}
     </tr>

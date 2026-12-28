@@ -9,6 +9,7 @@ import { Hypothesis } from './availability';
 import { CalendarDate, dateText, decimalText, Instant, instantText, percentText, type Active } from './common';
 import { listHref } from './expense-criteria';
 import { indicatorHref } from './indicator-criteria';
+import { useServiceAmount } from './service-parts';
 import { useMeasure, useMeasurementUnits } from './inspection-parts';
 
 /** Une alerte prend la couleur du sujet de sa règle ; sa gravité garde sa pastille et son mot. */
@@ -43,6 +44,13 @@ export function useFactsText(timeZone: string): (facts: RuleFacts, measure: Retu
   const units = useTranslations('Indicators');
   const number = (value: string | null) => (value === null ? '' : decimalText(locale, value));
   const metersOf = (km: string | null, hours: string | null) => (km === null ? (hours === null ? 'NONE' : 'HOURS') : hours === null ? 'KM' : 'BOTH');
+  const service = useServiceAmount();
+  const days = useTranslations('Services');
+  const yes = (value: boolean) => (value ? 'yes' : 'no');
+  // Isolé : un montant se lit de gauche à droite, même dans une phrase arabe.
+  const money = (value: string, currency: string) => `\u2066${decimalText(locale, value, 2)}\u00a0${currency}\u2069`;
+  /** Un nom écrit par le client, dans sa langue. */
+  const given = (value: string) => `\u2068${value}\u2069`;
   const litres = (value: string) => `\u2068${units('litres', { value: decimalText(locale, value) })}\u2069`;
   return (facts, measure) => {
     switch (facts.kind) {
@@ -90,8 +98,7 @@ export function useFactsText(timeZone: string): (facts: RuleFacts, measure: Retu
       case 'REPAIR_WITHOUT_ORDER':
         return t(facts.kind, {
           nature: facts.nature,
-          // Isolé : un montant se lit de gauche à droite, même dans une phrase arabe.
-          amount: `\u2066${decimalText(locale, facts.amount, 2)}\u00a0${facts.currency}\u2069`,
+          amount: money(facts.amount, facts.currency),
           date: dateText(locale, facts.spentOn),
           days: facts.nearbyDays,
         });
@@ -99,8 +106,7 @@ export function useFactsText(timeZone: string): (facts: RuleFacts, measure: Retu
         const { point, position, unitCode, lowLimit, highLimit, validUntil } = facts;
         const limit = (value: string | null) => (value === null ? '' : measure(unitCode, value));
         return t(facts.kind, {
-          // Le nom du point est écrit par le client, dans sa langue.
-          point: `\u2068${position === null ? point : `${point} (${position})`}\u2069`,
+          point: given(position === null ? point : `${point} (${position})`),
           value: measure(unitCode, facts.value),
           date: dateText(locale, facts.measuredOn),
           side: highLimit === null ? 'LOW' : lowLimit === null ? 'HIGH' : 'BOTH',
@@ -122,10 +128,59 @@ export function useFactsText(timeZone: string): (facts: RuleFacts, measure: Retu
         });
       case 'FILL_OVER_TANK':
         return t(facts.kind, {
-          asset: `\u2068${facts.asset}\u2069`,
+          asset: given(facts.asset),
           litres: litres(facts.litres),
           date: dateText(locale, facts.spentOn),
           tank: litres(facts.tankLitres),
+        });
+      case 'SERVICE_DUE': {
+        const { criterion, remaining, dueOn } = facts;
+        return t(facts.kind, {
+          plan: given(facts.plan),
+          state: facts.state,
+          side: remaining === null ? 'DAYS' : remaining === '0' ? 'NOW' : remaining.startsWith('-') ? 'PAST' : 'LEFT',
+          due: dueOn === null ? '' : dateText(locale, dueOn),
+          amount: remaining === null ? '' : service(criterion, remaining.replace('-', '')),
+          notice: service(criterion, facts.notice),
+          tolerance: service(criterion, facts.tolerance),
+          last: dateText(locale, facts.lastDoneOn),
+          order: facts.order === null ? 'NONE' : String(facts.order),
+        });
+      }
+      case 'COST_ABOVE_GROUP':
+        return t(facts.kind, {
+          amount: money(facts.amount, facts.currency),
+          median: money(facts.median, facts.currency),
+          from: dateText(locale, facts.firstDay),
+          to: dateText(locale, facts.lastDay),
+          compared: facts.compared,
+          without: facts.without,
+          class: given(facts.className),
+          multiple: number(facts.costMultiple),
+        });
+      case 'SAME_SYSTEM_REPAIRED':
+        return t(facts.kind, {
+          system: facts.system[locale],
+          repairs: facts.repairs,
+          from: dateText(locale, facts.firstOn),
+          to: dateText(locale, facts.lastOn),
+          limit: facts.repairCount,
+          days: facts.windowDays,
+        });
+      case 'STOPPED_TOO_LONG':
+        return t(facts.kind, {
+          date: instantText(locale, facts.stoppedAt, timeZone),
+          tooLong: yes(facts.tooLong),
+          stopped: facts.stoppedDays ?? 0,
+          withoutOrder: yes(facts.withoutOrder),
+          orderDays: facts.withoutOrderDays ?? 0,
+        });
+      case 'DOCUMENT_ENDING':
+        return t(facts.kind, {
+          document: given(facts.document),
+          expired: yes(facts.expired),
+          until: dateText(locale, facts.until),
+          notice: facts.noticeDays === null ? 'NONE' : days('days', { count: facts.noticeDays }),
         });
       case 'CASE_WITHOUT_DECIDER':
         return t(facts.kind, { number: String(facts.number), date: instantText(locale, facts.dueAt, timeZone) });
@@ -155,13 +210,36 @@ function limitProof(facts: RuleFacts, subject: Subject): { text: 'openInspection
   return facts.kind === 'MEASUREMENT_AT_LIMIT' ? { text: 'openInspections', href: `/assets/${subject.id}?view=care` } : null;
 }
 
-/** Les faits, leur marque d'hypothèse, et le lien vers leur preuve : le calcul d'un indicateur, les dépenses citées, ou le dossier d'une action. */
+/** La preuve d'une règle CAE, sur la fiche de l'équipement ou dans ses dépenses. */
+function assetProof(facts: RuleFacts, subject: Subject) {
+  if (subject.kind !== 'ASSET') return null;
+  const on = (view: string) => `/assets/${subject.id}?view=${view}`;
+  switch (facts.kind) {
+    case 'SERVICE_DUE':
+      return { text: 'openServices', href: on('care') } as const;
+    case 'COST_ABOVE_GROUP':
+      return { text: 'openExpenses', href: listHref({ asset: subject.id, from: facts.firstDay, to: facts.lastDay }) } as const;
+    case 'SAME_SYSTEM_REPAIRED':
+      return { text: 'openOrders', href: on('orders') } as const;
+    case 'STOPPED_TOO_LONG':
+      return { text: 'openState', href: on('state') } as const;
+    case 'DOCUMENT_ENDING':
+      return { text: 'openDocuments', href: on('custody') } as const;
+    case 'READINGS_QUARANTINED':
+      return { text: 'openReadings', href: on('readings') } as const;
+    default:
+      return null;
+  }
+}
+
+/** Les faits, leur marque d'hypothèse ou de doute, et le lien vers leur preuve : le calcul d'un indicateur, les dépenses citées, ou le dossier d'une action. */
 export function Facts({ facts, subject, active }: { facts: RuleFacts; subject?: Subject; active: Active }) {
   const t = useTranslations('Alerts');
   const text = useFactsText(active.timeZone);
   const measure = useMeasure(useMeasurementUnits(facts.kind === 'MEASUREMENT_AT_LIMIT'));
   const cited = facts.kind === 'INDICATOR_BELOW_TARGET' ? facts : null;
-  const proof = subject === undefined ? null : (citedExpenses(facts, subject) ?? limitProof(facts, subject));
+  const proof = subject === undefined ? null : (citedExpenses(facts, subject) ?? limitProof(facts, subject) ?? assetProof(facts, subject));
+  const doubt = 'doubt' in facts ? facts.doubt : null;
   return (
     <p className="description">
       {text(facts, measure)}
@@ -171,6 +249,11 @@ export function Facts({ facts, subject, active }: { facts: RuleFacts; subject?: 
           {' '}
           <Link href={indicatorHref(cited.indicator, { from: cited.firstDay, to: cited.lastDay, node: subject.nodeId })}>{t('openIndicator')}</Link>
         </>
+      )}
+      {doubt !== null && (
+        <span className="sub">
+          <span className="badge">{t('reducedReliability')}</span> {t(`doubt.${doubt}`)}
+        </span>
       )}
       {proof !== null && (
         <>

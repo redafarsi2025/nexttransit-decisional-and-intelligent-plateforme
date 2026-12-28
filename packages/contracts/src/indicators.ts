@@ -13,22 +13,26 @@ const currency = z.string().regex(/^[A-Z]{3}$/);
 const exact = z.string().regex(/^-?\d+(\.\d{1,6})?$/);
 
 /** Les indicateurs du registre, dans l'ordre d'affichage. Leurs définitions sont en base (kpi_definition). */
-export const indicatorCodes = ['FL-01', 'FL-02', 'FL-20', 'DP-01', 'FL-08', 'FL-09', 'FL-10'] as const;
+export const indicatorCodes = ['FL-01', 'FL-02', 'FL-20', 'DP-01', 'FL-08', 'FL-09', 'FL-10', 'FL-03', 'FL-04', 'FL-07', 'FL-14', 'FL-15'] as const;
 export type IndicatorCode = (typeof indicatorCodes)[number];
 /** Tout ce que la personne lit, un lieu et ce qu'il contient, un équipement, un contrat ou un chantier. */
 export const indicatorSubjects = ['ALL', 'NODE', 'ASSET', 'CONTRACT'] as const;
 export type IndicatorSubjectKind = (typeof indicatorSubjects)[number];
-/** Durées en millisecondes entières, pourcentages et montants en décimales. */
-export const indicatorUnits = ['PERCENT', 'DURATION', 'MONEY', 'MONEY_PER_USE', 'LITRES_PER_USE'] as const;
+/**
+ * Durées en millisecondes entières, pourcentages et montants en décimales. `PERCENT` : une part de temps ; `SHARE` : une part
+ * d'un nombre d'enregistrements ; `COUNT` : ce nombre ; `USE_PER_FAILURE` : l'usage moyen entre deux pannes.
+ */
+export const indicatorUnits = ['PERCENT', 'DURATION', 'MONEY', 'MONEY_PER_USE', 'LITRES_PER_USE', 'SHARE', 'COUNT', 'USE_PER_FAILURE'] as const;
+type IndicatorUnit = (typeof indicatorUnits)[number];
 export const indicatorDomains = ['EQUIPMENT', 'SPENDING'] as const;
 export const indicatorStewards = ['ASSETS', 'MAINTENANCE', 'CONTROLLING'] as const;
 export const indicatorDirections = ['UP', 'DOWN', 'NEUTRAL'] as const;
 export const indicatorNatures = ['CALCULATED', 'ESTIMATED'] as const;
 export const indicatorMeters = ['KM', 'HOURS'] as const;
 /** Unités qui se rapportent au compteur choisi. */
-export const isPerUse = (unit: (typeof indicatorUnits)[number]): boolean => unit === 'MONEY_PER_USE' || unit === 'LITRES_PER_USE';
+export const isPerUse = (unit: IndicatorUnit): boolean => unit === 'MONEY_PER_USE' || unit === 'LITRES_PER_USE' || unit === 'USE_PER_FAILURE';
 /** Ce que portent les lignes d'un indicateur : un taux se compte en durées, un coût en montants. */
-export const indicatorLineUnits = ['DURATION', 'MONEY', 'LITRES'] as const;
+export const indicatorLineUnits = ['DURATION', 'MONEY', 'LITRES', 'COUNT', 'USE'] as const;
 export type IndicatorLineUnit = (typeof indicatorLineUnits)[number];
 export const lineUnitOf = {
   PERCENT: 'DURATION',
@@ -36,7 +40,21 @@ export const lineUnitOf = {
   MONEY: 'MONEY',
   MONEY_PER_USE: 'MONEY',
   LITRES_PER_USE: 'LITRES',
-} as const satisfies Record<(typeof indicatorUnits)[number], IndicatorLineUnit>;
+  SHARE: 'COUNT',
+  COUNT: 'COUNT',
+  USE_PER_FAILURE: 'USE',
+} as const satisfies Record<IndicatorUnit, IndicatorLineUnit>;
+/** Ce que compte le dénominateur d'un rapport : du temps suivi, un usage, ou un nombre d'enregistrements. */
+export const baseUnitOf = {
+  PERCENT: 'DURATION',
+  DURATION: 'COUNT',
+  MONEY: 'COUNT',
+  MONEY_PER_USE: 'USE',
+  LITRES_PER_USE: 'USE',
+  SHARE: 'COUNT',
+  COUNT: 'COUNT',
+  USE_PER_FAILURE: 'COUNT',
+} as const satisfies Record<IndicatorUnit, IndicatorLineUnit>;
 export type IndicatorMeter = (typeof indicatorMeters)[number];
 
 /** Droits que peut demander la lecture d'un indicateur : ceux de ses données, dits par sa définition. */
@@ -53,6 +71,14 @@ export const indicatorMissing = [
   'USAGE',
   'TWO_FULL_TANKS',
   'LITRES',
+  'SERVICE_PLANS',
+  'KNOWN_DUES',
+  'SERVICES',
+  'TODAY',
+  'REPAIR_WINDOW',
+  'NAMED_REPAIRS',
+  'REPAIRS',
+  'ENOUGH_FAILURES',
 ] as const;
 export type IndicatorMissing = (typeof indicatorMissing)[number];
 /** Ce que le calcul n'a pas pu voir ou compter, à côté de sa valeur. */
@@ -68,10 +94,17 @@ export const indicatorGaps = [
   'FULL_TANK_WITHOUT_METER',
   'WITHOUT_LITRES',
   'READABLE_PLACES_ONLY',
+  'UNKNOWN_DUES',
+  'UNKNOWN_TOLERANCE',
+  'REPAIR_WINDOW',
+  'UNNAMED_SYSTEM',
+  'NEVER_STARTED',
+  'WITHOUT_USAGE',
+  'MINIMUM_FAILURES',
 ] as const;
-export const indicatorRecords = ['ASSET', 'DOWNTIME', 'EXPENSE', 'METER_READING', 'EXPENSE_METER'] as const;
+export const indicatorRecords = ['ASSET', 'DOWNTIME', 'EXPENSE', 'METER_READING', 'EXPENSE_METER', 'WORK_ORDER', 'SERVICE'] as const;
 /** Pourquoi une ligne compte. */
-export const countedReasons = ['TRACKED_TIME', 'UNPLANNED', 'PLANNED', 'SPENT', 'FIRST_METER', 'LAST_METER', 'FUEL_USED'] as const;
+export const countedReasons = ['TRACKED_TIME', 'UNPLANNED', 'PLANNED', 'SPENT', 'FIRST_METER', 'LAST_METER', 'FUEL_USED', 'ON_TIME', 'LATE', 'OVERDUE', 'REPEATED', 'NOT_REPEATED', 'REPAIRED', 'USED', 'FAILURE'] as const;
 /** Pourquoi une ligne est écartée. Un arrêt planifié compte pour FL-01, pas pour FL-02. */
 export const excludedReasons = [
   'UNKNOWN_STATE',
@@ -89,6 +122,12 @@ export const excludedReasons = [
   'BEFORE_FULL_TANK',
   'AFTER_FULL_TANK',
   'NOT_MEASURED',
+  'UNKNOWN_DUE',
+  'UNKNOWN_TOLERANCE',
+  'UNNAMED_SYSTEM',
+  'NEVER_STARTED',
+  'NO_WINDOW',
+  'TOO_FEW_FAILURES',
 ] as const;
 export type IndicatorReason = (typeof countedReasons)[number] | (typeof excludedReasons)[number];
 
@@ -136,7 +175,7 @@ export interface IndicatorLine {
   startedAt: Date | null;
   endedAt: Date | null;
   /** Part de la ligne dans le numérateur : comptées, elles en font la somme, à l'arrondi d'un montant près. */
-  quantity: { value: string; unit: 'DURATION' | 'LITRES' } | { value: string; unit: 'MONEY'; currency: string } | null;
+  quantity: { value: string; unit: 'DURATION' | 'LITRES' | 'COUNT' | 'USE' } | { value: string; unit: 'MONEY'; currency: string } | null;
   /** Part dans le dénominateur d'un ratio : comptées, elles en font la somme exacte. */
   base: string | null;
   origin: 'ENTRY' | 'IMPORT' | null;

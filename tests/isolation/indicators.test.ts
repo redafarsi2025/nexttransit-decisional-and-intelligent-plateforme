@@ -47,6 +47,7 @@ import { computeIndicator, type IndicatorChoice } from '../../apps/api/dist/indi
 import {
   downtimeCost,
   fleetAvailability,
+  maintenanceFormulas,
   fuelConsumption,
   recordedSpending,
   sumExact,
@@ -315,6 +316,7 @@ describe('le registre', () => {
       recordedSpending('FL-08', []).formula,
       unitCost({ spent: null, first: null, last: null }).formula,
       fuelConsumption(null, []).formula,
+      ...Object.values(maintenanceFormulas),
     ];
     expect(rows.map(({ code, version }) => ({ id: code, version }))).toEqual(formulas);
     // Une permission inconnue rendrait l'indicateur illisible sans le dire.
@@ -338,7 +340,7 @@ describe('le registre', () => {
         expect(Object.keys(text as object)).toEqual(expect.arrayContaining(['text', 'source', 'numerator', 'excluded', 'missing', 'rounding']));
       }
       const { rows: open } = await admin.query<{ assumption: string }>('SELECT DISTINCT assumption FROM kpi.kpi_version WHERE assumption IS NOT NULL');
-      expect(Object.keys(assumption ?? {})).toEqual(open.map((one) => one.assumption));
+      expect(Object.keys(assumption ?? {}).sort()).toEqual(open.map((one) => one.assumption).sort());
     }
   });
 
@@ -381,7 +383,7 @@ describe('le registre', () => {
     expect(all).toMatchObject({ canManage: true, members: [{ membershipId: org.admin.id }] });
     const technician = await list(await memberWith(org, 'TECHNICIAN', org.site));
     expect(technician).toMatchObject({ canManage: false, members: [] });
-    expect(technician.indicators.filter(({ readable }) => readable).map(({ code }) => code)).toEqual(['FL-01', 'FL-02']);
+    expect(technician.indicators.filter(({ readable }) => readable).map(({ code }) => code)).toEqual(['FL-01', 'FL-02', 'FL-03', 'FL-04', 'FL-07', 'FL-14', 'FL-15']);
   });
 });
 

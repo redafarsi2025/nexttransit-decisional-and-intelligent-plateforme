@@ -118,6 +118,9 @@ export class AlertsController {
       if (alert.facts?.kind === 'INDICATOR_BELOW_TARGET') codes.add(alert.facts.indicator);
       // Les litres à expliquer se lisent avec la consommation de l'équipement, sans aucun montant.
       if (alert.facts?.kind === 'FUEL_TO_EXPLAIN') codes.add('FL-10');
+      if (alert.facts?.kind === 'SERVICE_DUE') codes.add('FL-04');
+      if (alert.facts?.kind === 'COST_ABOVE_GROUP') codes.add('FL-09');
+      if (alert.facts?.kind === 'SAME_SYSTEM_REPAIRED') codes.add('FL-07');
       const cited: AlertCaseResponse['indicators'] = [];
       for (const code of codes) {
         try {

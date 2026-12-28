@@ -1,6 +1,15 @@
 // Où chaque indicateur du registre se calcule. L'application réunit : le sujet demandé et le droit de le lire, le module
 // qui calcule, et le registre qui vérifie. Aucun module n'en connaît un autre.
-import { fuelMeterOf, listTracking, litresPerUse, readAsset, spendingIndicators, usageMeterOf } from '@nexttransit/assets';
+import {
+  classUsage,
+  fuelMeterOf,
+  listMeteredAssets,
+  listTracking,
+  litresPerUse,
+  readAsset,
+  spendingIndicators,
+  usageMeterOf,
+} from '@nexttransit/assets';
 import { readContract } from '@nexttransit/commercial';
 import {
   isPerUse,
@@ -11,10 +20,19 @@ import {
   type IndicatorSubject,
 } from '@nexttransit/contracts';
 import { tenantCurrency, tenantPeriod, type TenantTransaction } from '@nexttransit/database';
+import { readRuleParameters } from '@nexttransit/decision';
 import { AccessDenied, type AssetId, type ContractId, type OrgNodeId } from '@nexttransit/domain';
 import { checkReading, demandReadable, readDefinition, type CheckedReading } from '@nexttransit/kpi';
-import { downtimeIndicators } from '@nexttransit/maintenance';
+import {
+  downtimeIndicators,
+  repairsRepeated,
+  repairTime,
+  serviceIndicators,
+  serviceUsageDays,
+  usageBetweenFailures,
+} from '@nexttransit/maintenance';
 import { nodesUnder } from '@nexttransit/organization';
+import { settings } from '@nexttransit/settings';
 import type { readers } from './callers.js';
 import { Refusal } from './refusal.js';
 
@@ -38,6 +56,34 @@ const onExpenses =
   (code: keyof typeof spendingIndicators): Source =>
   (transaction, reader, question) =>
     spendingIndicators[code](transaction, reader.assets, question);
+const onServices =
+  (code: keyof typeof serviceIndicators): Source =>
+  async (transaction, reader, question) =>
+    serviceIndicators[code](
+      transaction,
+      reader.maintenance,
+      question,
+      await listMeteredAssets(transaction, reader.assets, {
+        usageDays: await serviceUsageDays(transaction),
+        ...(question.subject.kind === 'ASSET' && { assetId: question.subject.id as AssetId }),
+      }),
+    );
+
+/** FL-07 : la fenêtre est celle que le client a donnée à la règle CAE-03, pour que l'alerte et le taux disent la même chose. */
+const repeated: Source = async (transaction, reader, question) => {
+  const rule = await readRuleParameters(transaction, 'CAE-03');
+  return repairsRepeated(transaction, reader.maintenance, question, rule?.windowDays === undefined ? null : Number(rule.windowDays));
+};
+
+/** FL-15 : demandé pour un équipement, calculé sur sa classe ; un seul équipement a trop peu de pannes pour une moyenne. */
+const betweenFailures: Source = async (transaction, reader, question) => {
+  const { subject, meter, period } = question;
+  const uses =
+    subject.kind === 'ASSET' && meter !== null
+      ? await classUsage(transaction, reader.assets, { assetId: subject.id as AssetId, meter, from: period.firstDay, to: period.lastDay })
+      : [];
+  return usageBetweenFailures(transaction, reader.maintenance, question, uses, settings.indicators.minimumFailures);
+};
 
 const sources: Record<IndicatorCode, Source> = {
   'FL-01': onEquipment('FL-01'),
@@ -47,6 +93,11 @@ const sources: Record<IndicatorCode, Source> = {
   'FL-08': onExpenses('FL-08'),
   'FL-09': onExpenses('FL-09'),
   'FL-10': (transaction, reader, question) => litresPerUse(transaction, reader.assets, question),
+  'FL-03': onServices('FL-03'),
+  'FL-04': onServices('FL-04'),
+  'FL-07': repeated,
+  'FL-14': (transaction, reader, question) => repairTime(transaction, reader.maintenance, question),
+  'FL-15': betweenFailures,
 };
 
 /** Un sujet au plus ; aucun : tout ce que la personne lit. */

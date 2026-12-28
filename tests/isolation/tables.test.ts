@@ -1140,7 +1140,7 @@ describe('aucune fuite entre deux clients', () => {
 
     // Un seul passage par client et par règle : chaque ligne essayée prend la règle suivante.
     it('decision.rule_run', async () => {
-      const rules = ['KP-TGT-01', 'CN-END-01', 'DC-OPN-01', 'DQ-IMP-01', 'DQ-RDG-01'];
+      const rules = ['KP-TGT-01', 'CN-END-01', 'DC-OPN-01', 'DQ-IMP-01', 'CAE-06'];
       let next = 0;
       const now = new Date();
       const found = await leaks([await make.tenant(), await make.tenant()], {

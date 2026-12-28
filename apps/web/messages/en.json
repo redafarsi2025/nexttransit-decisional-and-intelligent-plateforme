@@ -2198,7 +2198,12 @@
       "DP-01": "Expenses entered",
       "FL-08": "Cost of a piece of equipment",
       "FL-09": "Cost per kilometre or per hour",
-      "FL-10": "Fuel consumption"
+      "FL-10": "Fuel consumption",
+      "FL-03": "Services done on time",
+      "FL-04": "Overdue services",
+      "FL-07": "Repeat repairs",
+      "FL-14": "Average repair time",
+      "FL-15": "Average use between breakdowns"
     },
     "meaning": {
       "FL-01": "The share of time the equipment could be used.",
@@ -2207,7 +2212,12 @@
       "DP-01": "The total of the expenses recorded, for equipment or not.",
       "FL-08": "The total of the expenses recorded for one piece of equipment.",
       "FL-09": "What a piece of equipment costs for each kilometre or hour of use.",
-      "FL-10": "Litres filled per 100 kilometres, or per hour of running, measured between two full tanks."
+      "FL-10": "Litres filled per 100 kilometres, or per hour of running, measured between two full tanks.",
+      "FL-03": "The share of services done within the tolerance of your plan.",
+      "FL-04": "The number of services past their tolerance today.",
+      "FL-07": "The share of repairs on a system already repaired shortly before on the same equipment. The rest, up to 100%, is repaired the first time.",
+      "FL-14": "The time between the start of work and the return to service, without waiting for parts.",
+      "FL-15": "The kilometres or hours covered by the class for each breakdown."
     },
     "formula": {
       "FL-01-v2": {
@@ -2293,10 +2303,55 @@
         "excluded": "The first full tank of the period and what comes before it, what comes after the last one, cancelled fills, and intervals where a fill does not give its litres.",
         "missing": "Two full tanks with their meter values are needed. A fill without the mention is never counted as full. Otherwise, there is no figure.",
         "rounding": "Rounded to two decimals."
+      },
+      "FL-03-v1": {
+        "text": "Services done within tolerance, divided by the services done in the period and those that were due in it and are still overdue.",
+        "source": "Service plans, signed work orders, meters.",
+        "numerator": "Services done within tolerance",
+        "denominator": "Services done that can be checked, plus overdue ones whose due point fell in the period or before",
+        "excluded": "Services whose tolerance cannot be checked because the meter was not read during the order.",
+        "missing": "With no service done or overdue, there is no figure. A service declared without a work order does not count: it is not signed.",
+        "rounding": "Rate rounded down, to one decimal."
+      },
+      "FL-04-v1": {
+        "text": "Number of services overdue today, past their tolerance.",
+        "source": "Service plans, last known service and latest meter of each piece of equipment in service.",
+        "numerator": "Overdue services",
+        "excluded": "Services whose due point cannot be calculated: last service or meter unknown.",
+        "missing": "Zero means services are followed and none is overdue. With no plan or no known due point, there is no figure. A past day is not recounted: the period must include today.",
+        "rounding": "Exact number. The importance of a piece of equipment is not recorded: it is not part of this count."
+      },
+      "FL-07-v1": {
+        "text": "Repairs opened shortly after another was closed, on the same system of the same equipment, divided by all repairs whose system is named.",
+        "source": "Closed corrective orders, and the system named by the workshop or, failing that, by the report. The window is that of your rule “Same system repaired several times”.",
+        "numerator": "Repeat repairs",
+        "denominator": "Repairs closed in the period whose system is named",
+        "excluded": "Repairs whose system nobody named.",
+        "missing": "With no window set, or no repair with a named system, there is no figure.",
+        "rounding": "Rate rounded up, to one decimal."
+      },
+      "FL-14-v1": {
+        "text": "Time between the first move to “In progress” and the signed return to service, less waiting for parts, averaged per repair.",
+        "source": "Steps of the corrective work orders closed in the period.",
+        "numerator": "Time of all measured repairs",
+        "denominator": "Number of measured repairs",
+        "excluded": "Orders closed without going through “In progress”.",
+        "missing": "With no measured repair, there is no figure. Nights and rest days count: workshop hours are not recorded.",
+        "rounding": "Exact duration, shown in days."
+      },
+      "FL-15-v1": {
+        "text": "Use of all equipment of the class, divided by its breakdowns. One piece of equipment has too few breakdowns for an average.",
+        "source": "Meters of the equipment of the class, and corrective work orders.",
+        "numerator": "Use: last meter value less the first, for each piece of equipment",
+        "denominator": "Breakdowns: corrective orders opened between these two values",
+        "excluded": "Equipment without measured use and its breakdowns, and cancelled orders.",
+        "missing": "Below the minimum number of breakdowns, or without measured use, there is no figure. The result describes the class: it does not say when the next breakdown will come.",
+        "rounding": "Rounded to one decimal."
       }
     },
     "assumption": {
-      "O-03": "HYPOTHESIS (O-03): planned downtime that runs past its planned end counts as unplanned from that time."
+      "O-03": "HYPOTHESIS (O-03): planned downtime that runs past its planned end counts as unplanned from that time.",
+      "SD-18": "HYPOTHESIS (SD-18): below a minimum number of breakdowns, chosen as a start by NextTransit, no average is shown."
     },
     "missing": {
       "TRACKED_ASSETS": "no tracked equipment has any information in this period",
@@ -2306,7 +2361,15 @@
       "CONSISTENT_READINGS": "two neighbouring meter values contradict each other",
       "USAGE": "the meter did not move",
       "TWO_FULL_TANKS": "two full tanks with their meter values are needed",
-      "LITRES": "at least one fill does not give its litres"
+      "LITRES": "at least one fill does not give its litres",
+      "SERVICE_PLANS": "no service plan follows this equipment",
+      "KNOWN_DUES": "no due point can be calculated: last service or meter unknown",
+      "SERVICES": "no service done or overdue in this period",
+      "TODAY": "this number is known only for today, and the period ends before",
+      "REPAIR_WINDOW": "the repeat repair window is waiting for your setting, in the alert rules",
+      "NAMED_REPAIRS": "no closed repair with a named system in this period",
+      "REPAIRS": "no measured repair in this period",
+      "ENOUGH_FAILURES": "too few breakdowns for an average"
     },
     "gap": {
       "UNKNOWN_STATE": "{count, plural, one {# piece of equipment without any information in the period: neither available nor stopped.} other {# pieces of equipment without any information in the period: neither available nor stopped.}}",
@@ -2319,18 +2382,27 @@
       "FULL_TANK_NOT_SAID": "{count, plural, one {# fill that does not say whether the tank was full.} other {# fills that do not say whether the tank was full.}}",
       "FULL_TANK_WITHOUT_METER": "{count, plural, one {# full tank without a usable meter value: its litres count, but it measures nothing.} other {# full tanks without a usable meter value: their litres count, but they measure nothing.}}",
       "WITHOUT_LITRES": "{count, plural, one {# fill without litres.} other {# fills without litres.}}",
-      "READABLE_PLACES_ONLY": "Only the places you can read: other places may have expenses."
+      "READABLE_PLACES_ONLY": "Only the places you can read: other places may change this figure.",
+      "UNKNOWN_DUES": "{count, plural, one {# service whose due point cannot be calculated: last service or meter unknown.} other {# services whose due point cannot be calculated: last service or meter unknown.}}",
+      "UNKNOWN_TOLERANCE": "{count, plural, one {# service done whose tolerance cannot be checked.} other {# services done whose tolerance cannot be checked.}}",
+      "REPAIR_WINDOW": "{count, plural, one {Window used: # day, set in the alert rules.} other {Window used: # days, set in the alert rules.}}",
+      "UNNAMED_SYSTEM": "{count, plural, one {# repair whose system nobody named.} other {# repairs whose system nobody named.}}",
+      "NEVER_STARTED": "{count, plural, one {# repair closed without going through “In progress”.} other {# repairs closed without going through “In progress”.}}",
+      "WITHOUT_USAGE": "{count, plural, one {# piece of equipment of the class without measured use: neither it nor its breakdowns count.} other {# pieces of equipment of the class without measured use: neither they nor their breakdowns count.}}",
+      "MINIMUM_FAILURES": "{count, plural, one {At least # breakdown is needed in the period.} other {At least # breakdowns are needed in the period.}}"
     },
     "gapFrozen": {
       "COST_HIDDEN": "{duration} of downtime whose cost was not visible to the person who made this calculation.",
-      "READABLE_PLACES_ONLY": "This figure may be partial: only the places that the person who made this calculation could read. Other places may have expenses."
+      "READABLE_PLACES_ONLY": "This figure may be partial: only the places that the person who made this calculation could read. Other places may change this figure."
     },
     "record": {
       "ASSET": "Equipment",
       "DOWNTIME": "Downtime",
       "EXPENSE": "Expense",
       "METER_READING": "Meter reading",
-      "EXPENSE_METER": "Meter value written on an expense"
+      "EXPENSE_METER": "Meter value written on an expense",
+      "WORK_ORDER": "Work order",
+      "SERVICE": "Planned service"
     },
     "reason": {
       "TRACKED_TIME": "Tracked time",
@@ -2353,7 +2425,21 @@
       "NO_EXPENSE": "No expense between the two meter values",
       "BEFORE_FULL_TANK": "Before the first measurable full tank, or that fill itself",
       "AFTER_FULL_TANK": "After the last measurable full tank",
-      "NOT_MEASURED": "A fill of this interval does not give its litres"
+      "NOT_MEASURED": "A fill of this interval does not give its litres",
+      "ON_TIME": "Done within tolerance",
+      "LATE": "Done after the tolerance",
+      "OVERDUE": "Overdue, not done yet",
+      "REPEATED": "Repeat repair",
+      "NOT_REPEATED": "Not a repeat repair",
+      "REPAIRED": "Measured repair",
+      "USED": "Use in the period",
+      "FAILURE": "Breakdown in the period",
+      "UNKNOWN_DUE": "Due point cannot be calculated",
+      "UNKNOWN_TOLERANCE": "Tolerance cannot be checked",
+      "UNNAMED_SYSTEM": "System not named",
+      "NEVER_STARTED": "Never went through “In progress”",
+      "NO_WINDOW": "Window waiting to be set",
+      "TOO_FEW_FAILURES": "Too few breakdowns for an average"
     },
     "origin": {
       "ENTRY": "entered by hand",
@@ -2589,10 +2675,6 @@
         "name": "Import blocked by refused rows",
         "meaning": "A checked file contains invalid rows and is not published: its data is missing everywhere else."
       },
-      "DQ-RDG-01": {
-        "name": "Meter readings in quarantine",
-        "meaning": "Readings contradict earlier ones: they count in no calculation until someone looks at them."
-      },
       "CX-STP-01": {
         "name": "Stopped but in use",
         "meaning": "A piece of equipment is declared stopped, yet fuel is recorded or its meter moves beyond your margin."
@@ -2640,6 +2722,30 @@
       "DC-OUT-01": {
         "name": "Decision result not reviewed",
         "meaning": "The review date of a decision has passed and no one has recorded its result."
+      },
+      "CAE-01": {
+        "name": "Service due soon, due or overdue",
+        "meaning": "A service reaches the notice set in your plan or its due point, or goes past its tolerance. The first limit reached decides: kilometres, hours, cycles or days."
+      },
+      "CAE-02": {
+        "name": "Cost well above comparable equipment",
+        "meaning": "The expenses of a piece of equipment exceed the median of its class by the multiple you set. It is an observed gap, not a possible saving."
+      },
+      "CAE-03": {
+        "name": "Same system repaired several times",
+        "meaning": "The same system of the same equipment was repaired as many times as your limit, within a few days. The cause remains to be found."
+      },
+      "CAE-04": {
+        "name": "Stop too long, or without a work order",
+        "meaning": "A piece of equipment has been stopped for at least the number of days you set, or without an open work order."
+      },
+      "CAE-05": {
+        "name": "Document expired or expiring soon",
+        "meaning": "A tracked document is past its end date, or within the notice set in Documents. The dates are those of the recorded documents."
+      },
+      "CAE-06": {
+        "name": "Inconsistent meter reading",
+        "meaning": "A reading goes backwards, or moves more than the daily maximum of the class: it counts in no calculation until someone looks at it."
       }
     },
     "facts": {
@@ -2656,7 +2762,12 @@
       "FILL_OVER_TANK": "{asset}: a fill of {litres} on {date}, for a tank of {tank}.",
       "CASE_WITHOUT_DECIDER": "Case #{number}, to be decided by {date}: apart from those who prepared it, no active account is allowed to decide it.",
       "ACTION_OVERDUE": "Action {position} of case #{number}: due by {date}, still not done.",
-      "REVIEW_OVERDUE": "Case #{number}: result due for review on {date}, still not recorded."
+      "REVIEW_OVERDUE": "Case #{number}: result due for review on {date}, still not recorded.",
+      "SERVICE_DUE": "{plan}: {state, select, OVERDUE {overdue, past its tolerance} DUE {due point reached} SOON {due soon} other {probably reached}}. {side, select, DAYS {Due on {due}} LEFT {{amount} left} NOW {Limit reached} other {{amount} past due}} (notice {notice}, tolerance {tolerance}). Last known service on {last}.{order, select, NONE {} other { Work order no. {order}, already open, includes it.}}",
+      "COST_ABOVE_GROUP": "{amount} of expenses from {from} to {to}, against a median of {median} among {compared, plural, one {# piece of equipment} other {# pieces of equipment}} of class {class}. Limit set: {multiple} times the median.{without, plural, =0 {} one { # piece of equipment of the class has no recorded expense.} other { # pieces of equipment of the class have no recorded expense.}}",
+      "SAME_SYSTEM_REPAIRED": "{system}: {repairs, plural, one {# closed repair} other {# closed repairs}} between {from} and {to}. Limit set: {limit, plural, one {# repair} other {# repairs}} in {days, plural, one {# day} other {# days}}.",
+      "STOPPED_TOO_LONG": "Stopped since {date}.{tooLong, select, yes { The limit set, {stopped, plural, one {# day} other {# days}} of stop, is reached.} other {}}{withoutOrder, select, yes { No work order open since the stop began{orderDays, plural, =0 {} one {, while you expect one after # day} other {, while you expect one after # days}}.} other {}}",
+      "DOCUMENT_ENDING": "{document}: {expired, select, yes {expired since {until}} other {valid until {until}}}.{notice, select, NONE {} other { Notice set: {notice}.}}"
     },
     "nav": {
       "alerts": "Alerts",
@@ -2991,6 +3102,131 @@
           "consequences": "No effort. The consumption of the equipment may stay wrong."
         }
       },
+      "CAE-01": {
+        "question": "When should {subject} be serviced?",
+        "cause": {
+          "a": "The equipment could not be released",
+          "b": "A part or consumable is missing",
+          "c": "The service was done but not recorded",
+          "d": "The meter reading is wrong or too old"
+        },
+        "INSPECT": {
+          "summary": "Read the meter and check the last service",
+          "consequences": "Tells whether the due point is right. Requires a visit to the equipment."
+        },
+        "ACT": {
+          "summary": "Plan the service and open the work order",
+          "consequences": "The service happens on a chosen date. The equipment is away from operations meanwhile."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "The equipment stays available. The delay grows, and a breakdown can cost more than the service."
+        }
+      },
+      "CAE-02": {
+        "question": "What should be done about the cost of {subject}, well above its class?",
+        "cause": {
+          "a": "One large repair that will not repeat",
+          "b": "It works more than the others, or in harder conditions",
+          "c": "It is older than the others",
+          "d": "An expense is wrongly entered, or linked to the wrong equipment"
+        },
+        "INSPECT": {
+          "summary": "Open its expenses and use, and compare them with the class",
+          "consequences": "Tells whether the gap comes from a single event, from use or from data entry. Requires reading line by line."
+        },
+        "ACT": {
+          "summary": "Compare keeping, repairing and replacing in a case",
+          "consequences": "The choice rests on written costs. Requires quotes and time."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. The gap may continue, or disappear if it comes from a single event."
+        }
+      },
+      "CAE-03": {
+        "question": "Why does the same breakdown come back on {subject}?",
+        "cause": {
+          "a": "The cause was not found, only the effect was repaired",
+          "b": "The fitted part is unsuitable or failed",
+          "c": "The use or load exceeds what the system can take",
+          "d": "They are different breakdowns of the same system"
+        },
+        "INSPECT": {
+          "summary": "Read the work orders again and examine the whole system",
+          "consequences": "May show the common cause. Keeps the equipment stopped during the examination."
+        },
+        "ACT": {
+          "summary": "Ask for a full diagnosis before any new repair",
+          "consequences": "Avoids one more repair with no known cause. The diagnosis has a cost."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No new expense. The breakdown may come back and stop the equipment."
+        }
+      },
+      "CAE-04": {
+        "question": "What will bring {subject} back into service?",
+        "cause": {
+          "a": "A part is awaited",
+          "b": "The repair is waiting for an approval or a budget",
+          "c": "The workshop lacks space or staff",
+          "d": "The equipment is back at work and the stop was not closed"
+        },
+        "INSPECT": {
+          "summary": "Ask the workshop what is blocking, and check the real state",
+          "consequences": "Tells whether the stop continues and why. Requires a call or a visit."
+        },
+        "ACT": {
+          "summary": "Remove the obstacle: part, approval or outside repair",
+          "consequences": "May shorten the stop. Has a cost, to compare with that of the days stopped."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No new expense. The stop and its cost continue."
+        }
+      },
+      "CAE-05": {
+        "question": "What should be done about this document of {subject}?",
+        "cause": {
+          "a": "The renewal is in progress",
+          "b": "The new document exists but is not recorded",
+          "c": "Nobody was put in charge of the renewal",
+          "d": "The recorded date is not that of the document"
+        },
+        "INSPECT": {
+          "summary": "Check the date on the original",
+          "consequences": "Tells whether the document really needs renewing. Requires finding the original."
+        },
+        "ACT": {
+          "summary": "Start the renewal and name a person in charge",
+          "consequences": "The document becomes valid again. The equipment may have to stop for an inspection."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No steps taken. The equipment may work with a document that is no longer valid."
+        }
+      },
+      "CAE-06": {
+        "question": "What should be done about the contradicting readings of {subject}?",
+        "cause": {
+          "a": "A typing error: one digit too many or too few",
+          "b": "The reading belongs to another piece of equipment",
+          "c": "The meter was replaced or reset"
+        },
+        "INSPECT": {
+          "summary": "Read the meter again on the equipment, with a photo",
+          "consequences": "Gives the right value. Requires going on site."
+        },
+        "ACT": {
+          "summary": "Record a correct reading",
+          "consequences": "Calculations resume from a verified value. A replaced meter needs one more setting."
+        },
+        "DO_NOTHING": {
+          "summary": "Do nothing for now",
+          "consequences": "No effort. Use, services and costs remain calculated from old readings."
+        }
+      },
       "other": {
         "question": "What should be done after this observation about {subject}?",
         "INSPECT": {
@@ -3105,13 +3341,56 @@
         "nearbyDays": {
           "label": "Allowed gap between dates, in days",
           "hint": "The order may be in progress before or after the expense, within this gap."
+        },
+        "costMultiple": {
+          "label": "Multiple of the median",
+          "hint": "The rule reports beyond this multiple of the class median. For example, 2 means “more than double”."
+        },
+        "minimumGroup": {
+          "label": "Equipment compared, at least",
+          "hint": "Below this number, the rule concludes nothing."
+        },
+        "periodDays": {
+          "label": "Period compared, in days",
+          "hint": "Expenses of the last days, up to today."
+        },
+        "repairCount": {
+          "label": "Number of repairs",
+          "hint": "The rule reports from this number, on the same system of the same equipment."
+        },
+        "windowDays": {
+          "label": "Window, in days",
+          "hint": "Repairs closed within these last days. The repeat repair indicator uses it too."
+        },
+        "stoppedDays": {
+          "label": "Stop too long, in days",
+          "hint": "The rule reports a stop that reaches this number of days."
+        },
+        "withoutOrderDays": {
+          "label": "Stop without a work order, in days",
+          "hint": "The time allowed to open the order. 0: from the start of the stop."
         }
       }
     },
     "noPolicy": "Deadlines not confirmed: no due date yet",
     "unchecked": "Fact no longer checked",
     "masked": "Hidden: you cannot read all of this data",
-    "openCase": "Open the case"
+    "openCase": "Open the case",
+    "openServices": "See its services",
+    "openExpenses": "See its expenses",
+    "openOrders": "See its work orders",
+    "openState": "See its state",
+    "openDocuments": "See its documents",
+    "openReadings": "See its readings",
+    "reducedReliability": "Reduced reliability",
+    "doubt": {
+      "ESTIMATED": "The due point is estimated from average use: the latest reading is too old to confirm it.",
+      "MISSING_COSTS": "Some equipment of the same class has no recorded expense: the median leaves it out.",
+      "DECLARED_SYSTEM": "For some repairs, the system comes only from the report, with no workshop finding.",
+      "PLANNED_STOP": "The stop was planned: days count from its planned end.",
+      "UNDATED_DOCUMENT": "Another document of this kind has no end date: it may be valid.",
+      "METER_REPLACED": "The meter goes backwards: it may have been replaced or reset."
+    }
   },
   "Services": {
     "title": "Preventive maintenance",
