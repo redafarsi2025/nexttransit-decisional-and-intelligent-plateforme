@@ -22,6 +22,7 @@ import { ExpensesController } from './expenses.controller.js';
 import { FieldController, partBytes, uploadPartRoute } from './field.controller.js';
 import { FuelController } from './fuel.controller.js';
 import { HealthController } from './health.controller.js';
+import { HomeController } from './home.controller.js';
 import { depositRoute, ImportsController } from './imports.controller.js';
 import { IndicatorsController } from './indicators.controller.js';
 import { InspectionsController } from './inspections.controller.js';
@@ -42,6 +43,7 @@ class AppModule {
       module: AppModule,
       controllers: [
         HealthController,
+        HomeController,
         AccountsController,
         SessionController,
         SecondFactorController,

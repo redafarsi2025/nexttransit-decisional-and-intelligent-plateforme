@@ -61,3 +61,15 @@ export async function listMeteredAssets(
     ORDER BY a.internal_code, a.id`.execute(transaction);
   return rows;
 }
+
+/** Un nouveau client a-t-il déjà un équipement en service, et un relevé qui compte ? (§31.7) S'arrête au premier trouvé. */
+export async function fleetBegun(transaction: TenantTransaction, reader: Reader): Promise<{ assets: boolean; readings: boolean }> {
+  const running = sql`FROM assets.asset a JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id`;
+  const visible = sql`e.org_node_id IN ${reader.visibleNodes('asset.read')} AND a.lifecycle IN ('ACTIVE', 'IN_TRANSFER')`;
+  const { rows } = await sql<{ assets: boolean; readings: boolean }>`
+    SELECT EXISTS (SELECT ${running} WHERE ${visible}) AS assets, EXISTS (
+      SELECT ${running} JOIN assets.asset_meter k ON k.tenant_id = a.tenant_id AND k.asset_id = a.id
+      CROSS JOIN LATERAL assets.meter_points(k.tenant_id, k.asset_id, k.kind) p WHERE ${visible}
+    ) AS readings`.execute(transaction);
+  return rows[0] ?? { assets: false, readings: false };
+}

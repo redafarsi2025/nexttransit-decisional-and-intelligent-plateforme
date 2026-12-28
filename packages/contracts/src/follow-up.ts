@@ -215,6 +215,10 @@ const followedCase = z.strictObject({
   /** Un code d'actif ou de contrat, ou le nom d'un lieu. */
   subject: z.string(),
 });
+/** `waiting` : les actions de la personne et les revues arrivées à leur date qu'elle a le droit de faire. */
+export const followUpShows = ['all', 'waiting'] as const;
+export type FollowUpShow = (typeof followUpShows)[number];
+export const followUpQuery = z.strictObject({ show: z.enum(followUpShows).default('all') });
 export const followUpResponse = z.strictObject({
   /** Actions ouvertes : les siennes d'abord, puis la plus urgente. */
   actions: z.array(z.strictObject({ ...action, case: followedCase })),

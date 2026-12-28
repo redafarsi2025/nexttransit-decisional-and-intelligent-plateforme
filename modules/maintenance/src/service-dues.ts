@@ -134,6 +134,27 @@ export async function serviceDuesOf(
 }
 
 /**
+ * Parmi ces échéances, celles qui attendent la personne : dues ou en retard, sans ordre ouvert, sur un site où elle a le
+ * droit d'en proposer un. L'ordre d'urgence est gardé.
+ */
+export async function awaitedServices(
+  transaction: TenantTransaction,
+  reader: Reader,
+  equipment: readonly Pick<ServicedAsset, 'id' | 'siteId'>[],
+  dues: readonly AssetServiceDue[],
+): Promise<{ waiting: AssetServiceDue[]; unsure: number }> {
+  const { rows } = await sql<{ id: OrgNodeId }>`SELECT n.id FROM org.org_node n WHERE n.id IN ${reader.visibleNodes('work_order.propose')}`.execute(transaction);
+  const allowed = new Set(rows.map(({ id }) => id));
+  const sites = new Map(equipment.map(({ id, siteId }) => [id, siteId]));
+  const free = dues.filter(({ workOrder, asset }) => {
+    const site = sites.get(asset.id);
+    return workOrder === null && site !== undefined && allowed.has(site);
+  });
+  const waiting = free.filter(({ state }) => state === 'OVERDUE' || state === 'DUE');
+  return { waiting, unsure: free.filter((due) => !waiting.includes(due) && (due.state === 'UNKNOWN' || due.likelyReached)).length };
+}
+
+/**
  * L'entretien `b` (maintenance.service_baseline) fait par un ordre a-t-il tenu sa tolérance ? Un seul critère dépassé suffit
  * à dire non ; tous connus et tenus, à dire oui ; sinon NULL.
  */

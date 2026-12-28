@@ -4,6 +4,7 @@
 // affichés ne sont qu'une aide : l'API et la base décident.
 import {
   textLimits,
+  followUpShows,
   outcomeResults,
   type ActionProofsResponse,
   type ApprovalLimitsResponse,
@@ -21,6 +22,7 @@ import { card } from '../card';
 import { Done, Submit, useSubmit } from './asset-maintenance';
 import { OpenFile } from './attachments';
 import {
+  askedOf,
   CalendarDate,
   dateText,
   decimalText,
@@ -35,6 +37,7 @@ import {
   useActive,
   useLoad,
   type Active,
+  type Asked,
 } from './common';
 import { Tile } from './availability';
 import { ActualCostFacts, ActualCostFields, actualCostOf, actualDraftOf, ComparedCosts } from './option-costs';
@@ -872,18 +875,28 @@ function CaseLink({ one }: { one: FollowUpResponse['reviews'][number]['case'] })
   );
 }
 
-export function FollowUpRegister() {
+export function FollowUpRegister({ asked }: { asked: Asked }) {
   const t = useTranslations('Decision.follow');
   const views = useTranslations('Views');
   const cost = useTranslations('Decision.costs');
   const c = useTranslations('Decision.cases');
   const r = useTranslations('Decision.result');
   const { active, failure } = useActive();
-  const { data, failure: loadFailure } = useLoad<FollowUpResponse>(active ? '/decision-follow-up' : null);
+  const [show, setShow] = useState(askedOf(followUpShows, asked) ?? 'all');
+  const { data, failure: loadFailure } = useLoad<FollowUpResponse>(active ? `/decision-follow-up?show=${show}` : null);
   const problem = failure ?? loadFailure;
   if (problem) return <Failed failure={problem} />;
   if (!active || !data) return <Loading />;
   const { confirmed, notConfirmed, notMeasurable } = data.results;
+  const filter = ['decision_case.decide', 'decision_action.execute'].some((one) => active.permissions.includes(one)) && (
+    <div className="filters" role="group" aria-label={t('filters')}>
+      {followUpShows.map((one) => (
+        <button key={one} type="button" className="secondary" aria-pressed={show === one} onClick={() => { setShow(one); }}>
+          {t(`show.${one}`)}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')}>
@@ -914,10 +927,11 @@ export function FollowUpRegister() {
         <View id="actions" count={data.actions.filter(({ overdue }) => overdue).length}>
           <section {...card('time')} aria-labelledby="follow-actions">
             <h2 id="follow-actions">{t('openActions')}</h2>
+            {filter}
             {data.actions.length === 0 ? (
-              <p className="muted">{t('noOpenAction')}</p>
+              <p className="muted">{t(show === 'waiting' ? 'noneWaiting' : 'noOpenAction')}</p>
             ) : (
-              <ShortList items={data.actions} cut={data.truncated.actions} text={({ summary, owner }) => [summary, owner.name]}>
+              <ShortList key={show} items={data.actions} cut={data.truncated.actions} text={({ summary, owner }) => [summary, owner.name]}>
                 {(shown) => (
                   <div className="table-wrap">
                     <table>
@@ -959,10 +973,11 @@ export function FollowUpRegister() {
         <View id="reviews" count={data.reviews.filter(({ overdue }) => overdue).length}>
           <section {...card('decision')} aria-labelledby="follow-reviews">
             <h2 id="follow-reviews">{t('reviews')}</h2>
+            {filter}
             {data.reviews.length === 0 ? (
-              <p className="muted">{t('noReview')}</p>
+              <p className="muted">{t(show === 'waiting' ? 'noneWaiting' : 'noReview')}</p>
             ) : (
-              <ShortList items={data.reviews} cut={data.truncated.reviews}>
+              <ShortList key={show} items={data.reviews} cut={data.truncated.reviews}>
                 {(shown) => (
                   <div className="table-wrap">
                     <table>

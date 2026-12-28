@@ -281,6 +281,25 @@ function CurrentValue({ code, criteria }: { code: IndicatorCode; criteria: Indic
   );
 }
 
+/** Un indicateur mis en avant, sur sa période habituelle : son nom, ses marques, ses jours, et ses preuves d'un clic. */
+export function HighlightedFigure({ code, active }: { code: IndicatorCode; active: Active }) {
+  const t = useTranslations('Indicators');
+  const { data, failure } = useLoad<IndicatorResponse>(indicatorHref(code, {}));
+  return (
+    <Tile
+      label={
+        <>
+          {t(`name.${code}`)}
+          {data && <IndicatorMarks {...data} />}
+        </>
+      }
+      value={failure ? <Failed failure={failure} /> : data ? <IndicatorOutcome data={data} /> : <Loading />}
+    >
+      {data && <IndicatorPeriod period={data.period} active={active} />} <Link href={indicatorHref(code, {})}>{t('open')}</Link>
+    </Tile>
+  );
+}
+
 function SettingForm({ one, members, onChanged }: { one: Definition; members: IndicatorsResponse['members']; onChanged: () => Promise<unknown> }) {
   const t = useTranslations('Indicators.setting');
   const [target, setTarget] = useState(one.target ?? '');
