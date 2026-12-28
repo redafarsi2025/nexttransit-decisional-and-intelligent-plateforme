@@ -7,7 +7,7 @@
 | Référence | Document maître v1.0 – 12.2027, édition 8 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
 | État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord.** **Le même jour, il a demandé pourquoi un client nous choisirait ; fusion de la demande 33 (nouvel ordre des vagues 2 à 7).** **Le même jour, il a accepté d'ajouter quatre points (hors ligne, mesure des prédictions, restauration testée, pilote mesuré) et une feuille de route « après le MVP » ; la fusion de cette révision vaut accord, sans mission ajoutée** |
-| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 28/12/2026 : 3.1 à 3.8, 3.12, 3.13, 3.22 et 3.23 premières parties, 3.24, 3.25, 3.35 à 3.37 et le calcul de la 3.20 fusionnés ; 3.29 première partie écrite, à fusionner. Détail : `10-tableau-des-missions.md` |
+| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 28/12/2026 : 3.1 à 3.8, 3.12, 3.13, 3.22 et 3.23 premières parties, 3.24, 3.25, 3.35 à 3.37, 3.40 et le calcul de la 3.20 fusionnés ; 3.29 première partie écrite, à fusionner. Détail : `10-tableau-des-missions.md` |
 
 ---
 
@@ -26,6 +26,8 @@
 > **Seconde révision du 28/12/2026 : la carte passe en priorité.** Demandée et acceptée par le porteur (« ok »). Ordre : **3.40**, carte des sites et des équipements, sans boîtier, juste après la 3.29 première partie ; **3.44**, positions GPS, mission nouvelle ; puis **3.39**, distances par la route. L'étape 3 passe à 44 missions. La 3.10 (pneus), la 3.43 (budget d'entretien) et la suite reculent de trois places, jusqu'à la 3.34 ; les missions d'après, d'une seule. Contenu et limites : « Cartes, positions et distances », étape 3.
 
 > **Troisième révision du 28/12/2026 : les rôles, réglés par chaque client.** Demandée et acceptée par le porteur (« ok »). Une mission s'ajoute, la **3.45**, après la carte et avant le premier client réel. L'étape 3 passe à 45 missions. Contenu et limites : « Les rôles, réglés par chaque client », étape 3. La fusion de cette révision vaut accord sur le contenu et sur la place.
+
+> **Quatrième révision du 28/12/2026 : ce que nous retenons de l'avis d'un expert.** Acceptée par le porteur (« Tout inscrire »), d'après [ce rapport](https://claude.ai/artifact/MEjmTvuYmx2pGS1BmTWofw). Aucune mission ne s'ajoute, la carte garde sa priorité. Étape 3 : la page des preuves de fin, deux cas d'essai d'isolation, un critère pour les boîtiers de la 3.44. Étape 5 : cinq travaux avant le premier client réel.
 
 # 1. Le nouveau dépôt
 
@@ -108,6 +110,35 @@ Missions restantes : **2.5** dossier et décision, **2.6** disponibilité calcul
 ## Étape 3 — Modules en parallèle
 
 Le produit aide à décider dans **toute l'activité de l'entreprise** : argent, clients, contrats et chantiers, opérations, achats, stocks, équipements, obligations. La maintenance est un domaine parmi d'autres. Tout ce qui suit marche sans boîtier, avec des saisies et des fichiers. Une donnée absente s'affiche « non renseignée », jamais zéro.
+
+### Quand l'étape 3 est finie
+
+Critère de fin, ajouté par le porteur le 28/12/2026 : **l'isolation est testée sur trois clients fictifs.** Toutes les missions de l'étape sont fusionnées, et un essai de `tests/isolation/`, lancé par `pnpm verify` sur le dernier commit de `main`, réussit ceci :
+
+1. il démarre un vrai PostgreSQL avec Testcontainers et y charge les trois clients de `pnpm demo:load` (transport, logistique, BTPH) ;
+2. il ajoute une ligne chez chacun dans toute table que la démonstration laisse vide ; puis, depuis chacun, sur chaque table d'un client, chaque route et chaque tâche de fond, il vise un enregistrement existant des deux autres, en lecture, en modification et en suppression. L'accès est refusé ou ne touche aucune ligne, aucune réponse ne contient un identifiant des deux autres, et leurs données n'ont pas changé ;
+3. il échoue si une table, une route ou une tâche manque à sa liste ; il retire lui-même la règle d'isolation d'une table, dans une transaction annulée, et constate la fuite ;
+4. il lance **en même temps** des tâches des trois clients, avec autant de tâches simultanées et de connexions que le produit : chacune ne lit et n'écrit que chez son client, et l'essai prouve qu'elles se sont chevauchées ;
+5. il fait échouer une tâche au milieu, pendant que celles des deux autres avancent, puis la file la **relance** : elle reprend chez le même client, son effet n'est écrit qu'une fois, et rien ne reste chez les autres.
+
+**État au 28/12/2026 : pas encore atteint.** Les attaques, table par table et route par route, se font entre deux clients (`tables.test.ts`, `http.test.ts`). `demo.test.ts` charge les trois clients fictifs, mais ne tente aucun accès de l'un à l'autre. Dans `jobs.test.ts`, les tâches passent une par une, sur une seule connexion, et aucune n'est relancée par la file. Il reste à réunir tout cela dans un seul essai. Le premier client n'attend pas la fin de l'étape 3 : cet essai s'écrit donc avant la version pilote, puis reste vert jusqu'à la fin de l'étape.
+
+**La page des preuves.** L'étape se clôt sur cette page, relue par un agent qui n'a pas écrit le code. Chaque ligne nomme sa preuve ; une ligne sans preuve n'est pas finie. Les essais cités sont dans `tests/isolation/`.
+
+| Capacité | Preuve | Au 28/12/2026 |
+|---|---|---|
+| Du signal au résultat : alerte, dossier, options, décision, action, revue | `alerts.test.ts`, `decision.test.ts`, `option-costs.test.ts`, `decision-follow-up.test.ts` | En place |
+| Chaque indicateur égale la somme de ses lignes et garde sa version | `indicators.test.ts` | En place |
+| Chaque règle a sa version, ses réglages datés et les faits jugés | `alerts.test.ts`, `crossed-rules.test.ts`, `cae-rules.test.ts`, `limit-alerts.test.ts` | En place pour les règles livrées |
+| Un import refuse les doublons et garde sa source | `import.test.ts` | En place pour le CSV |
+| Un événement n'est ni perdu, ni appliqué deux fois | `events.test.ts` | **Partiel** : coupure avant la file et double livraison essayées, avec des consommateurs d'essai. Une tâche perdue dans la file n'est pas rattrapée : étape 5, « E-mails et événements sans perte » |
+| Le journal d'audit suit chaque donnée sensible et ne se réécrit pas | `journal.test.ts` | En place |
+| Une saisie hors ligne n'est ni perdue, ni doublée | `field-entries.test.ts` | En place |
+| Isolation sur trois clients | L'essai décrit plus haut | **À écrire** |
+| Un boîtier inconnu, déplacé ou en retard ne fausse rien | Critères de la 3.44 | **À faire** |
+| Tout ensemble | `pnpm verify` sur le dernier commit de `main` | À chaque fusion |
+
+Les droits des personnes, le suivi par client et la restauration n'y sont pas : ils relèvent de l'étape 5, choix du porteur.
 
 ### Une même méthode dans chaque domaine
 
@@ -449,7 +480,7 @@ La distribution a ses modèles de rôles, pas un quatrième pack sectoriel : les
 - **Modes de Flespi (§10.9)** : éteint au départ. En mode essai, les positions portent la marque « essai », dans un client de démonstration ; elles ne changent ni alerte, ni indicateur, ni compteur. L'administrateur du SaaS choisit le mode ; en attendant la console (3.18), par une commande sur le serveur, inscrite au journal avec auteur, date, motif et ancienne valeur.
 - **Offre gratuite de Flespi** ([limites](https://flespi.com/en/docs/restrictions), lues le 28/12/2026) : deux appareils, donc deux véhicules fictifs au plus ; compte supprimé après 60 jours sans activité.
 - **Jeton Flespi** : à droits limités, lecture seule des messages, distinct de celui que TrackBox utilise. Il se saisit sur le serveur, jamais dans le dépôt, ni dans une conversation. Les essais automatiques n'en ont pas besoin.
-- **Acceptée quand** les essais du Gate G4 et S-21 passent : doublon, désordre, trou, boîtier inconnu, deux clients isolés, retour de Flespi à Traccar sans doublon.
+- **Acceptée quand** les essais du Gate G4 et S-21 passent : doublon, désordre, trou, boîtier inconnu, deux clients isolés, retour de Flespi à Traccar sans doublon. **Boîtier déplacé** : posé sur un autre véhicule, il garde deux périodes datées ; une position mesurée avant le changement et reçue après va à l'ancien véhicule.
 - **Exclus** : zones et alertes d'entrée ou de sortie, vitesse, suivi, note ou classement des conducteurs. La vitesse n'est jamais affichée ni reprise dans nos positions ; le contenu brut reçu, qui peut la contenir, s'efface après 30 jours (§37.1), et la base de Traccar suit la même règle.
 
 **Loi 18-07 : les positions restent éteintes pour un vrai client.** Une position dit où se trouve la personne qui conduit. Pour les allumer, il faut le récépissé ANPDP, l'information des conducteurs et la durée de conservation (90 jours proposés, §37.1) ; pour Flespi, service tiers dont le lieu d'hébergement reste à établir, aussi l'analyse de transfert (O-34). **Le verrou** se construit avec la 3.44 : le serveur refuse toute position tant que ces éléments ne sont pas enregistrés, et seul l'administrateur du SaaS l'ouvre, client par client. Tout client est réel par défaut ; seul un client déclaré fictif reçoit des positions d'essai. Choix de Claude sur délégation, à revoir par Redha. La carte de la 3.40, elle, ne montre aucune position de personne.
@@ -608,6 +639,62 @@ Chaque pack propose les postes de dépense, les systèmes et les points de mesur
 La liste complète, à cocher avant toute donnée réelle, est dans `13-avant-donnees-reelles.md`. Elle ajoute à cette étape des travaux absents du code au 24/12/2026 : registres et désignations exigés par les lois 18-07 et 25-11, verrou des formalités (S-08), effacement à l'échéance, surveillance et procédure d'incident.
 
 Sauvegarde et restauration chronométrées, test de charge, contrôle de sécurité, guide de démarrage, export des données d'un client. Le choix du serveur et les formalités ANPDP (O-04) doivent être réglés avant toute donnée réelle. Le déploiement demande un accord séparé.
+
+### Avant le premier client réel : trois points vérifiés dans le code
+
+Demandés par le porteur le 28/12/2026, vérifiés le même jour sur `main` à `6d07d81`, en lisant le code, en lançant les essais et en provoquant des pannes sur un serveur local avec les trois clients fictifs. Les points 1 et 2 ne sont **pas** dans l'étape 3 et ne retardent pas la carte. Leurs cases sont dans `13-avant-donnees-reelles.md`.
+
+| Point | Verdict |
+|---|---|
+| 1. Demandes d'accès, de rectification et d'effacement | **Partiel** : une partie de la rectification existe, le reste est absent |
+| 2. Suivi par client : erreurs, charge, stockage | **Absent**, sauf une trace d'erreur en base |
+| 3. Critère de fin de l'étape 3 | **Était absent**, écrit le 28/12/2026 : « Quand l'étape 3 est finie » |
+
+**1. Droits des personnes** (loi 18-07, art. 34 à 36)
+
+| Maillon | Verdict | Preuve |
+|---|---|---|
+| Recevoir une demande liée à un client et à une personne | Absent | Aucune route ni écran ; table `privacy.data_subject_request` prévue au dossier 01, dans aucune migration |
+| Accès : rendre à une personne tout ce qui la concerne | Absent | Aucun export, aucune recherche par personne |
+| Rectification | Partiel | Fait pour une personne à qui l'on confie un équipement (`correctPerson`, `modules/organization/src/people.ts`) et pour un tiers (`POST /third-parties/:id/details`). Absent pour le nom et l'adresse e-mail d'un utilisateur |
+| Effacement ou anonymisation | Absent | L'application n'a le droit de supprimer ni fiche de personne, ni compte, ni membre, ni invitation (`database/isolation.json` ; refus constaté dans la base pour une fiche) |
+| Opposition | Absent | Aucune route, aucun réglage par personne. Le client peut seulement interdire de nommer toute personne (`org.person_policy`) |
+| Essai : une demande chez A ne touche pas B | Fait pour ces deux rectifications ; aucun pour l'effacement, qui n'existe pas | `tests/isolation/http.test.ts`, « la session d'un autre client n'atteint rien, route par route » |
+| Trace : qui, quand, sur quoi, résultat | Partiel | La correction est au journal d'audit, sans le nom (`custody.test.ts`, `contracts.test.ts`), en ajout seul (`journal.test.ts`). Celle d'une personne est aussi inscrite au carnet, lu dans le code mais sans essai. La demande, sa date et son résultat ne sont écrits nulle part, et aucun écran ne lit ces journaux |
+
+À construire : le registre des demandes avec leur échéance, l'extrait d'une personne, la correction d'un compte, l'opposition, l'anonymisation, et l'essai de A vers B pour chacun. Deux points à trancher d'abord :
+
+- **Délai.** L'article 35 donne dix jours pour rectifier ou effacer, sans frais. Sa portée après la loi 25-11 est à confirmer par le juriste.
+- **Données qui ne s'effacent pas.** Le journal d'audit copie des lignes entières, et la base y refuse toute modification. Il garde ainsi l'adresse e-mail de chaque invitation, des textes libres qui peuvent citer quelqu'un (description d'une anomalie, motif) et les identifiants fiscaux d'une entreprise. C'est contraire au dossier 04, partie 2, qui veut des données effaçables sans casser l'historique ; la limite est déjà notée dans `docs/security/matrice-isolation.md`. À corriger avant la première donnée réelle : ensuite, ces lignes ne pourront plus être nettoyées. Choix à faire par Redha.
+
+**2. Suivi par client**
+
+| Maillon | Verdict | Preuve |
+|---|---|---|
+| Client dans les journaux | Absent | La même panne provoquée chez deux clients écrit deux fois la même ligne : `Erreur interne : error 42501`, puis la pile, sans client, route ni numéro de requête. Même chose dans le service de fond : `Règle CAE-01 non vérifiée : error, 42501`. Le client en est retiré exprès (`apps/workers/src/alerts.ts`, `events.ts`). Une requête réussie ou refusée n'écrit rien |
+| Requêtes et erreurs comptées par client | Absent | Aucun compteur de requêtes ni d'erreurs, même global ; seulement des limites de tentatives par réseau et par personne (`apps/api/src/limits.ts`). Seule trace par client, en base : `decision.rule_run`, qui dit quelle règle n'a pas été vérifiée. `events.dead_letter` est prête, mais aucun consommateur n'est encore branché |
+| Stockage par client | Absent | Aucune requête de taille, même globale. La base étant commune, `pg_total_relation_size` donne la taille d'une table, pas celle d'un client. `evidence.attachment.size_bytes` permettrait déjà la somme des fichiers |
+| Client qui ralentit les autres | Absent | Ni seuil ni alerte ; `statement_timeout` vaut 0, une requête peut durer sans fin. Seul plafond par client : 1 Gio de photos en cours d'envoi (`pendingTenantMebibytes`) |
+
+À construire : une ligne de journal structurée avec l'identifiant du client, jamais son nom ; requêtes, erreurs et durée comptées par client ; lignes et fichiers par client, mesurés chaque jour ; une alerte au-delà d'un seuil réglable, à fixer par Redha ; une durée maximale par requête, des limites par client et des files équitables (menace T-27, dossier 03).
+
+### Avant le premier client réel : cinq travaux tirés de l'avis d'un expert
+
+Acceptés par le porteur le 28/12/2026. Ils ne retardent pas la carte et ne comptent pas parmi les 45 missions. Chacun aura sa fiche, sa branche et ses essais, sauf le menu, fait dans la seconde demande de la 3.45. Tailles estimées comme dans `10-tableau-des-missions.md`.
+
+| Travail | Contenu | Accepté quand | Taille | Valide |
+|---|---|---|---|---|
+| **Journaux complets** | Au carnet : destinataire, e-mails, et les opérations de l'article 41 bis 3 qui manquent. Un journal de sécurité : connexions, échecs, changements de droits. Un écran pour lire les trois journaux, selon les droits | Chaque lecture ou envoi d'une donnée de personne d'un client est au carnet ; un échec de connexion est au journal de sécurité, qui a une durée de garde et s'efface ; aucune colonne retenue par le choix écrit de Redha n'est plus copiée dans `ops.audit_log`, l'adresse invitée d'abord | M | Redha, juriste |
+| **E-mails et événements sans perte** | L'e-mail est écrit dans la même transaction que le changement, puis envoyé et relancé par la file. Une tâche périodique compare ce qui est écrit et ce qui est livré, e-mails et événements, et relance ce qui est resté bloqué | Valkey coupé juste après l'écriture : l'e-mail part au retour, l'événement est livré. Serveur d'e-mails arrêté plus longtemps que les relances : l'envoi reprend, ou l'échec est visible. Un lien secret n'est jamais gardé en clair | P | Redha |
+| **Menu en quatre groupes** | L'accueil reste seul en tête, puis Décider, Agir, Analyser, Régler. Les pages de chaque groupe sont à confirmer par Akram dans la fiche. Chacun ne voit que ce que ses droits ouvrent ; un groupe vide disparaît. Remplace le menu du §31.6 ; la 3.29 n'y change rien | Chaque page est dans le groupe écrit dans la fiche ; lisible à 390 pixels, en trois langues ; aucun lien ne mène à un refus | P | Akram |
+| **Import direct d'un fichier Excel** | Le fichier `.xlsx` suit le même chemin que le CSV : original gardé, contrôle, doublons refusés | Mêmes essais que le CSV ; formule, date, feuille multiple, fichier trop gros ou piégé traités | M avec le suivant | Redha (O-44) |
+| **Rapport de préparation** | Après l'import : données présentes, absentes ou douteuses, et ce qu'on peut déjà décider ou pas encore. Une donnée absente n'est jamais zéro | Refait à la main sur les trois clients fictifs ; aucun score ni pourcentage inventé | M avec le précédent | Akram |
+
+**Le carnet a un usage fermé.** L'article 41 bis 3 (loi 25-11) le réserve au contrôle de la légalité, au contrôle interne, à la sécurité et aux procédures pénales. Il ne sert donc jamais au suivi par client, ni à la facturation. Lecture à confirmer par le juriste.
+
+**À trancher d'abord** : par Redha, où ranger les envois et les connexions sans client (inscription, récupération, adresse inconnue) et qui les lit ; ce que le journal d'audit ne doit plus copier (plus haut, « Données qui ne s'effacent pas ») et le lecteur de fichiers Excel, `exceljs` étant écarté (`05-dependances.md`). La mission 3.14, après le pilote, garde les questions que chaque donnée absente ouvrirait.
+
+**Après le pilote, avec la 3.18** : coût estimé par client, quotas et tarif (O-14, O-15, O-27). Le tarif attend des coûts mesurés et ne dépend pas du seul nombre de véhicules. Ensuite seulement, rejouer un ancien cas avec les règles du jour, sans toucher à la décision d'origine.
 
 ### Restauration testée avant le premier client
 

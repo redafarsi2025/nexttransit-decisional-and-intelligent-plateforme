@@ -47,6 +47,8 @@ Mesurée dans Chromium avec la démonstration Transport, compte `direction`, à 
 | Accueil, chef d'atelier, le plus rempli (3.29) | – | 2,5 | – | 4,1 |
 | Accueil, direction (3.29) | – | 1,3 | – | 2,6 |
 | Ordres de travail (3.29) | – | 1,0 | – | – |
+| Carte, avec la 3.40 | – | 1,3 | – | 1,6 |
+| Carte, un site ouvert | – | 1,5 | – | 2,2 |
 
 Le dossier de décision reste plus long que les autres : ses choix se comparent côte à côte, les couper en pages empêcherait de choisir. La page des alertes montre dix alertes d'un coup, ce qui explique sa hauteur au téléphone.
 

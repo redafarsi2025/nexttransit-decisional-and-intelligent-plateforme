@@ -11,9 +11,9 @@ async function* opening(stage: Stage): Story {
   const { sector, calendar, ids, post, get } = stage;
   yield [historyDays + 2, '08:30'];
   ids.entity = await post('admin', '/organization/legal-entities', sector.entity);
-  for (const site of sector.sites) {
-    const { nodeId } = await post<{ nodeId: string }>('admin', '/organization/sites', { parentId: ids.entity.nodeId, ...site });
-    ids.sites.set(site.code, nodeId);
+  for (const { code, name } of sector.sites) {
+    const { nodeId } = await post<{ nodeId: string }>('admin', '/organization/sites', { parentId: ids.entity.nodeId, code, name });
+    ids.sites.set(code, nodeId);
   }
   for (const { code, name, meters } of sector.classes) {
     const requiredIdentifiers = [meters.some(({ kind }) => kind === 'KM') ? 'REGISTRATION' : 'SERIAL_NUMBER'];

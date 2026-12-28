@@ -46,6 +46,11 @@ export const exceptions: readonly Exception[] = [
   { file: 'modules/ingestion/src/values.ts', found: 'hours > 14', reason: 'plus grand décalage horaire réel, ISO 8601' },
   { file: 'modules/ingestion/src/values.ts', found: 'minutes > 59', reason: 'minutes d’un décalage horaire, ISO 8601' },
   { file: 'modules/ingestion/src/values.ts', found: 'size = 2', reason: 'chiffres d’un jour ou d’un mois, ISO 8601' },
+  {
+    file: 'apps/web/src/components/fleet/site-map.tsx',
+    found: '"https://www.openstreetmap.org/copyright"',
+    reason: 'lien exigé par la licence des données de la carte (ODbL)',
+  },
 ];
 
 /** Le seul fichier de code qui porte des bornes. */

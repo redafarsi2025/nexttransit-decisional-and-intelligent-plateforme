@@ -95,7 +95,7 @@ export const trustedRelay = '192.0.2.1';
 export const importLimits = { maxBytes: 64 * 1024, maxRows: 500 };
 
 /** Sans `files`, aucun fichier ne peut se joindre : ni stockage ni antivirus n'écoutent. */
-export async function startProduct(sender?: MailSender, files = noFileServices()) {
+export async function startProduct(sender?: MailSender, files = noFileServices(), mapFile: string | null = null) {
   const [database, valkey] = await Promise.all([startProductDatabase(), startValkey()]);
   const app = await createApp({
     appDatabaseUrl: database.urlOf('nt_app'),
@@ -106,6 +106,7 @@ export async function startProduct(sender?: MailSender, files = noFileServices()
     importLimits,
     trustProxy: [trustedRelay],
     files,
+    mapFile,
   });
   const routes: { method: string; url: string }[] = [];
   app

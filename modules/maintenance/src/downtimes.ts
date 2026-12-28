@@ -1,7 +1,7 @@
 // Immobilisations (§11.6, ARB-30) : une personne déclare un actif indisponible, daté, avec son motif, puis le remet
 // en service. Une seule période ouverte par actif, sans chevauchement : la base le tient. La disponibilité et
 // FL-01, FL-02 se calculent à partir de ces périodes (mission 2.6).
-import { activeTenant, type DowntimeCause, type TenantTransaction } from '@nexttransit/database';
+import { activeTenant, sql, type DowntimeCause, type TenantTransaction } from '@nexttransit/database';
 import { AccessDenied, type AssetId, type DefectId, type DowntimeEventId } from '@nexttransit/domain';
 import { randomUUID } from 'node:crypto';
 import { refuse, translated, type Caller, type Reader } from './caller.js';
@@ -219,4 +219,13 @@ export async function listDowntimes(
     note: row.note,
     endNote: row.end_note,
   }));
+}
+
+/** Ceux de ces équipements qui sont à l'arrêt maintenant, et depuis quand. L'appelant a déjà vérifié qu'ils se lisent. */
+export async function stoppedAmong(transaction: TenantTransaction, assetIds: readonly AssetId[]): Promise<Map<AssetId, Date>> {
+  if (assetIds.length === 0) return new Map();
+  const { rows } = await sql<{ id: AssetId; since: Date }>`
+    SELECT e.asset_id AS id, e.started_at AS since FROM maintenance.downtime_event e
+    WHERE e.ended_at IS NULL AND e.asset_id = ANY (${[...assetIds]}::uuid[])`.execute(transaction);
+  return new Map(rows.map(({ id, since }) => [id, since]));
 }

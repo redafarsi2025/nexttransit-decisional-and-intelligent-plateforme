@@ -19,7 +19,7 @@ export { awaitedFollowUp, changeAction, findOverdueActions, findOverdueReviews, 
 export type { ActionChange, ActionProof, CaseFollowUp, NewAction, NewOutcome } from './follow-up.js';
 export type { SubjectState } from './option-costs.js';
 export { findCasesWithoutDecider } from './deciders.js';
-export { alertTriage, awaitedAlerts, listAlerts, observe, readAlert, treatAlert } from './alerts.js';
+export { alertTriage, awaitedAlerts, listAlerts, observe, openAlertCounts, openAlertsAt, readAlert, treatAlert } from './alerts.js';
 export { applyReport, followAlerts, followedPeriods, followedRecords, recordFailure } from './engine.js';
 export { findOverdueCases, listExceptions } from './exceptions.js';
 export { listRules, readRuleParameters, setAlertPolicy, setRule, rulesChecked } from './rules.js';

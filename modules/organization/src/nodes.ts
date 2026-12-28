@@ -91,7 +91,7 @@ export async function endNode(
 }
 
 /** Remonte du nœud de la requête jusqu'à sa racine : un seul niveau terminé suffit. */
-const isClosed = sql<boolean>`EXISTS (
+export const isClosed = sql<boolean>`EXISTS (
   WITH RECURSIVE line AS (
     SELECT n.tenant_id, n.parent_id, n.valid_to FROM org.org_node n WHERE n.id = org_node.id
     UNION ALL

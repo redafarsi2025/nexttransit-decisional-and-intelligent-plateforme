@@ -24,3 +24,4 @@ export * from './alerts.js';
 export * from './attachments.js';
 export * from './field.js';
 export * from './home.js';
+export * from './map.js';

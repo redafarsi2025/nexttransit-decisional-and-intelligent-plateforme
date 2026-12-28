@@ -164,6 +164,42 @@ export async function listAlerts(
   };
 }
 
+/** Pour chaque lieu, le nombre d'alertes ouvertes que la personne peut lire. Un lieu absent n'en a aucune à lire. */
+export async function openAlertCounts(
+  transaction: TenantTransaction,
+  reader: Reader,
+): Promise<Map<OrgNodeId, { open: number; critical: number }>> {
+  const { rows } = await sql<{ place: OrgNodeId; open: number; critical: number }>`
+    SELECT ${placeOf} AS place, count(*)::integer AS open, (count(*) FILTER (WHERE a.severity = 'CRITICAL'))::integer AS critical
+    FROM decision.alert a LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
+    WHERE a.status <> 'CLOSED' AND ${readableRow(reader, 'alert.read', placeOf, sql`a.permissions`)}
+    GROUP BY 1`.execute(transaction);
+  return new Map(rows.map(({ place, open, critical }) => [place, { open, critical }]));
+}
+
+interface AlertAt {
+  id: AlertId;
+  number: number;
+  severity: AlertSeverity;
+  /** L'équipement visé ; `null` : l'alerte vise le lieu, un contrat ou un chantier. */
+  assetId: AssetId | null;
+  label: string;
+}
+/** Les alertes ouvertes d'un lieu, la plus grave d'abord. */
+export async function openAlertsAt(
+  transaction: TenantTransaction,
+  reader: Reader,
+  place: OrgNodeId,
+  { limit }: { limit: number },
+): Promise<{ items: AlertAt[]; truncated: boolean }> {
+  const { rows } = await sql<AlertAt>`
+    SELECT a.id, a.number, a.severity, s.id AS "assetId", coalesce(s.internal_code, k.code, e.label, n.name) AS label
+    FROM decision.alert a ${subjectJoins}
+    WHERE a.status <> 'CLOSED' AND n.id = ${place} AND ${readableRow(reader, 'alert.read', placeOf, sql`a.permissions`)}
+    ORDER BY ${severityOrder}, a.id LIMIT ${limit + 1}`.execute(transaction);
+  return { items: rows.slice(0, limit), truncated: rows.length > limit };
+}
+
 /** Des noms affichés : la consultation s'inscrit au carnet (loi 18-07), sauf celle de son propre nom. */
 export async function namesRead(transaction: TenantTransaction, reader: Reader, ids: readonly MembershipId[]): Promise<void> {
   await recordProcessing(transaction, {

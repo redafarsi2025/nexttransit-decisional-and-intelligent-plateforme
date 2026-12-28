@@ -123,6 +123,8 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 
 **Pièces jointes (3.36).** `chapters/attachments.ts`, et des gestes dans `workshop.ts`, `decisions.ts` et `follow-up.ts`. Les fichiers sont fabriqués par `tools/demo/files.ts`, marqués DEMO : une facture, un contrat signé, un devis, un relevé signé et deux photos. `pnpm demo:load` attend l'antivirus jusqu'à trois minutes ; s'il ne répond pas, ou si ses signatures ont plus de 7 jours, la démonstration se charge sans fichiers et le dit. `pnpm demo:remove` retire aussi les fichiers du stockage.
 
+**Carte (3.40).** `chapters/map.ts`. Les sites sont fictifs, posés sur des villes réelles ; leurs positions, dans `sectors.ts`, sont approchées et ne désignent aucune entreprise. Au BTPH, le « Parc matériel Boumerdès » n'est pas placé exprès : il attend dans « À placer », pour montrer le geste.
+
 **Plafond.** Les 200 000 DA du responsable de parc sont un exemple de réglage : le produit n'en propose aucun.
 
 **Cible.** La direction fictive vise 95 % de disponibilité : un exemple de réglage, confirmé par le porteur le 23/12/2026. Le produit ne propose aucune cible.

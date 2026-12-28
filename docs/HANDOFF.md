@@ -38,8 +38,15 @@
 | 3.22 Alertes d'inspection et de gasoil, première partie | Fusionnée dans `main` (demande 56, le 27/12/2026) ; fiche `docs/missions/3.22-alertes-de-limite-partie-1.md` |
 | 3.36 Pièces jointes et photos | Fusionnée dans `main` (demande 57, le 28/12/2026) ; fiche `docs/missions/3.36-pieces-jointes.md`. Débloque, avec la 3.6 et la 3.7, la 3.8 |
 | 3.12 Six règles CAE et cinq indicateurs | Fusionnée dans `main` (demande 60, le 28/12/2026) ; fiche `docs/missions/3.12-six-regles-cae-et-indicateurs.md`. Débloque la 3.29 première partie, la 3.23 seconde partie, la fin de la 3.22 et la 3.14 |
-| 3.8 Saisie sans réseau et code QR | Fusionnée dans `main` (demande 62, le 28/12/2026) ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41 |
+| 3.8 Saisie sans réseau et code QR | Fusionnée dans `main` (demande 62, le 28/12/2026) ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41. |
 | 3.29 Accueil de chacun, première partie | Écrite, à fusionner ; fiche `docs/missions/3.29-accueil-de-chacun.md`. Une nouvelle liste à traiter ajoute sa carte à `home.ts` (contrats) et sa condition dans son module, la même pour le nombre et la liste |
+| 3.40 Carte des sites et des équipements | Fusionnée dans `main` (demande 68, le 28/12/2026) ; fiche `docs/missions/3.40-carte-des-sites.md`. Demande `pnpm db:init`, puis `pnpm map:fetch` (250 Mo) sur chaque machine. Suite : 3.44, puis 3.39 |
+
+## Étape 3 en cours
+
+**Critère de fin : isolation testée sur trois clients fictifs.** Un essai lancé par `pnpm verify`, sur un vrai PostgreSQL (Testcontainers), charge les trois clients de `demo:load` et prouve qu'aucun n'atteint les deux autres, sur chaque table, chaque route et chaque tâche de fond. À écrire avant la version pilote. Pas encore atteint au 28/12/2026 : les attaques se font aujourd'hui entre deux clients. Texte complet : `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`, « Quand l'étape 3 est finie ». Hors de l'étape 3, à faire avant le premier client réel : droits des personnes et suivi par client (même document, étape 5).
+
+**Accepté par le porteur le 28/12/2026, après l'avis d'un expert**, sans mission nouvelle : la page des preuves de fin de l'étape 3, deux cas d'essai d'isolation (tâches simultanées, tâche relancée), le boîtier déplacé dans les critères de la 3.44, et cinq travaux avant le premier client réel (journaux complets, e-mails et événements sans perte, menu en quatre groupes, import Excel, rapport de préparation). Rien n'est codé. Contenu : plan, « Quand l'étape 3 est finie » et étape 5.
 
 ## Ce qu'apporte la 1.3b
 
@@ -89,6 +96,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Un module écrit ses événements par `recordEvent` et la consultation de données personnelles par `recordProcessing` (`packages/database`). Un nouveau contenu d'événement : `pnpm build && pnpm events:lock` ; une version verrouillée ne change plus.
 - Une migration déjà dans `main` ne change plus. Après une retouche permise : `pnpm db:seal`.
 - Aucune table partitionnée pour l'instant : incompatible avec `UNIQUE (tenant_id, id)`.
+- Carte : le fond est un fichier hors du dépôt (`MAP_FILE`, `infra/map/README.md`). Sans lui, l'écran montre la liste des sites ; les essais fabriquent le leur (`tests/isolation/basemap.ts`). Un équipement n'a pas de position : il est « sur le site », jamais « ici ».
 - Une permission de lecture finit par `.read` ; elle ouvre aussi les sites fermés, qui se lisent mais ne se modifient plus.
 - `pnpm db:seal` n'écrase jamais une empreinte : après une retouche d'une migration encore hors de `main`, retirer sa ligne de `database/migrations.sha256.json` puis relancer `pnpm db:seal`. Une base de `db:init` déjà migrée ne rejoue pas une migration retouchée : `docker compose -p nexttransit … down -v` puis `pnpm db:init`.
 - Un administrateur doit activer son second facteur avant d'entrer chez son client : les aides d'essai (`tests/isolation/product.ts`, `signUp`) le font déjà.

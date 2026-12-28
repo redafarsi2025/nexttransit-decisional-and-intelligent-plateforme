@@ -8,6 +8,8 @@ coverage/
 .env.*
 !.env.example
 .worktrees/
+# Fond de carte, déposé par « pnpm map:fetch »
+/maps/
 # Comptes de démonstration du poste, écrits par « pnpm demo:load »
 comptes-demo.txt
 

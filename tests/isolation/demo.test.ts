@@ -16,6 +16,7 @@ import {
   homeResponse,
   indicatorResponse,
   indicatorsResponse,
+  mapResponse,
   assetFuelResponse,
   assetsResponse,
   assetServiceDuesResponse,
@@ -151,6 +152,7 @@ beforeAll(async () => {
       secondFactorKey: newSecondFactorKey(),
       importLimits: { maxBytes: 1024 * 1024, maxRows: 1000 },
       trustProxy: false,
+      mapFile: null,
       files: fileServices.files,
     },
     workerDatabaseUrl: database.urlOf('nt_worker'),
@@ -342,6 +344,13 @@ describe('Données de démonstration', () => {
     const unnamed = await call(product, executive, 'GET', '/custody');
     expect(custodyResponse.parse(unnamed).canReadNames).toBe(false);
     expect(JSON.stringify(unnamed)).not.toContain('Conducteur démo');
+
+    // La carte : chaque site qui a une position fictive y est, l'autre attend d'être placé en direct ; un départ d'hier est
+    // « en transfert », pas « sur le site ».
+    const { sites } = mapResponse.parse(await get('/map'));
+    expect(sites.map(({ code, position }) => [code, position !== null]).sort()).toEqual(sector.sites.map(({ code, position }) => [code, position !== null]).sort());
+    expect(sites.every(({ canPlace, alerts }) => canPlace && alerts !== null)).toBe(true);
+    expect(sites.reduce((sum, { equipment }) => sum + equipment.inTransfer, 0)).toBe(1);
 
     const { items: cases } = decisionCasesResponse.parse(await get('/decision-cases'));
     expect(cases.map(({ status }) => status).sort()).toEqual(['ABSTAINED', 'DECIDED', 'DECIDED', 'DECIDED', 'DECIDED', 'PREPARED', 'PREPARED']);
