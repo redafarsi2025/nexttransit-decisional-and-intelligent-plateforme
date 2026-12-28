@@ -11,6 +11,21 @@ export {
   type Stop,
   type TrackedAsset,
 } from './availability.js';
+export {
+  caeRuleVersions,
+  classMedian,
+  judgeCost,
+  judgeDocument,
+  judgeMeter,
+  judgeRepeat,
+  judgeService,
+  judgeStop,
+  type CostInput,
+  type MeterInput,
+  type RepeatInput,
+  type RuleResult,
+  type StopInput,
+} from './cae-rules.js';
 export { documentCover, type Cover, type CoverDocument, type CoverState } from './document-cover.js';
 export {
   downtimeCost,
@@ -42,6 +57,17 @@ export {
   type ServiceState,
   type ServiceUsage,
 } from './service-due.js';
+export {
+  maintenanceFormulas,
+  meanDuration,
+  repairDuration,
+  repeatedRepairs,
+  shareOf,
+  usagePerFailure,
+  type DatedRepair,
+  type FailureInterval,
+  type RepairStep,
+} from './maintenance-indicators.js';
 export { recordedSpending, type RecordedSpending } from './spending.js';
 export { compareExact, subtractExact, sumExact } from './exact.js';
 export {

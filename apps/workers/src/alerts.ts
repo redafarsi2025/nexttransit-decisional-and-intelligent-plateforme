@@ -1,18 +1,19 @@
 // Le moteur d'alertes en marche : pour chaque client, chaque règle lit ses faits dans le module qui les possède, puis
 // modules/decision tient le registre et les alertes. Ici se réunissent les modules : aucun n'en connaît un autre.
-import { fillsOverTank, findQuarantinedReadings, fuelToExplain, listTracking } from '@nexttransit/assets';
+import { documentsEnding, fillsOverTank, findQuarantinedReadings, fuelToExplain, listMeteredAssets, listTracking } from '@nexttransit/assets';
 import { findContractsPastEnd } from '@nexttransit/commercial';
 import {
+  judgedKey,
   ongoing,
   type EngineRuleCode,
   type IndicatorCode,
   type IndicatorQuestion,
+  type IndicatorReading,
   type RuleFinding,
   type RuleReport,
 } from '@nexttransit/contracts';
 import {
   callWorkerFunction,
-  sql,
   tenantCurrency,
   tenantPeriod,
   tenantToday,
@@ -28,16 +29,19 @@ import {
   followAlerts,
   followedPeriods,
   followedRecords,
+  readRuleParameters,
   recordFailure,
   type Engine,
 } from '@nexttransit/decision';
-import { RuleViolation, type OrgNodeId, type TenantId } from '@nexttransit/domain';
+import { RuleViolation, type TenantId } from '@nexttransit/domain';
 import { membersWith } from '@nexttransit/identity';
 import { findBlockedBatches } from '@nexttransit/ingestion';
 import { listTargets, targetReached, verifyReading, type IndicatorTarget } from '@nexttransit/kpi';
-import { downtimeIndicators, findMeasurementsAtLimit } from '@nexttransit/maintenance';
+import { downtimeIndicators, findMeasurementsAtLimit, repairHistory, repairsRepeated, serviceIndicators, servicesDue, serviceUsageDays } from '@nexttransit/maintenance';
 import { settings } from '@nexttransit/settings';
 import type { JobsOptions } from 'bullmq';
+import { costAboveGroup, sameSystemRepaired, stoppedTooLong } from './cae-rules.js';
+import { everything } from './everything.js';
 import { repairedWithoutOrder, usedWhileStopped, usedWithoutFuel } from './crossed-rules.js';
 import { runTenantJob } from './tenant-job.js';
 
@@ -61,18 +65,15 @@ export async function watchTenants(database: Database, queue: AlertQueue): Promi
   return tenants.length;
 }
 
-/** Le moteur lit tout le client : les droits se vérifient à la lecture des alertes, pas à leur calcul. */
-const everything = {
-  visibleNodes: () => sql<OrgNodeId>`(SELECT n.id FROM org.org_node n)`,
-  can: () => Promise.resolve(true),
-  self: null,
-};
-
 const now = async (find: Promise<RuleFinding[]>): Promise<RuleReport> => ({ findings: await find, periods: [ongoing], insufficient: [] });
 
 const engineOf = (transaction: TenantTransaction): Engine => ({
   membersWith: (permissions, node) => membersWith(transaction, permissions, node),
 });
+
+/** Les équipements en service et leurs compteurs : ce que lisent les entretiens. */
+const meteredAssets = async (transaction: TenantTransaction) =>
+  listMeteredAssets(transaction, everything, { usageDays: await serviceUsageDays(transaction) });
 
 const rules: Record<EngineRuleCode, (transaction: TenantTransaction) => Promise<RuleReport>> = {
   'KP-TGT-01': indicatorsBelowTarget,
@@ -81,7 +82,6 @@ const rules: Record<EngineRuleCode, (transaction: TenantTransaction) => Promise<
   'DC-ACT-01': (transaction) => now(findOverdueActions(transaction)),
   'DC-OUT-01': (transaction) => now(findOverdueReviews(transaction)),
   'DQ-IMP-01': (transaction) => now(findBlockedBatches(transaction)),
-  'DQ-RDG-01': (transaction) => now(findQuarantinedReadings(transaction)),
   'CX-STP-01': usedWhileStopped,
   'CX-FUL-01': usedWithoutFuel,
   'CX-WKO-01': repairedWithoutOrder,
@@ -91,6 +91,12 @@ const rules: Record<EngineRuleCode, (transaction: TenantTransaction) => Promise<
   'P0-INS-04': (transaction) => findMeasurementsAtLimit(transaction, 'P0-INS-04'),
   'P0-FUL-01': (transaction) => fuelToExplain(transaction, everything),
   'P0-FUL-02': async (transaction) => fillsOverTank(transaction, await followedRecords(transaction, 'P0-FUL-02')),
+  'CAE-01': async (transaction) => servicesDue(transaction, await meteredAssets(transaction)),
+  'CAE-02': costAboveGroup,
+  'CAE-03': sameSystemRepaired,
+  'CAE-04': stoppedTooLong,
+  'CAE-05': (transaction) => documentsEnding(transaction, everything),
+  'CAE-06': findQuarantinedReadings,
 };
 
 /**
@@ -119,15 +125,46 @@ function describe(error: unknown): string {
   return [error.name, code, constraint].filter((one) => typeof one === 'string').join(', ');
 }
 
+type Tracked = Awaited<ReturnType<typeof listTracking>>;
+/** Lit une fois ce que tous les lieux partagent, puis répond lieu par lieu. */
+type TargetSource = (
+  transaction: TenantTransaction,
+  tracked: Tracked,
+  period: IndicatorQuestion['period'],
+) => Promise<(question: IndicatorQuestion) => Promise<IndicatorReading> | IndicatorReading>;
+
 /** Où se calcule un indicateur qui peut avoir une cible. Un indicateur absent d'ici n'est pas vérifié. */
-const targeted: Partial<Record<IndicatorCode, keyof typeof downtimeIndicators>> = { 'FL-01': 'FL-01' };
+const targeted: Partial<Record<IndicatorCode, TargetSource>> = {
+  'FL-01': (transaction, tracked) => Promise.resolve((question) => downtimeIndicators['FL-01'](transaction, everything, question, tracked)),
+  'FL-03': async (transaction) => {
+    const equipment = await meteredAssets(transaction);
+    return (question) => serviceIndicators['FL-03'](transaction, everything, question, equipment);
+  },
+  'FL-07': async (transaction, _tracked, period) => {
+    const windowDays = (await readRuleParameters(transaction, 'CAE-03'))?.windowDays;
+    const history = await repairHistory(transaction, everything, period, windowDays === undefined ? null : Number(windowDays));
+    return (question) => repairsRepeated(history, question);
+  },
+};
+
+/** `computed` : les lieux et les mois dont le chiffre a pu être calculé (`judgedKey`). */
+type MonthlyReport = RuleReport & { periods: string[]; computed: Set<string> };
 
 /**
  * KP-TGT-01 : le chiffre du registre, lieu par lieu, comparé à la cible du client. Le mois en cours n'est pas jugé : seul
- * le dernier mois complet l'est, et ceux dont une alerte est encore ouverte. Sans donnée, rien n'est conclu.
+ * le dernier mois complet l'est, et ceux dont une alerte est encore ouverte. Sans donnée, rien n'est conclu. Les ordres d'un
+ * mois passé ne changent plus : sa part d'entretiens à temps ou de réparations répétées ne remonte que si un réglage ou le
+ * parc a changé. Ce n'est pas une correction. Un arrêt déclaré après coup, lui, corrige le mois (FL-01).
  */
 async function indicatorsBelowTarget(transaction: TenantTransaction): Promise<RuleReport> {
-  const report: RuleReport & { periods: string[] } = { findings: [], periods: [], insufficient: [] };
+  const computed = new Set<string>();
+  const report: MonthlyReport = {
+    findings: [],
+    periods: [],
+    insufficient: [],
+    computed,
+    undermined: (siteId, periodKey) => !periodKey.startsWith('FL-01:') && computed.has(judgedKey(siteId, periodKey)),
+  };
   const targets = (await listTargets(transaction)).filter(({ code }) => targeted[code] !== undefined);
   if (targets.length === 0) return report;
   const followed = await followedPeriods(transaction, 'KP-TGT-01');
@@ -144,7 +181,7 @@ async function judgeMonth(
   transaction: TenantTransaction,
   target: IndicatorTarget,
   month: string,
-  report: RuleReport & { periods: string[] },
+  report: MonthlyReport,
 ): Promise<void> {
   const source = targeted[target.code];
   const [year, number] = month.split('-').map(Number) as [number, number];
@@ -155,13 +192,15 @@ async function judgeMonth(
   report.periods.push(periodKey);
   const tracked = await listTracking(transaction, everything, { from: period.from, until: period.to });
   const currency = await tenantCurrency(transaction);
+  const read = await source(transaction, tracked, period);
   for (const [siteId, label] of new Map(tracked.map((asset) => [asset.siteId, asset.siteName]))) {
     const question: IndicatorQuestion = { subject: { kind: 'NODE', id: siteId, nodes: [siteId] }, period, currency, meter: null };
-    const reading = await downtimeIndicators[source](transaction, everything, question, tracked);
+    const reading = await read(question);
     if (reading.outcome.status !== 'COMPUTED' || !verified(target, question, reading)) {
       report.insufficient.push({ recordId: siteId, periodKey });
       continue;
     }
+    report.computed.add(judgedKey(siteId, periodKey));
     const { value } = reading.outcome;
     if (targetReached(target, value, target.target) !== false) continue;
     report.findings.push({

@@ -2198,7 +2198,12 @@
       "DP-01": "Dépenses renseignées",
       "FL-08": "Coût d'un équipement",
       "FL-09": "Coût par kilomètre ou par heure",
-      "FL-10": "Consommation de carburant"
+      "FL-10": "Consommation de carburant",
+      "FL-03": "Entretiens faits à temps",
+      "FL-04": "Entretiens en retard",
+      "FL-07": "Réparations répétées",
+      "FL-14": "Durée moyenne d’une réparation",
+      "FL-15": "Usage moyen entre deux pannes"
     },
     "meaning": {
       "FL-01": "La part du temps où les équipements pouvaient servir.",
@@ -2207,7 +2212,12 @@
       "DP-01": "Le total des dépenses enregistrées, pour un équipement ou non.",
       "FL-08": "Le total des dépenses enregistrées pour un équipement.",
       "FL-09": "Ce que coûte un équipement pour chaque kilomètre ou chaque heure d'usage.",
-      "FL-10": "Les litres versés pour 100 kilomètres, ou pour une heure de marche, mesurés entre deux pleins complets."
+      "FL-10": "Les litres versés pour 100 kilomètres, ou pour une heure de marche, mesurés entre deux pleins complets.",
+      "FL-03": "La part des entretiens faits dans la tolérance de votre plan.",
+      "FL-04": "Le nombre d’entretiens dont la tolérance est dépassée aujourd’hui.",
+      "FL-07": "La part des réparations d’un système déjà réparé peu avant sur le même équipement. Le reste, jusqu’à 100 %, est réparé du premier coup.",
+      "FL-14": "Le temps entre le début des travaux et la remise en service, sans l’attente de pièces.",
+      "FL-15": "Les kilomètres ou les heures parcourus par la classe pour chaque panne."
     },
     "formula": {
       "FL-01-v2": {
@@ -2293,10 +2303,55 @@
         "excluded": "Le premier plein complet de la période et ce qui le précède, ce qui suit le dernier, les pleins annulés, et les intervalles où un plein ne dit pas ses litres.",
         "missing": "Il faut deux pleins complets avec leur compteur. Un plein sans mention n'est jamais compté comme complet. Sinon, aucun chiffre.",
         "rounding": "Arrondi à deux décimales."
+      },
+      "FL-03-v1": {
+        "text": "Entretiens faits dans leur tolérance, divisés par les entretiens faits dans la période et ceux qui y étaient dus et ont dépassé leur tolérance, même rattrapés depuis.",
+        "source": "Plans d’entretien, ordres de travail signés, compteurs.",
+        "numerator": "Entretiens faits dans leur tolérance",
+        "denominator": "Entretiens faits et vérifiables, plus ceux en retard, ou faits en retard depuis, dont l’échéance est passée dans la période ou avant",
+        "excluded": "Les entretiens dont la tolérance ne se vérifie pas, faute de compteur lu pendant l’ordre.",
+        "missing": "Sans entretien fait ni en retard, aucun chiffre. Un entretien déclaré sans ordre de travail ne compte pas : il n’est pas signé.",
+        "rounding": "Taux arrondi vers le bas, au dixième."
+      },
+      "FL-04-v1": {
+        "text": "Nombre d’entretiens en retard aujourd’hui, tolérance passée.",
+        "source": "Plans d’entretien, dernier entretien connu et dernier compteur de chaque équipement en service.",
+        "numerator": "Entretiens en retard",
+        "excluded": "Les entretiens dont l’échéance ne se calcule pas : dernier entretien ou compteur inconnu.",
+        "missing": "Zéro veut dire : des entretiens suivis, et aucun en retard. Sans plan, ou sans échéance connue, aucun chiffre. Un jour passé ne se recompte pas : la période doit contenir aujourd’hui.",
+        "rounding": "Nombre exact. L’importance d’un équipement n’est pas enregistrée : elle n’entre pas dans ce compte."
+      },
+      "FL-07-v1": {
+        "text": "Réparations ouvertes peu après la clôture d’une autre, sur le même système du même équipement, divisées par toutes les réparations dont le système est nommé.",
+        "source": "Ordres correctifs clos, et système nommé par l’atelier ou, à défaut, par le signalement. La fenêtre est celle de votre règle « Même système réparé plusieurs fois ».",
+        "numerator": "Réparations répétées",
+        "denominator": "Réparations closes dans la période, dont le système est nommé",
+        "excluded": "Les réparations dont personne n’a nommé le système.",
+        "missing": "Sans fenêtre réglée, ou sans réparation au système nommé, aucun chiffre.",
+        "rounding": "Taux arrondi vers le haut, au dixième."
+      },
+      "FL-14-v1": {
+        "text": "Durée entre le premier passage à « En cours » et la remise en service signée, moins l’attente de pièces, en moyenne par réparation.",
+        "source": "Étapes des ordres de travail correctifs clos dans la période.",
+        "numerator": "Durée de toutes les réparations mesurées",
+        "denominator": "Nombre de réparations mesurées",
+        "excluded": "Les ordres clos sans être passés par « En cours ».",
+        "missing": "Sans réparation mesurée, aucun chiffre. Les nuits et les jours de repos comptent : l’horaire de l’atelier n’est pas enregistré.",
+        "rounding": "Durée exacte, affichée en jours."
+      },
+      "FL-15-v1": {
+        "text": "Usage de tous les équipements de la classe, divisé par leurs pannes. Un seul équipement a trop peu de pannes pour une moyenne.",
+        "source": "Compteurs des équipements de la classe, et ordres de travail correctifs.",
+        "numerator": "Usage : dernier compteur moins premier compteur de chaque équipement",
+        "denominator": "Pannes : ordres correctifs ouverts entre ces deux compteurs",
+        "excluded": "Les équipements sans usage mesuré et leurs pannes, et les ordres annulés.",
+        "missing": "Sous le nombre minimal de pannes, ou sans usage mesuré, aucun chiffre. Le résultat décrit la classe : il ne dit pas quand viendra la prochaine panne.",
+        "rounding": "Arrondi au dixième."
       }
     },
     "assumption": {
-      "O-03": "HYPOTHÈSE (O-03) : un arrêt planifié qui dépasse sa fin prévue compte comme non planifié à partir de cette heure."
+      "O-03": "HYPOTHÈSE (O-03) : un arrêt planifié qui dépasse sa fin prévue compte comme non planifié à partir de cette heure.",
+      "SD-18": "HYPOTHÈSE (SD-18) : sous un nombre minimal de pannes, choisi au départ par NextTransit, aucune moyenne ne s’affiche."
     },
     "missing": {
       "TRACKED_ASSETS": "aucun équipement suivi avec une information dans cette période",
@@ -2306,7 +2361,15 @@
       "CONSISTENT_READINGS": "deux compteurs voisins se contredisent",
       "USAGE": "le compteur n'a pas avancé",
       "TWO_FULL_TANKS": "il faut deux pleins complets avec leur compteur",
-      "LITRES": "un plein au moins ne dit pas ses litres"
+      "LITRES": "un plein au moins ne dit pas ses litres",
+      "SERVICE_PLANS": "aucun plan d’entretien ne suit ces équipements",
+      "KNOWN_DUES": "aucune échéance ne peut se calculer : dernier entretien ou compteur inconnu",
+      "SERVICES": "aucun entretien fait ni en retard dans cette période",
+      "TODAY": "ce nombre ne se connaît que pour aujourd’hui, et la période s’arrête avant",
+      "REPAIR_WINDOW": "la fenêtre des réparations répétées attend votre réglage, dans les règles d’alerte",
+      "NAMED_REPAIRS": "aucune réparation close avec un système nommé dans cette période",
+      "REPAIRS": "aucune réparation mesurée dans cette période",
+      "ENOUGH_FAILURES": "trop peu de pannes pour une moyenne"
     },
     "gap": {
       "UNKNOWN_STATE": "{count, plural, one {# équipement sans aucune information dans la période : ni disponible, ni arrêté.} other {# équipements sans aucune information dans la période : ni disponibles, ni arrêtés.}}",
@@ -2319,18 +2382,27 @@
       "FULL_TANK_NOT_SAID": "{count, plural, one {# plein dont on ne sait pas s'il est complet.} other {# pleins dont on ne sait pas s'ils sont complets.}}",
       "FULL_TANK_WITHOUT_METER": "{count, plural, one {# plein complet sans compteur utilisable : ses litres comptent, mais il ne mesure rien.} other {# pleins complets sans compteur utilisable : leurs litres comptent, mais ils ne mesurent rien.}}",
       "WITHOUT_LITRES": "{count, plural, one {# plein sans litres écrits.} other {# pleins sans litres écrits.}}",
-      "READABLE_PLACES_ONLY": "Seulement les lieux que vous pouvez lire : d'autres lieux peuvent avoir des dépenses."
+      "READABLE_PLACES_ONLY": "Seulement les lieux que vous pouvez lire : d'autres lieux peuvent changer ce chiffre.",
+      "UNKNOWN_DUES": "{count, plural, one {# entretien dont l’échéance ne se calcule pas : dernier entretien ou compteur inconnu.} other {# entretiens dont l’échéance ne se calcule pas : dernier entretien ou compteur inconnu.}}",
+      "UNKNOWN_TOLERANCE": "{count, plural, one {# entretien fait dont la tolérance ne se vérifie pas.} other {# entretiens faits dont la tolérance ne se vérifie pas.}}",
+      "REPAIR_WINDOW": "{count, plural, one {Fenêtre utilisée : # jour, réglée dans les règles d’alerte.} other {Fenêtre utilisée : # jours, réglée dans les règles d’alerte.}}",
+      "UNNAMED_SYSTEM": "{count, plural, one {# réparation dont personne n’a nommé le système.} other {# réparations dont personne n’a nommé le système.}}",
+      "NEVER_STARTED": "{count, plural, one {# réparation close sans être passée par « En cours ».} other {# réparations closes sans être passées par « En cours ».}}",
+      "WITHOUT_USAGE": "{count, plural, one {# équipement de la classe sans usage mesuré : ni lui ni ses pannes ne comptent.} other {# équipements de la classe sans usage mesuré : ni eux ni leurs pannes ne comptent.}}",
+      "MINIMUM_FAILURES": "{count, plural, one {Il faut au moins # panne dans la période.} other {Il faut au moins # pannes dans la période.}}"
     },
     "gapFrozen": {
       "COST_HIDDEN": "{duration} d'arrêt dont le coût n'était pas visible de la personne qui a fait ce calcul.",
-      "READABLE_PLACES_ONLY": "Chiffre partiel possible : seulement les lieux que pouvait lire la personne qui a fait ce calcul. D'autres lieux peuvent avoir des dépenses."
+      "READABLE_PLACES_ONLY": "Chiffre partiel possible : seulement les lieux que pouvait lire la personne qui a fait ce calcul. D'autres lieux peuvent changer ce chiffre."
     },
     "record": {
       "ASSET": "Équipement",
       "DOWNTIME": "Arrêt",
       "EXPENSE": "Dépense",
       "METER_READING": "Relevé de compteur",
-      "EXPENSE_METER": "Compteur écrit sur une dépense"
+      "EXPENSE_METER": "Compteur écrit sur une dépense",
+      "WORK_ORDER": "Ordre de travail",
+      "SERVICE": "Entretien prévu"
     },
     "reason": {
       "TRACKED_TIME": "Temps suivi",
@@ -2353,7 +2425,21 @@
       "NO_EXPENSE": "Aucune dépense entre les deux compteurs",
       "BEFORE_FULL_TANK": "Avant le premier plein complet mesurable, ou ce plein lui-même",
       "AFTER_FULL_TANK": "Après le dernier plein complet mesurable",
-      "NOT_MEASURED": "Un plein de cet intervalle ne dit pas ses litres"
+      "NOT_MEASURED": "Un plein de cet intervalle ne dit pas ses litres",
+      "ON_TIME": "Fait dans la tolérance",
+      "LATE": "Fait après la tolérance",
+      "OVERDUE": "En retard, pas encore fait",
+      "REPEATED": "Réparation répétée",
+      "NOT_REPEATED": "Réparation non répétée",
+      "REPAIRED": "Réparation mesurée",
+      "USED": "Usage de la période",
+      "FAILURE": "Panne de la période",
+      "UNKNOWN_DUE": "Échéance impossible à calculer",
+      "UNKNOWN_TOLERANCE": "Tolérance impossible à vérifier",
+      "UNNAMED_SYSTEM": "Système non nommé",
+      "NEVER_STARTED": "Jamais passée par « En cours »",
+      "NO_WINDOW": "Fenêtre en attente de réglage",
+      "TOO_FEW_FAILURES": "Trop peu de pannes pour une moyenne"
     },
     "origin": {
       "ENTRY": "saisie",
@@ -2589,10 +2675,6 @@
         "name": "Import bloqué par des lignes refusées",
         "meaning": "Un fichier contrôlé contient des lignes invalides et n’est pas publié : ses données manquent partout ailleurs."
       },
-      "DQ-RDG-01": {
-        "name": "Relevés de compteur en quarantaine",
-        "meaning": "Des relevés contredisent les précédents : ils ne comptent dans aucun calcul tant que personne ne les a vus."
-      },
       "CX-STP-01": {
         "name": "À l’arrêt mais utilisé",
         "meaning": "Un équipement est déclaré à l’arrêt, et pourtant un plein est enregistré ou son compteur avance au-delà de votre marge."
@@ -2640,6 +2722,30 @@
       "DC-OUT-01": {
         "name": "Résultat d’une décision non revu",
         "meaning": "La date de revue d’une décision est passée et personne n’a dit son résultat."
+      },
+      "CAE-01": {
+        "name": "Entretien bientôt dû, dû ou en retard",
+        "meaning": "Un entretien atteint le préavis de votre plan, son échéance, ou dépasse sa tolérance. Le premier seuil atteint décide : kilomètres, heures, cycles ou jours."
+      },
+      "CAE-02": {
+        "name": "Coût bien au-dessus des équipements comparables",
+        "meaning": "Les dépenses d’un équipement dépassent la médiane de sa classe, dans la même entité juridique, du multiple que vous avez fixé. C’est un écart observé, pas une économie possible. Seul qui lit les dépenses de toute l’entité voit ce constat."
+      },
+      "CAE-03": {
+        "name": "Même système réparé plusieurs fois",
+        "meaning": "Le même système du même équipement a été réparé autant de fois que votre limite, en peu de jours. La cause reste à chercher."
+      },
+      "CAE-04": {
+        "name": "Arrêt trop long, ou sans ordre de travail",
+        "meaning": "Un équipement est à l’arrêt depuis au moins le nombre de jours que vous avez fixé, ou sans ordre de travail ouvert."
+      },
+      "CAE-05": {
+        "name": "Document expiré ou bientôt expiré",
+        "meaning": "Un document suivi a dépassé sa date de fin, ou entre dans le préavis fixé dans Documents. Les dates sont celles des documents enregistrés."
+      },
+      "CAE-06": {
+        "name": "Relevé de compteur incohérent",
+        "meaning": "Un relevé recule, ou avance plus que le maximum quotidien de la classe : il ne compte dans aucun calcul tant que personne ne l’a vu."
       }
     },
     "facts": {
@@ -2656,7 +2762,12 @@
       "FILL_OVER_TANK": "{asset} : un plein de {litres} le {date}, pour un réservoir de {tank}.",
       "CASE_WITHOUT_DECIDER": "Dossier n° {number}, à décider avant le {date} : à part ceux qui l’ont préparé, aucun compte actif n’a le droit de le décider.",
       "ACTION_OVERDUE": "Action {position} du dossier n° {number} : à faire avant le {date}, toujours pas faite.",
-      "REVIEW_OVERDUE": "Dossier n° {number} : résultat à revoir le {date}, toujours pas dit."
+      "REVIEW_OVERDUE": "Dossier n° {number} : résultat à revoir le {date}, toujours pas dit.",
+      "SERVICE_DUE": "{plan} : {state, select, OVERDUE {en retard, tolérance passée} DUE {échéance atteinte} SOON {bientôt dû} other {sans doute atteint}}. {side, select, DAYS {Échéance le {due}} LEFT {Il reste {amount}} NOW {Seuil atteint} other {Dépassé de {amount}}} (préavis {notice}, tolérance {tolerance}). Dernier entretien connu le {last}.{order, select, NONE {} other { L’ordre de travail n° {order}, déjà ouvert, le prévoit.}}",
+      "COST_ABOVE_GROUP": "{amount} de dépenses du {from} au {to}, pour une médiane de {median} parmi {compared, plural, one {# équipement} other {# équipements}} de la classe {class}. Limite fixée : {multiple} fois la médiane.{without, plural, =0 {} one { # équipement de la classe n’est pas compté, faute de dépenses comparables.} other { # équipements de la classe ne sont pas comptés, faute de dépenses comparables.}}",
+      "SAME_SYSTEM_REPAIRED": "{system} : {repairs, plural, one {# réparation close} other {# réparations closes}} entre le {from} et le {to}. Limite fixée : {limit, plural, one {# réparation} other {# réparations}} en {days, plural, one {# jour} other {# jours}}.",
+      "STOPPED_TOO_LONG": "À l’arrêt depuis le {date}.{tooLong, select, yes { La limite fixée, {stopped, plural, one {# jour} other {# jours}} d’arrêt, est atteinte.} other {}}{withoutOrder, select, yes { Aucun ordre de travail ouvert depuis le début de l’arrêt{orderDays, plural, =0 {} one {, alors que vous l’attendez au bout de # jour} other {, alors que vous l’attendez au bout de # jours}}.} other {}}",
+      "DOCUMENT_ENDING": "{document} : {expired, select, yes {expiré depuis le {until}} other {valable jusqu’au {until}}}.{notice, select, NONE {} other { Préavis fixé : {notice}.}}"
     },
     "nav": {
       "alerts": "Alertes",
@@ -2991,6 +3102,131 @@
           "consequences": "Aucun effort. La consommation de l’équipement peut rester fausse."
         }
       },
+      "CAE-01": {
+        "question": "Quand faire l’entretien de {subject} ?",
+        "cause": {
+          "a": "L’équipement n’a pas pu être libéré",
+          "b": "Une pièce ou un consommable manque",
+          "c": "L’entretien est fait, mais il n’a pas été enregistré",
+          "d": "Le relevé de compteur est faux ou trop ancien"
+        },
+        "INSPECT": {
+          "summary": "Relever le compteur et vérifier le dernier entretien",
+          "consequences": "Dit si l’échéance est juste. Demande un passage auprès de l’équipement."
+        },
+        "ACT": {
+          "summary": "Planifier l’entretien et ouvrir l’ordre de travail",
+          "consequences": "L’entretien se fait à une date choisie. L’équipement manque à l’exploitation pendant ce temps."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "L’équipement reste disponible. Le retard augmente, et une panne peut coûter plus que l’entretien."
+        }
+      },
+      "CAE-02": {
+        "question": "Que faire du coût de {subject}, bien au-dessus de sa classe ?",
+        "cause": {
+          "a": "Une grosse réparation, qui ne se répète pas",
+          "b": "Il travaille plus que les autres, ou dans des conditions plus dures",
+          "c": "Il est plus ancien que les autres",
+          "d": "Une dépense est mal saisie, ou rattachée au mauvais équipement"
+        },
+        "INSPECT": {
+          "summary": "Ouvrir ses dépenses et son usage, et les comparer à ceux de la classe",
+          "consequences": "Dit si l’écart vient d’un fait unique, de l’usage ou d’une saisie. Demande une lecture ligne par ligne."
+        },
+        "ACT": {
+          "summary": "Comparer garder, réparer et remplacer dans un dossier",
+          "consequences": "Le choix s’appuie sur des coûts écrits. Demande des devis et du temps."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. L’écart peut continuer, ou disparaître s’il vient d’un fait unique."
+        }
+      },
+      "CAE-03": {
+        "question": "Pourquoi la même panne revient-elle sur {subject} ?",
+        "cause": {
+          "a": "La cause n’a pas été trouvée, seul l’effet a été réparé",
+          "b": "La pièce posée ne convient pas ou a cédé",
+          "c": "L’usage ou la charge dépasse ce que le système supporte",
+          "d": "Ce sont des pannes différentes du même système"
+        },
+        "INSPECT": {
+          "summary": "Relire les ordres de travail et examiner le système en entier",
+          "consequences": "Peut montrer la cause commune. Immobilise l’équipement le temps de l’examen."
+        },
+        "ACT": {
+          "summary": "Demander un diagnostic complet avant toute nouvelle réparation",
+          "consequences": "Évite une réparation de plus sans cause connue. Le diagnostic a un coût."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucune dépense nouvelle. La panne peut revenir et arrêter l’équipement."
+        }
+      },
+      "CAE-04": {
+        "question": "Que faire pour remettre {subject} en service ?",
+        "cause": {
+          "a": "Une pièce est attendue",
+          "b": "La réparation attend un accord ou un budget",
+          "c": "L’atelier manque de place ou de personnel",
+          "d": "L’équipement a repris le travail sans que l’arrêt soit clos"
+        },
+        "INSPECT": {
+          "summary": "Demander à l’atelier ce qui bloque, et vérifier l’état réel",
+          "consequences": "Dit si l’arrêt continue et pourquoi. Demande un appel ou une visite."
+        },
+        "ACT": {
+          "summary": "Lever le blocage : pièce, accord ou réparation à l’extérieur",
+          "consequences": "Peut raccourcir l’arrêt. A un coût, à comparer à celui des jours d’arrêt."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucune dépense nouvelle. L’arrêt et son coût continuent."
+        }
+      },
+      "CAE-05": {
+        "question": "Que faire pour ce document de {subject} ?",
+        "cause": {
+          "a": "Le renouvellement est en cours",
+          "b": "Le nouveau document existe, mais il n’est pas enregistré",
+          "c": "Personne n’a été chargé du renouvellement",
+          "d": "La date enregistrée n’est pas celle du document"
+        },
+        "INSPECT": {
+          "summary": "Vérifier la date sur l’original",
+          "consequences": "Dit si le document est vraiment à renouveler. Demande de retrouver l’original."
+        },
+        "ACT": {
+          "summary": "Lancer le renouvellement et nommer un responsable",
+          "consequences": "Le document redevient valable. L’équipement peut devoir s’arrêter pour une visite."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucune démarche. L’équipement peut travailler avec un document qui n’est plus valable."
+        }
+      },
+      "CAE-06": {
+        "question": "Que faire des relevés de {subject} qui se contredisent ?",
+        "cause": {
+          "a": "Une erreur de saisie : un chiffre en trop ou en moins",
+          "b": "Le relevé appartient à un autre équipement",
+          "c": "Le compteur a été remplacé ou remis à zéro"
+        },
+        "INSPECT": {
+          "summary": "Relire le compteur sur l’équipement, avec une photo",
+          "consequences": "Donne la bonne valeur. Demande un passage sur place."
+        },
+        "ACT": {
+          "summary": "Enregistrer un relevé juste",
+          "consequences": "Les calculs reprennent sur une valeur vérifiée. Un compteur remplacé demande un réglage de plus."
+        },
+        "DO_NOTHING": {
+          "summary": "Ne rien faire pour l’instant",
+          "consequences": "Aucun effort. L’usage, les entretiens et les coûts restent calculés sur d’anciens relevés."
+        }
+      },
       "other": {
         "question": "Que faire après ce constat sur {subject} ?",
         "INSPECT": {
@@ -3105,13 +3341,56 @@
         "nearbyDays": {
           "label": "Écart de dates permis, en jours",
           "hint": "L’ordre peut être en cours avant ou après la dépense, dans cet écart."
+        },
+        "costMultiple": {
+          "label": "Multiple de la médiane",
+          "hint": "La règle signale au-delà de ce multiple de la médiane de la classe. Par exemple, 2 veut dire « plus du double »."
+        },
+        "minimumGroup": {
+          "label": "Équipements comparés, au moins",
+          "hint": "En dessous de ce nombre, la règle ne conclut rien."
+        },
+        "periodDays": {
+          "label": "Période comparée, en jours",
+          "hint": "Les dépenses des derniers jours, jusqu’à aujourd’hui."
+        },
+        "repairCount": {
+          "label": "Nombre de réparations",
+          "hint": "La règle signale à partir de ce nombre, sur le même système du même équipement."
+        },
+        "windowDays": {
+          "label": "Fenêtre, en jours",
+          "hint": "Les réparations closes dans ces derniers jours. L’indicateur des réparations répétées s’en sert aussi."
+        },
+        "stoppedDays": {
+          "label": "Arrêt trop long, en jours",
+          "hint": "La règle signale un arrêt qui atteint ce nombre de jours."
+        },
+        "withoutOrderDays": {
+          "label": "Arrêt sans ordre de travail, en jours",
+          "hint": "Le temps laissé pour ouvrir l’ordre. 0 : dès le début de l’arrêt."
         }
       }
     },
     "noPolicy": "Délais non confirmés : pas encore d’échéance",
     "unchecked": "Le fait n’est plus vérifié",
     "masked": "Masqué : vous ne lisez pas toutes ces données",
-    "openCase": "Ouvrir le dossier"
+    "openCase": "Ouvrir le dossier",
+    "openServices": "Voir ses entretiens",
+    "openExpenses": "Voir ses dépenses",
+    "openOrders": "Voir ses ordres de travail",
+    "openState": "Voir son état",
+    "openDocuments": "Voir ses documents",
+    "openReadings": "Voir ses relevés",
+    "reducedReliability": "Fiabilité réduite",
+    "doubt": {
+      "ESTIMATED": "L’échéance est estimée d’après l’usage moyen : le dernier relevé est trop ancien pour l’affirmer.",
+      "MISSING_COSTS": "Des équipements de la même classe n’ont pas de dépenses comparables : la médiane ne les compte pas.",
+      "DECLARED_SYSTEM": "Pour une partie des réparations, le système vient seulement du signalement, sans constat de l’atelier.",
+      "PLANNED_STOP": "HYPOTHÈSE (O-03) : l’arrêt était planifié, les jours se comptent donc depuis sa fin prévue.",
+      "UNDATED_DOCUMENT": "Un autre document de cette sorte n’a pas de date de fin : il est peut-être valable.",
+      "METER_REPLACED": "Le compteur recule : il a peut-être été remplacé ou remis à zéro."
+    }
   },
   "Services": {
     "title": "Entretiens préventifs",

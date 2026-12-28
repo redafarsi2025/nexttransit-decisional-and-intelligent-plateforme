@@ -30,7 +30,6 @@ export const ruleCodes = [
   'CN-END-01',
   'DC-OPN-01',
   'DQ-IMP-01',
-  'DQ-RDG-01',
   // Deux faits enregistrés qui se contredisent (docs/gate-0/08-regles-du-moteur.md, règles 1, 3, 4 et 5).
   'CX-STP-01',
   'CX-FUL-01',
@@ -42,6 +41,13 @@ export const ruleCodes = [
   'P0-INS-04',
   'P0-FUL-01',
   'P0-FUL-02',
+  // Les six règles CAE (annexe H) : entretien, coût, panne qui revient, arrêt trop long, document, compteur.
+  'CAE-01',
+  'CAE-02',
+  'CAE-03',
+  'CAE-04',
+  'CAE-05',
+  'CAE-06',
   'HU-OBS-01',
   // La suite d'une décision (annexe J).
   'DC-ACT-01',
@@ -53,11 +59,27 @@ export const observationRule = 'HU-OBS-01';
 export type EngineRuleCode = Exclude<RuleCode, typeof observationRule>;
 
 /** Ce que certaines règles demandent au client de régler (decision.rule_parameter). Sans valeur, elles ne jugent rien. */
-export const ruleParameterCodes = ['marginKm', 'marginHours', 'usedKm', 'usedHours', 'minimumAmount', 'nearbyDays'] as const;
+export const ruleParameterCodes = [
+  'marginKm',
+  'marginHours',
+  'usedKm',
+  'usedHours',
+  'minimumAmount',
+  'nearbyDays',
+  'costMultiple',
+  'minimumGroup',
+  'periodDays',
+  'repairCount',
+  'windowDays',
+  'stoppedDays',
+  'withoutOrderDays',
+] as const;
 export type RuleParameterCode = (typeof ruleParameterCodes)[number];
-/** `MONEY` : la devise du client. */
-export const ruleParameterUnits = ['KM', 'HOURS', 'MONEY', 'DAYS'] as const;
+/** `MONEY` : la devise du client ; `TIMES` : un nombre de fois ; `COUNT` : un nombre d'enregistrements. */
+export const ruleParameterUnits = ['KM', 'HOURS', 'MONEY', 'DAYS', 'TIMES', 'COUNT'] as const;
 export type RuleParameterUnit = (typeof ruleParameterUnits)[number];
+/** Ce qui s'écrit sans décimale. */
+export const isWholeUnit = (unit: RuleParameterUnit): boolean => unit === 'DAYS' || unit === 'COUNT';
 
 export type RuleParameters = Partial<Record<RuleParameterCode, string>>;
 
@@ -119,6 +141,26 @@ export type AlertRecord = (typeof alertRecords)[number];
 export const alertDataPermissions = ['asset.read', 'contract.read', 'expense.read', 'fuel.read', 'import.read', 'decision_case.read'] as const;
 export type AlertDataPermission = (typeof alertDataPermissions)[number];
 
+/** Pourquoi un fait signalé par une règle CAE est moins sûr. Le fait reste signalé, et l'écran dit la raison. */
+export const ruleDoubts = [
+  /** L'échéance vient de l'usage moyen : aucun relevé ne la prouve. */
+  'ESTIMATED',
+  /** Des équipements de la même classe n'ont aucune dépense : la médiane ne les voit pas. */
+  'MISSING_COSTS',
+  /** Le système vient du signalement, sans constat de l'atelier. */
+  'DECLARED_SYSTEM',
+  /** Un arrêt planifié qui dépasse sa fin prévue : HYPOTHÈSE O-03. */
+  'PLANNED_STOP',
+  /** Un document plus récent ne dit pas sa date de fin. */
+  'UNDATED_DOCUMENT',
+  /** Un compteur qui repart de plus bas a peut-être été remplacé. */
+  'METER_REPLACED',
+] as const;
+export type RuleDoubt = (typeof ruleDoubts)[number];
+const doubt = z.enum(ruleDoubts).nullable();
+/** Une étape datée, qui range les constats d'un même cycle : « 2026-05-01/2 ». */
+const stage = z.string().regex(/^\d{4}-[0-9TZ:.-]+\/\d$/);
+
 /** Les faits lus par une règle. Des codes et des nombres : aucun nom de personne ni de tiers. */
 export const ruleFacts = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -138,7 +180,7 @@ export const ruleFacts = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('ACTION_OVERDUE'), caseId: id<DecisionCaseId>(), number: z.int().positive(), position: z.int().positive(), dueOn: day }),
   z.strictObject({ kind: z.literal('REVIEW_OVERDUE'), number: z.int().positive(), reviewOn: day }),
   z.strictObject({ kind: z.literal('IMPORT_BLOCKED'), invalid: z.int().positive() }),
-  z.strictObject({ kind: z.literal('READINGS_QUARANTINED'), readings: z.int().positive(), lastAt: instant }),
+  z.strictObject({ kind: z.literal('READINGS_QUARANTINED'), readings: z.int().positive(), lastAt: instant, doubt }),
   /** À l'arrêt, avec des pleins ou un compteur qui avance ; `null` : rien vu, ou compteur que l'équipement n'a pas. */
   z.strictObject({
     kind: z.literal('USED_WHILE_STOPPED'),
@@ -205,6 +247,79 @@ export const ruleFacts = z.discriminatedUnion('kind', [
   }),
   /** L'équipement est dit ici : quand le plein est payé ailleurs que sur son site, l'alerte vise ce lieu. */
   z.strictObject({ kind: z.literal('FILL_OVER_TANK'), assetId: id<AssetId>(), asset: z.string(), spentOn: day, litres: exact, tankLitres: exact }),
+  /** L'entretien d'un plan : l'état, le critère qui tombe le premier et ce qui reste, négatif une fois l'échéance passée. */
+  z.strictObject({
+    kind: z.literal('SERVICE_DUE'),
+    plan: z.string(),
+    state: z.enum(['UPCOMING', 'SOON', 'DUE', 'OVERDUE']),
+    criterion: z.enum(['KM', 'HOURS', 'CYCLES', 'DAYS']),
+    /** `null` pour des jours : l'échéance les dit déjà. */
+    remaining: exact.nullable(),
+    dueOn: day.nullable(),
+    /** La date vient de l'usage moyen, pas du calendrier. */
+    projected: z.boolean(),
+    /** Ce que le client a réglé pour ce critère dans le plan. */
+    notice: exact,
+    tolerance: exact,
+    lastDoneOn: day,
+    /** L'ordre ouvert qui prévoit déjà cet entretien. */
+    order: z.int().positive().nullable(),
+    stage,
+    doubt,
+  }),
+  /** Un écart observé à la médiane : jamais un gain possible. */
+  z.strictObject({
+    kind: z.literal('COST_ABOVE_GROUP'),
+    className: z.string(),
+    amount: exact,
+    median: exact,
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    /** Équipements comparés, puis ceux de la même classe sans aucune dépense sur ces jours. */
+    compared: count,
+    without: count,
+    firstDay: day,
+    lastDay: day,
+    costMultiple: exact,
+    minimumGroup: count,
+    periodDays: count,
+    doubt,
+  }),
+  z.strictObject({
+    kind: z.literal('SAME_SYSTEM_REPAIRED'),
+    /** Un code de la liste des systèmes, avec ses libellés dans les trois langues. */
+    systemCode: z.string(),
+    system: z.strictObject({ fr: z.string(), ar: z.string(), en: z.string() }),
+    repairs: z.int().positive(),
+    firstOn: day,
+    lastOn: day,
+    /** L'heure de la dernière remise en service. */
+    lastAt: instant,
+    repairCount: count,
+    windowDays: count,
+    doubt,
+  }),
+  z.strictObject({
+    kind: z.literal('STOPPED_TOO_LONG'),
+    stoppedAt: instant,
+    /** Depuis quand les jours se comptent : la fin prévue d'un arrêt planifié, sinon son début. */
+    countedFrom: instant,
+    tooLong: z.boolean(),
+    withoutOrder: z.boolean(),
+    stoppedDays: count.nullable(),
+    withoutOrderDays: count.nullable(),
+    stage,
+    doubt,
+  }),
+  z.strictObject({
+    kind: z.literal('DOCUMENT_ENDING'),
+    document: z.string(),
+    until: day,
+    expired: z.boolean(),
+    /** Le préavis du client ; `null` : pas réglé, seul un document expiré se signale. */
+    noticeDays: count.nullable(),
+    stage,
+    doubt,
+  }),
   z.strictObject({ kind: z.literal('CASE_WITHOUT_DECIDER'), number: z.int().positive(), dueAt: instant }),
 ]);
 export type RuleFacts = z.infer<typeof ruleFacts>;
@@ -220,8 +335,11 @@ export interface RuleFinding {
   recordId: string;
   /** La période jugée, ou `ongoing`. */
   periodKey: string;
-  /** L'entité opérationnelle en cause, ou à défaut un lieu : un seul des deux. */
-  subject: { entityId: OperationalEntityId } | { nodeId: OrgNodeId };
+  /**
+   * L'entité opérationnelle en cause, ou à défaut un lieu. Les droits se lisent sur le lieu de l'entité ; `readAt` en donne
+   * un autre, quand les faits en disent plus que ce lieu : une comparaison entre plusieurs sites.
+   */
+  subject: { entityId: OperationalEntityId; readAt?: OrgNodeId } | { nodeId: OrgNodeId };
   /** Un code ou un numéro, jamais une personne ni un tiers (loi 18-07). */
   label: string;
   /** Droits nécessaires en plus de ceux de la règle. */
@@ -258,8 +376,12 @@ export interface RuleReport {
   awaiting?: boolean;
   /** La preuve d'un constat, donnée avec ses faits, a-t-elle disparu ? Il n'est alors plus vérifié, même si tout paraît conforme. */
   undermined?: (recordId: string, periodKey: string, facts: Readonly<Record<string, unknown>>) => boolean;
-  /** Le fait qui range les preuves dans l'ordre. Une fois l'alerte close, seule une preuve plus récente en lève une autre. */
-  proof?: 'recordedAt';
+  /**
+   * Le fait qui range les preuves dans l'ordre. Une fois l'alerte close, seule une preuve plus récente en lève une autre.
+   * `stage`, écrit « fait/degré », ne range que les degrés d'un même fait : l'alerte revient sur un degré plus haut, sur un
+   * autre fait, ou sur le même s'il avait cessé entre-temps.
+   */
+  proof?: 'recordedAt' | 'stage' | 'lastAt';
 }
 export const judgedKey = (recordId: string, periodKey: string) => `${recordId}/${periodKey}`;
 

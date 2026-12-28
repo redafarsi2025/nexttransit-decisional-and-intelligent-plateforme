@@ -10,6 +10,9 @@ export type { DowntimeRates, NewDowntimeRate, RateChange } from './downtime-rate
 export { coveredByOrder, firstOrderDay, openStops } from './crossed.js';
 export type { DatedWork } from './crossed.js';
 export { downtimeIndicators } from './indicators.js';
+export { servicesDue, stopsTooLong, systemsRepairedAgain } from './findings.js';
+export { repairTime, repairHistory, repairsRepeated, serviceIndicators, usageBetweenFailures } from './work-indicators.js';
+export type { ClassUse } from './work-indicators.js';
 export { listDefects, rejectDefect, reportDefect, triageDefect } from './defects.js';
 export type { DefectChange, DefectSummary, NewDefect, ReportedDefect, Triage } from './defects.js';
 export { declareDowntime, endDowntime, listDowntimes } from './downtimes.js';

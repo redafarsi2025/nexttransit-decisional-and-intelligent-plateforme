@@ -103,3 +103,10 @@ export async function tenantPeriod(
   const { from, to, firstDay, lastDay } = found;
   return { from, to, firstDay, lastDay };
 }
+
+/** Le même jour décalé de `days` jours au calendrier, « AAAA-MM-JJ » ; négatif : avant. */
+export function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}

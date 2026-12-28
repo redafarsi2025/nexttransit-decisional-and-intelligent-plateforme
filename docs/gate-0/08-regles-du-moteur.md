@@ -9,7 +9,7 @@
 
 Les gravités et les formes ci-dessous sont des HYPOTHÈSES, à confirmer par Akram. Il reste aussi à fixer, pour chaque alerte croisée, son responsable et son délai (§14.11).
 
-**Seuils.** Les règles croisées n'ont aucune valeur par défaut : marges, délais, distances et montants viennent du client. Les règles CAE et celles du catalogue gardent les valeurs de départ de l'annexe P, qui fait foi, avec leur marque HYPOTHÈSE.
+**Seuils.** Les règles croisées n'ont aucune valeur par défaut : marges, délais, distances et montants viennent du client. Les règles CAE non plus depuis la mission 3.12 : l'annexe P n'y est pas reprise, et le client fixe chaque limite (écart n° 30).
 
 ## 1. Principes
 
@@ -33,7 +33,9 @@ L'annexe J rattache 20 règles à V1. Sept répètent quatre règles CAE. Une se
 | CAE-05 | P0-DOC-01, P0-DOC-02, P0-DOC-03 |
 | CAE-06 | DQ-ODO-02 |
 
-P2-REP-01 surveille aussi une durée entre pannes courte pour la classe, absente de CAE-03 : Akram dit si elle est gardée.
+P2-REP-01 surveille aussi une durée entre pannes courte pour la classe, absente de CAE-03. La mission 3.12 la montre par l'indicateur FL-15, sans alerte (décidé par Claude sur délégation, à revoir par Akram).
+
+Les six règles CAE sont écrites par la mission 3.12. CAE-06 remplace DQ-RDG-01, le contrôle des relevés de la 3.25 : un même fait n'a qu'une règle.
 
 Les treize autres reçoivent une mission. Les missions 3.4 et 3.6 en calculent déjà une partie ; la 3.22 ajoute l'alerte, son responsable et son délai.
 

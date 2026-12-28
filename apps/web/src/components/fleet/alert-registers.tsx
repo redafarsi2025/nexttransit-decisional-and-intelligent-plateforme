@@ -5,6 +5,7 @@ import {
   alertDomains,
   alertSeverities,
   alertPolicyMaximum,
+  isWholeUnit,
   waitDaysMaximum,
   type AlertDomain,
   type AlertRulesResponse,
@@ -207,6 +208,7 @@ function ExceptionItem({ one, active }: { one: ExceptionsResponse['items'][numbe
 
 export function AlertRules() {
   const t = useTranslations('Alerts.rules');
+  const name = useTranslations('Alerts');
   const views = useTranslations('Views');
   const { active, failure } = useActive();
   const { data, failure: loadFailure, reload } = useLoad<AlertRulesResponse>(active ? '/alert-rules' : null);
@@ -231,11 +233,15 @@ export function AlertRules() {
           <section {...card('evidence')} aria-labelledby="rules-list">
             <h2 id="rules-list">{t('list')}</h2>
             <p className="hint">{t('listHint')}</p>
-            <ul className="defect-list">
-              {data.rules.map((one) => (
-                <RuleItem key={one.code} one={one} data={data} active={active} onChanged={refresh} />
-              ))}
-            </ul>
+            <ShortList items={data.rules} text={({ code, domain }) => [code, name(`rule.${code}.name`), name(`domain.${domain}`)]}>
+              {(shown) => (
+                <ul className="defect-list">
+                  {shown.map((one) => (
+                    <RuleItem key={one.code} one={one} data={data} active={active} onChanged={refresh} />
+                  ))}
+                </ul>
+              )}
+            </ShortList>
           </section>
         </View>
         <View id="delays" count={data.policy === null ? 1 : 0}>
@@ -488,7 +494,7 @@ function RuleForm({ one, data, onChanged }: { one: Rule; data: AlertRulesRespons
                     dir="ltr"
                     min={minimum}
                     max={maximum}
-                    step={unit === 'DAYS' ? 1 : 0.01}
+                    step={isWholeUnit(unit) ? 1 : 0.01}
                     required={mode === 'ACTIVE' && one.parameters.every((other) => other.choice !== choice || (values[other.code] ?? '') === '')}
                     aria-describedby={`${id(code)}-hint`}
                     value={values[code] ?? ''}

@@ -43,6 +43,7 @@
     "upload": { "minutes": [1, 1440], "subject": [1, 1000] }
   },
   "worker": { "databaseConnections": [1, 100] },
+  "indicators": { "minimumFailures": [2, 100] },
   "proposals": {
     "alertPolicy": { "criticalHours": [1, 720], "highDays": [1, 90], "mediumDays": [1, 90], "criticalBudget": [1, 100] },
     "decisionReviewDays": [1, 3650]

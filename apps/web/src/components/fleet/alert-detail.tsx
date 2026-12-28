@@ -459,6 +459,12 @@ const known = {
   'P0-INS-04': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
   'P0-FUL-01': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
   'P0-FUL-02': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CAE-01': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CAE-02': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CAE-03': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CAE-04': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CAE-05': { causes: ['a', 'b', 'c', 'd'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
+  'CAE-06': { causes: ['a', 'b', 'c'], options: ['INSPECT', 'ACT', 'DO_NOTHING'] },
 } as const;
 type Known = keyof typeof known;
 const isKnown = (code: RuleCode): code is Known => code in known;
@@ -475,7 +481,9 @@ function usePrefill(data: AlertResponse) {
   const t = useTranslations('Alerts.prefill');
   const code = data.ruleCode;
   const subject = data.subject.label;
-  if (!isKnown(code)) {
+  // Les causes connues d'une cible manquée sont celles de la disponibilité ; un autre indicateur a les siennes, à écrire.
+  const elsewhere = data.facts?.kind === 'INDICATOR_BELOW_TARGET' && data.facts.indicator !== 'FL-01';
+  if (!isKnown(code) || elsewhere) {
     return {
       question: t('other.question', { subject }),
       causes: [] as string[],

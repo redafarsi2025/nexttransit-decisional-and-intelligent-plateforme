@@ -100,6 +100,8 @@ const settingsSchema = z.strictObject({
     upload: z.strictObject({ ...quota, subject }),
   }),
   worker: z.strictObject({ databaseConnections: whole }),
+  /** SD-18, HYPOTHÈSE : le nombre de pannes sous lequel l'usage entre deux pannes (FL-15) ne s'affiche pas. */
+  indicators: z.strictObject({ minimumFailures: whole }),
   /**
    * Valeurs de départ de l'annexe P, toutes des HYPOTHÈSES : l'écran les propose avec cette marque, et rien ne s'applique
    * avant que le client ne les ait confirmées ou changées.

@@ -398,7 +398,7 @@ describe('Données de démonstration', () => {
     const complaint = alerts.items.find(({ ruleCode }) => ruleCode === 'HU-OBS-01');
     const { related } = alertResponse.parse(await get(`/alerts/${complaint?.id ?? ''}`));
     // Au chantier, l'action en retard touche le même lieu ; une limite atteinte aussi, selon le site de l'équipement.
-    const codes = related.map(({ alert }) => alert.ruleCode).filter((code) => code !== 'DC-ACT-01' && !code.startsWith('P0-'));
+    const codes = related.map(({ alert }) => alert.ruleCode).filter((code) => code !== 'DC-ACT-01' && !/^(P0|CAE)-/.test(code));
     // Le véhicule à l'arrêt mais utilisé s'y rapproche aussi quand il est du même site que le contrat contesté.
     const vehicle = sector.vehicles.find(({ code }) => code === sector.cast.toSign);
     const sameSite = sector.contracts.find(({ endsIn }) => endsIn < 0)?.site === vehicle?.site;
@@ -420,6 +420,15 @@ describe('Données de démonstration', () => {
       // Un plein plus grand que le réservoir laisse aussi des litres à expliquer : deux constats, un même équipement.
       [`P0-FUL-01 ${sector.cast.thirsty}`, `P0-FUL-01 ${sector.cast.slot}`, `P0-FUL-02 ${sector.cast.slot}`, ...atLimit].map((one) => `${one} RAISED`).sort(),
     );
+    // Les règles CAE : la panne qui revient, les deux équipements arrêtés, des entretiens et des documents à prévoir.
+    const followedUp = exceptions.items.filter(({ ruleCode }) => ruleCode.startsWith('CAE-'));
+    expect(new Set(followedUp.map(({ alert }) => alert?.status))).toEqual(new Set(['RAISED']));
+    const watchedBy = (code: string) => followedUp.filter(({ ruleCode }) => ruleCode === code).map(({ record }) => record.label).sort();
+    expect(watchedBy('CAE-03')).toEqual([sector.cast.repeat]);
+    expect(watchedBy('CAE-04')).toEqual([sector.cast.repeat, sector.cast.toSign].sort());
+    expect(watchedBy('CAE-01').length).toBeGreaterThan(2);
+    expect(watchedBy('CAE-05')).toHaveLength(2);
+    expect(watchedBy('CAE-06')).toEqual([]);
     const used = alerts.items.find(({ ruleCode }) => ruleCode === 'CX-STP-01');
     expect(used).toMatchObject({ severity: 'HIGH', owner: { name: 'Responsable de parc démo (fictif)' }, facts: { fuelEntries: 1 } });
     expect(used?.facts?.kind === 'USED_WHILE_STOPPED' && (used.facts.advancedKm ?? used.facts.advancedHours)).toBeTruthy();

@@ -120,6 +120,30 @@ interface UsageRow {
 }
 
 /**
+ * Le premier et le dernier compteurs de la période, et les deux voisins qui se contredisent : pour `a` (assets.asset), `k`
+ * (assets.asset_meter) et `l` (assets.asset_class_meter). Le jour garde sa plus grande valeur.
+ */
+const metersBetween = ({ from, to }: { from: string; to: string }) => sql`CROSS JOIN LATERAL (
+    SELECT min(d.day) AS first_day, max(d.day) AS last_day, (array_agg(d.proof ORDER BY d.day))[1] AS first,
+      (array_agg(d.proof ORDER BY d.day DESC))[1] AS last,
+      (array_agg(json_build_object('before', d.previous, 'after', d.proof) ORDER BY d.day) FILTER (
+        WHERE d.low < d.previous_value OR d.value - d.previous_value > l.max_daily_usage * (d.day - d.previous_day + 1)
+      ))[1] AS conflict
+    FROM (
+      SELECT o.*, lag(o.day) OVER w AS previous_day, lag(o.value) OVER w AS previous_value,
+        lag(o.proof) OVER w AS previous
+      FROM (
+        SELECT DISTINCT ON (m.day) m.day, m.value, min(m.value) OVER (PARTITION BY m.day) AS low,
+          json_build_object('day', to_char(m.day, 'YYYY-MM-DD'), 'value', trim_scale(m.value)::text,
+            'origin', m.origin) AS proof
+        FROM assets.meter_points(a.tenant_id, a.id, k.kind) m
+        WHERE m.day BETWEEN ${from}::date AND ${to}::date
+        ORDER BY m.day, m.value DESC, m.origin DESC
+      ) o WINDOW w AS (ORDER BY o.day)
+    ) d
+  )`;
+
+/**
  * Coût par unité d'usage (FL-09) de quelques actifs, dans une devise, pour chacun de leurs compteurs en km ou en heures.
  * Entre le premier et le dernier compteur de la période : la plus grande valeur de chaque jour. Chaque dépense a été
  * jugée à son écriture, mais un relevé arrivé depuis peut la contredire : les voisins sont revus ici.
@@ -138,25 +162,7 @@ export async function usageCosts(
     JOIN assets.asset a ON a.id = s.asset_id
     JOIN assets.asset_meter k ON k.tenant_id = a.tenant_id AND k.asset_id = a.id AND k.kind IN ('KM', 'HOURS')
     LEFT JOIN assets.asset_class_meter l ON l.tenant_id = a.tenant_id AND l.class_id = a.class_id AND l.kind = k.kind
-    CROSS JOIN LATERAL (
-      SELECT min(d.day) AS first_day, max(d.day) AS last_day, (array_agg(d.proof ORDER BY d.day))[1] AS first,
-        (array_agg(d.proof ORDER BY d.day DESC))[1] AS last,
-        (array_agg(json_build_object('before', d.previous, 'after', d.proof) ORDER BY d.day) FILTER (
-          WHERE d.low < d.previous_value OR d.value - d.previous_value > l.max_daily_usage * (d.day - d.previous_day + 1)
-        ))[1] AS conflict
-      FROM (
-        SELECT o.*, lag(o.day) OVER w AS previous_day, lag(o.value) OVER w AS previous_value,
-          lag(o.proof) OVER w AS previous
-        FROM (
-          SELECT DISTINCT ON (m.day) m.day, m.value, min(m.value) OVER (PARTITION BY m.day) AS low,
-            json_build_object('day', to_char(m.day, 'YYYY-MM-DD'), 'value', trim_scale(m.value)::text,
-              'origin', m.origin) AS proof
-          FROM assets.meter_points(a.tenant_id, a.id, k.kind) m
-          WHERE m.day BETWEEN ${from}::date AND ${to}::date
-          ORDER BY m.day, m.value DESC, m.origin DESC
-        ) o WINDOW w AS (ORDER BY o.day)
-      ) d
-    ) p
+    ${metersBetween({ from, to })} p
     CROSS JOIN LATERAL (
       SELECT sum(g.amount) AS amount, coalesce(json_agg(json_build_object('id', g.id, 'name', g.name,
         'amount', trim_scale(g.amount)::text, 'litres', trim_scale(g.litres)::text, 'litres_count', g.litres_count)
@@ -192,6 +198,41 @@ export async function usageCosts(
     };
   };
   return usage.map((row) => ({ assetId: row.asset_id, currency: row.currency, use: useCost(row) }));
+}
+
+/** L'usage mesuré d'un équipement dans une période : l'écart entre ses deux compteurs. */
+export interface MeasuredUse {
+  assetId: AssetId;
+  code: string;
+  nodeId: OrgNodeId;
+  place: string;
+  first: MeterProof | null;
+  last: MeterProof | null;
+  /** `null` : un seul compteur, aucune avance, ou deux voisins qui se contredisent. */
+  usage: string | null;
+}
+
+/**
+ * L'usage de chaque équipement lisible de la même classe que `assetId`, lui compris, pour un compteur (FL-15).
+ */
+export async function classUsage(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { assetId, meter, from, to }: { assetId: AssetId; meter: UseCost['kind']; from: string; to: string },
+): Promise<MeasuredUse[]> {
+  const { rows } = await sql<MeasuredUse & { conflict: unknown }>`
+    SELECT a.id AS "assetId", a.internal_code AS code, n.id AS "nodeId", n.name AS place, p.first, p.last, p.conflict,
+      trim_scale((p.last ->> 'value')::numeric - (p.first ->> 'value')::numeric)::text AS usage
+    FROM assets.asset self
+    JOIN assets.asset a ON a.tenant_id = self.tenant_id AND a.class_id = self.class_id AND a.activated_at IS NOT NULL
+    JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
+    JOIN org.org_node n ON n.tenant_id = e.tenant_id AND n.id = e.org_node_id
+    JOIN assets.asset_meter k ON k.tenant_id = a.tenant_id AND k.asset_id = a.id AND k.kind = ${meter}
+    LEFT JOIN assets.asset_class_meter l ON l.tenant_id = a.tenant_id AND l.class_id = a.class_id AND l.kind = k.kind
+    ${metersBetween({ from, to })} p
+    WHERE self.id = ${assetId} AND n.id IN ${reader.visibleNodes('asset.read')}
+    ORDER BY a.internal_code, a.id`.execute(transaction);
+  return rows.map(({ conflict, usage, ...one }) => ({ ...one, usage: conflict !== null || usage === '0' ? null : usage }));
 }
 
 export async function readCosts(

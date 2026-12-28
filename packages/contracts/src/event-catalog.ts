@@ -76,8 +76,10 @@ const membership = z.uuid() as unknown as z.ZodType<MembershipId, string>;
 const utc = z.iso.datetime();
 /** Code stable en majuscules ; son libellé vient d'un référentiel traduit. */
 const code = z.string().regex(/^[A-Z][A-Z0-9_]*$/);
-/** Code d'une règle du catalogue (« CN-END-01 »). */
-const ruleCode = z.string().regex(/^[A-Z0-9]{2}-[A-Z]{3}-\d{2}$/);
+/** Code d'une règle du catalogue (« CN-END-01 »), avant les règles CAE : versions 1 verrouillées. */
+const firstRuleCode = z.string().regex(/^[A-Z0-9]{2}-[A-Z]{3}-\d{2}$/);
+/** Code d'une règle du catalogue (« CN-END-01 », « CAE-01 »). */
+const ruleCode = z.string().regex(/^(CAE|[A-Z0-9]{2}-[A-Z]{3})-\d{2}$/);
 /** Décimale exacte, en texte : jamais un nombre flottant. */
 const decimal = z.string().regex(/^-?\d{1,18}(\.\d{1,6})?$/);
 
@@ -85,6 +87,19 @@ const decimal = z.string().regex(/^-?\d{1,18}(\.\d{1,6})?$/);
 // docs/gate-0/01-schema-noyau.md, partie 3.2. L'objet lui-même est `aggregate_id` dans l'enveloppe ;
 // la provenance (lot, ligne, niveau, preuves, qualité) aussi. Le contenu ne porte que des identifiants et des
 // codes : aucun nom de personne, aucun texte libre.
+const alertRaised = (rule: typeof ruleCode) => z.strictObject({
+  number: z.int().positive(),
+  ruleCode: rule,
+  ruleVersion: z.int().positive(),
+  severity: code,
+  domain: code,
+  /** L'enregistrement en cause ; `null` : le constat d'une personne. */
+  recordType: code.nullable(),
+  recordId: uuid.nullable(),
+  /** `null` : sans responsable. */
+  ownerMembershipId: membership.nullable(),
+  dueAt: utc.nullable(),
+});
 const assetRegistered = z.strictObject({
   entityId: uuid,
   classId: uuid,
@@ -210,23 +225,14 @@ export const eventPayloads = {
     }),
   },
   // Mission 3.25 : contenus PROPOSÉS, à accepter par Redha. Ni la personne qui signale, ni ce qu'elle écrit.
+  // Version 2, mission 3.12 : le code d'une règle peut être « CAE-01 ».
   AlertRaised: {
-    1: z.strictObject({
-      number: z.int().positive(),
-      ruleCode,
-      ruleVersion: z.int().positive(),
-      severity: code,
-      domain: code,
-      /** L'enregistrement en cause ; `null` : le constat d'une personne. */
-      recordType: code.nullable(),
-      recordId: uuid.nullable(),
-      /** `null` : sans responsable. */
-      ownerMembershipId: membership.nullable(),
-      dueAt: utc.nullable(),
-    }),
+    1: alertRaised(firstRuleCode),
+    2: alertRaised(ruleCode),
   },
   AlertClosed: {
-    1: z.strictObject({ ruleCode, outcome: code, verdict: code, closedBy: membership }),
+    1: z.strictObject({ ruleCode: firstRuleCode, outcome: code, verdict: code, closedBy: membership }),
+    2: z.strictObject({ ruleCode, outcome: code, verdict: code, closedBy: membership }),
   },
   DecisionCaseOpened: {
     1: z.strictObject({ ownerMembershipId: membership, dueAt: utc.nullable() }),

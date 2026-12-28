@@ -133,6 +133,16 @@ export async function serviceDuesOf(
   return { today, dues: dues.sort(byUrgency), assetsWithoutPlan };
 }
 
+/**
+ * L'entretien `b` (maintenance.service_baseline) fait par un ordre a-t-il tenu sa tolérance ? Un seul critère dépassé suffit
+ * à dire non ; tous connus et tenus, à dire oui ; sinon NULL.
+ */
+export const withinTolerance = sql`(SELECT CASE WHEN bool_or(NOT d.within_tolerance) THEN false WHEN count(d.within_tolerance) = count(*) AND count(*) > 0
+      AND count(*) = (SELECT count(*) FROM maintenance.service_plan_criterion c
+        WHERE c.tenant_id = b.tenant_id AND c.plan_id = b.plan_id AND c.plan_version = min(d.plan_version)) THEN true END
+    FROM maintenance.due_item d
+    WHERE d.tenant_id = b.tenant_id AND d.work_order_id = b.work_order_id AND d.plan_id = b.plan_id)`;
+
 export interface CompletedService {
   planId: ServicePlanId;
   planName: string;
@@ -152,12 +162,7 @@ export async function listCompletedServices(
   const { rows } = await sql<CompletedService>`
     SELECT b.plan_id AS "planId", s.plan_name AS "planName", to_char(b.done_on, 'YYYY-MM-DD') AS "doneOn",
       json_build_object('id', w.id, 'number', w.number) AS "workOrder",
-      -- Un seul critère dépassé suffit à dire non ; tous connus et tenus, à dire oui.
-      (SELECT CASE WHEN bool_or(NOT d.within_tolerance) THEN false WHEN count(d.within_tolerance) = count(*) AND count(*) > 0
-          AND count(*) = (SELECT count(*) FROM maintenance.service_plan_criterion c
-            WHERE c.tenant_id = b.tenant_id AND c.plan_id = b.plan_id AND c.plan_version = min(d.plan_version)) THEN true END
-        FROM maintenance.due_item d
-        WHERE d.tenant_id = b.tenant_id AND d.work_order_id = b.work_order_id AND d.plan_id = b.plan_id) AS "withinTolerance",
+      ${withinTolerance} AS "withinTolerance",
       (SELECT coalesce(json_agg(json_build_object('kind', m.kind, 'on', to_char(m.day, 'YYYY-MM-DD'), 'value', trim_scale(m.value)::text)), '[]')
         FROM (VALUES ('KM', b.km_on, b.km_value), ('HOURS', b.hours_on, b.hours_value), ('CYCLES', b.cycles_on, b.cycles_value))
           m (kind, day, value) WHERE m.day IS NOT NULL) AS meters

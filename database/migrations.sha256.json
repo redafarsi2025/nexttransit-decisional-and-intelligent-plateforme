@@ -34,5 +34,6 @@
   "database/migrations/socle/20261227200000_documents_et_affectations.sql": "d839bfd374e6c53fb3072c72684d27cdca3f1f03a4228f866588dc4948ed9f50",
   "database/migrations/socle/20261228090000_site_au_moment_des_faits.sql": "82389d3fea4e024732cca657b02203a299b59a02b69fec1925524d8cfb9f3562",
   "database/migrations/socle/20261228150000_alertes_de_mesure_et_de_gasoil.sql": "a1be691df3988938fd7bb505a24fb8c35b74295752d35ce2a376179721c395ae",
-  "database/migrations/socle/20261229090000_pieces_jointes.sql": "f83abeb4cb5bbcc6884c9fba9546e104419c89bbc4b2d3b63afeb77f2d42b283"
+  "database/migrations/socle/20261229090000_pieces_jointes.sql": "f83abeb4cb5bbcc6884c9fba9546e104419c89bbc4b2d3b63afeb77f2d42b283",
+  "database/migrations/socle/20261229150000_regles_cae_et_indicateurs.sql": "7fbf0e848ec763e0b6bc367a8747ab3fb0f20e97bdb0d8ae256a6c2381ca57d0"
 }

@@ -50,6 +50,9 @@
     "assets.asset_stay": {
       "maintenance": "Un arrêt compte sur le site où il a eu lieu : modules/maintenance lit sur quel site était l'équipement à ce moment, sans l'écrire"
     },
+    "assets.meter_points": {
+      "maintenance": "Un entretien au compteur est dû le jour du premier relevé valide qui atteint son échéance : modules/maintenance lit les relevés valides d'un équipement pour dater ce jour, sans les écrire"
+    },
     "iam.role_permission": {
       "decision": "Un plafond de montant se fixe pour chaque rôle qui décide : modules/decision lit quels rôles ont ce droit, lecture seule du catalogue commun"
     },
