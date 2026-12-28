@@ -66,7 +66,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 
 | Point | Raison | Suite |
 |---|---|---|
-| `exceljs` | Version ancienne ; `npm audit` signale une faille haute par une dépendance (`unzipper`) | **Ne pas l'installer.** L'import XLSX reste prévu en H1 (§9.1) : CSV à l'étape 1, XLSX à l'étape 3 avec un lecteur choisi et accepté |
+| `exceljs` | Version ancienne ; `npm audit` signale une faille haute par une dépendance (`unzipper`) | **Ne pas l'installer.** L'import XLSX reste prévu en H1 (§9.1) : CSV à l'étape 1, XLSX avant le premier client réel (plan, étape 5), avec un lecteur choisi et accepté |
 | `@nestjs/cli` | `npm audit` signale `minimatch`, gravité basse | Outil de construction seulement ; corrigé par une version forcée ou accepté par écrit |
 | Toute dépendance en faille ou abandonnée | E-03, §32.6 | Analyse à chaque envoi ; faille haute : correction, remplacement ou exception datée signée par Redha ; le code passe par une interface interne pour pouvoir changer |
 | Valhalla | GEOS, sous LGPL, est nécessaire à sa construction ; l'image PostGIS le contient déjà | Service séparé et non modifié. Ne pas installer `@valhallajs/valhallajs`, qui l'intégrerait à notre code |
