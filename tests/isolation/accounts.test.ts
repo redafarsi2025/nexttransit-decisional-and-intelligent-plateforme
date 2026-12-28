@@ -157,7 +157,7 @@ describe('droits de la base', () => {
       `SELECT oid::regproc::text AS name, pronargs AS arity FROM pg_proc
        WHERE pronamespace = 'iam'::regnamespace AND prosecdef`,
     );
-    expect(rows).toHaveLength(19);
+    expect(rows).toHaveLength(20);
     // Interne : appelée seulement par les fonctions du second facteur, jamais directement.
     const internal = ['iam.spend_second_factor'];
     for (const { name, arity } of rows) {

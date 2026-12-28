@@ -553,7 +553,7 @@
       "rights": {
         "nt_app": [
           "SELECT",
-          "INSERT (tenant_id, kind, asset_id, defect_id, work_order_id, requested_status, seen_status, found_status, happened_at, reported_by)",
+          "INSERT (tenant_id, kind, asset_id, defect_id, work_order_id, requested_status, seen_status, found_status, happened_at, time_doubtful, reported_by)",
           "UPDATE (outcome, settled_by)"
         ]
       }

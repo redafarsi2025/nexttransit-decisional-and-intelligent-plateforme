@@ -882,7 +882,7 @@ describe('aucune fuite entre deux clients', () => {
       updatable: 'outcome',
       row: async (tenant) => {
         const { id, asset, author } = await reportedDefectIn(tenant);
-        return { kind: 'STOP', asset_id: asset, defect_id: id, happened_at: new Date(Date.now() - 60_000), reported_by: author };
+        return { kind: 'STOP', asset_id: asset, defect_id: id, happened_at: new Date(Date.now() - 60_000), time_doubtful: false, reported_by: author };
       },
       foreign: { column: 'reported_by', target: newMember },
     },

@@ -631,8 +631,8 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
     const to = (cookie: string, status: string, reason: string | null = null) =>
       send(cookie, 'POST', `${order}/status`, { to: status, reason });
     expect(errorOf(await to(technician.cookie, 'APPROVED'))).toBe('403 access_denied');
-    expect((await to(chief.cookie, 'APPROVED')).status).toBe(204);
-    expect((await to(technician.cookie, 'IN_PROGRESS')).status).toBe(204);
+    expect((await to(chief.cookie, 'APPROVED')).status).toBe(200);
+    expect((await to(technician.cookie, 'IN_PROGRESS')).status).toBe(200);
     expect(errorOf(await to(technician.cookie, 'TO_VERIFY'))).toBe('422 rule_violated maintenance.work_order_incomplete');
     // Pendant l'ordre ouvert, l'immobilisation ne se termine pas directement.
     expect(
@@ -652,7 +652,7 @@ describe('anomalies et immobilisations (mission 2.3)', () => {
     expect(
       (await send(technician.cookie, 'POST', `${order}/findings`, { cause: 'Plaquettes usées', confidence: 'CONFIRMED' })).status,
     ).toBe(204);
-    expect((await to(technician.cookie, 'TO_VERIFY')).status).toBe(204);
+    expect((await to(technician.cookie, 'TO_VERIFY')).status).toBe(200);
     expect(errorOf(await send(technician.cookie, 'POST', `${order}/release`, { exceptionReason: null, note: null }))).toBe(
       '403 access_denied',
     );

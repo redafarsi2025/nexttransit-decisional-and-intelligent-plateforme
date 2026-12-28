@@ -22,7 +22,6 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 | `nodemailer` | 10.6.8 | MIT-0 | github.com/nodemailer/nodemailer | Envoi des e-mails par SMTP, par le worker seulement. Accord du 20/12/2026 |
 | `uqr` | 0.1.3 | MIT | github.com/unjs/uqr | QR code du lien `otpauth://` à l'activation du second facteur, calculé dans le navigateur : le secret ne part vers aucun service. Aucune dépendance indirecte. Accord écrit de Redha du 21/12/2026. Depuis la mission 3.8, dessine aussi les étiquettes des équipements |
 | `idb` | 8.0.4 | ISC | github.com/jakearchibald/idb | IndexedDB du navigateur, avec des promesses et des types : saisies gardées sans réseau (mission 3.8). Prévue par `docs/gate-0/05-dependances.md`. Aucune dépendance indirecte |
-| `fake-indexeddb` | 6.2.9 | Apache-2.0 | github.com/dumbmatter/fakeIndexedDB | Essais seulement : une base IndexedDB en mémoire pour essayer ce que le téléphone garde (mission 3.8). Aucune dépendance, jamais livrée. Décidé par Claude sur délégation |
 
 **Polices (fichiers, pas des paquets) :** IBM Plex Sans et IBM Plex Sans Arabic, graisses 400, 500 et 600, licence SIL OFL 1.1 (`apps/web/src/app/fonts/`, avec `LICENSE-IBM-Plex.txt`). Prévues par `docs/gate-0/05-dependances.md` et reprises de l'ancien dépôt selon la fiche 3.3 du Gate 0. Servies par le site, sans appel externe.
 
@@ -35,6 +34,7 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 | `dbmate` | 2.39.0 | MIT | github.com/amacneil/dbmate | Migrations (ADR-016) |
 | `vitest` | 5.1.2 | MIT | github.com/vitest-dev/vitest | Essais |
 | `testcontainers` | 12.2.3 | MIT | github.com/testcontainers/testcontainers-node | Base et Valkey neufs pour les essais |
+| `fake-indexeddb` | 6.2.9 | Apache-2.0 | github.com/dumbmatter/fakeIndexedDB | Essais seulement : une base IndexedDB en mémoire pour essayer ce que le téléphone garde (mission 3.8). Aucune dépendance, jamais livrée. Décidé par Claude sur délégation |
 | `eslint`, `@eslint/js` | 10.17.0, 10.0.1 | MIT | github.com/eslint/eslint | Style de code |
 | `typescript-eslint` | 8.76.0 | MIT | github.com/typescript-eslint/typescript-eslint | Règles qui lisent les types |
 | `dependency-cruiser` | 18.9.1 | MIT | github.com/sverweij/dependency-cruiser | Frontières entre modules |

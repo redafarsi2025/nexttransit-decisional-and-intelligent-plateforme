@@ -46,6 +46,7 @@ Tailles compressées ; l'espace occupé sur le disque est plus grand. **L'essai 
 | Journaux | `pino` | 10.4.0 | MIT |
 | Traces | `@opentelemetry/sdk-node` | 0.303.0 | Apache-2.0 |
 | Tests | `vitest`, `fast-check`, `testcontainers` | 5.1.2, 5.0.1, 12.2.3 | MIT |
+| Tests | `fake-indexeddb` (décidé par Claude sur délégation le 28/12/2026, mission 3.8, à revoir par Redha) | 6.2.9 | Apache-2.0 |
 | Parcours navigateur | `@playwright/test` | 1.66.1 | Apache-2.0 |
 | Qualité | `eslint`, `typescript-eslint`, `dependency-cruiser` | 10.17.0, 8.76.0, 18.9.1 | MIT |
 | Cartes (3.40) | `maplibre-gl` | 6.23.0 | BSD-3-Clause |
