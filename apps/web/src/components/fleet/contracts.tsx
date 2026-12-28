@@ -35,6 +35,7 @@ import {
   type Active,
 } from './common';
 import { card } from '../card';
+import { AttachmentsCard } from './attachments';
 import { ContractCasesPanel } from './decision-cases';
 import { listHref } from './expense-criteria';
 import { SubjectIndicators } from './indicators';
@@ -622,6 +623,7 @@ function ContractPage({ id, active }: { id: string; active: Active }) {
             </section>
             <Confirmation key={data.version} data={data} active={active} onChanged={refresh} />
           </div>
+          <AttachmentsCard target="CONTRACT" targetId={id} active={active} />
           {can('contract.manage') && !data.closed && <EditContract key={`edit-${String(data.version)}`} data={data} onChanged={refresh} />}
           {can('contract.manage') && <Closing path={`/contracts/${id}/status`} record={data} onChanged={refresh} />}
         </View>

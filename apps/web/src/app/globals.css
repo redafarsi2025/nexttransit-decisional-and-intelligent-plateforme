@@ -95,6 +95,7 @@ a:hover { color: var(--accent-hover); }
 .notice { border-inline-start: 4px solid var(--danger); padding-inline-start: 0.75rem; margin: 0; }
 .secret code, .codes code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 1.05rem; letter-spacing: 0.05em; }
 .codes { columns: 2; padding-inline-start: 1.25rem; }
+.attached-image { display: block; max-inline-size: 100%; max-block-size: 28rem; margin-block-start: 0.5rem; border: 1px solid var(--line); border-radius: 4px; }
 .qr { display: block; inline-size: min(100%, 16rem); block-size: auto; border: 1px solid var(--line); border-radius: 4px; }
 h3 { font-size: 1rem; margin-block: 1.25rem 0.5rem; }
 .choices { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0 0 0.5rem; padding: 0; }
@@ -303,6 +304,7 @@ tr.quarantined td { background: #fffbeb; }
 .defect-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
 .defect-list > li { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.75rem 1rem; display: grid; gap: 0.5rem; }
 .defect-list .description { white-space: pre-line; margin: 0; }
+.defect-list > li > button.link { justify-self: start; }
 .facts .description { white-space: pre-line; }
 .defect-head { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 /* Le prix de chaque choix : quatre colonnes sur un grand écran, une seule sur un téléphone. */

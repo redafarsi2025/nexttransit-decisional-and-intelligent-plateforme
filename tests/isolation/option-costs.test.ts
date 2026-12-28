@@ -407,7 +407,7 @@ describe('droits et corrections', () => {
     expect(await choose(second)).toBe('decision.option_replaced');
     expect(await choose(options.at(-1)?.id as DecisionOptionId)).toBe('accepté');
     const { rows } = await admin.query<{ inputs: { format: string; versions: unknown; options: Record<string, unknown>[] } }>('SELECT inputs FROM decision.decision WHERE case_id = $1', [caseId]);
-    expect(rows[0]?.inputs).toMatchObject({ format: 'case_inputs/6', versions: { calculations: [{ id: 'OPTION_COST', version: 1 }] } });
+    expect(rows[0]?.inputs).toMatchObject({ format: 'case_inputs/7', versions: { calculations: [{ id: 'OPTION_COST', version: 1 }] } });
     expect(rows[0]?.inputs.options.at(-1)).toMatchObject({ kind: 'INSPECT', course: null, replacesId: second, costLines: null, netCost: null, subjectStopped: false });
   });
 

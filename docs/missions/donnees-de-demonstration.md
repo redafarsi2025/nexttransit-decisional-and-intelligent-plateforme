@@ -119,6 +119,8 @@ Demande du porteur, 23/12/2026 : « Revérifier les montants, il faut que ce soi
 
 **Documents et affectations (3.7).** `chapters/documents.ts` et `chapters/custody.ts`. Préavis de 30 jours : un exemple de réglage, à confirmer par Akram. Numéros, organismes et dates inventés. Un contrôle technique expiré, une vignette qui finit bientôt, une assurance jamais enregistrée et une autre sans date de fin sont exprès. Les conducteurs se nomment « Conducteur démo 1 (fictif) » ; la référence de la formalité est fictive et le dit : elle ne remplace aucune déclaration réelle. Le produit ne propose aucune de ces valeurs.
 
+**Pièces jointes (3.36).** `chapters/attachments.ts`, et des gestes dans `workshop.ts`, `decisions.ts` et `follow-up.ts`. Les fichiers sont fabriqués par `tools/demo/files.ts`, marqués DEMO : une facture, un contrat signé, un devis, un relevé signé et deux photos. `pnpm demo:load` attend l'antivirus jusqu'à trois minutes ; s'il ne répond pas, ou si ses signatures ont plus de 7 jours, la démonstration se charge sans fichiers et le dit. `pnpm demo:remove` retire aussi les fichiers du stockage.
+
 **Plafond.** Les 200 000 DA du responsable de parc sont un exemple de réglage : le produit n'en propose aucun.
 
 **Cible.** La direction fictive vise 95 % de disponibilité : un exemple de réglage, confirmé par le porteur le 23/12/2026. Le produit ne propose aucune cible.

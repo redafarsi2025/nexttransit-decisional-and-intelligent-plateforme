@@ -42,6 +42,7 @@ export type DecisionId = Id<'DecisionId'>;
 export type DecisionActionId = Id<'DecisionActionId'>;
 export type DecisionOutcomeId = Id<'DecisionOutcomeId'>;
 export type KpiResultId = Id<'KpiResultId'>;
+export type AttachmentId = Id<'AttachmentId'>;
 export type AlertId = Id<'AlertId'>;
 export type RuleExceptionId = Id<'RuleExceptionId'>;
 

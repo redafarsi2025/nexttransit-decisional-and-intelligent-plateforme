@@ -1,3 +1,5 @@
+import type { AntivirusSettings, StorageSettings } from '@nexttransit/evidence';
+import { settings } from '@nexttransit/settings';
 import { isIP } from 'node:net';
 
 export interface ApiConfig {
@@ -12,6 +14,15 @@ export interface ApiConfig {
   secondFactorKey: string;
   /** Limites techniques d'un fichier importé, sans valeur par défaut dans le code : `.env` les donne. */
   importLimits: { maxBytes: number; maxRows: number };
+  /** Pièces jointes : les adresses et les secrets viennent de `.env`, les limites des réglages de la plateforme. */
+  files: {
+    storage: StorageSettings;
+    antivirus: AntivirusSettings;
+    maxBytes: number;
+    /** Clé des liens signés : 32 octets en base64url. */
+    linkKey: string;
+    linkSeconds: number;
+  };
   /** Liste explicite des relais de confiance autorisés à transmettre `X-Forwarded-For`. `false` par défaut. */
   trustProxy: string[] | false;
 }
@@ -68,6 +79,29 @@ export function parseTrustProxy(value: string | undefined): string[] | false {
   return entries;
 }
 
+/** « hôte:port » de l'antivirus. */
+function readAntivirusAddress(env: Env): { host: string; port: number } {
+  const [, host, port] = /^([^\s:/]+|\[[0-9a-f:]+\]):(\d+)$/i.exec(required(env, 'ANTIVIRUS_ADDRESS')) ?? [];
+  if (!host || !port) throw new Error('ANTIVIRUS_ADDRESS doit avoir la forme hôte:port');
+  return { host: host.replace(/^\[|\]$/g, ''), port: Number(port) };
+}
+
+function readFiles(env: Env): ApiConfig['files'] {
+  const { maxMebibytes, linkSeconds, signatureMaxDays, antivirusTimeoutSeconds, storageTimeoutSeconds } = settings.files;
+  return {
+    storage: {
+      endpoint: new URL(required(env, 'FILES_URL')).origin,
+      accessKey: required(env, 'FILES_ACCESS_KEY'),
+      secretKey: required(env, 'FILES_SECRET_KEY'),
+      timeoutSeconds: storageTimeoutSeconds,
+    },
+    antivirus: { ...readAntivirusAddress(env), timeoutSeconds: antivirusTimeoutSeconds, signatureMaxDays },
+    maxBytes: maxMebibytes * 1024 * 1024,
+    linkKey: required(env, 'FILE_LINK_KEY'),
+    linkSeconds,
+  };
+}
+
 export function readConfig(env: Env): ApiConfig {
   return {
     appDatabaseUrl: required(env, 'DATABASE_URL_APP'),
@@ -76,6 +110,7 @@ export function readConfig(env: Env): ApiConfig {
     webOrigin: new URL(required(env, 'WEB_ORIGIN')).origin,
     secondFactorKey: required(env, 'SECOND_FACTOR_KEY'),
     importLimits: { maxBytes: positive(env, 'IMPORT_MAX_BYTES'), maxRows: positive(env, 'IMPORT_MAX_ROWS') },
+    files: readFiles(env),
     trustProxy: parseTrustProxy(env['TRUST_PROXY']),
   };
 }

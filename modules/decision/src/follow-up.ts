@@ -14,6 +14,7 @@ import {
 } from '@nexttransit/database';
 import {
   AccessDenied,
+  type AttachmentId,
   type ContractId,
   type DecisionActionId,
   type DecisionCaseId,
@@ -112,6 +113,8 @@ export type ActionProof =
   | { kind: 'EXPENSE'; expenseId: ExpenseId }
   /** La fiche du contrat du dossier, changée depuis la décision. */
   | { kind: 'CONTRACT'; doneOn: string }
+  /** Un fichier joint au dossier depuis la décision. */
+  | { kind: 'FILE'; attachmentId: AttachmentId; doneOn: string }
   /** Une déclaration, sans enregistrement : elle se voit comme telle. */
   | { kind: 'STATEMENT'; statement: string; doneOn: string };
 export type ActionChange = {
@@ -181,6 +184,7 @@ export async function changeAction(
           work_order_id: proof.kind === 'WORK_ORDER' ? proof.workOrderId : null,
           expense_id: proof.kind === 'EXPENSE' ? proof.expenseId : null,
           contract_id: proof.kind === 'CONTRACT' ? target.contractId : null,
+          attachment_id: proof.kind === 'FILE' ? proof.attachmentId : null,
           statement: proof.kind === 'STATEMENT' ? paragraph(proof.statement) : null,
           // Le jour d'un ordre ou d'une dépense vient de l'enregistrement : la base le pose.
           done_on: 'doneOn' in proof ? proof.doneOn : null,
@@ -218,6 +222,7 @@ function provingOrders(reader: Reader, target: Target, decisionId: DecisionId) {
 /** Une preuve se cite seulement si la personne la lit ; la base vérifie ensuite qu'elle prouve bien l'action. */
 async function demandProof(transaction: TenantTransaction, reader: Reader, target: Target, decisionId: DecisionId, proof: ActionProof): Promise<void> {
   if (proof.kind === 'CONTRACT' && target.contractId === null) refuse('decision.action_proof');
+  // Un fichier du dossier : qui lit le dossier le lit, et la base vérifie qu'il est bien de ce dossier.
   if (proof.kind !== 'WORK_ORDER' && proof.kind !== 'EXPENSE') return;
   const { rows } = await sql`SELECT FROM ${
     proof.kind === 'WORK_ORDER'
@@ -234,7 +239,7 @@ export async function listProofs(
   actionId: DecisionActionId,
   { limit }: { limit: number },
 ): Promise<ActionProofsResponse> {
-  const { decisionId, target } = await actionForChange(transaction, actionId);
+  const { caseId, decisionId, target } = await actionForChange(transaction, actionId);
   if (!(await allowed(caller, 'decision_case.read', target))) throw new AccessDenied();
   const { rows: workOrders } = await sql<ActionProofsResponse['workOrders'][number]>`
     SELECT w.id, w.number, s.internal_code AS "assetCode", ${dayOf(sql`decision.local_day(w.tenant_id, w.closed_at)`)} AS "closedOn"
@@ -243,6 +248,13 @@ export async function listProofs(
     SELECT e.id, ${dayOf(sql`e.spent_on`)} AS "spentOn", (SELECT c.name FROM assets.expense_category c
       WHERE c.tenant_id = e.tenant_id AND c.id = e.category_id) AS category, trim_scale(e.amount)::text AS amount, e.currency
     FROM ${provingExpenses(caller, target, decisionId)} ORDER BY e.spent_on DESC, e.id DESC LIMIT ${limit}`.execute(transaction);
+  const pricesHidden = !(await caller.can('expense.read', target.site));
+  const { rows: files } = await sql<ActionProofsResponse['files'][number]>`
+    SELECT f.id, f.file_name AS "fileName", f.nature, ${dayOf(sql`decision.local_day(f.tenant_id, f.created_at)`)} AS "addedOn"
+    FROM evidence.attachment f JOIN decision.decision d ON d.tenant_id = f.tenant_id AND d.id = ${decisionId}
+    WHERE f.case_id = ${caseId} AND f.withdrawn_at IS NULL AND f.created_at >= d.decided_at
+      AND NOT (${pricesHidden}::boolean AND f.nature IN ('INVOICE', 'QUOTE'))
+    ORDER BY f.created_at DESC, f.id DESC LIMIT ${limit}`.execute(transaction);
   const { rows } = await sql<Pick<ActionProofsResponse, 'contractChanged' | 'decidedOn' | 'today'>>`
     SELECT ${dayOf(sql`decision.local_day(d.tenant_id, d.decided_at)`)} AS "decidedOn", ${dayOf(sql`decision.today(d.tenant_id)`)} AS today,
       coalesce((SELECT decision.contract_changed(k, d.inputs -> 'contractNow') FROM commercial.contract k
@@ -250,7 +262,7 @@ export async function listProofs(
     FROM decision.decision d WHERE d.id = ${decisionId}`.execute(transaction);
   const [dates] = rows;
   if (!dates) throw new AccessDenied();
-  return { workOrders, expenses, ...dates };
+  return { workOrders, expenses, files, ...dates };
 }
 
 /**
@@ -359,6 +371,8 @@ interface ActionRow extends Omit<FollowUp['actions'][number], 'proof'> {
   snapshot: Record<string, unknown> | null;
   /** La dépense qui prouve l'action a été annulée depuis ; `null` : la personne ne lit pas les dépenses de son lieu. */
   expense_cancelled: boolean | null;
+  /** Le fichier du dossier qui prouve l'action, tel qu'il est aujourd'hui. */
+  file: Omit<Extract<NonNullable<FollowUp['actions'][number]['proof']>, { kind: 'FILE' }>, 'kind'> | null;
 }
 
 const actionColumns = (reader: Reader) => sql`a.id, a.position, a.summary, ${memberJson(sql`a.owner_id`)} AS owner,
@@ -385,6 +399,8 @@ export async function readFollowUp(
     SELECT ${actionColumns(reader)}, a.version, ${dayOf(sql`a.done_on`)} AS "doneOn", a.proof_kind, a.work_order_id, a.contract_id,
       a.statement, a.snapshot, (SELECT x.cancelled_at IS NOT NULL FROM assets.expense x WHERE x.tenant_id = a.tenant_id AND x.id = a.expense_id
         AND x.org_node_id IN ${reader.visibleNodes('expense.read')}) AS expense_cancelled,
+      (SELECT json_build_object('attachmentId', f.id, 'fileName', f.file_name, 'nature', f.nature, 'withdrawn', f.withdrawn_at IS NOT NULL)
+        FROM evidence.attachment f WHERE f.tenant_id = a.tenant_id AND f.id = a.attachment_id) AS file,
       (SELECT json_agg(json_build_object('kind', h.kind, 'at', h.at, 'actor', ${memberJson(sql`h.actor_id`)}, 'note', h.note,
           'owner', ${memberJson(sql`h.owner_id`)}, 'dueOn', ${dayOf(sql`h.due_on`)}) ORDER BY h.id)
         FROM decision.action_event h WHERE h.tenant_id = a.tenant_id AND h.action_id = a.id) AS history
@@ -403,9 +419,9 @@ export async function readFollowUp(
   return {
     followUp: {
       ...stage,
-      actions: actions.map(({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_cancelled, ...action }) => ({
+      actions: actions.map(({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_cancelled, file, ...action }) => ({
         ...action,
-        proof: proofOf({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_cancelled }),
+        proof: proofOf({ proof_kind, work_order_id, contract_id, statement, snapshot, expense_cancelled, file }),
       })),
       outcomes: outcomes.map((outcome) => ({ ...outcome, cost: costs.get(outcome.position) ?? { state: 'UNSAID' } })),
     },
@@ -413,7 +429,7 @@ export async function readFollowUp(
   };
 }
 
-function proofOf(row: Pick<ActionRow, 'proof_kind' | 'work_order_id' | 'contract_id' | 'statement' | 'snapshot' | 'expense_cancelled'>): FollowUp['actions'][number]['proof'] {
+function proofOf(row: Pick<ActionRow, 'proof_kind' | 'work_order_id' | 'contract_id' | 'statement' | 'snapshot' | 'expense_cancelled' | 'file'>): FollowUp['actions'][number]['proof'] {
   // Un relevé figé par la base : sa forme dépend du genre de preuve (decision.guard_action).
   const facts = row.snapshot ?? {};
   switch (row.proof_kind) {
@@ -423,6 +439,9 @@ function proofOf(row: Pick<ActionRow, 'proof_kind' | 'work_order_id' | 'contract
       return { kind: 'EXPENSE', expense: row.expense_cancelled === null ? null : { ...(facts as { spentOn: string; amount: string; currency: string }), cancelled: row.expense_cancelled } };
     case 'CONTRACT':
       return { kind: 'CONTRACT', contractId: row.contract_id as ContractId, code: facts['code'] as string };
+    case 'FILE':
+      // La clé étrangère garantit la fiche ; elle reste, même retirée.
+      return row.file && { kind: 'FILE', ...row.file };
     case 'STATEMENT':
       return { kind: 'STATEMENT', statement: row.statement ?? '' };
     case null:

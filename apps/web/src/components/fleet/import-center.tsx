@@ -14,23 +14,9 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { Link, useRouter } from '../../i18n/navigation';
 import { post, type Answer } from '../../lib/api';
+import { base64Of } from '../../lib/files';
 import { card } from '../card';
 import { Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad } from './common';
-
-/** Le contenu d'un fichier en base64, lu dans le navigateur : rien ne part avant l'envoi du formulaire. */
-function base64Of(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const { result } = reader;
-      resolve(typeof result === 'string' ? result.replace(/^data:[^,]*,/, '') : '');
-    };
-    reader.onerror = () => {
-      reject(reader.error ?? new Error('file read failed'));
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 const siteHints = {
   ASSET_REGISTER: 'siteRequired',

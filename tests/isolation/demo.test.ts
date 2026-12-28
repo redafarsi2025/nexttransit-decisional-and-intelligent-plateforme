@@ -39,14 +39,16 @@ import {
   workOrdersResponse,
 } from '@nexttransit/contracts';
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sectors } from '../../tools/demo/sectors.ts';
 import type { DemoTarget } from '../../tools/demo/session.ts';
 import { emailOf, loadDemo, persons, removeDemo, targetFaults } from '../../tools/demo/tenants.ts';
+import { startStorageOnly } from './files.ts';
 import { call, fleetOf } from './fleet.ts';
 import { newSecondFactorKey, newSecret, startProduct, webOrigin, type Product } from './product.ts';
 
 let product: Product;
+let fileServices: Awaited<ReturnType<typeof startStorageOnly>>;
 let admin: pg.Client;
 let target: DemoTarget;
 let before: Map<string, string>;
@@ -119,6 +121,7 @@ async function misplaced(): Promise<unknown[]> {
      UNION ALL SELECT 'réglage du gasoil ' || asset_id FROM assets.fuel_setting WHERE created_at > now() - interval '30 days'
      UNION ALL SELECT 'document ' || reference FROM assets.asset_document
        WHERE created_at > now() - interval '30 days' OR withdrawn_at < created_at OR valid_from > (created_at AT TIME ZONE 'Africa/Algiers')::date
+     UNION ALL SELECT 'fichier ' || file_name FROM evidence.attachment WHERE created_at > now() - interval '6 hours'
      UNION ALL SELECT 'transfert ' || reason FROM assets.asset_movement
        WHERE departed_at > created_at OR arrived_at > received_at OR received_at < created_at OR created_at > now() - interval '6 hours'
      UNION ALL SELECT 'affectation ' || id FROM assets.asset_assignment
@@ -129,7 +132,7 @@ async function misplaced(): Promise<unknown[]> {
 }
 
 beforeAll(async () => {
-  product = await startProduct();
+  [product, fileServices] = await Promise.all([startProduct(), startStorageOnly()]);
   const { database, valkey } = product;
   // Un vrai client, avec son parc et son fichier, que rien ne doit toucher.
   const owner = await product.signUp();
@@ -146,6 +149,7 @@ beforeAll(async () => {
       secondFactorKey: newSecondFactorKey(),
       importLimits: { maxBytes: 1024 * 1024, maxRows: 1000 },
       trustProxy: false,
+      files: fileServices.files,
     },
     workerDatabaseUrl: database.urlOf('nt_worker'),
     adminDatabaseUrl: database.urlOf('postgres'),
@@ -158,7 +162,7 @@ beforeAll(async () => {
 }, 300_000);
 
 afterAll(async () => {
-  await product.stop();
+  await Promise.all([product.stop(), fileServices.stop()]);
 });
 
 describe('Données de démonstration', () => {
@@ -486,7 +490,7 @@ describe('Données de démonstration', () => {
        FROM iam.user_identity u WHERE u.email = $2`,
       [real.id, emailOf(sector, 'admin')],
     );
-    await expect(removeDemo(target.adminDatabaseUrl)).rejects.toThrow('Rien n’a été retiré');
+    await expect(removeDemo(target)).rejects.toThrow('Rien n’a été retiré');
     await asSuperuser(
       `DELETE FROM iam.tenant_membership WHERE tenant_id = $1 AND user_id = (SELECT id FROM iam.user_identity WHERE email = $2)`,
       [real.id, emailOf(sector, 'admin')],
@@ -514,7 +518,7 @@ describe('Données de démonstration', () => {
     );
     await admin.query('COMMIT');
     expect(rows).toHaveLength(1);
-    await expect(removeDemo(target.adminDatabaseUrl)).rejects.toThrow('Rien n’a été retiré');
+    await expect(removeDemo(target)).rejects.toThrow('Rien n’a été retiré');
     const { rows: kept } = await admin.query(`SELECT FROM iam.tenant WHERE name LIKE 'DÉMO %'`);
     expect(kept).toHaveLength(sectors.length);
     await admin.query('BEGIN');
@@ -523,10 +527,37 @@ describe('Données de démonstration', () => {
     await admin.query('COMMIT');
   });
 
-  it('se retire sans laisser une ligne, et sans en changer une seule', async () => {
-    expect(await removeDemo(target.adminDatabaseUrl)).toBe(sectors.length);
+  it('montre des fichiers de chaque genre, dont un prouve une action ; leurs octets sont dans le stockage', async () => {
+    const { rows } = await admin.query<{ tenant: string; natures: string[]; count: number; proven: number }>(
+      `SELECT f.tenant_id AS tenant, array_agg(DISTINCT f.nature ORDER BY f.nature) AS natures, count(*)::int AS count,
+         (SELECT count(*)::int FROM decision.action a WHERE a.tenant_id = f.tenant_id AND a.proof_kind = 'FILE') AS proven
+       FROM evidence.attachment f GROUP BY f.tenant_id`,
+    );
+    expect(rows).toHaveLength(sectors.length);
+    for (const { tenant, natures, count, proven } of rows) {
+      expect(natures).toEqual(['INVOICE', 'PHOTO', 'PHOTO_AFTER', 'QUOTE', 'SIGNED_DOCUMENT']);
+      expect(proven).toBe(1);
+      expect(await fileServices.stored(tenant)).toHaveLength(count);
+    }
+  });
+
+  it('se retire sans laisser une ligne ni un fichier, et sans en changer une seule', async () => {
+    const { rows: tenants } = await admin.query<{ id: string }>('SELECT DISTINCT tenant_id AS id FROM evidence.attachment');
+    expect(await removeDemo(target)).toBe(sectors.length);
+    for (const { id } of tenants) expect(await fileServices.stored(id)).toEqual([]);
     expect(await fingerprints(true)).toEqual(before);
-    expect(await removeDemo(target.adminDatabaseUrl)).toBe(0);
+    expect(await removeDemo(target)).toBe(0);
+  });
+
+  it('se charge sans aucun fichier quand l’antivirus n’est pas prêt, et le dit', async () => {
+    const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const antivirus = { ...target.api.files.antivirus, port: 1 };
+    const without = { ...target, api: { ...target.api, files: { ...target.api.files, antivirus } }, antivirusWaitSeconds: 0 };
+    await loadDemo(without, password, { only: sectors.slice(0, 1) });
+    expect(said).toHaveBeenCalledWith(expect.stringContaining('Antivirus injoignable'));
+    said.mockRestore();
+    expect((await admin.query('SELECT FROM evidence.attachment')).rowCount).toBe(0);
+    expect(await removeDemo(target)).toBe(1);
   });
 
   it('un chargement interrompu ne laisse rien', async () => {
@@ -540,7 +571,7 @@ describe('Données de démonstration', () => {
   it.each([0, 1, 2, 3, 4, 5, 6])('se charge quel que soit le jour de la semaine (repos décalé : %i)', async (restDay) => {
     await expect(loadDemo(target, password, { only: sectors.slice(restDay % 3, (restDay % 3) + 1), restDay })).resolves.toHaveLength(1);
     expect(await misplaced()).toEqual([]);
-    expect(await removeDemo(target.adminDatabaseUrl)).toBe(1);
+    expect(await removeDemo(target)).toBe(1);
   });
 
   it('ne se charge que sur la base d’un poste ou d’un serveur déclaré d’essai', () => {

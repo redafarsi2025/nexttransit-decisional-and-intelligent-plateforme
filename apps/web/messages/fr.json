@@ -497,7 +497,7 @@
       "closure": "Éléments de clôture",
       "present": "Présent",
       "absent": "Manquant",
-      "photoDeferred": "Photo après réparation : pas encore demandée, le stockage des fichiers n'est pas encore choisi.",
+      "photoOptional": "Une photo après réparation se joint dans l’onglet « Constats », avant la signature. Elle n’est pas obligatoire.",
       "release": "Remise en service",
       "releaseLead": "Signée par une autre personne que celle qui a réparé (§30.9). La signature clôt l'ordre et résout ses anomalies. Elle termine la panne de l'actif si l'anomalie qui l'a causée est résolue, si aucune autre anomalie critique ne reste et si aucun autre ordre n'est ouvert ; toute autre immobilisation se termine depuis la fiche de l'actif.",
       "workedByMe": "Vous avez saisi du temps sur cet ordre : votre signature demande un motif d'exception, gardé et visible.",
@@ -796,7 +796,7 @@
       "notCorroborated": "Non confirmée par une autre personne",
       "evidenceAdd": "Ajouter une preuve",
       "evidenceSource": "Preuve",
-      "photoDeferred": "Photos et fichiers : pas encore possibles, leur stockage n’est pas encore choisi.",
+      "filesBelow": "Une photo, un devis ou une facture se joint plus bas, dans « Fichiers joints ».",
       "statement": "Ce que vous affirmez",
       "statementHint": "Un fait, dans vos mots.",
       "evidenceSubmit": "Ajouter la preuve",
@@ -961,6 +961,7 @@
       "WORK_ORDER": "Ordre de travail signé",
       "EXPENSE": "Dépense enregistrée",
       "CONTRACT": "Fiche du contrat, changée depuis la décision",
+      "FILE": "Fichier joint au dossier",
       "STATEMENT": "Déclaration, sans enregistrement"
     },
     "result": {
@@ -1002,7 +1003,7 @@
       "done": "Dire que l’action est faite",
       "doneOn": "Faite le",
       "proof": "Preuve",
-      "proofHint": "Un enregistrement fait depuis la décision, sur le sujet du dossier. Les fichiers et photos ne sont pas encore possibles.",
+      "proofHint": "Un enregistrement fait depuis la décision, sur le sujet du dossier, ou un fichier joint depuis dans l’onglet « Preuves ».",
       "declared": "Déclaré, sans enregistrement",
       "expenseHidden": "Vous ne pouvez pas lire cette dépense.",
       "statement": "Ce qui a été fait",
@@ -1588,7 +1589,8 @@
       "unavailable": "Service momentanément indisponible. Réessayez dans un instant.",
       "not_found": "Introuvable.",
       "internal": "Une erreur est survenue. Réessayez.",
-      "network": "Connexion au serveur impossible. Vérifiez votre réseau."
+      "network": "Connexion au serveur impossible. Vérifiez votre réseau.",
+      "files_unavailable": "Les fichiers ne sont pas disponibles pour le moment. Rien n’a été gardé. Réessayez dans quelques minutes."
     }
   },
   "Showcase": {
@@ -3636,6 +3638,53 @@
     },
     "noName": "N'écrivez le nom de personne.",
     "exited": "Sorti du parc"
+  },
+  "Attachments": {
+    "title": "Fichiers joints",
+    "none": "Aucun fichier joint.",
+    "pricesHidden": "Des factures ou des devis sont joints ici. Les lire demande l’accès aux dépenses.",
+    "add": "Joindre un fichier",
+    "natureLabel": "Ce que c’est",
+    "file": "Fichier",
+    "fileHint": "Photo JPEG ou PNG, ou document PDF. {size} au plus.",
+    "privacy": "La position et l’appareil sont retirés des photos. Un antivirus contrôle chaque fichier avant qu’il soit gardé.",
+    "submit": "Joindre",
+    "saved": "Fichier contrôlé et joint.",
+    "open": "Ouvrir",
+    "close": "Fermer",
+    "formerMember": "ancien membre",
+    "added": "joint par <name></name>, le <date></date>",
+    "photoAfter": "Une photo après réparation est jointe.",
+    "noPhotoAfter": "Aucune photo après réparation n’est jointe.",
+    "withdraw": "Retirer ce fichier",
+    "withdrawReason": "Pourquoi le retirer",
+    "withdrawHint": "Il ne s’ouvrira plus. Son nom, son auteur et votre motif restent visibles.",
+    "withdrawSubmit": "Retirer",
+    "withdrawn": "Retiré",
+    "withdrawnBy": "Retiré par <name></name>, le <date></date> : <reason></reason>",
+    "nature": {
+      "PHOTO": "Photo",
+      "PHOTO_AFTER": "Photo après réparation",
+      "INVOICE": "Facture",
+      "QUOTE": "Devis",
+      "SIGNED_DOCUMENT": "Document signé",
+      "OTHER": "Autre"
+    },
+    "refusal": {
+      "file_empty": "Le fichier est vide.",
+      "file_too_large": "Le fichier dépasse la taille permise.",
+      "file_type": "Seuls une photo JPEG ou PNG et un document PDF sont acceptés.",
+      "file_unreadable": "Le fichier est abîmé ou incomplet.",
+      "file_protected": "Le fichier est protégé par un mot de passe ou trop complexe : l’antivirus ne peut pas le contrôler. Joignez une version sans protection.",
+      "file_infected": "L’antivirus a reconnu un fichier dangereux. Il n’a pas été gardé. Prévenez la personne qui vous l’a envoyé.",
+      "file_exists": "Ce fichier est déjà joint ici.",
+      "file_withdrawn": "Ce fichier a été retiré.",
+      "file_kept": "Ce fichier a servi à une signature ou à une décision : il ne se retire plus.",
+      "photo_expected": "Une photo est un fichier JPEG ou PNG. Pour un PDF, choisissez un autre genre.",
+      "nature_refused": "Ce genre de fichier ne se joint pas ici.",
+      "record_closed": "Cet enregistrement est clos ou attend une décision : ses fichiers ne changent plus.",
+      "too_many": "{filesMax} fichiers sont déjà joints ici : c’est le maximum."
+    }
   },
   "Views": {
     "sections": "Parties de la page",

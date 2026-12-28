@@ -91,6 +91,8 @@ export const listLimits = {
   optionCosts: 20,
   /** Lignes du coût réel relevé à une revue. */
   reviewCosts: 200,
+  /** Fichiers joints à un même enregistrement, hors ceux qui ont été retirés. */
+  attachments: 20,
   /** Coûts prévus et réels les plus récents montrés avec le suivi des décisions. */
   comparedCosts: 10,
 } as const;

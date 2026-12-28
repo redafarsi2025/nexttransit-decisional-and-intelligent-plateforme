@@ -154,6 +154,7 @@ export const errorCodes = [
   'json_required',
   'too_many_requests',
   'unavailable',
+  'files_unavailable',
   'not_found',
   'internal',
 ] as const;

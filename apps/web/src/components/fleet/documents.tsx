@@ -1,6 +1,6 @@
 'use client';
 // Documents des équipements et leurs échéances. « Expiré », « bientôt » et « absent » sont trois états, chacun avec son
-// mot ; une échéance que personne n'a écrite se dit « date à retrouver ». Aucun délai n'est proposé, aucun fichier déposé.
+// mot ; une échéance que personne n'a écrite se dit « date à retrouver ». Aucun délai n'est proposé.
 import {
   documentStates,
   earliestDay,
@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
 import { card } from '../card';
 import { Done, Submit, useSubmit } from './asset-maintenance';
+import { AttachedFiles } from './attachments';
 import { Tile } from './availability';
 import { CalendarDate, Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 import { ShortList, useToHandle } from './views';
@@ -187,7 +188,7 @@ export function AssetDocuments({ assetId, active }: { assetId: string; active: A
                 {(shown) => (
                   <ul className="issues">
                     {shown.map((one) => (
-                      <Written key={one.id} one={one} timeZone={active.timeZone} canManage={data.canManage} onChanged={reload} />
+                      <Written key={one.id} one={one} active={active} canManage={data.canManage} onChanged={reload} />
                     ))}
                   </ul>
                 )}
@@ -202,17 +203,18 @@ export function AssetDocuments({ assetId, active }: { assetId: string; active: A
 
 function Written({
   one,
-  timeZone,
+  active,
   canManage,
   onChanged,
 }: {
   one: AssetDocumentsResponse['documents'][number];
-  timeZone: string;
+  active: Active;
   canManage: boolean;
   onChanged: () => Promise<unknown>;
 }) {
   const t = useTranslations('Documents');
   const { withdrawn } = one;
+  const { timeZone } = active;
   return (
     <li>
       <bdi>{one.typeName}</bdi>
@@ -247,6 +249,7 @@ function Written({
           })}
         </span>
       )}
+      <AttachedFiles target="ASSET_DOCUMENT" targetId={one.id} active={active} />
       {canManage && !withdrawn && (
         <ReasonForm
           id={`withdraw-${one.id}`}

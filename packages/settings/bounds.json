@@ -34,6 +34,14 @@
     "pageSize": [1, 1000],
     "formMaxKibibytes": [1, 1024]
   },
+  "files": {
+    "maxMebibytes": [1, 25],
+    "signatureMaxDays": [1, 90],
+    "linkSeconds": [10, 600],
+    "antivirusTimeoutSeconds": [5, 300],
+    "storageTimeoutSeconds": [1, 120],
+    "upload": { "minutes": [1, 1440], "subject": [1, 1000] }
+  },
   "worker": { "databaseConnections": [1, 100] },
   "proposals": {
     "alertPolicy": { "criticalHours": [1, 720], "highDays": [1, 90], "mediumDays": [1, 90], "criticalBudget": [1, 100] },

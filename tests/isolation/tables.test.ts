@@ -311,6 +311,18 @@ describe('aucune fuite entre deux clients', () => {
     raised_by: author,
   });
 
+  /** La fiche d'un fichier contrôlé, sans l'enregistrement qu'il prouve. */
+  const fileRow = (tenant: string, author: string): Row => ({
+    nature: 'OTHER',
+    file_name: 'preuve.pdf',
+    mime_type: 'application/pdf',
+    size_bytes: 1000,
+    sha256: randomBytes(32).toString('hex'),
+    storage_key: `${tenant}/${randomBytes(32).toString('hex')}`,
+    scanned_with: 'Antivirus fictif',
+    created_by: author,
+  });
+
   interface TableCase {
     table: string;
     /** Ce que nt_app peut faire ; nt_worker lit seulement, sauf mention contraire. */
@@ -389,6 +401,15 @@ describe('aucune fuite entre deux clients', () => {
         created_by: await newMember(tenant),
       }),
       foreign: { column: 'asset_id', target: newAsset },
+    },
+    {
+      // Le worker n'ouvre aucun fichier.
+      table: 'evidence.attachment',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      workerOperations: [],
+      updatable: 'withdrawn_reason',
+      row: async (tenant) => ({ ...fileRow(tenant, await newMember(tenant)), defect_id: (await triagedDefectIn(tenant)).id }),
+      foreign: { column: 'defect_id', target: (tenant) => triagedDefectIn(tenant).then(({ id }) => id) },
     },
     {
       table: 'assets.asset_movement',
@@ -1216,6 +1237,7 @@ describe('aucune fuite entre deux clients', () => {
     ['assets.document_type', 'created_by'],
     ['assets.document_requirement', 'created_by'],
     ['assets.asset_document', 'created_by'],
+    ['evidence.attachment', 'created_by'],
     ['assets.asset_movement', 'created_by'],
     ['assets.asset_assignment', 'created_by'],
     ['org.legal_entity', 'created_by'],
@@ -1271,6 +1293,29 @@ describe('aucune fuite entre deux clients', () => {
     };
     expect(await attempt((await make.member(a)).id)).toBe('accepté');
     expect(await attempt((await make.member(b)).id)).toContain('23503');
+  });
+
+  // Un fichier vise un seul enregistrement parmi sept : chaque clé refuse celui d'un autre client.
+  it.each([
+    ['expense_id', 'assets.expense'],
+    ['contract_id', 'commercial.contract'],
+    ['asset_document_id', 'assets.asset_document'],
+    ['defect_id', 'maintenance.defect'],
+    ['work_order_id', 'maintenance.work_order'],
+    ['inspection_id', 'maintenance.inspection'],
+    ['case_id', 'decision.control_case'],
+  ])("la clé evidence.attachment.%s ne vise pas l'autre client", async (column, table) => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const targetIn = async (tenant: string) => {
+      const row = await cases.find((one) => one.table === table)?.row(tenant);
+      return inTenant(owner, tenant, () => insert(owner, table, { tenant_id: tenant, ...row }));
+    };
+    const attempt = async (target: string) => {
+      const row = { tenant_id: a, ...fileRow(a, await newMember(a)), [column]: target };
+      return verdict(() => inTenant(owner, a, () => insert(owner, 'evidence.attachment', row)));
+    };
+    expect(await attempt(await targetIn(a))).toBe('accepté');
+    expect(await attempt(await targetIn(b))).toContain(`23503 attachment_${column.replace(/_id$/, '')}_fkey`);
   });
 
   // L'historique du tri s'écrit seulement par le déclencheur de maintenance.defect : une ligne naît d'un tri.
@@ -1509,6 +1554,13 @@ describe('aucune fuite entre deux clients', () => {
     const contract = cases.find(({ table }) => table === 'commercial.contract');
     const theirContract = await inTenant(owner, b, async () => insert(owner, 'commercial.contract', { tenant_id: b, ...(await contract?.row(b)) }));
     expect(await proves('contract_id', 'CONTRACT', theirContract)).toContain('23503 action_contract_fkey');
+    const fileOn = async (tenant: string, caseId: string) => {
+      const row = { tenant_id: tenant, ...fileRow(tenant, await newMember(tenant)), case_id: caseId };
+      return inTenant(owner, tenant, () => insert(owner, 'evidence.attachment', row));
+    };
+    expect(await proves('attachment_id', 'FILE', await fileOn(b, (await decidedIn(b)).id))).toContain('23503 action_attachment_fkey');
+    // Le fichier d'un autre dossier du même client non plus.
+    expect(await proves('attachment_id', 'FILE', await fileOn(a, (await decidedIn(a)).id))).toContain('23514 action_proof');
     // La référence vient du dossier lui-même.
     const [one, two] = [await caseIn(a, true), await caseIn(a, true)];
     const item = async (id: string) =>

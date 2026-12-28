@@ -19,3 +19,4 @@ export {
   updateThirdParty,
 } from './third-parties.js';
 export type { NewThirdParty, ThirdPartyDetails, ThirdPartySummary } from './third-parties.js';
+export { contractFileRights } from './file-rights.js';

@@ -1,6 +1,8 @@
 // Une histoire est une suite de gestes datés. Les histoires de tous les chapitres se jouent ensemble, dans l'ordre du
 // temps : les numéros d'ordres et de dossiers se suivent alors comme chez un vrai client.
+import type { AttachmentTargetKind } from '@nexttransit/contracts';
 import type { Calendar } from './calendar.ts';
+import type { DemoFile } from './files.ts';
 import type { DemoSector } from './sectors.ts';
 import type { OpenTenant } from './session.ts';
 import type { Usage } from './usage.ts';
@@ -29,6 +31,8 @@ export interface Stage {
   get: <T>(person: Person, url: string) => Promise<T>;
   /** Un passage du moteur d'alertes. Il juge à la date du chargement : à placer dans les derniers jours. */
   watch: OpenTenant['watch'];
+  /** Joint un fichier fictif ; `null` si l'antivirus n'est pas prêt : l'histoire se raconte alors sans lui. */
+  attach: (person: Person, target: { target: AttachmentTargetKind; targetId: string }, file: DemoFile) => Promise<string | null>;
   ids: {
     entity: { nodeId: string; legalEntityId: string };
     source: string;

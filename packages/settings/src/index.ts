@@ -87,6 +87,18 @@ const settingsSchema = z.strictObject({
     /** Taille d'un envoi de formulaire, hors fichier importé. */
     formMaxKibibytes: whole,
   }),
+  /** Pièces jointes : taille, contrôle et lecture. HYPOTHÈSES, à fixer pour la production. */
+  files: z.strictObject({
+    maxMebibytes: whole,
+    /** Âge au-delà duquel les signatures de l'antivirus ne suffisent plus : le fichier est refusé, pas accepté sans contrôle. */
+    signatureMaxDays: whole,
+    /** Durée de vie d'un lien signé vers un fichier. */
+    linkSeconds: whole,
+    antivirusTimeoutSeconds: whole,
+    storageTimeoutSeconds: whole,
+    /** Envois par personne connectée. */
+    upload: z.strictObject({ ...quota, subject }),
+  }),
   worker: z.strictObject({ databaseConnections: whole }),
   /**
    * Valeurs de départ de l'annexe P, toutes des HYPOTHÈSES : l'écran les propose avec cette marque, et rien ne s'applique

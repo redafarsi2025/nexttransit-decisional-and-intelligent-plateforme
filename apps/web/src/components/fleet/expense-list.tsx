@@ -19,8 +19,10 @@ import {
   useActive,
   useDynamic,
   useLoad,
+  type Active,
 } from './common';
 import { card } from '../card';
+import { AttachedFiles } from './attachments';
 import { ExpenseLinks } from './expense-costs';
 import { listHref, type Criteria } from './expense-criteria';
 import { SubmitButton, useSend } from './fleet-settings';
@@ -93,7 +95,7 @@ export function ExpenseList({ query }: { query: Criteria }) {
               {(shown) => (
                 <Table
                   rows={shown}
-                  timeZone={active.timeZone}
+                  active={active}
                   canManage={canManage}
                   canOpenBatch={active.permissions.includes('import.read') || active.permissions.includes('import.manage')}
                   onChange={() => pageAfter(null)}
@@ -202,13 +204,13 @@ function Filters({
 
 function Table({
   rows,
-  timeZone,
+  active,
   canManage,
   canOpenBatch,
   onChange,
 }: {
   rows: readonly Expense[];
-  timeZone: string;
+  active: Active;
   canManage: boolean;
   canOpenBatch: boolean;
   onChange: () => Promise<void>;
@@ -273,7 +275,8 @@ function Table({
                 <details className="use-detail" open={noteworthy(expense)}>
                   <summary>{views('detail')}</summary>
                   <Details expense={expense} />
-                  <Origin expense={expense} timeZone={timeZone} canOpenBatch={canOpenBatch} />
+                  <Origin expense={expense} timeZone={active.timeZone} canOpenBatch={canOpenBatch} />
+                  <AttachedFiles target="EXPENSE" targetId={expense.id} active={active} />
                 </details>
               </td>
               {canManage && <td>{expense.cancelledAt === null && <Cancel id={expense.id} onDone={onChange} />}</td>}

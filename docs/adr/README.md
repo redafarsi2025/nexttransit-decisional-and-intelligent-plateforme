@@ -12,7 +12,7 @@ Les 24 décisions du §39.2, rédigées pour signature. « Proposée » : la rec
 | 006 | RLS forcée et contexte par transaction ; quatre rôles de base distincts | L'isolation ne dépend pas d'un oubli dans le code | Toute requête passe par une transaction | Acceptée, essai réussi |
 | 007 | Traccar auto-hébergé, base séparée, webhook et réconciliation ; Flespi en essais et secours | §10 | Hors du premier lot | Acceptée |
 | 008 | Jumeau DT-0 et DT-1 en H1 | Suffit aux décisions du premier lot | Aucune simulation | Acceptée |
-| 009 | Fichiers derrière une interface compatible S3. SeaweedFS dès l'étape 1, y compris en développement | Même comportement partout | 285 Mo de plus à télécharger à l'étape 1 | Après essai à l'étape 1 |
+| 009 | Fichiers derrière une interface compatible S3. SeaweedFS avec la mission 3.36, y compris en développement | Même comportement partout | 301 Mo de plus à télécharger | Acceptée le 27/12/2026 |
 | 010 | Valkey et BullMQ pour les tâches ; la base reste la source de vérité | Libre, répandu | Un service de plus à surveiller | Acceptée, essai réussi |
 | 011 | Node 26 LTS, version figée | Node 22 arrive en fin de vie le 30/04/2027 | Mise à jour du poste | Acceptée, essai réussi |
 | 012 | PostgreSQL 19 et PostGIS 3.7 ; repli documenté sur 18 | Version courante | Un mois de recul seulement | Acceptée, essai réussi |
@@ -41,4 +41,4 @@ Les 24 décisions du §39.2, rédigées pour signature. « Proposée » : la rec
 |---|---|---|
 | 019 | La même application web peut aussi être publiée pour Android dans une enveloppe (Trusted Web Activity), mission 3.42. Motif : application Android du chauffeur, demandée par le porteur | Un seul code ; l'installation sans magasin reste possible ; identifiant créé par le téléphone ; conflit montré ; pas d'application native |
 
-Signature : accord du 20/12/2026 sur l'ensemble, sauf ADR-009, qui attend l'essai de SeaweedFS (voir `docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md`, partie 6).
+Signature : accord du 20/12/2026 sur l'ensemble, sauf ADR-009, acceptée le 27/12/2026 par le porteur, avec l'accord d'Akram : stockage privé sur le serveur de l'application. SeaweedFS 4.59, essayé avec la mission 3.36 ; version choisie par Claude sur délégation, à revoir par Redha.

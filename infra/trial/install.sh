@@ -25,7 +25,7 @@ command -v ss >/dev/null || stop '« ss » est nécessaire pour vérifier les po
 
 # Un port pris par autre chose : on ne remplace jamais ce qui tourne déjà.
 if [ ! -f "$settings" ]; then
-  for port in 80 443 3100 3101 5442 6392 1026 8026; do
+  for port in 80 443 3100 3101 5442 6392 1026 8026 8343 3320; do
     [ -z "$(ss -tlnH "sport = :$port")" ] || stop "Le port $port sert déjà à un autre programme."
   done
 fi

@@ -16,7 +16,8 @@ Versions et licences relevées le 19/12/2026 dans le registre npm et sur Docker 
 | Node.js | 26 LTS | MIT | `node:26-alpine` | 60 Mo | 0 |
 | Boîte d'e-mails de test | 1.35.1, accord du 20/12/2026 | MIT | `axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721` | 15 Mo | 1 |
 | Caddy, relais du **serveur d'essai** seulement | 2.11.9 ; **accord à donner avec la demande de fusion qui l'ajoute** | Apache-2.0 | `caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0` | 25 Mo | Essais |
-| SeaweedFS | À figer | Apache-2.0 | `chrislusf/seaweedfs` | 285 Mo | 1, voir ADR-009 |
+| SeaweedFS, pièces jointes | 4.59, mission 3.36, ADR-009 | Apache-2.0 | `chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef` | 301 Mo | 3 |
+| ClamAV, antivirus | 1.5.5, mission 3.36, accord du 27/12/2026 | GPL-2.0, service séparé et non modifié | `clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd` | 160 Mo | 3 |
 | Traccar | 6.18.1 | À archiver avec la version | `traccar/traccar:6.18.1` | 216 Mo | G4 |
 | Valhalla (distances, trajets GPS) | 3.9.3, à figer après l'essai | MIT ; contient GEOS, LGPL-2.1 : **accord de Redha à donner** | `ghcr.io/valhalla/valhalla:3.9.3` | 249 Mo | 3.39 |
 

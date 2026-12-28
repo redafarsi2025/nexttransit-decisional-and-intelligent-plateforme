@@ -40,7 +40,7 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 | ☐ | Exigence | État au 24/12/2026 | Preuve attendue | Qui |
 |---|---|---|---|---|
 | ☐ ⛔ | **Isolation entre clients** essayée sur chaque table, route et tâche | En place : `verify` tourne sur chaque demande. **Mais `main` n'est pas protégée** : GitHub laisserait fusionner malgré un échec | `verify` réussi sur la version livrée ; aucune ligne « non couvert » pour une fonction livrée ; `main` protégée, `verify` exigé | Contrôleur, Redha |
-| ☐ ⛔ | **Pièces jointes** : analyse antivirus, type réel vérifié, accès par droit, essai entre deux clients | Aucun stockage encore (ADR-009, O-44) | Essais de la 3.36 | Redha |
+| ☐ ⛔ | **Pièces jointes** : analyse antivirus, type réel vérifié, accès par droit, essai entre deux clients | Fait dans la 3.36, à fusionner. Reste : sauvegarder le volume des fichiers avec la base, et dire combien de temps ils se gardent | `tests/isolation/attachments.test.ts` ; essai de restauration des fichiers | Redha |
 | ☐ ⛔ | **Fichiers exportés** : droits de la personne, formules neutralisées, effacement (7 jours proposés, §37.1), export inscrit au journal | Aucun export n'existe | Essais avec le premier export | Redha |
 | ☐ ⛔ | **Second facteur** pour les rôles privilégiés et le support | En place | Essai sur le serveur réel | Redha |
 | ☐ | Second facteur aussi pour qui lit les coûts ou décide | Facultatif pour ces rôles ; obligation proposée pour le pilote | Choix écrit | Redha |

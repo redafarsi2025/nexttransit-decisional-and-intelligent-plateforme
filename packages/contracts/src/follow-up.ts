@@ -2,6 +2,7 @@
 // la solidité et les plafonds. Les règles métier restent dans modules/decision et dans la base.
 import {
   assignableRoles,
+  type AttachmentId,
   type ContractId,
   type DecisionActionId,
   type DecisionCaseId,
@@ -11,6 +12,7 @@ import {
   type WorkOrderId,
 } from '@nexttransit/domain';
 import { z } from 'zod';
+import { attachmentNatures } from './attachments.js';
 import { optionalTextLine, textLine } from './fleet.js';
 import { indicatorSummary } from './indicators.js';
 import { textLimits } from './limits.js';
@@ -35,8 +37,8 @@ export const decisionStrengths = ['WEAK', 'MEDIUM', 'STRONG'] as const;
 export type DecisionStrengthCode = (typeof decisionStrengths)[number];
 export const actionStatuses = ['OPEN', 'DONE', 'CANCELLED'] as const;
 export type ActionStatusCode = (typeof actionStatuses)[number];
-/** Un enregistrement, ou à défaut une déclaration, montrée comme telle. Un fichier : mission 3.36. */
-export const actionProofKinds = ['WORK_ORDER', 'EXPENSE', 'CONTRACT', 'STATEMENT'] as const;
+/** Un enregistrement, un fichier du dossier, ou à défaut une déclaration, montrée comme telle. */
+export const actionProofKinds = ['WORK_ORDER', 'EXPENSE', 'CONTRACT', 'FILE', 'STATEMENT'] as const;
 export type ActionProofKindCode = (typeof actionProofKinds)[number];
 export const actionEventKinds = ['PLANNED', 'REASSIGNED', 'RESCHEDULED', 'DONE', 'CANCELLED'] as const;
 export const outcomeResults = ['CONFIRMED', 'NOT_CONFIRMED', 'NOT_MEASURABLE'] as const;
@@ -58,6 +60,8 @@ const proof = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('EXPENSE'), expenseId: id<ExpenseId>() }),
   /** La fiche du contrat du dossier, changée depuis la décision. */
   z.strictObject({ kind: z.literal('CONTRACT'), doneOn: day }),
+  /** Un fichier joint au dossier depuis la décision. */
+  z.strictObject({ kind: z.literal('FILE'), attachmentId: id<AttachmentId>(), doneOn: day }),
   z.strictObject({ kind: z.literal('STATEMENT'), statement: paragraph(textLimits.text), doneOn: day }),
 ]);
 /** La version de l'action que la personne a lue. */
@@ -143,6 +147,14 @@ export const followUp = z.strictObject({
               .nullable(),
           }),
           z.strictObject({ kind: z.literal('CONTRACT'), contractId: id<ContractId>(), code: z.string() }),
+          z.strictObject({
+            kind: z.literal('FILE'),
+            attachmentId: id<AttachmentId>(),
+            fileName: z.string(),
+            nature: z.enum(attachmentNatures),
+            /** Retiré depuis : il ne s'ouvre plus et ne prouve plus rien. */
+            withdrawn: z.boolean(),
+          }),
           z.strictObject({ kind: z.literal('STATEMENT'), statement: z.string() }),
         ])
         .nullable(),
@@ -188,6 +200,8 @@ export const actionProofsResponse = z.strictObject({
   expenses: z.array(
     z.strictObject({ id: id<ExpenseId>(), spentOn: day, category: z.string(), amount: z.string(), currency: z.string() }),
   ),
+  /** Fichiers joints au dossier depuis la décision. */
+  files: z.array(z.strictObject({ id: id<AttachmentId>(), fileName: z.string(), nature: z.enum(attachmentNatures), addedOn: day })),
   /** Ce que dit la fiche du contrat a changé depuis la décision ; la confirmer ne compte pas. */
   contractChanged: z.boolean(),
   decidedOn: day,

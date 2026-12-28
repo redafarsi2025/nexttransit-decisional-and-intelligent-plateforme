@@ -33,5 +33,6 @@
   "database/migrations/socle/20261227150000_gasoil_sans_boitier.sql": "1802f11674beb5bf57273e0be6a498332ad149850f9548e90bf1fecad6205c5e",
   "database/migrations/socle/20261227200000_documents_et_affectations.sql": "d839bfd374e6c53fb3072c72684d27cdca3f1f03a4228f866588dc4948ed9f50",
   "database/migrations/socle/20261228090000_site_au_moment_des_faits.sql": "82389d3fea4e024732cca657b02203a299b59a02b69fec1925524d8cfb9f3562",
-  "database/migrations/socle/20261228150000_alertes_de_mesure_et_de_gasoil.sql": "a1be691df3988938fd7bb505a24fb8c35b74295752d35ce2a376179721c395ae"
+  "database/migrations/socle/20261228150000_alertes_de_mesure_et_de_gasoil.sql": "a1be691df3988938fd7bb505a24fb8c35b74295752d35ce2a376179721c395ae",
+  "database/migrations/socle/20261229090000_pieces_jointes.sql": "f83abeb4cb5bbcc6884c9fba9546e104419c89bbc4b2d3b63afeb77f2d42b283"
 }

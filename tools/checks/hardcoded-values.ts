@@ -41,6 +41,8 @@ export const exceptions: readonly Exception[] = [
   { file: 'modules/identity/src/assumptions.ts', found: 'timeCost: 2', reason: 'Argon2id : imposé par la contrainte de la base' },
   { file: 'modules/identity/src/second-factor.ts', found: 'sealed.length < 30', reason: 'forme du secret chiffré : version, vecteur et sceau AES-GCM' },
   { file: 'modules/identity/src/second-factor.ts', found: '`otpauth://totp/${', reason: 'protocole lu par les applications d’authentification' },
+  { file: 'modules/evidence/src/file-content.ts', found: 'body.length >= 14', reason: 'longueur de l’en-tête JFIF, norme du format JPEG' },
+  { file: 'modules/evidence/src/file-content.ts', found: 'body.length >= 12', reason: 'longueur de l’en-tête Adobe, norme du format JPEG' },
   { file: 'modules/ingestion/src/values.ts', found: 'hours > 14', reason: 'plus grand décalage horaire réel, ISO 8601' },
   { file: 'modules/ingestion/src/values.ts', found: 'minutes > 59', reason: 'minutes d’un décalage horaire, ISO 8601' },
   { file: 'modules/ingestion/src/values.ts', found: 'size = 2', reason: 'chiffres d’un jour ou d’un mois, ISO 8601' },

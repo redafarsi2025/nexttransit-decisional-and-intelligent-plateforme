@@ -15,6 +15,7 @@ Paquets installés directement par le dépôt, et leur raison d'être (document 
 | `zod` | 4.6.7 | MIT | github.com/colinhacks/zod | Contrats vérifiés à l'exécution |
 | `pg` | 8.23.1 | MIT | github.com/brianc/node-postgres | Connexion à la base, par `packages/database` seulement ; préparation et contrôle de la base |
 | `kysely` | 0.29.10 | MIT | github.com/kysely-org/kysely | Requêtes typées et transactions, par `packages/database` seulement |
+| `@aws-sdk/client-s3` | 3.1194.0 | Apache-2.0 | github.com/aws/aws-sdk-js-v3 | Interface S3 du stockage des pièces jointes, par `modules/evidence` seulement ; il ne joint que notre serveur |
 | `bullmq` | 6.9.0 | MIT | github.com/taskforcesh/bullmq | Files de tâches. Son accélérateur natif facultatif, `msgpackr-extract`, n'est pas construit |
 | `ioredis` | 6.2.0 | MIT | github.com/redis/ioredis | Connexion de l'API et du worker à Valkey |
 | `@node-rs/argon2` | 2.2.2 | MIT | github.com/napi-rs/node-rs | Empreinte des mots de passe (Argon2id), par `modules/identity` seulement |
