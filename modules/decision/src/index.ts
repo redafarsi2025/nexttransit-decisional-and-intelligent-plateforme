@@ -22,7 +22,7 @@ export { findCasesWithoutDecider } from './deciders.js';
 export { alertTriage, awaitedAlerts, listAlerts, observe, readAlert, treatAlert } from './alerts.js';
 export { applyReport, followAlerts, followedPeriods, followedRecords, recordFailure } from './engine.js';
 export { findOverdueCases, listExceptions } from './exceptions.js';
-export { listRules, readRuleParameters, setAlertPolicy, setRule } from './rules.js';
+export { listRules, readRuleParameters, setAlertPolicy, setRule, rulesChecked } from './rules.js';
 export type { AlertFilter, AlertGesture, NewObservation } from './alerts.js';
 export type { Engine } from './engine.js';
 export type { ExceptionFilter } from './exceptions.js';

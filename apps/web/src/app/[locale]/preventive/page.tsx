@@ -5,7 +5,7 @@ export default async function Page({ searchParams }: PageProps<'/[locale]/preven
   const { show, state } = await searchParams;
   return (
     <AppShell section="services">
-      <ServiceDues asked={{ show, state }} />
+      <ServiceDues key={JSON.stringify([show, state])} asked={{ show, state }} />
     </AppShell>
   );
 }

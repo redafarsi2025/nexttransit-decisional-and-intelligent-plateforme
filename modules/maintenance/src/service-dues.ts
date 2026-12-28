@@ -142,14 +142,16 @@ export async function awaitedServices(
   reader: Reader,
   equipment: readonly Pick<ServicedAsset, 'id' | 'siteId'>[],
   dues: readonly AssetServiceDue[],
-): Promise<AssetServiceDue[]> {
+): Promise<{ waiting: AssetServiceDue[]; unsure: number }> {
   const { rows } = await sql<{ id: OrgNodeId }>`SELECT n.id FROM org.org_node n WHERE n.id IN ${reader.visibleNodes('work_order.propose')}`.execute(transaction);
   const allowed = new Set(rows.map(({ id }) => id));
   const sites = new Map(equipment.map(({ id, siteId }) => [id, siteId]));
-  return dues.filter(({ state, workOrder, asset }) => {
+  const free = dues.filter(({ workOrder, asset }) => {
     const site = sites.get(asset.id);
-    return (state === 'OVERDUE' || state === 'DUE') && workOrder === null && site !== undefined && allowed.has(site);
+    return workOrder === null && site !== undefined && allowed.has(site);
   });
+  const waiting = free.filter(({ state }) => state === 'OVERDUE' || state === 'DUE');
+  return { waiting, unsure: free.filter((due) => !waiting.includes(due) && (due.state === 'UNKNOWN' || due.likelyReached)).length };
 }
 
 /**

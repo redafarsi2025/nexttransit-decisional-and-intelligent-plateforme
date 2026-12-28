@@ -1,10 +1,10 @@
 // Accueil de chaque personne, première partie (§31.5, §31.7, §31.8 ; mission 3.29). Il réunit ce que chaque module dit
 // attendre un geste d'elle, dans une seule transaction et avec ses droits du moment. Aucun rôle n'est nommé ici : la
 // question, les cartes et leur ordre viennent des permissions. Rien n'est écrit.
-import { listMeteredAssets } from '@nexttransit/assets';
+import { fleetBegun, listMeteredAssets } from '@nexttransit/assets';
 import { listLimits, type HomeCard, type HomeQuestion, type HomeResponse, type HomeStep } from '@nexttransit/contracts';
 import type { TenantTransaction } from '@nexttransit/database';
-import { alertTriage, awaitedAlerts, awaitedCases, awaitedFollowUp } from '@nexttransit/decision';
+import { alertTriage, awaitedAlerts, awaitedCases, awaitedFollowUp, rulesChecked } from '@nexttransit/decision';
 import type { Permission, Session } from '@nexttransit/identity';
 import { highlightedIndicators } from '@nexttransit/kpi';
 import {
@@ -12,13 +12,14 @@ import {
   countServicePlans,
   countToSettle,
   hasDefect,
-  listDefectsToTriage,
+  listDefectsToHandle,
   listOpenOrders,
   listStoppedAssets,
   serviceDuesOf,
   serviceUsageDays,
 } from '@nexttransit/maintenance';
 import { listPlaces } from '@nexttransit/organization';
+import { settings } from '@nexttransit/settings';
 import { Controller, Get, Inject } from '@nestjs/common';
 import { CurrentSession } from './access.guard.js';
 import { Backend } from './backend.js';
@@ -30,6 +31,8 @@ type Kind = HomeCard['kind'];
 type Held = (...wanted: Permission[]) => boolean;
 type Reader = ReturnType<typeof readers>;
 const limit = listLimits.homeLines;
+/** Douze passages du moteur manqués de suite : une règle n'est plus dite « vérifiée ». */
+const staleMinutes = 12 * settings.alerts.watchEveryMinutes;
 
 /** Ce que la personne vient chercher (§31.8) : le geste qui engage le plus parmi ceux qu'elle a le droit de faire. */
 export function questionOf(held: Held): HomeQuestion {
@@ -61,9 +64,8 @@ export class HomeController {
       const permissions = new Set(await reader.authorization.somewhere());
       const held: Held = (...wanted) => wanted.some((one) => permissions.has(one));
       const question = questionOf(held);
-      const services = held('asset.read') ? await serviceState(transaction, reader) : null;
-      const start = services === null ? null : await firstSteps(transaction, reader, services);
-      const cards = await cardsOf(transaction, reader, held, services);
+      const start = await firstSteps(transaction, reader);
+      const cards = await cardsOf(transaction, reader, held);
       return {
         readAt: new Date().toISOString(),
         question,
@@ -72,8 +74,8 @@ export class HomeController {
         triage: held('alert.read') ? await alertTriage(transaction, reader.decisions) : [],
         start,
         cards: cardOrder[question].flatMap((kind) => {
-          // Un client qui s'installe n'a encore aucun chiffre à lire : son parcours prend cette place.
-          if (kind === 'FIGURES' && start !== null) return [];
+          // Au tout premier jour, aucun chiffre n'existe encore : le parcours prend cette place.
+          if (kind === 'FIGURES' && start !== null && !start.some(({ done }) => done)) return [];
           return cards.find((card) => card.kind === kind) ?? [];
         }),
       };
@@ -82,7 +84,7 @@ export class HomeController {
 }
 
 /** Au plus huit cartes : les équipements à l'arrêt ne se montrent qu'à qui n'a pas la carte des ordres, qui les met déjà en tête. */
-async function cardsOf(transaction: TenantTransaction, reader: Reader, held: Held, services: Services | null): Promise<HomeCard[]> {
+async function cardsOf(transaction: TenantTransaction, reader: Reader, held: Held): Promise<HomeCard[]> {
   const { decisions, maintenance, indicators } = reader;
   const cards: HomeCard[] = [];
   if (held('decision_case.decide', 'decision_case.prepare')) {
@@ -93,36 +95,39 @@ async function cardsOf(transaction: TenantTransaction, reader: Reader, held: Hel
     cards.push({ kind: 'FOLLOW_UP', ...(await awaitedFollowUp(transaction, decisions, { limit })) });
   }
   if (held('alert.treat')) {
-    const { lines, checkedAt, ...counts } = await awaitedAlerts(transaction, decisions, { limit });
+    const { lines, ...counts } = await awaitedAlerts(transaction, decisions, { limit });
+    const { checkedAt, ...rules } = await rulesChecked(transaction, decisions, { staleMinutes });
     cards.push({
       kind: 'ALERTS',
       ...counts,
+      ...rules,
       checkedAt: checkedAt?.toISOString() ?? null,
       lines: lines.map((line) => ({ ...line, dueAt: line.dueAt?.toISOString() ?? null })),
     });
   }
   if (held('work_order.release', 'work_order.manage', 'work_order.execute')) {
     const { items, waiting } = await listOpenOrders(transaction, maintenance, { show: 'mine', limit });
-    cards.push({ kind: 'ORDERS', ...waiting, lines: items.map(orderLine) });
+    const { total: stopped } = await listStoppedAssets(transaction, maintenance, { limit });
+    cards.push({ kind: 'ORDERS', ...waiting, stopped, lines: items.map(orderLine) });
   } else if (held('asset.read')) {
     const { total, items } = await listStoppedAssets(transaction, maintenance, { limit });
     cards.push({ kind: 'STOPPED', stopped: total, lines: items.map(stoppedLine) });
   }
-  if (held('defect.triage')) {
-    const { total, items } = await listDefectsToTriage(transaction, maintenance, { limit });
-    cards.push({ kind: 'DEFECTS', toTriage: total, lines: items.map(defectLine) });
+  if (held('defect.triage', 'work_order.propose')) {
+    const { waiting, items } = await listDefectsToHandle(transaction, maintenance, { show: 'all', limit });
+    cards.push({ kind: 'DEFECTS', toTriage: waiting.triage, toOrder: waiting.order, lines: items.map(defectLine) });
   }
   if (held('defect.triage', 'downtime.declare', 'work_order.execute', 'work_order.manage')) {
     const { toSettle, lines } = await countToSettle(transaction, maintenance, { limit });
     cards.push({ kind: 'SETTLE', toSettle, lines: lines.map((line) => ({ ...line, since: line.since.toISOString() })) });
   }
-  if (held('work_order.propose') && services !== null) {
-    const { waiting, dues, assetsWithoutPlan, plans } = services;
+  if (held('work_order.propose')) {
+    const { waiting, unsure, assetsWithoutPlan, plans } = await serviceState(transaction, reader);
     cards.push({
       kind: 'SERVICES',
       waiting: waiting.length,
       overdue: waiting.filter(({ state }) => state === 'OVERDUE').length,
-      unsure: dues.filter(({ state, likelyReached }) => state === 'UNKNOWN' || likelyReached).length,
+      unsure,
       plans,
       assetsWithoutPlan,
       lines: waiting.slice(0, limit).map(itemOf),
@@ -133,26 +138,26 @@ async function cardsOf(transaction: TenantTransaction, reader: Reader, held: Hel
   return cards;
 }
 
-type Services = Awaited<ReturnType<typeof serviceState>>;
+/** Les échéances se recalculent pour tout le parc : seulement pour qui peut en faire un ordre. */
 async function serviceState(transaction: TenantTransaction, { assets, maintenance }: Reader) {
   const plans = await countServicePlans(transaction, maintenance);
   const equipment = await listMeteredAssets(transaction, assets, { usageDays: await serviceUsageDays(transaction) });
   const { dues, assetsWithoutPlan } = await serviceDuesOf(transaction, equipment);
-  return { plans, equipment, dues, assetsWithoutPlan, waiting: await awaitedServices(transaction, maintenance, equipment, dues) };
+  return { plans, assetsWithoutPlan, ...(await awaitedServices(transaction, maintenance, equipment, dues)) };
 }
 
 /** Le parcours d'un nouveau client (§31.7), pour qui a le droit de l'installer ; `null` une fois les cinq pas faits. */
 async function firstSteps(
   transaction: TenantTransaction,
-  { authorization, maintenance }: Reader,
-  { equipment, plans }: Services,
+  { authorization, assets, maintenance }: Reader,
 ): Promise<HomeResponse['start']> {
   if (!(await authorization.can('organization.manage', null))) return null;
+  const fleet = await fleetBegun(transaction, assets);
   const done: Record<HomeStep, boolean> = {
     ORGANIZATION: (await listPlaces(transaction, authorization.visibleNodes('organization.read'))).some(({ type, closed }) => type === 'SITE' && !closed),
-    ASSETS: equipment.length > 0,
-    READINGS: equipment.some(({ meters }) => meters.some(({ last }) => last !== null)),
-    PLAN: plans > 0,
+    ASSETS: fleet.assets,
+    READINGS: fleet.readings,
+    PLAN: (await countServicePlans(transaction, maintenance)) > 0,
     DEFECT: await hasDefect(transaction, maintenance),
   };
   const steps = (['ORGANIZATION', 'ASSETS', 'READINGS', 'PLAN', 'DEFECT'] as const).map((step) => ({ step, done: done[step] }));

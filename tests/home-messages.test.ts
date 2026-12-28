@@ -4,6 +4,8 @@ import {
   alertScopes,
   alertSeverities,
   decisionCaseShows,
+  defectGestures,
+  defectShows,
   fieldConflictKinds,
   followUpShows,
   homeCard,
@@ -32,8 +34,9 @@ describe("textes de l'accueil", () => {
     for (const [group, codes] of Object.entries(groups)) expect(Object.keys(home[group] as Tree).sort(), group).toEqual([...codes].sort());
     const start = home['start'] as Tree;
     for (const group of ['step', 'why']) expect(Object.keys(start[group] as Tree).sort(), group).toEqual([...homeSteps].sort());
-    expect(Object.keys(home['line'] as Tree)).toEqual(expect.arrayContaining([...fieldConflictKinds, 'DOUBLE', 'ACTION', 'REVIEW']));
+    expect(Object.keys(home['line'] as Tree)).toEqual(expect.arrayContaining([...fieldConflictKinds, 'DOUBLE', 'ACTION', 'REVIEW', ...defectGestures]));
     expect(Object.keys((home['orders'] as Tree)['show'] as Tree).sort()).toEqual([...workOrderShows].sort());
+    expect(Object.keys((home['orders'] as Tree)['defects'] as Tree).sort()).toEqual([...defectShows].sort());
     const decision = messages[locale]['Decision'] as { cases: Tree; follow: Tree };
     expect(Object.keys(decision.cases['show'] as Tree).sort()).toEqual([...decisionCaseShows].sort());
     expect(Object.keys(decision.follow['show'] as Tree).sort()).toEqual([...followUpShows].sort());
@@ -44,7 +47,7 @@ describe("textes de l'accueil", () => {
       '/decision-cases': { show: decisionCaseShows },
       '/decision-cases/follow-up': { show: followUpShows },
       '/alerts': { scope: alertScopes, severity: alertSeverities },
-      '/work-orders': { show: workOrderShows },
+      '/work-orders': { show: workOrderShows, defects: defectShows },
       '/preventive': { show: serviceDueShows, state: serviceStates },
     };
     const links = [...source.matchAll(/'(\/[a-z][^'`$]*)'/g)].map(([, href]) => href ?? '').filter((href) => href !== '/home');

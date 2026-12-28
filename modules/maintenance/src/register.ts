@@ -1,14 +1,14 @@
 // Registre de l'atelier (§31.5, §31.6, §31.8 ; mission 3.29) : les ordres ouverts, les anomalies à trier et les équipements
 // à l'arrêt de tout le périmètre. L'accueil compte avec ces mêmes requêtes : un compte s'ouvre sur ses propres lignes.
 // Aucun nom de personne : rien à inscrire au carnet.
-import type { DefectToTriage, HomeCardOf, OpenWorkOrder, StoppedAsset, WorkOrderGesture, WorkOrderShow } from '@nexttransit/contracts';
+import type { DefectGesture, DefectShow, DefectToHandle, HomeCardOf, OpenWorkOrder, StoppedAsset, WorkOrderGesture, WorkOrderShow } from '@nexttransit/contracts';
 import { sql, type RawBuilder, type TenantTransaction } from '@nexttransit/database';
 import type { MaintenancePermission, Reader } from './caller.js';
 
 /** Les instants sortent en objets Date ; l'API les écrit en ISO. */
 type Dated<T, K extends keyof T> = Omit<T, K> & { [P in K]: Date | Extract<T[P], null> };
 export type OpenOrderRow = Dated<OpenWorkOrder, 'since' | 'stoppedSince'>;
-export type DefectRow = Dated<DefectToTriage, 'observedAt' | 'stoppedSince'>;
+export type DefectRow = Dated<DefectToHandle, 'observedAt' | 'stoppedSince'>;
 export type StoppedRow = Dated<StoppedAsset, 'startedAt' | 'plannedEndAt'>;
 
 /** L'équipement que vise la ligne `alias`, et son site : lire l'équipement suffit, et il le faut. */
@@ -47,7 +47,8 @@ export async function listOpenOrders(
   const visible = sql`FROM maintenance.work_order w ${placed('w')}
     WHERE w.status NOT IN ('CLOSED', 'CANCELLED') AND ${at(reader, 'asset.read')}`;
   const { rows: items } = await sql<OpenOrderRow>`
-    SELECT w.id, w.number, ${asset}, w.kind, w.description, w.status, m.at AS since, f.severity, s.started_at AS "stoppedSince"
+    SELECT w.id, w.number, ${asset}, w.kind, w.description, w.status, m.at AS since, f.severity, s.started_at AS "stoppedSince",
+      EXISTS (SELECT FROM maintenance.labour_entry l WHERE l.tenant_id = w.tenant_id AND l.work_order_id = w.id AND l.recorded_by = ${reader.self}) AS worked
     FROM maintenance.work_order w ${placed('w')} ${stop}
     CROSS JOIN LATERAL (
       SELECT max(t.at) AS at FROM maintenance.work_order_transition t WHERE t.tenant_id = w.tenant_id AND t.work_order_id = w.id
@@ -67,22 +68,32 @@ export async function listOpenOrders(
   return { items, open, waiting };
 }
 
-// ————— Anomalies à trier —————
+// ————— Anomalies à trier, ou à réparer —————
 
-/** Les anomalies signalées que la personne a le droit de trier : la plus grave d'abord, puis la plus ancienne. */
-export async function listDefectsToTriage(
+/** L'anomalie `d` attend d'être triée, ou, une fois triée, qu'un ordre la prenne : chaque geste avec son droit, au lieu de l'équipement. */
+const defectAwaits = (reader: Reader): Record<DefectGesture, RawBuilder<boolean>> => ({
+  triage: sql`(d.status = 'REPORTED' AND ${at(reader, 'defect.triage')})`,
+  order: sql`(d.status = 'TRIAGED' AND a.lifecycle <> 'RETIRED' AND ${at(reader, 'work_order.propose')})`,
+});
+
+/** Équipement à l'arrêt ou non, la plus grave d'abord, puis la plus ancienne. */
+export async function listDefectsToHandle(
   transaction: TenantTransaction,
   reader: Reader,
-  { limit }: { limit: number },
-): Promise<{ total: number; items: DefectRow[] }> {
-  const waiting = sql`d.status = 'REPORTED' AND ${at(reader, 'asset.read')} AND ${at(reader, 'defect.triage')}`;
+  { show, limit }: { show: DefectShow; limit: number },
+): Promise<{ waiting: Record<DefectGesture, number>; items: DefectRow[] }> {
+  const { triage, order } = defectAwaits(reader);
+  const chosen = { all: sql`(${triage} OR ${order})`, triage, order }[show];
+  const visible = at(reader, 'asset.read');
   const { rows: items } = await sql<DefectRow>`
-    SELECT d.id, ${asset}, d.severity, d.system_code AS "systemCode", d.description, d.observed_at AS "observedAt", s.started_at AS "stoppedSince"
-    FROM maintenance.defect d ${placed('d')} ${stop} WHERE ${waiting}
+    SELECT d.id, CASE WHEN d.status = 'REPORTED' THEN 'triage' ELSE 'order' END AS waits, ${asset}, d.severity, d.system_code AS "systemCode",
+      d.description, d.observed_at AS "observedAt", s.started_at AS "stoppedSince"
+    FROM maintenance.defect d ${placed('d')} ${stop} WHERE ${visible} AND ${chosen}
     ORDER BY ${severityRank(sql`d.severity`)}, d.reported_at, d.id LIMIT ${limit}`.execute(transaction);
-  const { rows } = await sql<{ total: number }>`
-    SELECT count(*)::integer AS total FROM maintenance.defect d ${placed('d')} WHERE ${waiting}`.execute(transaction);
-  return { total: rows[0]?.total ?? 0, items };
+  const { rows } = await sql<Record<DefectGesture, number>>`
+    SELECT (count(*) FILTER (WHERE ${triage}))::integer AS triage, (count(*) FILTER (WHERE ${order}))::integer AS "order"
+    FROM maintenance.defect d ${placed('d')} WHERE ${visible} AND d.status IN ('REPORTED', 'TRIAGED')`.execute(transaction);
+  return { waiting: rows[0] ?? { triage: 0, order: 0 }, items };
 }
 
 // ————— Équipements à l'arrêt —————

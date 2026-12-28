@@ -1,7 +1,7 @@
 'use client';
 // Tous les ordres de travail ouverts du périmètre, les anomalies à trier et les équipements à l'arrêt (mission 3.29) : les
 // listes sur lesquelles s'ouvrent les nombres de l'accueil. Les gestes se font sur la fiche de l'ordre ou de l'équipement.
-import { workOrderShows, type DefectsToTriageResponse, type OpenWorkOrdersResponse, type StoppedAssetsResponse, type WorkOrderShow } from '@nexttransit/contracts';
+import { defectShows, workOrderShows, type DefectShow, type DefectsToHandleResponse, type OpenWorkOrdersResponse, type StoppedAssetsResponse, type WorkOrderShow } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '../../i18n/navigation';
@@ -11,28 +11,30 @@ import { askedOf, Failed, Instant, Loading, PageHead, useActive, useLoad, type A
 import { ShortList, View, Views } from './views';
 import { WorkOrderStatusBadge } from './work-orders';
 
-export function WorkOrderRegister({ asked }: { asked: Asked }) {
+export function WorkOrderRegister({ asked }: { asked: { show: Asked; defects: Asked } }) {
   const t = useTranslations('Overview.orders');
   const views = useTranslations('Views');
   const { active, failure } = useActive();
-  const [show, setShow] = useState(askedOf(workOrderShows, asked) ?? 'all');
+  const [show, setShow] = useState(askedOf(workOrderShows, asked.show) ?? 'all');
+  const [handle, setHandle] = useState(askedOf(defectShows, asked.defects) ?? 'all');
   const orders = useLoad<OpenWorkOrdersResponse>(active ? `/work-orders?show=${show}` : null);
-  const defects = useLoad<DefectsToTriageResponse>(active ? '/defects-to-triage' : null);
+  const defects = useLoad<DefectsToHandleResponse>(active ? `/defects-to-handle?show=${handle}` : null);
   const stops = useLoad<StoppedAssetsResponse>(active ? '/stopped-assets' : null);
   const problem = failure ?? orders.failure ?? defects.failure ?? stops.failure;
   if (problem) return <Failed failure={problem} />;
   if (!active || !orders.data || !defects.data || !stops.data) return <Loading />;
-  const triages = defects.data.total !== null;
+  const { triage, order } = defects.data.waiting;
+  const handles = triage !== null || order !== null;
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
-      <Views label={views('sections')} tabs={[{ id: 'open', label: views('tab.open') }, triages && { id: 'triage', label: views('tab.triage') }, { id: 'stopped', label: views('tab.stopped') }]}>
+      <Views label={views('sections')} tabs={[{ id: 'open', label: views('tab.open') }, handles && { id: 'triage', label: views('tab.triage') }, { id: 'stopped', label: views('tab.stopped') }]}>
         <View id="open">
           <Orders data={orders.data} show={show} active={active} onShow={setShow} />
         </View>
-        {triages && (
-          <View id="triage" count={defects.data.total ?? 0}>
-            <Defects data={defects.data} active={active} />
+        {handles && (
+          <View id="triage" count={(triage ?? 0) + (order ?? 0)}>
+            <Defects data={defects.data} show={handle} active={active} onShow={setHandle} />
           </View>
         )}
         <View id="stopped">
@@ -129,16 +131,30 @@ function Orders({ data, show, active, onShow }: { data: OpenWorkOrdersResponse; 
   );
 }
 
-function Defects({ data, active }: { data: DefectsToTriageResponse; active: Active }) {
+function Defects({ data, show, active, onShow }: { data: DefectsToHandleResponse; show: DefectShow; active: Active; onShow: (show: DefectShow) => void }) {
   const t = useTranslations('Overview.orders');
+  const line = useTranslations('Overview.line');
   return (
-    <section {...card('workshop')} aria-labelledby="defects-to-triage">
-      <h2 id="defects-to-triage">{t('triage')}</h2>
+    <section {...card('workshop')} aria-labelledby="defects-to-handle">
+      <h2 id="defects-to-handle">{t('triage')}</h2>
       <p className="hint">{t('triageHint')}</p>
+      <div className="filters" role="group" aria-label={t('defectFilters')}>
+        {defectShows.map((one) => {
+          const { triage, order } = data.waiting;
+          const count = one === 'all' ? (triage ?? 0) + (order ?? 0) : data.waiting[one];
+          return (
+            count !== null && (
+              <button key={one} type="button" className="secondary" aria-pressed={show === one} onClick={() => { onShow(one); }}>
+                {t(`defects.${one}`, { count: String(count) })}
+              </button>
+            )
+          );
+        })}
+      </div>
       {data.items.length === 0 ? (
         <p className="muted">{t('noTriage')}</p>
       ) : (
-        <ShortList items={data.items} cut={data.truncated} text={({ asset, description }) => [asset.internalCode, asset.siteName, description]}>
+        <ShortList key={show} items={data.items} cut={data.truncated} text={({ asset, description }) => [asset.internalCode, asset.siteName, description]}>
           {(shown) => (
             <div className="table-wrap">
               <table>
@@ -158,6 +174,7 @@ function Defects({ data, active }: { data: DefectsToTriageResponse; active: Acti
                       </td>
                       <td>
                         <SeverityBadge severity={defect.severity} />
+                        <span className="sub">{line(defect.waits)}</span>
                       </td>
                       <td>
                         <bdi>{defect.description}</bdi>

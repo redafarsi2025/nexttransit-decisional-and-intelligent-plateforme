@@ -5,7 +5,7 @@ export default async function Page({ searchParams }: PageProps<'/[locale]/decisi
   const { show } = await searchParams;
   return (
     <AppShell section="decisions">
-      <FollowUpRegister asked={show} />
+      <FollowUpRegister key={JSON.stringify(show)} asked={show} />
     </AppShell>
   );
 }

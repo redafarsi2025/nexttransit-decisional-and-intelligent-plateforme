@@ -102,15 +102,12 @@ export async function alertTriage(transaction: TenantTransaction, reader: Reader
 
 type AwaitedAlert = Omit<HomeCardOf<'ALERTS'>['lines'][number], 'dueAt'> & { dueAt: Date | null };
 
-/**
- * Les alertes qui attendent la personne (`listAlerts`, portée `waiting`), sans aucun nom ; et ce que le moteur a vraiment
- * vérifié : sans règle active, ou sans passage réussi, « aucune alerte » ne veut rien dire.
- */
+/** Les alertes qui attendent la personne (`listAlerts`, portée `waiting`), sans aucun nom. */
 export async function awaitedAlerts(
   transaction: TenantTransaction,
   reader: Reader,
   { limit }: { limit: number },
-): Promise<Omit<HomeCardOf<'ALERTS'>, 'kind' | 'lines' | 'checkedAt'> & { checkedAt: Date | null; lines: AwaitedAlert[] }> {
+): Promise<Pick<HomeCardOf<'ALERTS'>, 'waiting' | 'critical'> & { lines: AwaitedAlert[] }> {
   const waiting = sql`${readableRow(reader, 'alert.read', placeOf, sql`a.permissions`)} AND ${awaited(reader)}`;
   const { rows: lines } = await sql<AwaitedAlert>`
     SELECT a.id, a.number, a.rule_code AS "ruleCode", a.domain, a.severity, coalesce(s.internal_code, k.code, e.label, n.name) AS subject,
@@ -120,18 +117,7 @@ export async function awaitedAlerts(
     SELECT count(*)::integer AS waiting, (count(*) FILTER (WHERE a.severity = 'CRITICAL'))::integer AS critical
     FROM decision.alert a LEFT JOIN org.operational_entity e ON e.tenant_id = a.tenant_id AND e.id = a.entity_id
     WHERE ${waiting}`.execute(transaction);
-  const { rows: engine } = await sql<{ activeRules: number; unchecked: number; checkedAt: Date | null }>`
-    SELECT count(*)::integer AS "activeRules", (count(*) FILTER (WHERE u.status IS DISTINCT FROM 'OK'))::integer AS unchecked,
-      min(u.succeeded_at) AS "checkedAt"
-    FROM decision.rule r
-    CROSS JOIN LATERAL (SELECT g.mode FROM decision.rule_setting g WHERE g.rule_code = r.code ORDER BY g.created_at DESC, g.id DESC LIMIT 1) g
-    LEFT JOIN decision.rule_run u ON u.rule_code = r.code
-    WHERE g.mode = 'ACTIVE'`.execute(transaction);
-  return {
-    ...(counts[0] ?? { waiting: 0, critical: 0 }),
-    ...(engine[0] ?? { activeRules: 0, unchecked: 0, checkedAt: null }),
-    lines,
-  };
+  return { ...(counts[0] ?? { waiting: 0, critical: 0 }), lines };
 }
 
 /**

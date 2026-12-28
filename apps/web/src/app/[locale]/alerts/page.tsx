@@ -5,7 +5,7 @@ export default async function Page({ searchParams }: PageProps<'/[locale]/alerts
   const { scope, severity } = await searchParams;
   return (
     <AppShell section="alerts">
-      <AlertRegister asked={{ scope, severity }} />
+      <AlertRegister key={JSON.stringify([scope, severity])} asked={{ scope, severity }} />
     </AppShell>
   );
 }

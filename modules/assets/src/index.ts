@@ -43,6 +43,6 @@ export { activateAsset, listAssets, readAsset, registerAsset, retireAsset } from
 export type { AssetSummary, MissingField, NewAsset, Registration } from './register.js';
 export { listTracking } from './tracking.js';
 export type { AssetTracking } from './tracking.js';
-export { listMeteredAssets } from './service-meters.js';
+export { fleetBegun, listMeteredAssets } from './service-meters.js';
 export type { MeterDay, MeteredAsset } from './service-meters.js';
 export { documentFileRights, expenseFileRights } from './file-rights.js';

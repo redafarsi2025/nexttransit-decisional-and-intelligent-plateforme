@@ -2,7 +2,7 @@
 // Accueil de chaque personne, première partie (§31.5, §31.7, §31.8 ; mission 3.29) : d'abord ce qui attend un geste d'elle,
 // dans son périmètre. Chaque nombre s'ouvre sur ses lignes. Une carte vide ne prend pas de place, mais elle se dit ; ce que
 // l'accueil ne peut pas vérifier se dit aussi : l'absence d'alerte n'est jamais présentée comme une bonne nouvelle.
-import type { HomeCard, HomeCardOf, HomeResponse, HomeStep } from '@nexttransit/contracts';
+import { listLimits, type HomeCard, type HomeCardOf, type HomeResponse, type HomeStep } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
@@ -37,7 +37,7 @@ const steps: Record<HomeStep, string> = {
   DEFECT: '/field',
 };
 
-/** Les nombres d'une carte, chacun avec la liste filtrée qui le compte. `part` : déjà compté dans le premier. */
+/** Les nombres d'une carte, chacun avec la liste filtrée qui le compte. `part` : ne s'ajoute pas au total des lignes. */
 function countsOf(one: HomeCard) {
   switch (one.kind) {
     case 'CASES':
@@ -60,9 +60,13 @@ function countsOf(one: HomeCard) {
         { name: 'release', count: one.release, href: '/work-orders?show=release' },
         { name: 'approve', count: one.approve, href: '/work-orders?show=approve' },
         { name: 'work', count: one.work, href: '/work-orders?show=work' },
+        { name: 'stopped', count: one.stopped, href: '/work-orders?view=stopped', part: true },
       ] as const;
     case 'DEFECTS':
-      return [{ name: 'toTriage', count: one.toTriage, href: '/work-orders?view=triage' }] as const;
+      return [
+        { name: 'toTriage', count: one.toTriage, href: '/work-orders?view=triage&defects=triage' },
+        { name: 'toOrder', count: one.toOrder, href: '/work-orders?view=triage&defects=order' },
+      ] as const;
     case 'SETTLE':
       return [{ name: 'toSettle', count: one.toSettle, href: '/field?view=settle' }] as const;
     case 'SERVICES':
@@ -76,13 +80,18 @@ function countsOf(one: HomeCard) {
       return [];
   }
 }
+/** Un équipement à l'arrêt garde la carte des ordres, même sans aucun ordre : rien ne dit alors que tout est vérifié. */
+const waits = (one: HomeCard) => one.kind === 'FIGURES' || countsOf(one).some(({ count }) => count > 0);
 const totalOf = (one: HomeCard) => countsOf(one).reduce((sum, counted) => sum + ('part' in counted ? 0 : counted.count), 0);
 
 /** Ce qui empêche une carte de tout dire : sans ces phrases, « rien » se lirait « tout va bien ». */
 function gapsOf(one: HomeCard) {
   if (one.kind === 'ALERTS') {
     if (one.activeRules === 0) return [{ name: 'noRule', count: 0, href: '/alerts/rules' }] as const;
-    return one.unchecked > 0 ? ([{ name: 'unchecked', count: one.unchecked, href: '/alerts/rules' }] as const) : [];
+    return [
+      { name: 'unchecked', count: one.unchecked, href: '/alerts/rules' } as const,
+      { name: one.unjudged === null ? 'unjudgedHidden' : 'unjudged', count: one.unjudged ?? 1, href: '/exceptions' } as const,
+    ].filter(({ count }) => count > 0);
   }
   if (one.kind === 'SERVICES') {
     if (one.plans === 0) return [{ name: 'noPlan', count: 0, href: '/preventive/plans' }] as const;
@@ -115,7 +124,7 @@ export function Home() {
         </button>
       </PageHead>
       <Triage triage={data.triage} />
-      {data.start && <Start steps={data.start} />}
+      {data.start && <Start steps={data.start} empty={data.cards.filter((one) => !waits(one))} />}
       <Cards data={data} active={active} />
     </div>
   );
@@ -132,7 +141,7 @@ function Scope({ data: { scope, readAt }, active }: { data: HomeResponse; active
         <>
           {t('scope.label')}{' '}
           {scope.places.map((place, index) => (
-            <span key={place}>
+            <span key={`${String(index)} ${place}`}>
               {index > 0 && ' · '}
               <bdi>{place}</bdi>
             </span>
@@ -149,8 +158,8 @@ function Scope({ data: { scope, readAt }, active }: { data: HomeResponse; active
 /** Trop d'alertes critiques pour le budget que le client a donné (S-19) : la même phrase qu'à la page des alertes. */
 function Triage({ triage }: { triage: HomeResponse['triage'] }) {
   const t = useTranslations('Alerts');
-  return triage.map(({ place, critical, budget }) => (
-    <p key={place} className="warning" role="status">
+  return triage.map(({ place, critical, budget }, index) => (
+    <p key={`${String(index)} ${place}`} className="warning" role="status">
       <strong>{t('triage')}</strong> {t.rich('triageText', { place: () => <bdi>{place}</bdi>, critical, budget })}{' '}
       <Link href="/alerts?severity=CRITICAL">{t('title')}</Link>
     </p>
@@ -158,8 +167,10 @@ function Triage({ triage }: { triage: HomeResponse['triage'] }) {
 }
 
 /** Le parcours d'un nouveau client (§31.7) : un pas mis en avant, les autres dans l'ordre. */
-function Start({ steps: path }: { steps: NonNullable<HomeResponse['start']> }) {
+function Start({ steps: path, empty }: { steps: NonNullable<HomeResponse['start']>; empty: HomeCard[] }) {
   const t = useTranslations('Overview.start');
+  /** Une fois l'installation commencée, ce qui manque encore se dit ici : ces cartes vides n'apparaissent pas. */
+  const gaps = path.some(({ done }) => done) ? empty.filter((one) => gapsOf(one).length > 0) : [];
   const next = path.find(({ done }) => !done)?.step;
   return (
     <section {...card('organization')} aria-labelledby="home-start">
@@ -177,14 +188,18 @@ function Start({ steps: path }: { steps: NonNullable<HomeResponse['start']> }) {
         ))}
       </ol>
       <p className="hint">{t('partial')}</p>
+      {gaps.map((one) => (
+        <Gaps key={one.kind} one={one} />
+      ))}
     </section>
   );
 }
 
 function Cards({ data: { cards, start }, active }: { data: HomeResponse; active: Active }) {
   const t = useTranslations('Overview');
-  const shown = cards.filter((one) => one.kind === 'FIGURES' || totalOf(one) > 0);
-  const empty = cards.filter((one) => !shown.includes(one));
+  // Huit cartes au plus, le parcours compris ; les chiffres, en dernier, cèdent leur place.
+  const shown = cards.filter(waits).slice(0, listLimits.homeCards - (start === null ? 0 : 1));
+  const empty = cards.filter((one) => !waits(one));
   const checked = empty.filter((one) => gapsOf(one).length === 0);
   const unsure = empty.filter((one) => gapsOf(one).length > 0);
   if (cards.length === 0) {
@@ -203,9 +218,11 @@ function Cards({ data: { cards, start }, active }: { data: HomeResponse; active:
           <section key={one.kind} {...card(places[one.kind].tone)} aria-labelledby={`home-${one.kind}`}>
             <h2 id={`home-${one.kind}`}>{t(`card.${one.kind}`)}</h2>
             <Counts one={one} />
-            <ul className="home-lines">
-              <Lines one={one} active={active} />
-            </ul>
+            {one.lines.length > 0 && (
+              <ul className="home-lines">
+                <Lines one={one} active={active} />
+              </ul>
+            )}
             <Gaps one={one} />
             {totalOf(one) > one.lines.length && (
               <p>
@@ -350,14 +367,15 @@ function Lines({ one, active: { timeZone } }: { one: Exclude<HomeCard, { kind: '
         </Line>
       ));
     case 'ORDERS':
-      return one.lines.map(({ id, number, asset, description, status, severity, stoppedSince }) => (
+      return one.lines.map(({ id, number, asset, description, status, severity, stoppedSince, worked }) => (
         <Line key={id} badges={<>{severity !== null && <SeverityBadge severity={severity} />}<WorkOrderStatusBadge status={status} /></>} title={<><Link href={`/work-orders/${id}`}>{orders('number', { number })}</Link> <span className="muted">· <bdi>{asset.internalCode}</bdi> · <bdi>{asset.siteName}</bdi></span></>} text={description}>
           {stopped(stoppedSince)}
+          {worked && status === 'TO_VERIFY' && <span className="reason">{t('worked')}</span>}
         </Line>
       ));
     case 'DEFECTS':
-      return one.lines.map(({ id, asset, severity, description, observedAt, stoppedSince }) => (
-        <Line key={id} badges={<SeverityBadge severity={severity} />} title={<Asset asset={asset} view="state" />} text={description}>
+      return one.lines.map(({ id, waits: gesture, asset, severity, description, observedAt, stoppedSince }) => (
+        <Line key={id} badges={<><SeverityBadge severity={severity} /><span className="badge">{t(gesture)}</span></>} title={<Asset asset={asset} view="state" />} text={description}>
           <span className="sub">{t.rich('observed', { date: at(observedAt) })}</span>
           {stopped(stoppedSince)}
         </Line>

@@ -14,9 +14,10 @@ import {
   triageRequest,
   workOrderMoveRequest,
   workOrderRegisterQuery,
+  defectsToHandleQuery,
   workOrderRequest,
-  type DefectsToTriageResponse,
-  type DefectToTriage,
+  type DefectsToHandleResponse,
+  type DefectToHandle,
   type MeasurementUnitsResponse,
   type OpenWorkOrder,
   type OpenWorkOrdersResponse,
@@ -34,7 +35,7 @@ import {
   declareNoParts,
   endDowntime,
   listDefects,
-  listDefectsToTriage,
+  listDefectsToHandle,
   listDowntimes,
   listMeasurementUnits,
   listOpenOrders,
@@ -84,7 +85,7 @@ export async function instantOf(transaction: TenantTransaction, local: string, f
 
 const iso = (at: Date | null) => at?.toISOString() ?? null;
 export const orderLine = (row: OpenOrderRow): OpenWorkOrder => ({ ...row, since: row.since.toISOString(), stoppedSince: iso(row.stoppedSince) });
-export const defectLine = (row: DefectRow): DefectToTriage => ({
+export const defectLine = (row: DefectRow): DefectToHandle => ({
   ...row,
   observedAt: row.observedAt.toISOString(),
   stoppedSince: iso(row.stoppedSince),
@@ -270,13 +271,21 @@ export class MaintenanceController {
     });
   }
 
-  @Get('defects-to-triage')
-  toTriage(@CurrentSession() session: Session): Promise<DefectsToTriageResponse> {
+  @Get('defects-to-handle')
+  toHandle(@CurrentSession() session: Session, @Query(new Valid(defectsToHandleQuery)) { show }: z.infer<typeof defectsToHandleQuery>): Promise<DefectsToHandleResponse> {
     return this.backend.inActiveTenant(session, async (transaction, actor) => {
       const reader = readers(transaction, actor);
-      if (!(await reader.authorization.somewhere()).includes('defect.triage')) return { total: null, items: [], truncated: false };
-      const { total, items } = await listDefectsToTriage(transaction, reader.maintenance, { limit: pageSize });
-      return { total, items: items.map(defectLine), truncated: total > items.length };
+      const permissions = new Set(await reader.authorization.somewhere());
+      const { waiting, items } = await listDefectsToHandle(transaction, reader.maintenance, { show, limit: pageSize });
+      const total = show === 'all' ? waiting.triage + waiting.order : waiting[show];
+      return {
+        waiting: {
+          triage: permissions.has('defect.triage') ? waiting.triage : null,
+          order: permissions.has('work_order.propose') ? waiting.order : null,
+        },
+        items: items.map(defectLine),
+        truncated: total > items.length,
+      };
     });
   }
 

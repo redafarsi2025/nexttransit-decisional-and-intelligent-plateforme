@@ -468,8 +468,8 @@ const caseJson = sql`json_build_object('id', c.id, 'number', c.number, 'question
 /** L'action ouverte « a » que la personne doit faire elle-même, sur un dossier « c » qu'elle lit. */
 const awaitedAction = (reader: Reader) => sql<boolean>`(a.status = 'OPEN' AND a.owner_id = ${reader.self}
   AND (decision.case_place(c) IN ${reader.visibleNodes('decision_action.execute')} OR decision.case_place(c) IN ${reader.visibleNodes('decision_case.decide')}))`;
-/** La décision suivie « f » dont la revue est arrivée, là où la personne a le droit de la faire. */
-const awaitedReview = (reader: Reader) => sql<boolean>`(f.stage <> 'CLOSED' AND f.review_on <= decision.today(f.tenant_id)
+/** La décision suivie « f » dont la revue est arrivée, là où la personne peut la faire : une action encore ouverte l'empêche. */
+const awaitedReview = (reader: Reader) => sql<boolean>`(f.stage NOT IN ('CLOSED', 'IN_ACTION') AND f.review_on <= decision.today(f.tenant_id)
   AND decision.case_place(c) IN ${reader.visibleNodes('decision_case.decide')})`;
 
 /** Ce que le suivi des décisions attend de la personne, la date la plus ancienne d'abord : les lignes de `listFollowUp`, sans aucun nom. */

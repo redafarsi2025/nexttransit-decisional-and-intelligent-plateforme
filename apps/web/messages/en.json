@@ -4077,7 +4077,7 @@
       "sent": "Sent items",
       "settle": "To settle",
       "open": "Open orders",
-      "triage": "Defects to triage",
+      "triage": "Defects to handle",
       "stopped": "Stopped"
     }
   },
@@ -4252,7 +4252,7 @@
       "FOLLOW_UP": "My actions and reviews",
       "ALERTS": "Alerts to handle",
       "ORDERS": "Work orders",
-      "DEFECTS": "Defects to triage",
+      "DEFECTS": "Defects to handle",
       "SETTLE": "Entries to settle",
       "SERVICES": "Services to plan",
       "STOPPED": "Stopped equipment",
@@ -4272,7 +4272,8 @@
       "toSettle": "<n>{count}</n> to settle",
       "services": "<n>{count}</n> {count, plural, one {service without an order} other {services without an order}}",
       "overdue": "including <n>{count}</n> overdue",
-      "stopped": "<n>{count}</n> stopped"
+      "stopped": "<n>{count}</n> stopped",
+      "toOrder": "<n>{count}</n> without an order"
     },
     "line": {
       "before": "before <date></date>",
@@ -4288,17 +4289,22 @@
       "endPassed": "Planned end has passed: <date></date>",
       "STOP": "Stop requested offline",
       "WORK_ORDER_STATUS": "Order moved from an outdated version",
-      "DOUBLE": "The same failure, perhaps, reported twice"
+      "DOUBLE": "The same failure, perhaps, reported twice",
+      "triage": "To triage",
+      "order": "No order",
+      "worked": "You worked on this order: another person should sign it off."
     },
     "seeAll": "See all ({count})",
     "gaps": "What this page cannot tell you yet",
     "gap": {
       "noRule": "No alert rule is active: the absence of alerts means nothing.",
-      "unchecked": "{count, plural, one {# active alert rule could not complete its last check.} other {# active alert rules could not complete their last check.}}",
+      "unchecked": "{count, plural, one {# active alert rule has not run recently, or has failed.} other {# active alert rules have not run recently, or have failed.}}",
       "noPlan": "No service plan has been given: no due point can be calculated.",
       "unsure": "{count, plural, one {# service cannot be placed, or is probably already due: data is missing.} other {# services cannot be placed, or are probably already due: data is missing.}}",
       "withoutPlan": "{count, plural, one {# piece of equipment in service is not followed by any plan.} other {# pieces of equipment in service are not followed by any plan.}}",
-      "open": "View"
+      "open": "View",
+      "unjudged": "{count, plural, one {# active alert rule could not judge everything: data or a setting is missing.} other {# active alert rules could not judge everything: data or a setting is missing.}}",
+      "unjudgedHidden": "A rule may not have judged everything for lack of data: only someone who reads the whole company can see it."
     },
     "checked": "Checked: nothing is waiting for you",
     "checkedHint": "Within your scope, at the reading time shown at the top.",
@@ -4345,12 +4351,18 @@
       "severity": "Severity",
       "noDefect": "No defect",
       "defect": "Defect",
-      "triage": "Defects to triage",
-      "triageHint": "Triage is done on the equipment page.",
-      "noTriage": "No defect to triage.",
+      "triage": "Defects to handle",
+      "triageHint": "Triage and order proposals are done on the equipment page.",
+      "noTriage": "No defect is waiting for you.",
       "stopped": "Stopped equipment",
       "noStopped": "No current stop has been declared.",
-      "truncated": "Only the first {count} rows are shown."
+      "truncated": "Only the first {count} rows are shown.",
+      "defectFilters": "Choose the defects",
+      "defects": {
+        "all": "All: {count}",
+        "triage": "To triage: {count}",
+        "order": "Triaged, without an order: {count}"
+      }
     }
   }
 }

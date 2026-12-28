@@ -118,7 +118,7 @@ export class ServicePlansController {
       const usageDays = await serviceUsageDays(transaction);
       const assets = await listMeteredAssets(transaction, reader.assets, { usageDays });
       const { today, dues, assetsWithoutPlan } = await serviceDuesOf(transaction, assets);
-      const waiting = await awaitedServices(transaction, reader.maintenance, assets, dues);
+      const { waiting } = await awaitedServices(transaction, reader.maintenance, assets, dues);
       const listed = show === 'waiting' ? waiting : dues;
       const chosen = state === undefined ? listed : listed.filter((due) => due.state === state);
       const count = (wanted: AssetServiceDue['state']) => dues.filter((due) => due.state === wanted).length;

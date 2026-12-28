@@ -68,5 +68,5 @@ export type {
 export { defectFileRights, inspectionFileRights, workOrderFileRights } from './file-rights.js';
 export { demandFieldFiles, fieldAssets, fieldWork, listToSettle, settleConflict, settleDouble } from './field.js';
 export type { FieldAsset } from './field.js';
-export { countToSettle, hasDefect, listDefectsToTriage, listOpenOrders, listStoppedAssets } from './register.js';
+export { countToSettle, hasDefect, listDefectsToHandle, listOpenOrders, listStoppedAssets } from './register.js';
 export type { DefectRow, OpenOrderRow, StoppedRow } from './register.js';

@@ -311,6 +311,8 @@ export const openWorkOrder = z.strictObject({
   severity: severity.nullable(),
   /** L'équipement est à l'arrêt depuis ; `null` : il ne l'est pas. */
   stoppedSince: instant.nullable(),
+  /** La personne y a passé du temps : une autre devrait signer la remise en service (§30.9). */
+  worked: z.boolean(),
 });
 export const openWorkOrdersResponse = z.strictObject({
   /** Équipement à l'arrêt d'abord, puis la plus haute gravité, puis le plus ancien. */
@@ -324,8 +326,15 @@ export const openWorkOrdersResponse = z.strictObject({
     work: z.int().nonnegative().nullable(),
   }),
 });
-export const defectToTriage = z.strictObject({
+/** Les gestes qu'une anomalie attend : la trier, puis proposer un ordre qui la répare. */
+export const defectGestures = ['triage', 'order'] as const;
+export type DefectGesture = (typeof defectGestures)[number];
+export const defectShows = ['all', ...defectGestures] as const;
+export type DefectShow = (typeof defectShows)[number];
+export const defectsToHandleQuery = z.strictObject({ show: z.enum(defectShows).default('all') });
+export const defectToHandle = z.strictObject({
   id: id<DefectId>(),
+  waits: z.enum(defectGestures),
   asset: placedAsset,
   severity,
   systemCode: assetSystemCode.nullable(),
@@ -333,11 +342,11 @@ export const defectToTriage = z.strictObject({
   observedAt: instant,
   stoppedSince: instant.nullable(),
 });
-/** Anomalies signalées que la personne a le droit de trier, la plus grave d'abord. */
-export const defectsToTriageResponse = z.strictObject({
+/** Anomalies que la personne a le droit de trier, ou triées et sans ordre là où elle peut en proposer un ; la plus grave d'abord. */
+export const defectsToHandleResponse = z.strictObject({
   /** `null` : elle n'a ce droit nulle part. */
-  total: z.int().nonnegative().nullable(),
-  items: z.array(defectToTriage),
+  waiting: z.strictObject({ triage: z.int().nonnegative().nullable(), order: z.int().nonnegative().nullable() }),
+  items: z.array(defectToHandle),
   truncated: z.boolean(),
 });
 export const stoppedAsset = z.strictObject({
@@ -359,8 +368,8 @@ export const stoppedAssetsResponse = z.strictObject({
 
 export type OpenWorkOrder = z.infer<typeof openWorkOrder>;
 export type OpenWorkOrdersResponse = z.infer<typeof openWorkOrdersResponse>;
-export type DefectToTriage = z.infer<typeof defectToTriage>;
-export type DefectsToTriageResponse = z.infer<typeof defectsToTriageResponse>;
+export type DefectToHandle = z.infer<typeof defectToHandle>;
+export type DefectsToHandleResponse = z.infer<typeof defectsToHandleResponse>;
 export type StoppedAsset = z.infer<typeof stoppedAsset>;
 export type StoppedAssetsResponse = z.infer<typeof stoppedAssetsResponse>;
 export type DefectSeverityCode = (typeof defectSeverities)[number];

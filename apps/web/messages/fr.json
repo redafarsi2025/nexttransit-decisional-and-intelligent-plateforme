@@ -4077,7 +4077,7 @@
       "sent": "Envois",
       "settle": "À trancher",
       "open": "Ordres ouverts",
-      "triage": "Anomalies à trier",
+      "triage": "Anomalies à traiter",
       "stopped": "À l’arrêt"
     }
   },
@@ -4252,7 +4252,7 @@
       "FOLLOW_UP": "Mes actions et mes revues",
       "ALERTS": "Alertes à traiter",
       "ORDERS": "Ordres de travail",
-      "DEFECTS": "Anomalies à trier",
+      "DEFECTS": "Anomalies à traiter",
       "SETTLE": "Saisies à trancher",
       "SERVICES": "Entretiens à prévoir",
       "STOPPED": "Équipements à l’arrêt",
@@ -4272,7 +4272,8 @@
       "toSettle": "<n>{count}</n> à trancher",
       "services": "<n>{count}</n> {count, plural, one {entretien sans ordre} other {entretiens sans ordre}}",
       "overdue": "dont <n>{count}</n> en retard",
-      "stopped": "<n>{count}</n> à l’arrêt"
+      "stopped": "<n>{count}</n> à l’arrêt",
+      "toOrder": "<n>{count}</n> sans ordre"
     },
     "line": {
       "before": "avant le <date></date>",
@@ -4288,17 +4289,22 @@
       "endPassed": "Fin prévue dépassée : <date></date>",
       "STOP": "Arrêt demandé sans réseau",
       "WORK_ORDER_STATUS": "Ordre avancé sur une version dépassée",
-      "DOUBLE": "La même panne, peut-être, signalée deux fois"
+      "DOUBLE": "La même panne, peut-être, signalée deux fois",
+      "triage": "À trier",
+      "order": "Sans ordre",
+      "worked": "Vous avez travaillé sur cet ordre : une autre personne devrait le signer."
     },
     "seeAll": "Tout voir ({count})",
     "gaps": "Ce que l’accueil ne peut pas encore dire",
     "gap": {
       "noRule": "Aucune règle d’alerte n’est active : l’absence d’alerte ne veut rien dire.",
-      "unchecked": "{count, plural, one {# règle d’alerte active n’a pas pu faire sa dernière vérification.} other {# règles d’alerte actives n’ont pas pu faire leur dernière vérification.}}",
+      "unchecked": "{count, plural, one {# règle d’alerte active n’a pas tourné récemment, ou a échoué.} other {# règles d’alerte actives n’ont pas tourné récemment, ou ont échoué.}}",
       "noPlan": "Aucun plan d’entretien n’est donné : aucune échéance ne peut être calculée.",
       "unsure": "{count, plural, one {# entretien ne peut pas être situé, ou est sans doute déjà dû : une donnée manque.} other {# entretiens ne peuvent pas être situés, ou sont sans doute déjà dus : une donnée manque.}}",
       "withoutPlan": "{count, plural, one {# équipement en service n’est suivi par aucun plan.} other {# équipements en service ne sont suivis par aucun plan.}}",
-      "open": "Voir"
+      "open": "Voir",
+      "unjudged": "{count, plural, one {# règle d’alerte active n’a pas pu tout juger : une donnée ou un réglage manque.} other {# règles d’alerte actives n’ont pas pu tout juger : une donnée ou un réglage manque.}}",
+      "unjudgedHidden": "Une règle peut n’avoir pas tout jugé, faute de données : seul qui lit toute l’entreprise le voit."
     },
     "checked": "Vérifié : rien ne vous attend",
     "checkedHint": "Dans votre périmètre, à l’heure de lecture indiquée en haut.",
@@ -4345,12 +4351,18 @@
       "severity": "Gravité",
       "noDefect": "Sans anomalie",
       "defect": "Anomalie",
-      "triage": "Anomalies à trier",
-      "triageHint": "Le tri se fait sur la fiche de l’équipement.",
-      "noTriage": "Aucune anomalie à trier.",
+      "triage": "Anomalies à traiter",
+      "triageHint": "Le tri et la proposition d’un ordre se font sur la fiche de l’équipement.",
+      "noTriage": "Aucune anomalie n’attend un geste de vous.",
       "stopped": "Équipements à l’arrêt",
       "noStopped": "Aucun arrêt en cours n’est déclaré.",
-      "truncated": "Seules les {count} premières lignes sont affichées."
+      "truncated": "Seules les {count} premières lignes sont affichées.",
+      "defectFilters": "Choisir les anomalies",
+      "defects": {
+        "all": "Toutes : {count}",
+        "triage": "À trier : {count}",
+        "order": "Triées, sans ordre : {count}"
+      }
     }
   }
 }

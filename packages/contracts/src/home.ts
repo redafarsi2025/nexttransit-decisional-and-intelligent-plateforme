@@ -7,7 +7,7 @@ import { decisionCaseStatuses } from './decision.js';
 import { fieldConflictKinds } from './field.js';
 import { indicatorCodes } from './indicators.js';
 import { listLimits } from './limits.js';
-import { defectToTriage, openWorkOrder, stoppedAsset } from './maintenance.js';
+import { defectToHandle, openWorkOrder, stoppedAsset } from './maintenance.js';
 import { serviceDueItem } from './service-plans.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
@@ -76,21 +76,23 @@ export const homeCard = z.discriminatedUnion('kind', [
     critical: count,
     /** Règles qui alertent chez ce client ; zéro : l'absence d'alerte ne dit rien. */
     activeRules: count,
-    /** Règles actives dont la dernière vérification a échoué, ou qui n'ont encore rien vérifié. */
+    /** Règles actives jamais passées, en échec, ou dont le dernier passage réussi est trop ancien. */
     unchecked: count,
+    /** Règles actives qui n'ont pas tout jugé, faute de données ou d'un réglage ; `null` : cela se compte sur toute l'entreprise, que la personne ne lit pas en entier. */
+    unjudged: count.nullable(),
     /** La plus ancienne dernière vérification réussie des règles actives ; `null` : aucune. */
     checkedAt: instant.nullable(),
     lines: lines(alertLine),
   }),
-  z.strictObject({ kind: z.literal('ORDERS'), release: count, approve: count, work: count, lines: lines(openWorkOrder) }),
-  z.strictObject({ kind: z.literal('DEFECTS'), toTriage: count, lines: lines(defectToTriage) }),
+  z.strictObject({ kind: z.literal('ORDERS'), release: count, approve: count, work: count, /** Équipements à l'arrêt dans son périmètre. */ stopped: count, lines: lines(openWorkOrder) }),
+  z.strictObject({ kind: z.literal('DEFECTS'), toTriage: count, /** Triées, sans ordre. */ toOrder: count, lines: lines(defectToHandle) }),
   z.strictObject({ kind: z.literal('SETTLE'), toSettle: count, lines: lines(settleLine) }),
   z.strictObject({
     kind: z.literal('SERVICES'),
     /** Dus ou en retard, sans ordre ouvert. */
     waiting: count,
     overdue: count,
-    /** Une donnée manque pour dire où en est l'entretien, ou l'usage moyen le dit sans doute atteint. */
+    /** Sans ordre ouvert : une donnée manque pour dire où en est l'entretien, ou l'usage moyen le dit sans doute atteint. */
     unsure: count,
     plans: count,
     assetsWithoutPlan: count,
