@@ -4406,7 +4406,45 @@
     "rulesChecked": "{count, plural, one {# active rule} other {# active rules}}, oldest check on <date></date>",
     "stoppedHint": "Only declared stops appear here. Equipment missing from this list has not been declared fit for use.",
     "noCard": "Your role gives you nothing to do here yet. Ask your company’s administrator.",
-    "start": {
+        "pilotage": {
+      "chainTitle": "Control chain",
+      "chain": {
+        "data": "Data",
+        "evidence": "Evidence",
+        "signals": "Signals",
+        "decisions": "Decisions",
+        "actions": "Actions",
+        "results": "Results"
+      },
+      "pendingTitle": "To decide and handle",
+      "changesTitle": "What changed since yesterday",
+      "changesLead": "Events recorded since the start of this period:",
+      "coverage": "Sources monitored: {sources}. This feed does not cover other changes.",
+      "noReadableSource": "None of the sources in this feed is readable within your scope.",
+      "noChanges": "No event from the monitored sources has been recorded within your scope since this date. This does not mean that no other changes occurred.",
+      "truncated": "Only the latest {count} entries are shown.",
+      "change": {
+        "asset": "Equipment event",
+        "workOrder": "Work order event",
+        "decision": "Decision event"
+      },
+      "outcomesTitle": "What the decisions delivered",
+      "outcomesLead": "Latest recorded result for cases you are allowed to read.",
+      "noOutcomes": "No decision result is recorded in the cases you can read.",
+      "caseNumber": "Case no. {number}",
+      "allOutcomes": "View decision follow-up",
+      "result": {
+        "confirmed": "Effect confirmed",
+        "notConfirmed": "Effect not confirmed",
+        "notMeasurable": "Effect not measurable"
+      },
+      "source": {
+        "assets": "equipment",
+        "workOrders": "work orders",
+        "decisions": "decisions"
+      }
+    },
+"start": {
       "title": "First steps",
       "lead": "Five steps for this page to tell you about your company.",
       "now": "Do this now",
