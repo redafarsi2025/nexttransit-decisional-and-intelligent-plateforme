@@ -41,13 +41,15 @@
 | 3.8 Saisie sans réseau et code QR | Fusionnée dans `main` (demande 62, le 28/12/2026) ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41. |
 | 3.29 Accueil de chacun, première partie | Fusionnée dans `main` (demande 64, le 28/12/2026) ; fiche `docs/missions/3.29-accueil-de-chacun.md`. Une nouvelle liste à traiter ajoute sa carte à `home.ts` (contrats) et sa condition dans son module, la même pour le nombre et la liste |
 | 3.40 Carte des sites et des équipements | Fusionnée dans `main` (demande 68, le 28/12/2026) ; fiche `docs/missions/3.40-carte-des-sites.md`. Demande `pnpm db:init`, puis `pnpm map:fetch` (250 Mo) sur chaque machine |
-| 3.44 Positions GPS, première partie (Flespi) | Écrite, à fusionner ; fiche `docs/missions/3.44-positions-gps-partie-1.md`. Demande `pnpm db:init` ; essai réel : `infra/gps/README.md`. Suite : seconde partie (Traccar), puis 3.39 |
+| 3.44 Positions GPS, première partie (Flespi) | Fusionnée dans `main` (demande 69, le 29/12/2026) ; fiche `docs/missions/3.44-positions-gps-partie-1.md`. Demande `pnpm db:init` ; essai réel : `infra/gps/README.md`. Suite : 3.46 à 3.49, puis seconde partie (Traccar), puis 3.39 |
 
 ## Étape 3 en cours
 
 **Critère de fin : isolation testée sur trois clients fictifs.** Un essai lancé par `pnpm verify`, sur un vrai PostgreSQL (Testcontainers), charge les trois clients de `demo:load` et prouve qu'aucun n'atteint les deux autres, sur chaque table, chaque route et chaque tâche de fond. À écrire avant la version pilote. Pas encore atteint au 28/12/2026 : les attaques se font aujourd'hui entre deux clients. Texte complet : `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`, « Quand l'étape 3 est finie ». Hors de l'étape 3, à faire avant le premier client réel : droits des personnes et suivi par client (même document, étape 5).
 
-**Accepté par le porteur le 28/12/2026, après l'avis d'un expert**, sans mission nouvelle : la page des preuves de fin de l'étape 3, deux cas d'essai d'isolation (tâches simultanées, tâche relancée), le boîtier déplacé dans les critères de la 3.44, et cinq travaux avant le premier client réel (journaux complets, e-mails et événements sans perte, menu en quatre groupes, import Excel, rapport de préparation). Rien n'est codé. Contenu : plan, « Quand l'étape 3 est finie » et étape 5.
+**Accepté par le porteur le 28/12/2026, après l'avis d'un expert**, sans mission nouvelle : la page des preuves de fin de l'étape 3, deux cas d'essai d'isolation (tâches simultanées, tâche relancée), le boîtier déplacé dans les critères de la 3.44, et cinq travaux avant le premier client réel (journaux complets, e-mails et événements sans perte, menu, devenu la 3.46, import Excel, rapport de préparation). Rien n'est codé. Contenu : plan, « Quand l'étape 3 est finie » et étape 5.
+
+**Accepté par le porteur le 29/12/2026 : des écrans organisés autour des décisions**, avec des cartes sobres. Six missions, 3.46 à 3.51 ; rien n'est codé. Ordre : 3.44 première partie, **3.46 à 3.49**, 3.44 seconde partie, 3.39, 3.45, 3.50, 3.51, 3.10. Contenu, menu et règles : plan, « Des écrans organisés autour des décisions ». À lire avant tout nouvel écran.
 
 ## Ce qu'apporte la 1.3b
 
@@ -75,7 +77,7 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 
 - Référence du produit : `docs/reference/`, édition 8 du 23/12/2026. Un écart apparu ensuite s'écrit dans `docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md`, partie 5 ; une nouvelle édition ne se fait qu'à la demande du porteur.
 - Une mission : une fiche courte dans `docs/missions/`, une branche, un agent qui écrit, un contrôle séparé, une demande de fusion. Méthode et consignes communes aux agents : `docs/agents.md`.
-- Version pilote, tableau des 45 missions, contrat du dossier de décision, seuils et liste avant données réelles : `docs/gate-0/09-` à `13-`. Après une fusion, mettre à jour l'état de la mission dans `10-tableau-des-missions.md`.
+- Version pilote, tableau des 51 missions, contrat du dossier de décision, seuils et liste avant données réelles : `docs/gate-0/09-` à `13-`. Après une fusion, mettre à jour l'état de la mission dans `10-tableau-des-missions.md`.
 - Lire la fiche et les sections citées, pas tout le document maître.
 - Essai d'abord pour une règle de sécurité ; retirer ensuite la règle et voir l'essai échouer.
 - Aucune donnée, valeur par défaut ou témoignage inventé. Textes en français, arabe et anglais, français par défaut.

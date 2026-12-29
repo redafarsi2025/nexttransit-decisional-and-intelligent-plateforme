@@ -118,7 +118,7 @@ Acceptée par le porteur le 20/12/2026, à condition que le développement reste
 
 - Les écrans sont dans `apps/web/src/components/fleet`, les pages dans `apps/web/src/app`, les textes dans `apps/web/messages/{fr,ar,en}.json`, les routes de l'API dans `apps/api/src`.
 - Une section de messages lue dans le navigateur s'ajoute à `app-shell.tsx`.
-- Chaque section d'un écran est une carte avec son bandeau de couleur (§31.2), dès la fusion de la demande 37, qui apporte le composant et `docs/interface-cartes.md`. La couleur dit le sujet, jamais un état.
+- Chaque section d'un écran est une carte avec son bandeau de couleur (§31.2), dès la fusion de la demande 37, qui apporte le composant et `docs/interface-cartes.md`. La couleur dit le sujet, jamais un état. La mission 3.46 remplacera le bandeau par une carte sobre sur tous les écrans à la fois (décision du porteur du 29/12/2026) ; d'ici là, rien ne change.
 - Une page reste courte : un onglet par sujet, des listes par dix lignes avec recherche, le détail replié. Règle et composants (`Views`, `ShortList`) dans `docs/interface-pages-courtes.md`.
 - Le parcours s'essaie dans un navigateur, en français, en arabe et en anglais, et à 390 pixels de large.
 - Une mission qui apporte un écran ajoute son chapitre dans `tools/demo/chapters/` et complète `tests/isolation/demo.test.ts`. Un montant fictif passe par `tests/demo-amounts.test.ts`.

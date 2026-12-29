@@ -3,11 +3,11 @@
 
 | Champ | Valeur |
 |---|---|
-| Date | 19 décembre 2026 ; révisé les 22, 23, 24 et 28 décembre 2026 |
+| Date | 19 décembre 2026 ; révisé les 22, 23, 24, 28 et 29 décembre 2026 |
 | Référence | Document maître v1.0 – 12.2027, édition 8 |
 | But | Un MVP opérationnel : une plateforme d'aide à la décision pour toute l'activité de l'entreprise, en transport, logistique et BTPH |
 | État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord.** **Le même jour, il a demandé pourquoi un client nous choisirait ; fusion de la demande 33 (nouvel ordre des vagues 2 à 7).** **Le même jour, il a accepté d'ajouter quatre points (hors ligne, mesure des prédictions, restauration testée, pilote mesuré) et une feuille de route « après le MVP » ; la fusion de cette révision vaut accord, sans mission ajoutée** |
-| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 28/12/2026 : 3.1 à 3.8, 3.12, 3.13, 3.22 et 3.23 premières parties, 3.24, 3.25, 3.29 première partie, 3.35 à 3.37, 3.40 et le calcul de la 3.20 fusionnés ; 3.44 première partie écrite, à fusionner. Détail : `10-tableau-des-missions.md` |
+| Avancement | Étapes 0, 1 et 2 finies. Étape 3, au 28/12/2026 : 3.1 à 3.8, 3.12, 3.13, 3.22 et 3.23 premières parties, 3.24, 3.25, 3.29 première partie, 3.35 à 3.37, 3.40 et le calcul de la 3.20 fusionnés ; la 3.44 première partie est fusionnée le 29/12/2026. Détail : `10-tableau-des-missions.md` |
 
 ---
 
@@ -28,6 +28,8 @@
 > **Troisième révision du 28/12/2026 : les rôles, réglés par chaque client.** Demandée et acceptée par le porteur (« ok »). Une mission s'ajoute, la **3.45**, après la carte et avant le premier client réel. L'étape 3 passe à 45 missions. Contenu et limites : « Les rôles, réglés par chaque client », étape 3. La fusion de cette révision vaut accord sur le contenu et sur la place.
 
 > **Quatrième révision du 28/12/2026 : ce que nous retenons de l'avis d'un expert.** Acceptée par le porteur (« Tout inscrire »), d'après [ce rapport](https://claude.ai/artifact/MEjmTvuYmx2pGS1BmTWofw). Aucune mission ne s'ajoute, la carte garde sa priorité. Étape 3 : la page des preuves de fin, deux cas d'essai d'isolation, un critère pour les boîtiers de la 3.44. Étape 5 : cinq travaux avant le premier client réel.
+
+> **Révision du 29/12/2026 : des écrans organisés autour des décisions.** Demandée par le porteur, qui a choisi « Quatre écrans d'abord » et « Cartes sobres » d'après [les maquettes](https://claude.ai/artifact/3CKfQPEL5b3xAB3MgxfAc8) et [l'analyse](https://claude.ai/artifact/427DyrsN1y4cU3tH8KN5Me). Six missions s'ajoutent, **3.46 à 3.51** : l'étape 3 passe à 51 missions. Les quatre premières passent devant la suite de la carte et devant la 3.45, donc devant le premier client réel. Contenu et limites : « Des écrans organisés autour des décisions », étape 3.
 
 # 1. Le nouveau dépôt
 
@@ -65,12 +67,12 @@ Chaque étape finit par une preuve et par votre accord. La suivante ne commence 
 
 ### La version pilote, première livraison
 
-Le premier client n'attend pas les 45 missions. Il reçoit une version plus étroite, mais finie : gestion de flotte, entretien et maintenance.
+Le premier client n'attend pas les 51 missions. Il reçoit une version plus étroite, mais finie : gestion de flotte, entretien et maintenance.
 
 | Volet | Contenu | Prêt après |
 |---|---|---|
-| **Engins (BTPH)** | Gestion de flotte, entretien et maintenance, en heures moteur | La vague 3 et la 3.45 |
-| **Transport et logistique** | Le même contenu, en kilomètres, **plus la prédiction** : la période d'usure des pneus, sans boîtier | La vague 3, la 3.45 et la 3.10 |
+| **Engins (BTPH)** | Gestion de flotte, entretien et maintenance, en heures moteur | La vague 3, les 3.46 à 3.49 et la 3.45 |
+| **Transport et logistique** | Le même contenu, en kilomètres, **plus la prédiction** : la période d'usure des pneus, sans boîtier | La vague 3, les 3.46 à 3.49, la 3.45 et la 3.10 |
 
 Un seul produit sert les deux volets ; seuls les réglages du secteur changent. La version pilote passe par l'étape 4 pour son seul secteur, puis par l'étape 5 en entier. Le contenu exact, les exclusions et les critères de réussite sont dans `09-version-pilote.md`. Les missions des autres vagues continuent sans attendre la fin du pilote.
 
@@ -263,9 +265,11 @@ Parc, entretiens, dépenses, stock et coût par chantier existent déjà, y comp
 
 **La 3.23 en deux parties.** Les règles 1, 3, 4 et 5 lisent des données qui existent déjà : immobilisations, compteurs, dépenses, ordres et dossiers. Les règles 2 et 6 attendent les documents (3.7) et les échéances (3.5). La jonction de la règle 1 avec DQ-ODO-01 vient avec la 3.22.
 
-**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.43 et la carte ont changé les places. Le volet « engins » du pilote ne dépend pas de ces trois missions : il lui faut la 3.29 première partie, puis la 3.45. Mais une seule mission avance à la fois : si une entreprise volontaire se présente, la 3.45 et l'étape 4 de ce volet passent devant la carte, avec l'accord du porteur. **Le volet « transport et logistique » l'est** : il part après la 3.10.
+**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.43 et la carte ont changé les places. Le volet « engins » du pilote ne dépend pas de ces trois missions : il lui faut la 3.29 première partie, puis la 3.45. Mais une seule mission avance à la fois : si une entreprise volontaire se présente, la 3.45 et l'étape 4 de ce volet passent devant la carte, avec l'accord du porteur. Depuis le 29/12/2026, les missions 3.46 à 3.49 s'intercalent entre les deux parties de la 3.44 ; ce volet les attend aussi. Si une entreprise se présente, seule la 3.46 précède alors la 3.45, dont les écrans ont besoin du menu ; PROPOSÉ, à confirmer par le porteur ce jour-là. **Le volet « transport et logistique » l'est** : il part après la 3.10.
 
 ### Ordre des missions
+
+Ordre en vigueur depuis le 29/12/2026 : 3.44 première partie, 3.46 à 3.49, 3.44 seconde partie, 3.39, 3.45, 3.50, 3.51, 3.10.
 
 Une mission, une branche, un contrôle séparé, une demande de fusion. Les missions d'une même vague peuvent avancer en parallèle si elles n'ont aucun fichier en commun.
 
@@ -291,7 +295,13 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 | **3 bis. La carte, demandée en priorité** | 3.40 Carte des sites et des équipements, sans boîtier | Opérations, avec Socle pour la position des sites | Une carte de l'Algérie hébergée chez nous, en trois langues : chaque équipement sur son site, avec ses alertes et ses arrêts ; un clic ouvre sa fiche ; une personne place les sites à la main | 3.1, 3.7, 3.24, 3.25 ; fond de carte à télécharger |
 | | 3.44 Positions GPS | Socle pour la réception, puis Opérations pour l'écran | Dernière position, heure du dernier signal, source et trajet du jour ; sans boîtier, la carte de la 3.40 continue. Essais avec des positions fictives | 3.40 ; compte et jeton Flespi ; image de Traccar |
 | | 3.39 Distances par la route (Valhalla) | Opérations | Distance entre deux sites et coût estimé d'un trajet ; commence par un essai mesuré. Les kilomètres à vide et l'écart avec le compteur d'une mission s'y ajoutent avec la 3.26 | 3.2, 3.24, 3.40 ; accord de Redha |
+| **Les écrans autour des décisions, après la première partie de la 3.44** | 3.46 Cadre et menu | Terrain | Sept entrées au plus, selon ses droits : Pilotage, Signaux, Décisions, Actions, Résultats, Registre, Données et réglages ; périmètre et période toujours visibles ; cartes sobres ; menu en bas au téléphone | 3.29 première partie |
+| | 3.47 Décisions et dossier | Décision, avec Socle pour les contrats | Du signal au résultat sur un seul écran ; les choix côte à côte dès la liste, avec ce qui est réversible ou non ; demander un constat à une personne avant de décider | 2.5, 3.13, 3.35, 3.46 |
+| | 3.48 Signaux | Décision | Alertes, exceptions et anomalies à trier dans une seule liste, filtrée par domaine, le détail à côté | 2.3, 3.25, 3.46 |
+| | 3.49 Pilotage | Décision | La chaîne en tête, ce qui est à trancher, ce qui a changé depuis hier, ce que les décisions ont donné | 3.29 première partie, 3.35, 3.46 à 3.48 |
 | **3 ter. Les rôles, avant le premier client réel** | 3.45 Rôles réglés par le client | Socle, puis Terrain pour les écrans | Inviter une personne et lui donner un rôle ; des rôles proposés pour chaque activité, que le client copie, renomme et règle : voir, saisir, décider, voir les montants | 1.2, 1.3, 3.35 ; voir « Les rôles, réglés par chaque client » |
+| **Les écrans autour des décisions, suite** | 3.50 Fiche complète | Actifs, avec Socle pour les sites et les contrats | Équipement, site ou contrat : la question ouverte, les chiffres, une ligne de temps commune | 3.24, 3.40, 3.46, 3.47 |
+| | 3.51 Actions, résultats et recherche | Décision, avec Terrain | Une entrée commune pour ce qui est à faire, une pour ce qui a été obtenu, et la recherche rapide (Ctrl K) | 3.35, 3.37, 3.46 à 3.49 |
 | **4. Prédire et apprendre de l'atelier** | 3.10 Pneus et chenilles, un par un | Actifs | Marque la moins chère au km ou à l'heure, position qui s'use trop vite, pneu disparu ; profondeur mesurée à l'intérieur, au centre et à l'extérieur, permutations et rechapages enregistrés ; **écran de tendance d'usure du pneu**, avec le calcul de la 3.20 ; chaque période annoncée est gardée pour être comparée au remplacement réel | 3.2, 3.6, calcul 3.20 |
 | | 3.43 Budget prévisionnel d'entretien | Gestion | Ce que l'entretien de chaque équipement devrait coûter sur la période choisie, puis ce qu'il a coûté ; ce qui n'est pas chiffré est dit | 3.2, 3.5, 3.37 |
 | | 3.9 Remplacement de pièce et garantie | Maintenance | Pièce rachetée alors qu'elle était sous garantie | 3.2, 3.6 |
@@ -323,8 +333,9 @@ Une mission, une branche, un contrôle séparé, une demande de fusion. Les miss
 
 - **Fin de la vague 1** : équipements, arrêts, dépenses et contrats, chaque chiffre ouvert sur ses lignes.
 - **Fin de la vague 2, première démonstration qui nous distingue** : un camion déclaré à l'arrêt a pris du gasoil ; l'alerte montre les deux preuves ; « Décider » ouvre un dossier avec quatre choix chiffrés ; un dossier plus ancien montre le coût prévu à côté du coût réel. Le même dossier, de la décision au résultat, s'ouvre aussi depuis un contrat, avec des coûts saisis par le client.
-- **Fin de la vague 3** : l'entretien complet, d'une échéance ou d'une panne signalée sans réseau jusqu'à la remise en service signée. **La version pilote « engins » est prête**, une fois faites la 3.45, l'étape 4 pour ce secteur, l'étape 5 et les formalités ANPDP.
+- **Fin de la vague 3** : l'entretien complet, d'une échéance ou d'une panne signalée sans réseau jusqu'à la remise en service signée. **La version pilote « engins » est prête**, une fois faites les 3.46 à 3.49, la 3.45, l'étape 4 pour ce secteur, l'étape 5 et les formalités ANPDP.
 - **Vague 3 bis** : après la 3.40, le parc sur la carte de l'Algérie, sans boîtier. Après la 3.44, un véhicule fictif se déplace sur cette carte.
+- **Après la 3.49** : le directeur arrive sur ce qu'il doit trancher, ouvre un dossier, compare les choix, décide, puis voit ce que ses décisions passées ont donné. Le même parcours s'ouvre depuis un contrat.
 - **Vague 3 ter** : l'administrateur part du modèle « chef de chantier », lui retire les montants, invite une personne ; elle ne voit que son chantier.
 - **Vague 4** : après la 3.10, l'usure d'un pneu mesurée à la main et la période où il atteindrait la limite du client. **La version pilote « transport et logistique » est prête**, aux mêmes conditions. Ensuite, le budget prévisionnel d'entretien, les pièces sous garantie, les pannes qui reviennent et ce que les alertes valaient.
 - **Fin de la vague 5, démonstration complète** : « pourquoi ce contrat perd de l'argent ». Un seul dossier réunit recettes, factures en retard, dépenses, retours à vide et arrêts, puis place côte à côte renégocier, réorganiser, remplacer l'équipement ou ne rien faire. Le coût de l'équipement vient de la 3.13, les autres sont saisis par le client. En BTPH, le contrat devient un chantier.
@@ -454,11 +465,45 @@ La distribution a ses modèles de rôles, pas un quatrième pack sectoriel : les
 
 **En deux demandes de fusion.** 1. Le serveur : rôles rangés par client, et reprise de l'existant ; personne ne gagne ni ne perd un droit, comparé avant et après. 2. Les écrans et les modèles, en trois langues. Le nom d'un rôle créé par le client reste dans la langue où il l'a écrit.
 
-**Place : après la carte, avant le premier client réel.** Le volet « engins » du pilote l'attend donc aussi. Si une entreprise volontaire se présente plus tôt, la 3.45 passe devant la carte, avec l'accord du porteur. La 3.10 et les missions suivantes reculent d'une place. Dès maintenant, un écran nouveau se règle sur les droits de la personne, jamais sur le nom de son rôle : l'accueil (3.29) le premier.
+**Place : après la carte, avant le premier client réel.** Le volet « engins » du pilote l'attend donc aussi. Si une entreprise volontaire se présente plus tôt, la 3.45 passe devant la carte, avec l'accord du porteur. La 3.10 et les missions suivantes reculent d'une place. **Depuis le 29/12/2026**, elle vient aussi après les 3.46 à 3.49, et ses écrans entrent directement dans le nouveau menu. Dès maintenant, un écran nouveau se règle sur les droits de la personne, jamais sur le nom de son rôle : l'accueil (3.29) le premier.
 
 **Exclus** : droits donnés à une personne hors de tout rôle, droit champ par champ, droit selon l'heure, plafond par domaine, connexion unique de l'entreprise.
 
 **À confirmer dans la fiche** : par Akram, les modèles, leurs droits et leurs noms en trois langues ; par Redha, les tables, la reprise des rôles existants, des invitations et des plafonds, y compris pour les dossiers déjà ouverts, le cas d'une personne qui relève le plafond de son propre rôle (possible aujourd'hui pour la direction), et le droit de déplacer un site, qui change qui a des droits dessus (`docs/security/matrice-isolation.md`, « Limites connues »). En attendant, ces choix sont pris par Claude, sur délégation du porteur du 27/12/2026, et se modifient.
+
+### Des écrans organisés autour des décisions (3.46 à 3.51)
+
+Demandé par le porteur le 29/12/2026 : une interface centrée sur les situations à décider, pas un menu classique. Maquettes cliquables, données fictives : [les écrans](https://claude.ai/artifact/3CKfQPEL5b3xAB3MgxfAc8). Comparaison avec l'existant : [l'analyse](https://claude.ai/artifact/427DyrsN1y4cU3tH8KN5Me).
+
+**Ce qui change et ce qui ne change pas.** Le moteur ne change pas : alertes, dossiers, choix chiffrés, plafonds, actions, revue et indicateurs existent. Ces missions refont le cadre et la présentation, avec trois ajouts qui demandent un contrat : dire si un choix est réversible, demander un constat à une personne, et lister ce qui a changé depuis la veille.
+
+**Où va chaque page du menu actuel.** Aucune page n'est supprimée ; son adresse reste valable.
+
+| Entrée | Pages d'aujourd'hui |
+|---|---|
+| **Pilotage** | Accueil |
+| **Signaux** | Alertes, exceptions, et l'onglet des anomalies à trier, aujourd'hui dans « Ordres de travail » |
+| **Décisions** | Dossiers de décision, plafonds |
+| **Actions** | Ordres de travail, entretiens dus, inspections, saisie terrain, suivi des actions |
+| **Résultats** | Indicateurs, disponibilité, jours d'arrêt, dépenses, carburant, résultats des décisions |
+| **Registre** | Parc, carte, contrats, clients et fournisseurs, affectations, documents |
+| **Données et réglages** | Import, réglages du parc, règles, postes de dépense, coût d'une journée d'arrêt, plans d'entretien, points de mesure, genres de documents, étiquettes QR ; ensuite les rôles (3.45) |
+
+« Mon compte » s'ouvre par le nom de la personne. Les domaines (équipements, entretien, carburant, contrats, puis achats, stocks, trésorerie) sont des filtres communs, pas des menus : un domaine nouveau n'ajoute pas d'entrée.
+
+**Règles**
+
+- **Le menu suit les droits**, jamais le nom du rôle. Une entrée vide n'apparaît pas ; aucun lien ne mène à un refus.
+- **Aucune confiance en pourcentage.** L'écran dit pourquoi une donnée est fiable et ce qui manque. « Traçable », jamais « opposable », tant qu'un juriste ne l'a pas confirmé.
+- **Cartes sobres.** Cartes blanches, petite icône à la couleur du sujet. Ce choix du porteur remplace les bandeaux vifs du 23/12/2026, sur tous les écrans, avec la 3.46 : l'urgence, avec son mot et son icône, ressort mieux.
+- **Pages courtes, trois langues, 390 pixels** : rien ne change à ces règles. Police conservée : IBM Plex Sans, qui couvre l'arabe.
+- **Un atelier ne voit aucun montant** auquel il n'a pas droit, ni dans un signal, ni dans un dossier, ni par la recherche.
+
+**Place.** Après la première partie de la 3.44 (demande 69), dont la 3.46 ne dépend pas techniquement ; elles se suivent pour ne pas écrire dans les mêmes fichiers. Dans l'ordre : 3.46, 3.47, 3.48, 3.49. Puis 3.44 seconde partie et 3.39, puis 3.45, puis 3.50 et 3.51, puis 3.10. Coût accepté : la suite de la carte et les rôles attendent quatre missions, l'usure des pneus en attend six ; en échange, les écrans suivants naissent dans le nouveau cadre au lieu d'être repris.
+
+**Reportés, sans mission** : assistant IA, graphe de corrélation, liaison avec les ERP, mode sombre, vue Kanban. L'écart entre budget et réel attend la 3.32 ; l'apprentissage par règle reste la 3.38.
+
+**À confirmer dans les fiches** : par Akram, la page de chaque entrée, les mots des écrans et de l'arabe, et ce qui compte comme « a changé depuis hier » ; par Redha, les trois ajouts aux contrats. En attendant, ces choix sont pris par Claude, sur délégation du porteur du 27/12/2026, et se modifient.
 
 ### Cartes, positions et distances
 
@@ -680,13 +725,13 @@ Demandés par le porteur le 28/12/2026, vérifiés le même jour sur `main` à `
 
 ### Avant le premier client réel : cinq travaux tirés de l'avis d'un expert
 
-Acceptés par le porteur le 28/12/2026. Ils ne retardent pas la carte et ne comptent pas parmi les 45 missions. Chacun aura sa fiche, sa branche et ses essais, sauf le menu, fait dans la seconde demande de la 3.45. Tailles estimées comme dans `10-tableau-des-missions.md`.
+Acceptés par le porteur le 28/12/2026. Ils ne retardent pas la carte et ne comptent pas parmi les missions de l'étape 3. Chacun aura sa fiche, sa branche et ses essais, sauf le menu, devenu la mission 3.46 le 29/12/2026. Tailles estimées comme dans `10-tableau-des-missions.md`.
 
 | Travail | Contenu | Accepté quand | Taille | Valide |
 |---|---|---|---|---|
 | **Journaux complets** | Au carnet : destinataire, e-mails, et les opérations de l'article 41 bis 3 qui manquent. Un journal de sécurité : connexions, échecs, changements de droits. Un écran pour lire les trois journaux, selon les droits | Chaque lecture ou envoi d'une donnée de personne d'un client est au carnet ; un échec de connexion est au journal de sécurité, qui a une durée de garde et s'efface ; aucune colonne retenue par le choix écrit de Redha n'est plus copiée dans `ops.audit_log`, l'adresse invitée d'abord | M | Redha, juriste |
 | **E-mails et événements sans perte** | L'e-mail est écrit dans la même transaction que le changement, puis envoyé et relancé par la file. Une tâche périodique compare ce qui est écrit et ce qui est livré, e-mails et événements, et relance ce qui est resté bloqué | Valkey coupé juste après l'écriture : l'e-mail part au retour, l'événement est livré. Serveur d'e-mails arrêté plus longtemps que les relances : l'envoi reprend, ou l'échec est visible. Un lien secret n'est jamais gardé en clair | P | Redha |
-| **Menu en quatre groupes** | L'accueil reste seul en tête, puis Décider, Agir, Analyser, Régler. Les pages de chaque groupe sont à confirmer par Akram dans la fiche. Chacun ne voit que ce que ses droits ouvrent ; un groupe vide disparaît. Remplace le menu du §31.6 ; la 3.29 n'y change rien | Chaque page est dans le groupe écrit dans la fiche ; lisible à 390 pixels, en trois langues ; aucun lien ne mène à un refus | P | Akram |
+| **Menu** | Les quatre groupes acceptés le 28/12/2026 (Décider, Agir, Analyser, Régler) sont remplacés le 29/12/2026 par les sept entrées de la 3.46. Remplace le menu du §31.6 | Critères de la 3.46 | M, comptée à l'étape 3 | Akram |
 | **Import direct d'un fichier Excel** | Le fichier `.xlsx` suit le même chemin que le CSV : original gardé, contrôle, doublons refusés | Mêmes essais que le CSV ; formule, date, feuille multiple, fichier trop gros ou piégé traités | M avec le suivant | Redha (O-44) |
 | **Rapport de préparation** | Après l'import : données présentes, absentes ou douteuses, et ce qu'on peut déjà décider ou pas encore. Une donnée absente n'est jamais zéro | Refait à la main sur les trois clients fictifs ; aucun score ni pourcentage inventé | M avec le précédent | Akram |
 
@@ -847,7 +892,7 @@ Pour ne pas vous ralentir, les petites livraisons sont regroupées. Vous relisez
 | Réaliser l'étape 0 | Oui |
 | Utiliser un agent d'écriture et un agent de contrôle aux étapes 1 et 2, après signature du cadrage | Oui |
 | Envoyer des branches de travail et ouvrir des demandes de fusion dans ce dépôt | Oui |
-| Lancer les missions 3.1 à 3.45 une par une, dans l'ordre du 24/12/2026 modifié le 28/12/2026, une fois cette révision fusionnée | Oui |
+| Lancer les missions 3.1 à 3.51 une par une, dans l'ordre du 24/12/2026 modifié les 28 et 29/12/2026, une fois cette révision fusionnée | Oui |
 | Télécharger dans le cloud le fond de carte (3.40), puis la carte de l'Algérie et l'image de Valhalla pour l'essai de la 3.39 (environ 1,2 Go en tout) | Oui |
 | Télécharger dans le cloud l'image de Traccar pour la 3.44 (216 Mo) | Oui |
 | Recevoir la position d'un vrai véhicule, ou payer une offre Flespi | **Non : accord séparé, après les formalités** |
