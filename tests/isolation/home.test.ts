@@ -89,7 +89,13 @@ async function finish(cookie: string, workOrderId: string) {
 
 const option = { kind: 'INSPECT', summary: 'Mesurer', consequences: 'Une heure', estimatedCost: '10.00', estimatedDelayHours: 1 };
 /** Un dossier ouvert depuis une anomalie triée ; `prepared` : soumis par celui qui l'ouvre. */
-async function openCase(cookie: string, assetId: string, defectId: string, prepared: boolean): Promise<string> {
+async function openCase(
+  cookie: string,
+  assetId: string,
+  defectId: string,
+  prepared: boolean,
+  reliability: 'LOW' | 'MEDIUM' = 'LOW',
+): Promise<string> {
   const { caseId } = await post<{ caseId: string }>(cookie, `/assets/${assetId}/decision-cases`, {
     defectId,
     question: 'Que faire de cet équipement ?',
@@ -98,7 +104,7 @@ async function openCase(cookie: string, assetId: string, defectId: string, prepa
   if (!prepared) return caseId;
   await post(cookie, `/decision-cases/${caseId}/options`, option);
   await post(cookie, `/decision-cases/${caseId}/options`, { ...option, kind: 'DO_NOTHING', summary: 'Laisser', estimatedCost: '0.00', estimatedDelayHours: null });
-  await post(cookie, `/decision-cases/${caseId}/status`, { to: 'PREPARED', reason: null, reliability: 'LOW', strength: 'WEAK', strengthReason: 'Un seul constat' });
+  await post(cookie, `/decision-cases/${caseId}/status`, { to: 'PREPARED', reason: null, reliability, strength: 'WEAK', strengthReason: 'Un seul constat' });
   return caseId;
 }
 
@@ -188,7 +194,7 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     const workshop = await product.colleague(boss, 'WORKSHOP_MANAGER', site);
     const defectId = await report(workshop.cookie, near);
     await triage(workshop.cookie, defectId);
-    const caseId = await openCase(manager.cookie, near, defectId, true);
+    const caseId = await openCase(manager.cookie, near, defectId, true, 'MEDIUM');
     const found = decisionCaseResponse.parse(await get(boss.cookie, `/decision-cases/${caseId}`));
     const nothing = found.options.find(({ kind }) => kind === 'DO_NOTHING');
     if (!nothing) throw new Error('Option « ne rien faire » absente');
