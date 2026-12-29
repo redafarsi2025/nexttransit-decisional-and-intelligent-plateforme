@@ -50,6 +50,8 @@ const pilotageChange = z.strictObject({
   eventType: z.enum(homeChangeEventTypes),
   /** Actif, ordre ou dossier propriétaire ; aucune charge utile libre n'est exposée. */
   id: z.string().uuid(),
+  /** Code d'équipement, numéro d'ordre ou numéro de dossier, filtré comme l'objet propriétaire. */
+  subject: z.string(),
   recordedAt: instant,
 });
 const pilotageOutcome = z.strictObject({
