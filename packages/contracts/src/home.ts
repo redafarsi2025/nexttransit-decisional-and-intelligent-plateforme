@@ -49,7 +49,7 @@ export type HomeChangeSource = (typeof homeChangeSources)[number];
 const pilotageChange = z.strictObject({
   eventType: z.enum(homeChangeEventTypes),
   /** Actif, ordre ou dossier propriétaire ; aucune charge utile libre n'est exposée. */
-  id: z.string().uuid(),
+  id: z.uuid(),
   /** Code d'équipement, numéro d'ordre ou numéro de dossier, filtré comme l'objet propriétaire. */
   subject: z.string(),
   recordedAt: instant,
