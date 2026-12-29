@@ -38,6 +38,24 @@ afterAll(async () => {
 const get = (cookie: string, url: string) => call<unknown>(product, cookie, 'GET', url);
 const post = <T = null>(cookie: string, url: string, body: unknown = {}) => call<T>(product, cookie, 'POST', url, body);
 const homeOf = async (cookie: string): Promise<HomeResponse> => homeResponse.parse(await get(cookie, '/home'));
+/** Heure locale à la seconde, dans le fuseau utilisé par les clients de ces essais. */
+const localDateTime = (at: Date): string => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Algiers',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(at)
+      .map(({ type, value }) => [type, value]),
+  );
+  return `${String(parts['year'])}-${String(parts['month'])}-${String(parts['day'])}T${String(parts['hour'])}:${String(parts['minute'])}:${String(parts['second'])}`;
+};
 const kindsOf = ({ cards }: HomeResponse) => cards.map(({ kind }) => kind);
 const memberOf = async (cookie: string) => (await call<{ active: { membershipId: string } }>(product, cookie, 'GET', '/me')).active.membershipId;
 function cardIn<K extends HomeCard['kind']>({ cards }: HomeResponse, kind: K): HomeCardOf<K> {
@@ -220,13 +238,14 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     expect(before.pilotage.changes.some(({ id }) => id === near)).toBe(true);
     expect(before.pilotage.changes.some(({ id }) => id === workOrderId)).toBe(true);
 
-    const transferDate = dayIn(-1);
+    const departedAt = localDateTime(new Date(Date.now() - 5_000));
+    const arrivedAt = localDateTime(new Date(Date.now() - 1_000));
     const { movementId } = await post<{ movementId: string }>(boss.cookie, `/assets/${near}/movements`, {
       toSiteId: there,
-      departedAt: `${transferDate}T08:00`,
+      departedAt,
       reason: 'Transfert fictif pour tester le périmètre',
     });
-    await post(boss.cookie, `/movements/${movementId}/arrival`, { arrivedAt: `${transferDate}T09:00` });
+    await post(boss.cookie, `/movements/${movementId}/arrival`, { arrivedAt });
 
     const after = await homeOf(technician.cookie);
     expect(after.pilotage.changes.some(({ id }) => id === near)).toBe(false);
