@@ -61,7 +61,6 @@ export class AccessGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<HttpRequest>();
     const reply = context.switchToHttp().getResponse<HttpReply>();
-    reply.header('cache-control', 'no-store');
 
     // Protection CSRF : un autre site ne peut ni se donner notre origine, ni envoyer du JSON sans la demander.
     if (!['GET', 'HEAD'].includes(request.method)) {

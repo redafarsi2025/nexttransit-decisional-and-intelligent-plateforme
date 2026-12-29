@@ -98,6 +98,11 @@ export async function createApp(config: ApiConfig): Promise<NestFastifyApplicati
     const fileRoute = fileRoutes.find(({ method, url }) => [route.method].flat().includes(method) && route.url === url);
     if (fileRoute) route.bodyLimit = fileRoute.limit;
   });
+  // Avant la garde : une adresse inconnue ou un corps illisible n'y passent pas.
+  adapter.getInstance().addHook('onRequest', async (_request, reply) => {
+    // Rien ne se garde en cache, sauf ce qu'une route dit ; le navigateur ne devine pas un autre type.
+    reply.header('cache-control', 'no-store').header('x-content-type-options', 'nosniff');
+  });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(backend, basemap), adapter);
   app.useGlobalGuards(new AccessGuard(app.get(Reflector), backend));
   app.useGlobalFilters(new ErrorsFilter());
