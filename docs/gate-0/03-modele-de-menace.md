@@ -46,7 +46,7 @@ Navigateur ou téléphone → API → base. API → file de tâches → jobs →
 | T-10 | Fichier piégé ou déguisé | Altération | Haute | Type réel vérifié, taille limitée, analyse avant lecture, domaine ou en-têtes de téléchargement séparés | Essai à l'étape 1 |
 | T-11 | Formule dangereuse dans un export CSV ou XLSX | Altération | Moyenne | Cellules commençant par `=`, `+`, `-`, `@` neutralisées | Essai à l'étape 1 |
 | T-12 | Import géant ou archive piégée | Déni de service | Moyenne | Limites de taille, de lignes et de temps ; traitement par lots | E-08 pour le volume ; essai d'archive piégée à ajouter à l'étape 1 |
-| T-13 | Texte injecté dans l'interface ou dans un rapport | Altération | Haute | Échappement par défaut, politique de contenu stricte, aucun HTML saisi | Essai à l'étape 1 |
+| T-13 | Texte injecté dans l'interface ou dans un rapport | Altération | Haute | Échappement par défaut, politique de contenu stricte, aucun HTML saisi | `tests/startup.test.ts`, « politique de contenu » |
 | T-14 | Réécrire une preuve, un relevé ou une décision | Répudiation, altération | Haute | Ajout seul, chaînage, contrôle périodique | E-13, §33.8 |
 | T-15 | Signer sa propre remise en service | Élévation | Haute | Contrôle du serveur ; exception motivée et visible | M-10, S-06 |
 | T-16 | Baisser la gravité d'une anomalie pour éviter un arrêt | Altération | Haute | Droit distinct, historique | M-06 |

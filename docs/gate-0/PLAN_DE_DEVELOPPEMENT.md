@@ -696,6 +696,20 @@ Acceptés par le porteur le 28/12/2026. Ils ne retardent pas la carte et ne comp
 
 **Après le pilote, avec la 3.18** : coût estimé par client, quotas et tarif (O-14, O-15, O-27). Le tarif attend des coûts mesurés et ne dépend pas du seul nombre de véhicules. Ensuite seulement, rejouer un ancien cas avec les règles du jour, sans toucher à la décision d'origine.
 
+### Avant le premier client réel : un contrôle de sécurité complet
+
+Accepté par le porteur le 28/12/2026 (« bien sûr »). Un seul contrôle, fait par nous sur la version et le serveur du premier client, avec un compte rendu. Il ne compte pas parmi les 45 missions.
+
+| Partie | Contenu | Accepté quand |
+|---|---|---|
+| **Tentatives d'intrusion, application** | Connexion, session, droits, passage d'un client à l'autre, fichiers piégés, texte injecté, appels directs à l'API. Avec des clients fictifs seulement | Chaque essai est écrit avec son résultat ; aucun défaut critique ou élevé ouvert ; un défaut corrigé a son essai dans `pnpm verify` |
+| **Tentatives d'intrusion, serveur** | Ports, accès à distance, relais, certificat, services internes, mises à jour du système | Vu de l'extérieur, seuls 80 et 443 et l'accès d'administration répondent |
+| **Bibliothèques et images** | Dépendances et images des services comparées aux failles publiées, puis mises à jour | Aucune faille critique ou élevée connue sans correction ou raison écrite |
+| **Mots de passe et clés** | Inventaire de ce qui ouvre le serveur, la base, les fichiers et les sauvegardes ; valeurs d'essai remplacées ; remplacement répété une fois | Aucun secret d'essai sur le serveur réel ; chaque clé a un responsable et une marche à suivre pour la remplacer |
+| **Sauvegarde** | Rien de plus : la restauration réelle est décrite ci-dessous, son compte rendu est joint | Restauration réussie |
+
+Ses cases sont les lignes « Contrôle de sécurité complet » et « Restauration réussie » de `13-avant-donnees-reelles.md`. Il ne remplace pas le **test d'intrusion par un tiers indépendant**, payant, prévu avant le deuxième client : celui qui écrit le code ne voit pas toutes ses erreurs. Une tentative d'intrusion ne vise que nos serveurs, avec l'accord écrit de Redha sur la date et la portée.
+
 ### Restauration testée avant le premier client
 
 Aucune donnée réelle n'entre avant une restauration réussie. Une sauvegarde jamais restaurée ne compte pas comme une sauvegarde (§33.11).

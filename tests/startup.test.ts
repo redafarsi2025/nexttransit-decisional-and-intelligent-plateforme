@@ -180,6 +180,47 @@ describe('site', () => {
     },
   );
 
+  describe('politique de contenu', () => {
+    const policyOf = (response: Response) => response.headers.get('content-security-policy') ?? '';
+    const nonceOf = (response: Response) => /script-src [^;]*'nonce-([\w+/=]+)'/.exec(policyOf(response))?.[1] ?? '';
+    // Écrites en entier : une règle retirée ou élargie se voit ici.
+    const files =
+      "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'";
+    const page = `${files}; script-src 'self' 'nonce-CODE' 'strict-dynamic'; style-src 'self' 'nonce-CODE'; img-src 'self' blob: data:; worker-src 'self'`;
+
+    it.each(['/fr', '/ar/login', '/en/map', '/fr/field', '/ar/inconnue'])('%s n’exécute que les scripts de sa réponse', async (path) => {
+      const [first, second] = [await fetch(`${url}${path}`), await fetch(`${url}${path}`)];
+      const nonce = nonceOf(first);
+      expect(nonce.length).toBeGreaterThan(20);
+      expect(nonceOf(second)).not.toBe(nonce);
+      const scripts = (await first.text()).match(/<script[^>]*>/g) ?? [];
+      expect(scripts.length).toBeGreaterThan(0);
+      expect(scripts.filter((script) => !script.includes(`nonce="${nonce}"`))).toEqual([]);
+      expect(policyOf(first).replaceAll(nonce, 'CODE')).toBe(page);
+    });
+
+    it('un code choisi par le visiteur n’entre pas dans la page', async () => {
+      const headers = { 'content-security-policy': "script-src 'nonce-visiteur1234'", 'x-nonce': 'visiteur1234' };
+      const response = await fetch(`${url}/fr/login`, { headers });
+      expect(policyOf(response)).not.toContain('visiteur1234');
+      expect(await response.text()).not.toContain('visiteur1234');
+    });
+
+    // Un point dans l'adresse saute src/proxy.ts : la page s'affiche sans aucun script, plutôt que sans politique.
+    it.each(['/sw.js', '/icon.svg', '/manifest.webmanifest', '/absent.txt', '/fr/assets/a.b'])('%s a la politique des fichiers', async (path) => {
+      expect(policyOf(await fetch(`${url}${path}`))).toBe(files);
+    });
+
+    it.each(['/fr/login', '/sw.js', '/absent.txt'])('%s ne se montre pas dans un autre site et ne lui dit pas son adresse', async (path) => {
+      const { headers } = await fetch(`${url}${path}`);
+      expect(headers.get('x-frame-options')).toBe('DENY');
+      expect(headers.get('x-content-type-options')).toBe('nosniff');
+      expect(headers.get('referrer-policy')).toBe('same-origin');
+      expect(headers.get('cross-origin-opener-policy')).toBe('same-origin');
+      expect(headers.get('permissions-policy')).toContain('geolocation=()');
+    });
+  });
+
   it('une adresse inconnue donne une page 404 traduite', async () => {
     const response = await fetch(`${url}/ar/inconnue`);
     expect(response.status).toBe(404);

@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 import local from '../../infra/local-addresses.json' with { type: 'json' };
 import bounds from '../../packages/settings/bounds.json' with { type: 'json' };
+import { responseHeaders } from './src/lib/security-headers';
 
 // L'API reçoit les requêtes du site par /api, sur la même origine : le cookie de session « __Host- » et le
 // contrôle d'origine de l'API restent valables. En production, le relais placé devant décide de l'adresse.
@@ -22,6 +23,9 @@ const config: NextConfig = {
   experimental: { agentUpgrade: false, proxyClientMaxBodySize: largestBody },
   // sharp est exclu du projet : les images sont servies telles quelles.
   images: { unoptimized: true },
+  // src/proxy.ts remplace la politique de contenu des pages ; /api garde les en-têtes de l'API.
+  headers: () =>
+    Promise.resolve([{ source: '/:path*', headers: Object.entries(responseHeaders).map(([key, value]) => ({ key, value })) }]),
   // Sur le poste, l'API n'accepte que l'adresse 127.0.0.1 (WEB_ORIGIN) : une page ouverte sur localhost verrait tous
   // ses envois refusés. En production, le relais doit transmettre l'en-tête Host d'origine.
   redirects: () =>

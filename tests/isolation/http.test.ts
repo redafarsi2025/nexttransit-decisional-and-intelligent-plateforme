@@ -1009,10 +1009,20 @@ describe('toutes les routes', () => {
     expect((await product.send('GET', '/me', { cookie })).status).toBe(200); // rien n'a été fermé
   });
 
-  it('aucune réponse ne se garde en cache', async () => {
+  it('aucune réponse ne se garde en cache ni ne se lit sous un autre type, refus compris', async () => {
     const { cookie } = await product.signUp();
-    for (const url of ['/me', '/members']) {
-      expect((await product.send('GET', url, { cookie })).headers['cache-control']).toBe('no-store');
+    for (const [url, sent] of [['/me', { cookie }], ['/members', { cookie }], ['/members', {}]] as const) {
+      const { headers } = await product.send('GET', url, sent);
+      expect(headers['cache-control']).toBe('no-store');
+      expect(headers['x-content-type-options']).toBe('nosniff');
+    }
+    // Ces deux réponses ne passent pas par la garde.
+    const unknown = await product.send('GET', '/inconnue', {});
+    const broken = await product.send('POST', '/session/open', { body: '{' });
+    expect([unknown.status, broken.status]).toEqual([404, 400]);
+    for (const { headers } of [unknown, broken]) {
+      expect(headers['cache-control']).toBe('no-store');
+      expect(headers['x-content-type-options']).toBe('nosniff');
     }
   });
 });
