@@ -102,7 +102,7 @@
       "NOT_A_BOOLEAN": "Unreadable answer: {field}. Write yes or no.",
       "UNKNOWN_CATEGORY": "Unknown or closed category. Create it in the expense settings, or correct its name.",
       "UNKNOWN_SITE": "Unknown site here, or one you may not record an expense for.",
-      "SITE_MISMATCH": "The equipment (creation, import, status) does not belong to this site. Correct one of them, or leave the site empty.",
+      "SITE_MISMATCH": "The equipment does not belong to this site. Correct one of them, or leave the site empty.",
       "PAYROLL_NOT_GLOBAL": "Payroll is recorded as one overall amount: this field must stay empty, so that nobody is identified. Field: {field}.",
       "EXPENSE_EXISTS": "An identical expense is already recorded on {date}. Please check: same invoice entered twice?",
       "EXPENSE_SAME_IN_FILE": "Same expense as row {row} of this file. If published, both count: exclude this one if it is the same expense written twice.",
