@@ -2,7 +2,7 @@ import type messages from '../../messages/fr.json';
 
 // Navigation du produit, groupée par intention. Les écrans et leurs URLs restent inchangés.
 export type Section =
-  | 'home' | 'field' | 'alerts' | 'assets' | 'map' | 'custody' | 'documents'
+  | 'home' | 'field' | 'signals' | 'alerts' | 'assets' | 'map' | 'custody' | 'documents'
   | 'services' | 'workOrders' | 'triage' | 'followUp' | 'inspections' | 'availability' | 'indicators'
   | 'downtime' | 'expenses' | 'fuel' | 'contracts' | 'decisions' | 'settings'
   | 'imports' | 'account';
@@ -39,6 +39,7 @@ export const navigationGroups: readonly MenuGroup[] = [
     id: 'signals',
     label: 'signals',
     items: [
+      { id: 'signals', label: 'signals', href: '/signals', section: 'signals', requires: ['alert.read', 'defect.triage', 'work_order.propose'] },
       { id: 'alerts', label: 'alerts', href: '/alerts', section: 'alerts', requires: ['alert.read'] },
       { id: 'exceptions', label: 'exceptions', href: '/exceptions', section: 'alerts', requires: ['alert.read'] },
       { id: 'triage', label: 'triage', href: '/work-orders?view=triage', section: 'triage', requires: ['defect.triage', 'work_order.propose'], requiresAll: ['asset.read'] },
