@@ -205,6 +205,27 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     expect(restricted.pilotage.outcomes).toEqual([]);
   });
 
+  it('retire du fil les objets transférés hors du périmètre actuel', async () => {
+    const { boss, near, site, there } = await twoDepots();
+    const technician = await product.colleague(boss, 'TECHNICIAN', site);
+    const workOrderId = await order(technician.cookie, near);
+    const before = await homeOf(technician.cookie);
+    expect(before.pilotage.changes.some(({ id }) => id === near)).toBe(true);
+    expect(before.pilotage.changes.some(({ id }) => id === workOrderId)).toBe(true);
+
+    const entity = await admin.query<{ entity_id: string }>(
+      'SELECT entity_id FROM assets.asset WHERE id = $1',
+      [near],
+    );
+    const entityId = entity.rows[0]?.entity_id;
+    if (!entityId) throw new Error('Entité opérationnelle absente');
+    await admin.query('UPDATE org.operational_entity SET org_node_id = $2 WHERE id = $1', [entityId, there]);
+
+    const after = await homeOf(technician.cookie);
+    expect(after.pilotage.changes.some(({ id }) => id === near)).toBe(false);
+    expect(after.pilotage.changes.some(({ id }) => id === workOrderId)).toBe(false);
+  });
+
   it('ne montre que les sources autorisées et les événements des lieux lisibles', async () => {
     const { boss, near, far, site } = await twoDepots();
     const technician = await product.colleague(boss, 'TECHNICIAN', site);
