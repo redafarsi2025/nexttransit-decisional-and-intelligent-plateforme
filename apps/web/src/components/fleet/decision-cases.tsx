@@ -55,6 +55,7 @@ import { ActionFields, BaselineText, CaseFollowUp, DecisionLinks, emptyAction, l
 import { CostFields, costsOf, draftOf, emptyCosts, OptionsCompared, useOptionName } from './option-costs';
 import { IndicatorGaps, IndicatorMarks, IndicatorOutcome, IndicatorPeriod } from './indicators';
 import { ShortList, View, Views } from './views';
+import { DecisionJourney } from './decision-journey';
 
 type Detail = DecisionCaseResponse;
 type Evidence = Detail['evidence'][number];
@@ -393,6 +394,7 @@ function CasePage({ id, active }: { id: string; active: Active }) {
         <Link href="/decision-cases">{t('back')}</Link>
       </p>
       <PageHead title={t('title', { number: data.number })} lead={<StatusBadge status={data.status} />} />
+      <DecisionJourney data={data} />
       <section {...card('decision')} aria-labelledby="case-question-title">
         <h2 id="case-question-title">
           <bdi>{data.question}</bdi>
