@@ -71,7 +71,7 @@ La loi 18-07 du 10 juin 2018 se lit avec la **loi 25-11 du 24 juillet 2025** (Jo
 | ☐ | **Charge** : palier pilote du §34.2, avec un vrai mois de saisies, dix personnes en même temps et un gros import pendant l'usage | Rien de mesuré sur un serveur | Rapport face aux objectifs du §34.3 | Redha |
 | ☐ ⛔ | **Analyse interne** : dépendances, images, secrets, droits | Dépendances et secrets à chaque fusion ; images non analysées | Aucun défaut critique ouvert | Redha |
 | ☐ ⛔ | **Sortie du client** : export complet, puis effacement | Rien | Essai sur un client fictif | Redha |
-| ☐ | **Mise en route** : menu en quatre groupes, import direct d'un fichier Excel, rapport de préparation des données (plan, étape 5) | Rien ; import CSV seulement | Un vrai fichier Excel importé sans conversion chez un client fictif, puis rapport refait à la main | Akram, Redha |
+| ☐ | **Mise en route** : nouveau menu (3.46), import direct d'un fichier Excel, rapport de préparation des données (plan, étape 5) | Rien ; import CSV seulement | Un vrai fichier Excel importé sans conversion chez un client fictif, puis rapport refait à la main | Akram, Redha |
 | ☐ | Textes arabes et anglais relus par une personne du métier (O-35) | Rien | Nom et date | Akram |
 | ☐ | Conditions de vente, contact de support et horaires | Rien | Contrat client | Porteur |
 

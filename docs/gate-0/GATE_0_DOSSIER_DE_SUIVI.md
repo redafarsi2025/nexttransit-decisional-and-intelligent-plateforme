@@ -264,8 +264,17 @@ Après un avis d'expert sur le plan, le porteur a demandé de préparer les corr
 
 | Passage | Écart | Accord |
 |---|---|---|
-| §31.6 : menu « Accueil, Parc, Préventif, Ordres de travail, Pilotage », regroupement final avec l'accueil par rôle | L'accueil reste en tête, puis quatre groupes : Décider, Agir, Analyser, Régler. Fait avec la 3.45, pas avec la 3.29 | Porteur, le 28/12/2026 (« Tout inscrire »). Pages de chaque groupe à confirmer par Akram |
+| §31.6 : menu « Accueil, Parc, Préventif, Ordres de travail, Pilotage », regroupement final avec l'accueil par rôle | L'accueil reste en tête, puis quatre groupes : Décider, Agir, Analyser, Régler. **Remplacé le 29/12/2026 : voir 4.12** | Porteur, le 28/12/2026 (« Tout inscrire »). Pages de chaque groupe à confirmer par Akram |
 | §9.1, O-44 : lecture des fichiers XLSX | Placée à l'étape 5, avant le premier client réel, au lieu de l'étape 3 | Porteur, le même jour. Lecteur à choisir par Redha |
+
+## 4.12 Écrans organisés autour des décisions, demandés le 29/12/2026
+
+| Passage | Écart | Accord |
+|---|---|---|
+| §31.6 : menu « Accueil, Parc, Préventif, Ordres de travail, Pilotage » ; 4.11 de ce dossier | Sept entrées selon les droits : Pilotage, Signaux, Décisions, Actions, Résultats, Registre, Données et réglages. Les domaines deviennent des filtres. Remplace aussi les quatre groupes du 28/12/2026 | Porteur, le 29/12/2026 (« Quatre écrans d'abord », dont la carte de décision citait ce menu). Page de chaque entrée à confirmer par Akram |
+| Ordre des missions (plan) | Six missions s'ajoutent, 3.46 à 3.51. Les quatre premières passent devant la 3.44 seconde partie, la 3.39 et la 3.45 | Porteur, le 29/12/2026 ; place des 3.50 et 3.51 : porteur, par la fusion |
+| Cartes à bandeau vif, choix du porteur du 23/12/2026 (`docs/interface-cartes.md`) | Cartes blanches avec une icône à la couleur du sujet, sur tous les écrans, avec la 3.46 | Porteur, le 29/12/2026 (« Cartes sobres ») |
+| Contrat du dossier de décision (`11-dossier-de-decision.md`) | Deux ajouts prévus par la 3.47 : la réversibilité d'un choix et la demande de constat. Le contrat ne change qu'avec elle | PROPOSÉ. Akram pour la règle, Redha pour le contrat |
 
 ---
 
