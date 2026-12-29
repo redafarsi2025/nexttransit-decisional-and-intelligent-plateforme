@@ -25,12 +25,13 @@
 	}
 	@closedPage path_regexp ^/(fr|ar|en)/(signup|recovery)/?$
 	handle @closedPage {
-		header Content-Type "text/plain; charset=utf-8"
-		respond <<TEXT
-			Serveur d'essai : la création de compte et le mot de passe oublié sont fermés.
-			خادم تجريبي: إنشاء حساب واسترجاع كلمة المرور مغلقان.
-			Trial server: sign-up and password recovery are closed.
-			TEXT 403
+		header Content-Type "text/html; charset=utf-8"
+		respond <<HTML
+			<!doctype html><meta name="viewport" content="width=device-width"><title>NextTransit</title>
+			<p>Serveur d'essai : la création de compte et le mot de passe oublié sont fermés. <a href="/fr/login">Se connecter</a></p>
+			<p lang="ar" dir="rtl">خادم تجريبي: إنشاء حساب واسترجاع كلمة المرور مغلقان. <a href="/ar/login">تسجيل الدخول</a></p>
+			<p lang="en">Trial server: sign-up and password recovery are closed. <a href="/en/login">Log in</a></p>
+			HTML 403
 	}
 
 	handle {

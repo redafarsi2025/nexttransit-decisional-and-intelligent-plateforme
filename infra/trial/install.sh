@@ -57,9 +57,14 @@ tar -xzf "$archive" -C "$app.new" --no-same-owner
 ln -s "$settings" "$app.new/.env"
 for unit in "${units[@]}"; do systemctl stop "$unit" 2>/dev/null || true; done
 # La version gardée est la dernière installée jusqu'au bout, jamais une version cassée.
+# Les comptes de la démonstration restent valables : la base est gardée. Après une mise à jour interrompue, leur fichier
+# n'est plus que dans la version précédente.
+for version in "$app" "$app.previous"; do
+  [ -f "$version/comptes-demo.txt" ] || continue
+  cp -p "$version/comptes-demo.txt" "$app.new/"
+  break
+done
 if [ -f "$app/.installed" ]; then
-  # Les comptes de la démonstration restent valables : la base est gardée.
-  [ ! -f "$app/comptes-demo.txt" ] || cp -p "$app/comptes-demo.txt" "$app.new/"
   rm -rf "$app.previous"
   mv "$app" "$app.previous"
 else
@@ -109,7 +114,11 @@ for _ in $(seq 45); do
   sleep 2
 done
 [ "$answer" = 200 ] || stop "$origin ne répond pas comme prévu ($answer) : nom, ports 80 et 443, puis « docker logs nexttransit-relay-relay-1 »."
-[ "$(public -X POST "$origin/api/signup/request")" = 403 ] || stop 'L’inscription n’est pas fermée : voir infra/trial/Caddyfile.'
+# Une demande vide, écrite comme par le site : ouverte, l'API répondrait 400 ; son propre refus d'origine n'y joue pas.
+for closed in signup recovery; do
+  answer=$(public -H "Origin: $origin" -H 'Content-Type: application/json' -d '{}' "$origin/api/$closed/request")
+  [ "$answer" = 403 ] || stop "$origin/api/$closed/request n'est pas fermée ($answer) : voir infra/trial/Caddyfile."
+done
 touch .installed
 echo "Installé : $origin"
 echo "Reste à charger les clients fictifs : cd $app && $home/node/bin/node tools/demo.ts reset"

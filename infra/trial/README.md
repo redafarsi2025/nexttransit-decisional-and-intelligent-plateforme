@@ -12,8 +12,8 @@ Pour essayer l'application sur un vrai serveur, par Internet. **Données fictive
 | Site, API, service de fond | Services `nexttransit-web`, `-api`, `-workers` | Non, 127.0.0.1 |
 | PostgreSQL, Valkey, boîte d'e-mails d'essai, stockage des pièces jointes, antivirus | Docker, `infra/compose/compose.yaml` | Non, 127.0.0.1 |
 
-- **L'adresse mène droit à la page de connexion.** La porte commune, un nom et un mot de passe demandés par le navigateur, a été retirée le 28/12/2026 à la demande du porteur. Ce que voit maintenant toute personne qui connaît l'adresse : la page de connexion, celle d'une invitation, les fichiers du site et la réponse « ok » de l'API. Tout le reste demande un compte.
-- **Inscription et mot de passe oublié fermés** par le relais (403) : sinon, n'importe qui laisserait son adresse e-mail sur ce serveur, hors d'Algérie. Les comptes sont ceux de la démonstration, avec un mot de passe tiré au hasard (16 caractères).
+- **L'adresse mène droit à la page de connexion.** La porte commune, un nom et un mot de passe demandés par le navigateur, a été retirée le 28/12/2026 à la demande du porteur. Ce que voit maintenant toute personne qui connaît l'adresse : la page de connexion, les pages de l'application sans aucune donnée (le navigateur revient aussitôt à la connexion), les fichiers du site et la réponse « ok » de l'API. Toute donnée demande un compte.
+- **Inscription et mot de passe oublié fermés** par le relais (403) : sinon, n'importe qui laisserait son adresse e-mail sur ce serveur, hors d'Algérie. Un membre connecté peut encore inviter quelqu'un : ne jamais saisir une vraie adresse. Les comptes sont ceux de la démonstration, avec un mot de passe tiré au hasard (16 caractères).
 - **Moteurs de recherche** : chaque réponse demande de ne pas être référencée (`X-Robots-Tag`).
 - **Aucun e-mail ne part** : Mailpit les garde.
 - **Limites de tentatives** : le relais écrit lui-même l'adresse du visiteur, et `TRUST_PROXY` vaut `127.0.0.1` (`docs/security/matrice-isolation.md`).

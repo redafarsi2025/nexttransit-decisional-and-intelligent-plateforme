@@ -48,6 +48,8 @@ describe("relais du serveur d'essai", () => {
       expect(response.status).toBe(200);
       expect(await response.text()).toContain(`site GET ${path} |`);
       expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      expect(response.headers.get('strict-transport-security')).toBe('max-age=86400');
+      expect(response.headers.has('server')).toBe(false);
     },
   );
 
@@ -71,7 +73,9 @@ describe("relais du serveur d'essai", () => {
   it.each(['/fr/signup', '/ar/signup', '/en/recovery', '/fr/recovery/'])('la page %s dit qu’elle est fermée', async (path) => {
     const response = await ask(path);
     expect(response.status).toBe(403);
-    expect(await response.text()).toMatch(/fermés[\s\S]*مغلقان[\s\S]*closed/);
+    const page = await response.text();
+    expect(page).toMatch(/fermés[\s\S]*مغلقان[\s\S]*closed/);
+    for (const locale of ['fr', 'ar', 'en']) expect(page).toContain(`href="/${locale}/login"`);
   });
 
   it("l'adresse inventée par le visiteur n'atteint pas le site", async () => {
