@@ -8,9 +8,11 @@ import {
   contractCaseRequest,
   decisionCaseMoveRequest,
   decisionCaseRequest,
+  decisionCasesQuery,
   decisionOptionRequest,
   decisionRequest,
   evidenceRequest,
+  followUpQuery,
   reviewRequest,
 } from '@nexttransit/contracts';
 import {
@@ -38,7 +40,7 @@ import type { AssetId, ContractId, DecisionActionId, DecisionCaseId } from '@nex
 import type { Session } from '@nexttransit/identity';
 import { freezeReading, readSummaries } from '@nexttransit/kpi';
 import { settings } from '@nexttransit/settings';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
 import { page, pageSize } from './assets.controller.js';
@@ -59,10 +61,10 @@ export class DecisionsController {
   constructor(@Inject(Backend) private readonly backend: Backend) {}
 
   @Get('decision-cases')
-  async cases(@CurrentSession() session: Session) {
+  async cases(@CurrentSession() session: Session, @Query(new Valid(decisionCasesQuery)) { show }: z.infer<typeof decisionCasesQuery>) {
     return page(
       await this.backend.inActiveTenant(session, (transaction, actor) =>
-        listCases(transaction, readers(transaction, actor).decisions, { limit: pageSize + 1 }),
+        listCases(transaction, readers(transaction, actor).decisions, { show, limit: pageSize + 1 }),
       ),
     );
   }
@@ -211,9 +213,9 @@ export class DecisionsController {
   }
 
   @Get('decision-follow-up')
-  followUp(@CurrentSession() session: Session) {
+  followUp(@CurrentSession() session: Session, @Query(new Valid(followUpQuery)) { show }: z.infer<typeof followUpQuery>) {
     return this.backend.inActiveTenant(session, (transaction, actor) =>
-      listFollowUp(transaction, readers(transaction, actor).decisions, { limit: pageSize }),
+      listFollowUp(transaction, readers(transaction, actor).decisions, { show, limit: pageSize }),
     );
   }
 

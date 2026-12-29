@@ -44,6 +44,9 @@ Mesurée dans Chromium avec la démonstration Transport, compte `direction`, à 
 | Documents | – | 1,6 | – | 2,6 |
 | Saisie terrain, avec la 3.8 | – | – | – | 1,5 |
 | Étiquettes QR, avec la 3.8 | – | 1,5 | – | 1,4 |
+| Accueil, chef d'atelier, le plus rempli (3.29) | – | 2,5 | – | 4,1 |
+| Accueil, direction (3.29) | – | 1,3 | – | 2,6 |
+| Ordres de travail (3.29) | – | 1,0 | – | – |
 | Carte, avec la 3.40 | – | 1,3 | – | 1,6 |
 | Carte, un site ouvert | – | 1,5 | – | 2,2 |
 

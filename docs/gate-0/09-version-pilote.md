@@ -44,7 +44,7 @@ Le MVP complet reste l'objectif : aide à la décision pour toute l'entreprise, 
 
 Les fiches de contrats et de chantiers (3.24) sont déjà écrites : le client s'en sert s'il le souhaite. Elles ne sont pas un critère du pilote.
 
-**Dix-neuf missions avant le pilote** pour le volet transport, dix-huit pour le volet engins : la 3.45, rôles réglés par le client, s'ajoute le 28/12/2026. Ce jour-là, seize sont fusionnées, la 3.8 comprise ; trois restent à finir : 3.29 première partie, 3.45, puis 3.10 pour le transport. S'y ajoutent, hors des missions, les cinq travaux de l'étape 5 acceptés le même jour (journaux, e-mails et événements sans perte, menu, import Excel, rapport de préparation).
+**Dix-neuf missions avant le pilote** pour le volet transport, dix-huit pour le volet engins : la 3.45, rôles réglés par le client, s'ajoute le 28/12/2026. Ce jour-là, seize sont fusionnées, la 3.8 comprise ; trois restent à finir : 3.29 première partie (écrite, à fusionner), 3.45, puis 3.10 pour le transport. S'y ajoutent, hors des missions, les cinq travaux de l'étape 5 acceptés le même jour (journaux, e-mails et événements sans perte, menu, import Excel, rapport de préparation).
 
 **Livré pendant le pilote, sans bloquer son départ** : 3.43 (budget prévisionnel d'entretien, ajouté le 28/12/2026), 3.9 (pièces et garantie), 3.20 (plaquettes et batterie), 3.11 (réparation qui n'a pas tenu), 3.21 (appoints anormaux), 3.22 et 3.23 seconde partie (autres règles), 3.38 (ce que valaient les alertes). Chaque livraison est annoncée au client.
 

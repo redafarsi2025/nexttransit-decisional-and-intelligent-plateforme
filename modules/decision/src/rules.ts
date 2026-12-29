@@ -1,6 +1,7 @@
 // Catalogue des règles et leurs réglages par client (§14.8, ARB-57). Une règle commence en observation : elle remplit
 // le registre des exceptions. Elle n'alerte qu'une fois sa gravité et son responsable confirmés par une personne.
 import type {
+  HomeCardOf,
   AlertDataPermission,
   AlertPolicy,
   AlertRulesResponse,
@@ -39,6 +40,32 @@ export async function readRuleParameters(transaction: TenantTransaction, code: E
     ), '{}') END AS parameters
     FROM decision.rule r WHERE r.code = ${code}`.execute(transaction);
   return rows[0]?.parameters ?? null;
+}
+
+/**
+ * Ce que le moteur a vraiment vérifié : sans règle active, sans passage récent ou sans données, « aucune alerte » ne veut
+ * rien dire. `staleMinutes` : au-delà, un passage réussi est trop ancien pour compter.
+ */
+export async function rulesChecked(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { staleMinutes }: { staleMinutes: number },
+): Promise<Pick<HomeCardOf<'ALERTS'>, 'activeRules' | 'unchecked' | 'unjudged'> & { checkedAt: Date | null }> {
+  const { rows: engine } = await sql<{ permissions: AlertDataPermission[]; unchecked: boolean; awaiting: boolean; insufficient: boolean; checkedAt: Date | null }>`
+    SELECT r.permissions, u.status IS DISTINCT FROM 'OK' OR u.succeeded_at < statement_timestamp() - make_interval(mins => ${staleMinutes}) AS unchecked,
+      ${awaitingLimits} AS awaiting, coalesce(u.insufficient, 0) > 0 AS insufficient, u.succeeded_at AS "checkedAt"
+    FROM decision.rule r
+    CROSS JOIN LATERAL (SELECT g.mode FROM decision.rule_setting g WHERE g.rule_code = r.code ORDER BY g.created_at DESC, g.id DESC LIMIT 1) g
+    LEFT JOIN decision.rule_run u ON u.rule_code = r.code
+    WHERE g.mode = 'ACTIVE' ORDER BY u.succeeded_at NULLS FIRST`.execute(transaction);
+  // Comme au registre des exceptions : ce qui manque se compte sur toute l'entreprise, pour qui la lit en entier.
+  const everywhere = await canEverywhere(reader, ['alert.read', ...new Set(engine.flatMap(({ permissions }) => permissions))]);
+  return {
+    activeRules: engine.length,
+    unchecked: engine.filter(({ unchecked }) => unchecked).length,
+    unjudged: everywhere || engine.length === 0 ? engine.filter(({ awaiting, insufficient }) => awaiting || insufficient).length : null,
+    checkedAt: engine[0]?.checkedAt ?? null,
+  };
 }
 
 /** Les règles et leurs réglages, avec les exceptions et les issues que la personne peut lire ; `null` : elles sont masquées. */

@@ -5,8 +5,10 @@ import {
   earliestDay,
   textLimits,
   alertDomains,
+  alertScopes,
   alertSeverities,
   type AlertDomain,
+  type AlertScope,
   type AlertSeverity,
   type AlertsResponse,
   type AssetSummaryResponse,
@@ -19,7 +21,7 @@ import { Link, useRouter } from '../../i18n/navigation';
 import { card } from '../card';
 import { AlertItem } from './alert-parts';
 import { Submit, useSubmit } from './asset-maintenance';
-import { Failed, Labeled, Loading, nowIn, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
+import { askedOf, Failed, Labeled, Loading, nowIn, PageHead, RefusalText, useActive, useLoad, type Active, type Asked } from './common';
 import { ShortList } from './views';
 
 export function AlertLinks({ current }: { current: 'alerts' | 'exceptions' | 'rules' }) {
@@ -39,7 +41,7 @@ export function AlertLinks({ current }: { current: 'alerts' | 'exceptions' | 'ru
 }
 
 interface Choice {
-  scope: 'all' | 'mine';
+  scope: AlertScope;
   state: 'open' | 'closed';
   domain: AlertDomain | '';
   severity: AlertSeverity | '';
@@ -53,10 +55,16 @@ export function queryOf(choice: Record<string, string | number>): string {
   ).toString();
 }
 
-export function AlertRegister() {
+export function AlertRegister({ asked }: { asked: { scope: Asked; severity: Asked } }) {
   const t = useTranslations('Alerts');
   const { active, failure } = useActive();
-  const [choice, setChoice] = useState<Choice>({ scope: 'all', state: 'open', domain: '', severity: '', page: 1 });
+  const [choice, setChoice] = useState<Choice>({
+    scope: askedOf(alertScopes, asked.scope) ?? 'all',
+    state: 'open',
+    domain: '',
+    severity: askedOf(alertSeverities, asked.severity) ?? '',
+    page: 1,
+  });
   const { data, failure: loadFailure } = useLoad<AlertsResponse>(active ? `/alerts?${queryOf({ ...choice })}` : null);
   const problem = failure ?? loadFailure;
   if (problem) return <Failed failure={problem} />;
@@ -102,6 +110,11 @@ export function AlertRegister() {
           <button type="button" className="secondary" aria-pressed={choice.scope === 'all' && choice.state === 'open'} onClick={() => { pick({ scope: 'all', state: 'open' }); }}>
             {t('filter.all')}
           </button>
+          {active.permissions.includes('alert.treat') && (
+            <button type="button" className="secondary" aria-pressed={choice.scope === 'waiting' && choice.state === 'open'} onClick={() => { pick({ scope: 'waiting', state: 'open' }); }}>
+              {t('filter.waiting')}
+            </button>
+          )}
           <button type="button" className="secondary" aria-pressed={choice.scope === 'mine' && choice.state === 'open'} onClick={() => { pick({ scope: 'mine', state: 'open' }); }}>
             {t('filter.mine')}
           </button>

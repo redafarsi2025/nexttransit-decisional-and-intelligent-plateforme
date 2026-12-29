@@ -930,7 +930,14 @@
       "subject": "Sujet",
       "noneContract": "Aucun dossier pour cette fiche.",
       "contractHint": "La fiche, telle qu’elle est maintenant, devient la première preuve.",
-      "contractUnconfirmed": "Cette fiche n’est pas confirmée : le dossier restera de fiabilité basse, donc seulement inspecter ou s’abstenir."
+      "contractUnconfirmed": "Cette fiche n’est pas confirmée : le dossier restera de fiabilité basse, donc seulement inspecter ou s’abstenir.",
+      "filters": "Choisir les dossiers",
+      "show": {
+        "all": "Tous",
+        "decide": "À décider par moi",
+        "prepare": "À instruire par moi"
+      },
+      "noneWaiting": "Aucun dossier n’attend ce geste de vous."
     },
     "nav": {
       "cases": "Dossiers",
@@ -1076,7 +1083,13 @@
       },
       "expenseCancelled": "Annulée depuis : elle ne prouve plus l’action.",
       "declaredDay": "Jour déclaré : la fiche ne dit pas quand elle a changé.",
-      "capped": "Cette décision dépasse votre plafond : une personne au plafond plus haut change ses actions et dit son résultat."
+      "capped": "Cette décision dépasse votre plafond : une personne au plafond plus haut change ses actions et dit son résultat.",
+      "filters": "Choisir les lignes",
+      "show": {
+        "all": "Toutes",
+        "waiting": "En attente de moi"
+      },
+      "noneWaiting": "Rien n’attend un geste de vous."
     },
     "limits": {
       "title": "Plafonds de décision",
@@ -1204,7 +1217,6 @@
     "nav": {
       "label": "Navigation principale",
       "assets": "Parc",
-      "map": "Carte",
       "custody": "Affectations",
       "documents": "Documents",
       "indicators": "Indicateurs",
@@ -1220,7 +1232,10 @@
       "alerts": "Alertes",
       "services": "Entretiens",
       "inspections": "Inspections",
-      "field": "Saisie terrain"
+      "field": "Saisie terrain",
+      "home": "Accueil",
+      "workOrders": "Ordres de travail",
+      "map": "Carte"
     },
     "refusal": {
       "code_in_use": "Ce code est déjà utilisé par un autre lieu.",
@@ -2593,7 +2608,8 @@
       "domain": "Domaine",
       "everyDomain": "Tous les domaines",
       "severity": "Gravité",
-      "everySeverity": "Toutes les gravités"
+      "everySeverity": "Toutes les gravités",
+      "waiting": "En attente de moi"
     },
     "severity": {
       "CRITICAL": "● Critique",
@@ -3456,7 +3472,10 @@
       "none": "Aucune échéance dans cet état.",
       "noPlans": "Aucun plan d'entretien pour l'instant",
       "noPlansHint": "Une échéance se calcule depuis un plan : ce qu'il faut faire, et tous les combien. Aucun plan n'est proposé d'office : c'est votre entreprise qui les donne.",
-      "noAssets": "Aucun actif en service n'est suivi par un plan que vous pouvez voir."
+      "noAssets": "Aucun actif en service n'est suivi par un plan que vous pouvez voir.",
+      "waiting": "En attente de moi",
+      "waitingHint": "Dus ou en retard, sans ordre de travail ouvert, là où vous pouvez en proposer un.",
+      "only": "Affichage limité à : {state}."
     },
     "method": "Calcul {formula}, version {version}. Une date tirée d'un compteur est une estimation : elle suit l'usage moyen. Un compteur sans donnée empêche de dire « à venir ».",
     "usageSet": "L'usage moyen se mesure sur les {days} derniers jours de relevés, réglage de votre entreprise.",
@@ -4059,6 +4078,9 @@
       "enter": "Saisir",
       "sent": "Envois",
       "settle": "À trancher",
+      "open": "Ordres ouverts",
+      "triage": "Anomalies à traiter",
+      "stopped": "À l’arrêt",
       "map": "Carte",
       "unplaced": "À placer"
     }
@@ -4210,6 +4232,141 @@
       "upload_too_large": "Le fichier dépasse la taille permise.",
       "uploads_full": "Trop de photos sont à moitié envoyées. L’envoi reprendra seul.",
       "upload_part_small": "La photo est arrivée en morceaux trop petits. Reprenez-la."
+    }
+  },
+  "Overview": {
+    "question": {
+      "DECIDE": "Que faut-il décider aujourd’hui ?",
+      "WORKSHOP": "Qu’est-ce qui doit sortir de l’atelier ?",
+      "REPAIR": "Quel travail faire avancer ?",
+      "TREAT": "Que faut-il traiter aujourd’hui ?",
+      "REPORT": "Quel équipement est à l’arrêt, et que dois-je signaler ?",
+      "READ": "Où en est le parc ?"
+    },
+    "record": "Saisie terrain",
+    "refresh": "Actualiser",
+    "scope": {
+      "label": "Votre périmètre :",
+      "more": "{count, plural, one {et # autre lieu} other {et # autres lieux}}",
+      "none": "Aucun lieu dans votre périmètre pour l’instant",
+      "readAt": "Situation du moment, lue le <date></date>."
+    },
+    "card": {
+      "CASES": "Dossiers de décision",
+      "FOLLOW_UP": "Mes actions et mes revues",
+      "ALERTS": "Alertes à traiter",
+      "ORDERS": "Ordres de travail",
+      "DEFECTS": "Anomalies à traiter",
+      "SETTLE": "Saisies à trancher",
+      "SERVICES": "Entretiens à prévoir",
+      "STOPPED": "Équipements à l’arrêt",
+      "FIGURES": "Indicateurs suivis"
+    },
+    "count": {
+      "toDecide": "<n>{count}</n> à décider",
+      "toPrepare": "<n>{count}</n> à instruire",
+      "actions": "<n>{count}</n> {count, plural, one {action à faire} other {actions à faire}}",
+      "reviews": "<n>{count}</n> {count, plural, one {décision à revoir} other {décisions à revoir}}",
+      "alerts": "<n>{count}</n> {count, plural, one {alerte} other {alertes}}",
+      "critical": "dont <n>{count}</n> {count, plural, one {critique} other {critiques}}",
+      "release": "<n>{count}</n> à vérifier et signer",
+      "approve": "<n>{count}</n> à approuver",
+      "work": "<n>{count}</n> à faire avancer",
+      "toTriage": "<n>{count}</n> à trier",
+      "toSettle": "<n>{count}</n> à trancher",
+      "services": "<n>{count}</n> {count, plural, one {entretien sans ordre} other {entretiens sans ordre}}",
+      "overdue": "dont <n>{count}</n> en retard",
+      "stopped": "<n>{count}</n> à l’arrêt",
+      "toOrder": "<n>{count}</n> sans ordre"
+    },
+    "line": {
+      "before": "avant le <date></date>",
+      "on": "pour le <date></date>",
+      "late": "Échéance dépassée",
+      "prepared": "Vous avez instruit ce dossier : une autre personne devrait en décider.",
+      "ACTION": "Action",
+      "REVIEW": "Revue",
+      "unowned": "Sans responsable",
+      "stoppedSince": "À l’arrêt depuis le <date></date>",
+      "observed": "Constatée le <date></date>",
+      "since": "depuis le <date></date>",
+      "endPassed": "Fin prévue dépassée : <date></date>",
+      "STOP": "Arrêt demandé sans réseau",
+      "WORK_ORDER_STATUS": "Ordre avancé sur une version dépassée",
+      "DOUBLE": "La même panne, peut-être, signalée deux fois",
+      "triage": "À trier",
+      "order": "Sans ordre",
+      "worked": "Vous avez travaillé sur cet ordre : une autre personne devrait le signer."
+    },
+    "seeAll": "Tout voir ({count})",
+    "gaps": "Ce que l’accueil ne peut pas encore dire",
+    "gap": {
+      "noRule": "Aucune règle d’alerte n’est active : l’absence d’alerte ne veut rien dire.",
+      "unchecked": "{count, plural, one {# règle d’alerte active n’a pas tourné récemment, ou a échoué.} other {# règles d’alerte actives n’ont pas tourné récemment, ou ont échoué.}}",
+      "noPlan": "Aucun plan d’entretien n’est donné : aucune échéance ne peut être calculée.",
+      "unsure": "{count, plural, one {# entretien ne peut pas être situé, ou est sans doute déjà dû : une donnée manque.} other {# entretiens ne peuvent pas être situés, ou sont sans doute déjà dus : une donnée manque.}}",
+      "withoutPlan": "{count, plural, one {# équipement en service n’est suivi par aucun plan.} other {# équipements en service ne sont suivis par aucun plan.}}",
+      "open": "Voir",
+      "unjudged": "{count, plural, one {# règle d’alerte active n’a pas pu tout juger : une donnée ou un réglage manque.} other {# règles d’alerte actives n’ont pas pu tout juger : une donnée ou un réglage manque.}}",
+      "unjudgedHidden": "Une règle peut n’avoir pas tout jugé, faute de données : seul qui lit toute l’entreprise le voit."
+    },
+    "checked": "Vérifié : rien ne vous attend",
+    "checkedHint": "Dans votre périmètre, à l’heure de lecture indiquée en haut.",
+    "rulesChecked": "{count, plural, one {# règle active} other {# règles actives}}, vérification la plus ancienne le <date></date>",
+    "stoppedHint": "Seuls les arrêts déclarés se voient ici. Un équipement absent de cette liste n’est pas pour autant déclaré apte.",
+    "noCard": "Votre rôle ne vous donne aucun geste à faire ici pour l’instant. Demandez à l’administrateur de votre entreprise.",
+    "start": {
+      "title": "Premiers pas",
+      "lead": "Cinq pas pour que l’accueil vous parle de votre entreprise.",
+      "now": "À faire maintenant",
+      "later": "Ensuite",
+      "done": "Fait",
+      "partial": "Tant que ces pas ne sont pas faits, une carte absente ne veut pas dire que tout va bien.",
+      "step": {
+        "ORGANIZATION": "Créer un site ou un dépôt",
+        "ASSETS": "Ajouter vos équipements, puis les mettre en service",
+        "READINGS": "Relever un premier compteur",
+        "PLAN": "Donner un plan d’entretien",
+        "DEFECT": "Signaler une première anomalie"
+      },
+      "why": {
+        "ORGANIZATION": "Chaque équipement appartient à un lieu, et chaque personne voit les siens.",
+        "ASSETS": "Par import d’un fichier, ou un par un.",
+        "READINGS": "En kilomètres ou en heures moteur : les échéances en dépendent.",
+        "PLAN": "Ce qu’il faut faire, et tous les combien.",
+        "DEFECT": "C’est d’elle que partent un ordre de travail ou un dossier de décision."
+      }
+    },
+    "orders": {
+      "title": "Ordres de travail",
+      "lead": "Tout ce qui est ouvert dans votre périmètre : équipements à l’arrêt d’abord, puis les anomalies les plus graves.",
+      "open": "Ordres ouverts",
+      "filters": "Choisir les ordres",
+      "show": {
+        "all": "Tous : {count}",
+        "release": "À vérifier et signer : {count}",
+        "approve": "À approuver : {count}",
+        "work": "À faire avancer : {count}"
+      },
+      "noOpen": "Aucun ordre de travail ouvert dans votre périmètre.",
+      "noneWaiting": "Aucun ordre n’attend ce geste de vous.",
+      "order": "Ordre",
+      "asset": "Équipement",
+      "severity": "Gravité",
+      "noDefect": "Sans anomalie",
+      "defect": "Anomalie",
+      "triage": "Anomalies à traiter",
+      "triageHint": "Le tri et la proposition d’un ordre se font sur la fiche de l’équipement.",
+      "noTriage": "Aucune anomalie n’attend un geste de vous.",
+      "stopped": "Équipements à l’arrêt",
+      "noStopped": "Aucun arrêt en cours n’est déclaré.",
+      "truncated": "Seules les {count} premières lignes sont affichées.",
+      "defectFilters": "Choisir les anomalies",
+      "defects": {
+        "all": "Toutes : {count}",
+        "triage": "À trier : {count}",
+        "order": "Triées, sans ordre : {count}"
+      }
     }
   },
   "Map": {

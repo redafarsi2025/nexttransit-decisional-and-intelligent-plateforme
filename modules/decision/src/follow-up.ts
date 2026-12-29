@@ -2,7 +2,7 @@
 // en est vraiment. « Action faite » et « résultat confirmé » sont deux faits à part. Les dates, les preuves admises, la
 // comparaison au même indicateur et l'ordre des étapes sont tenus par la base ; le module contrôle les droits, traduit
 // les refus, écrit les événements et inscrit au carnet la lecture des noms.
-import { listLimits, textLimits, ongoing, type ActionProofsResponse, type ActualCostChoicesResponse, type ActualCostRequest, type FollowUp, type FollowUpResponse, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
+import { listLimits, textLimits, ongoing, type ActionProofsResponse, type ActualCostChoicesResponse, type ActualCostRequest, type FollowUp, type FollowUpResponse, type FollowUpShow, type HomeCardOf, type IndicatorCode, type IndicatorMeter, type RuleFinding } from '@nexttransit/contracts';
 import {
   activeTenant,
   recordProcessing,
@@ -10,6 +10,7 @@ import {
   tenantTimeZone,
   type ActionProofKind,
   type OutcomeResult,
+  type RawBuilder,
   type TenantTransaction,
 } from '@nexttransit/database';
 import {
@@ -27,7 +28,7 @@ import {
 import { actualCosts, comparable, costChoices, costsReadable, dayOf, demandCosts, provingExpenses, type ActualCosts } from './actual-costs.js';
 import { memberJson } from './alerts.js';
 import { refuse, translated, type Caller, type Reader } from './caller.js';
-import { allowed, forChange, lockCase, ownerPermissions, readableCase } from './case-access.js';
+import { allowed, caseSubject, forChange, lockCase, ownerPermissions, readableCase } from './case-access.js';
 import { recordDecisionEvent } from './outbox.js';
 import type { Target } from './places.js';
 import { paragraph, reason, textLine } from './values.js';
@@ -462,23 +463,59 @@ export async function ownersFor(
   return rows;
 }
 
-const caseJson = sql`json_build_object('id', c.id, 'number', c.number, 'question', c.question, 'subject', coalesce(
-  (SELECT s.internal_code FROM assets.asset s WHERE s.tenant_id = c.tenant_id AND s.id = c.asset_id),
-  (SELECT k.code FROM commercial.contract k WHERE k.tenant_id = c.tenant_id AND k.id = c.contract_id),
-  (SELECT n.name FROM org.org_node n WHERE n.tenant_id = c.tenant_id AND n.id = c.org_node_id)))`;
+const caseJson = sql`json_build_object('id', c.id, 'number', c.number, 'question', c.question, 'subject', ${caseSubject})`;
+
+/** L'action ouverte « a » que la personne doit faire elle-même, sur un dossier « c » qu'elle lit. */
+const awaitedAction = (reader: Reader) => sql<boolean>`(a.status = 'OPEN' AND a.owner_id = ${reader.self}
+  AND (decision.case_place(c) IN ${reader.visibleNodes('decision_action.execute')} OR decision.case_place(c) IN ${reader.visibleNodes('decision_case.decide')}))`;
+/** La décision suivie « f » dont la revue est arrivée, là où la personne peut la faire : une action encore ouverte l'empêche. */
+const awaitedReview = (reader: Reader) => sql<boolean>`(f.stage NOT IN ('CLOSED', 'IN_ACTION') AND f.review_on <= decision.today(f.tenant_id)
+  AND decision.case_place(c) IN ${reader.visibleNodes('decision_case.decide')})`;
+
+/** Ce que le suivi des décisions attend de la personne, la date la plus ancienne d'abord : les lignes de `listFollowUp`, sans aucun nom. */
+export async function awaitedFollowUp(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { limit }: { limit: number },
+): Promise<Omit<HomeCardOf<'FOLLOW_UP'>, 'kind'>> {
+  const readable = readableCase(reader);
+  const { rows } = await sql<HomeCardOf<'FOLLOW_UP'>['lines'][number] & { actions: number; reviews: number }>`
+    SELECT q.kind, q."caseId", q.number, q.text, q.subject, ${dayOf(sql`q.day`)} AS "dueOn", q.day < q.today AS overdue,
+      (count(*) FILTER (WHERE q.kind = 'ACTION') OVER ())::integer AS actions, (count(*) FILTER (WHERE q.kind = 'REVIEW') OVER ())::integer AS reviews
+    FROM (
+      SELECT 'ACTION' AS kind, c.id AS "caseId", c.number, a.summary AS text, ${caseSubject} AS subject, a.due_on AS day, a.position, decision.today(c.tenant_id) AS today
+      FROM decision.action a JOIN decision.control_case c ON c.tenant_id = a.tenant_id AND c.id = a.case_id
+      WHERE ${awaitedAction(reader)} AND ${readable}
+      UNION ALL
+      SELECT 'REVIEW', c.id, c.number, c.question, ${caseSubject}, f.review_on, 0, decision.today(c.tenant_id)
+      FROM ${followed} f JOIN decision.control_case c ON c.tenant_id = f.tenant_id AND c.id = f.case_id
+      WHERE ${awaitedReview(reader)} AND ${readable}
+    ) q ORDER BY q.day, q.number, q.kind, q.position LIMIT ${limit}`.execute(transaction);
+  return {
+    actions: rows[0]?.actions ?? 0,
+    reviews: rows[0]?.reviews ?? 0,
+    lines: rows.map(({ kind, caseId, number, text, subject, dueOn, overdue }) => ({ kind, caseId, number, text, subject, dueOn, overdue })),
+  };
+}
 
 /** Le suivi de toutes les décisions que la personne peut lire : ce qui reste à faire, à revoir, et ce qu'on en a appris. */
-export async function listFollowUp(transaction: TenantTransaction, reader: Reader, { limit }: { limit: number }): Promise<Row<FollowUpResponse>> {
+export async function listFollowUp(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { show = 'all', limit }: { show?: FollowUpShow; limit: number },
+): Promise<Row<FollowUpResponse>> {
   const readable = readableCase(reader);
+  // Seules les deux listes de gestes se bornent à ce qui attend la personne ; les résultats restent ceux de tous.
+  const only = (condition: RawBuilder<boolean>) => (show === 'waiting' ? sql`AND ${condition}` : sql``);
   const { rows: actions } = await sql<FollowUpResponse['actions'][number]>`
     SELECT ${actionColumns(reader)}, ${caseJson} AS case
     FROM decision.action a JOIN decision.control_case c ON c.tenant_id = a.tenant_id AND c.id = a.case_id
-    WHERE a.status = 'OPEN' AND ${readable}
+    WHERE a.status = 'OPEN' AND ${readable} ${only(awaitedAction(reader))}
     ORDER BY a.owner_id IS NOT DISTINCT FROM ${reader.self} DESC, a.due_on, a.id LIMIT ${limit + 1}`.execute(transaction);
   const { rows: reviews } = await sql<FollowUpResponse['reviews'][number]>`
     SELECT ${caseJson} AS case, f.stage, ${dayOf(sql`f.review_on`)} AS "reviewOn", f.review_on < decision.today(f.tenant_id) AS overdue
     FROM ${followed} f JOIN decision.control_case c ON c.tenant_id = f.tenant_id AND c.id = f.case_id
-    WHERE f.stage <> 'CLOSED' AND ${readable} ORDER BY f.review_on, c.number LIMIT ${limit + 1}`.execute(transaction);
+    WHERE f.stage <> 'CLOSED' AND ${readable} ${only(awaitedReview(reader))} ORDER BY f.review_on, c.number LIMIT ${limit + 1}`.execute(transaction);
   const { rows: results } = await sql<FollowUpResponse['results']>`
     SELECT (count(*) FILTER (WHERE f.result = 'CONFIRMED'))::integer AS confirmed,
       (count(*) FILTER (WHERE f.result = 'NOT_CONFIRMED'))::integer AS "notConfirmed",

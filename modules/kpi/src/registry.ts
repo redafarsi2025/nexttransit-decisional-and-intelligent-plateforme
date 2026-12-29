@@ -86,6 +86,15 @@ export async function listIndicators(transaction: TenantTransaction, reader: Rea
   };
 }
 
+/** Les indicateurs que le registre met en avant, lisibles par la personne et calculables pour tout son périmètre, dans leur ordre. */
+export async function highlightedIndicators(transaction: TenantTransaction, reader: Reader, { limit }: { limit: number }): Promise<IndicatorCode[]> {
+  const held = await reader.somewhere();
+  return (await definitionsOf(transaction, null))
+    .filter(({ highlighted, subjects, permissions }) => highlighted && subjects.includes('ALL') && permissions.every((one) => held.has(one)))
+    .slice(0, limit)
+    .map(({ code }) => code);
+}
+
 /** Fixe la cible et le responsable ; `null` les retire. Les anciens réglages restent. */
 export async function setIndicator(
   transaction: TenantTransaction,

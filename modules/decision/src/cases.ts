@@ -9,6 +9,8 @@ import {
   type AlertSeverity,
   type AlertStatus,
   type AlertVerdict,
+  type DecisionCaseShow,
+  type HomeCardOf,
   type OptionCostRequest,
   type OptionCosts,
   type OptionCourseCode,
@@ -48,7 +50,7 @@ import {
 } from '@nexttransit/domain';
 import { readableAlerts } from './alerts.js';
 import { refuse, translated, type Caller, type DecisionPermission, type Reader } from './caller.js';
-import { allowed, forChange, targetFrom } from './case-access.js';
+import { allowed, awaitedCase, caseSubject, forChange, instructors, readableCase, targetFrom } from './case-access.js';
 import { insertAction, ownersFor, readFollowUp, type CaseFollowUp, type NewAction } from './follow-up.js';
 import { costsFor, readSubjectNow, type SubjectState } from './option-costs.js';
 import { recordDecisionEvent } from './outbox.js';
@@ -468,7 +470,7 @@ function visible(transaction: TenantTransaction, reader: Reader) {
 export function listCases(
   transaction: TenantTransaction,
   reader: Reader,
-  { assetId, contractId, limit }: { assetId?: AssetId; contractId?: ContractId; limit: number },
+  { assetId, contractId, show = 'all', limit }: { assetId?: AssetId; contractId?: ContractId; show?: DecisionCaseShow; limit: number },
 ): Promise<CaseSummary[]> {
   const pending = sql<boolean>`c.status IN ('OPEN', 'PREPARED', 'ABSTAINED')`;
   let query = visible(transaction, reader)
@@ -477,6 +479,7 @@ export function listCases(
     .orderBy('c.opened_at', 'desc')
     .orderBy('c.id', 'desc')
     .limit(limit);
+  if (show !== 'all') query = query.where(awaitedCase(reader, show));
   if (assetId !== undefined) query = query.where('c.asset_id', '=', assetId);
   if (contractId !== undefined) query = query.where('c.contract_id', '=', contractId);
   return query.execute();
@@ -875,3 +878,24 @@ export async function readCase(
     })),
   };
 }
+
+/** Les dossiers qui attendent la personne (`listCases`, choix `decide` et `prepare`) : ceux à décider d'abord, sans aucun nom. */
+export async function awaitedCases(
+  transaction: TenantTransaction,
+  reader: Reader,
+  { limit }: { limit: number },
+): Promise<{ toDecide: number; toPrepare: number; lines: AwaitedCase[] }> {
+  const [decide, prepare] = [awaitedCase(reader, 'decide'), awaitedCase(reader, 'prepare')];
+  const { rows } = await sql<AwaitedCase & { toDecide: number; toPrepare: number }>`
+    SELECT c.id, c.number, c.question, ${caseSubject} AS subject, c.status, c.due_at AS "dueAt", c.due_at < statement_timestamp() AS late,
+      c.status = 'PREPARED' AND EXISTS (SELECT FROM ${instructors} x WHERE x.id = ${reader.self}) AS prepared,
+      (count(*) FILTER (WHERE ${decide}) OVER ())::integer AS "toDecide", (count(*) FILTER (WHERE ${prepare}) OVER ())::integer AS "toPrepare"
+    FROM decision.control_case c WHERE ${readableCase(reader)} AND (${decide} OR ${prepare})
+    ORDER BY c.status <> 'PREPARED', c.due_at, c.number LIMIT ${limit}`.execute(transaction);
+  return {
+    toDecide: rows[0]?.toDecide ?? 0,
+    toPrepare: rows[0]?.toPrepare ?? 0,
+    lines: rows.map(({ id, number, question, subject, status, dueAt, late, prepared }) => ({ id, number, question, subject, status, dueAt, late, prepared })),
+  };
+}
+type AwaitedCase = Omit<HomeCardOf<'CASES'>['lines'][number], 'dueAt'> & { dueAt: Date };

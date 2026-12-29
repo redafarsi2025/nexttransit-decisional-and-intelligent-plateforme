@@ -31,10 +31,11 @@ const icons: Record<'assets' | 'maintenance' | 'decision', ReactNode> = {
   ),
 };
 
-export async function BrandLink({ className }: { className?: string }) {
+/** `href` : l'accueil de la personne une fois connectée, la page publique avant. */
+export async function BrandLink({ className, href = '/' }: { className?: string; href?: string }) {
   const t = await getTranslations('Showcase');
   return (
-    <Link href="/" className={className ? `brand ${className}` : 'brand'}>
+    <Link href={href} className={className ? `brand ${className}` : 'brand'}>
       <BrandMark className="brand-mark" />
       <span className="brand-text">
         <span className="brand-name">{t('brand')}</span>
