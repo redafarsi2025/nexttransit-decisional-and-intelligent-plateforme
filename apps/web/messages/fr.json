@@ -4406,7 +4406,45 @@
     "rulesChecked": "{count, plural, one {# règle active} other {# règles actives}}, vérification la plus ancienne le <date></date>",
     "stoppedHint": "Seuls les arrêts déclarés se voient ici. Un équipement absent de cette liste n’est pas pour autant déclaré apte.",
     "noCard": "Votre rôle ne vous donne aucun geste à faire ici pour l’instant. Demandez à l’administrateur de votre entreprise.",
-    "start": {
+        "pilotage": {
+      "chainTitle": "Chaîne de pilotage",
+      "chain": {
+        "data": "Données",
+        "evidence": "Preuves",
+        "signals": "Signaux",
+        "decisions": "Décisions",
+        "actions": "Actions",
+        "results": "Résultats"
+      },
+      "pendingTitle": "À trancher et à traiter",
+      "changesTitle": "Ce qui a changé depuis hier",
+      "changesLead": "Événements consignés depuis le début de la période :",
+      "coverage": "Sources suivies : {sources}. Ce fil ne couvre pas les autres modifications.",
+      "noReadableSource": "Aucune source de ce fil n'est lisible dans votre périmètre.",
+      "noChanges": "Aucun événement des sources suivies n'a été consigné dans votre périmètre depuis cette date. Cela ne signifie pas qu'aucun autre changement n'a eu lieu.",
+      "truncated": "Seules les {count} dernières lignes sont affichées.",
+      "change": {
+        "asset": "Événement concernant un équipement",
+        "workOrder": "Événement concernant un ordre de travail",
+        "decision": "Événement concernant une décision"
+      },
+      "outcomesTitle": "Ce que les décisions ont donné",
+      "outcomesLead": "Dernier résultat enregistré pour les dossiers que vous pouvez consulter.",
+      "noOutcomes": "Aucun résultat de décision n'est enregistré dans les dossiers que vous pouvez consulter.",
+      "caseNumber": "Dossier n° {number}",
+      "allOutcomes": "Consulter le suivi des décisions",
+      "result": {
+        "confirmed": "Effet confirmé",
+        "notConfirmed": "Effet non confirmé",
+        "notMeasurable": "Effet non mesurable"
+      },
+      "source": {
+        "assets": "équipements",
+        "workOrders": "ordres de travail",
+        "decisions": "décisions"
+      }
+    },
+"start": {
       "title": "Premiers pas",
       "lead": "Cinq pas pour que l’accueil vous parle de votre entreprise.",
       "now": "À faire maintenant",
