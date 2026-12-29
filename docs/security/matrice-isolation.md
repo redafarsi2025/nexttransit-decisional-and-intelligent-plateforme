@@ -11,7 +11,8 @@ Les essais sont dans `tests/isolation/` et tournent à chaque `pnpm verify` sur 
 | Recherche, index, cache et clés | **Non couvert : ni recherche, ni cache.** Valkey ne garde que des compteurs de tentatives et la file des e-mails | Livraison qui ajoute le premier |
 | Tâches de A vers B | Couvert | `jobs.test.ts`, avec BullMQ et Valkey réels |
 | Réutilisation d'une connexion entre clients | Couvert | `jobs.test.ts`, une seule connexion pour toutes les tâches ; `tenantLeaks`, « lecture après une transaction terminée » |
-| Correspondance Traccar et appareil inconnu | **À écrire** | Mission 3.44 |
+| Boîtiers, positions et appareil inconnu, reçus de Flespi | `tests/isolation/positions.test.ts`, `tables.test.ts` : boîtier d'un autre client, boîtier rendu puis réattribué, numéro inconnu, client réel, deux clients | Mission 3.44, première partie |
+| Correspondance Traccar | **À écrire** | Mission 3.44, seconde partie |
 | Falsification de `tenant_id` | Couvert dans la base, les tâches et les routes : en-tête, paramètre et corps | `authorization.test.ts`, « client falsifié » ; `jobs.test.ts` ; `http.test.ts`, « client actif » |
 | Accès par un rôle privilégié non autorisé | Couvert pour les rôles de la base et ceux du client ; un rôle privilégié ou un accès support sans second facteur vérifié n'entre pas | `authorization.test.ts`, « rôles de la base » et « élévation » ; `accounts.test.ts`, « invitation » et « droits de la base » ; `catalog.test.ts` ; `second-factor.test.ts` |
 | Accès support expiré ou révoqué | Couvert | `authorization.test.ts`, « accès support » |

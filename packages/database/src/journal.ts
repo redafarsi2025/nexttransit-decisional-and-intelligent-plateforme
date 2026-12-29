@@ -3,6 +3,7 @@
 // base, sans rien demander au module (ops.audit_row).
 import { eventEnvelopeSchema, newEventSchema, type EventEnvelope, type NewEvent } from '@nexttransit/contracts';
 import type { EventId } from '@nexttransit/domain';
+import { sql } from 'kysely';
 import { activeTenant, type TenantTransaction } from './tenant.js';
 
 /**
@@ -52,6 +53,19 @@ export async function recordProcessing(
       })),
     )
     .execute();
+}
+
+/**
+ * Inscrit au carnet la lecture par un écran qui se rafraîchit seul : la même personne qui relit le même sujet, pour la
+ * même finalité, compte une fois par fenêtre de `minutes`. La première lecture est toujours inscrite. `day` : le jour des
+ * données lues, quand la lecture en choisit un ; deux jours sont deux lectures.
+ */
+export async function recordRepeatedReading(
+  transaction: TenantTransaction,
+  { purpose, subjectType, subjectIds, minutes, day = null }: Omit<ProcessingEntry, 'operation'> & { minutes: number; day?: string | null },
+): Promise<void> {
+  if (subjectIds.length === 0) return;
+  await sql`SELECT privacy.record_repeated_reading(${purpose}, ${subjectType}, ${subjectIds}::uuid[], ${minutes}, ${day}::date)`.execute(transaction);
 }
 
 /** Un consommateur d'événements, dans le module qui en a besoin. Son nom ne change plus : il clé ses réceptions. */

@@ -123,6 +123,38 @@ const settingsSchema = z.strictObject({
   }).refine((one) => one.partMinimumKibibytes <= one.partKibibytes, { error: 'field : partMinimumKibibytes dépasse partKibibytes' }),
   /** Carte : combien de temps le navigateur garde un morceau du fond, dont l'adresse change avec le fichier. */
   map: z.strictObject({ tileDays: whole }),
+  /** Positions GPS (§10). HYPOTHÈSES, à fixer après un essai avec de vrais boîtiers. */
+  telemetry: z
+    .strictObject({
+      /** Lecture des nouveaux messages chez Flespi. */
+      readEverySeconds: whole,
+      /** Chaque lecture reprend un peu avant la dernière mesure connue : deux messages proches arrivent parfois inversés. */
+      overlapMinutes: whole,
+      /** Une relecture plus longue, à cet intervalle et sur cette durée, trouve les messages arrivés en retard. */
+      catchUpEveryMinutes: whole,
+      catchUpHours: whole,
+      /** Messages demandés à la fois, et pages lues au plus pour un boîtier à chaque passage. */
+      pageMessages: whole,
+      maxPages: whole,
+      requestTimeoutSeconds: whole,
+      responseMaxMebibytes: whole,
+      /** Avance admise pour l'horloge d'un boîtier ; au-delà, l'heure est fausse et la position refusée. */
+      clockToleranceMinutes: whole,
+      /** Conservation du message brut, puis des positions (§37.1). */
+      rawKeepDays: whole,
+      positionKeepDays: whole,
+      /** SD-42 : au-delà, un signal est ancien et le trajet montre un trou. */
+      silenceMinutes: whole,
+      /** Un écran resté ouvert relit les positions à ce rythme. */
+      refreshSeconds: whole,
+      /** La même lecture, par la même personne, s'inscrit au carnet une fois par fenêtre. */
+      readLogMinutes: whole,
+      /** Points dessinés au plus pour un jour de trajet. */
+      trackPoints: whole,
+    })
+    .refine((one) => one.rawKeepDays <= one.positionKeepDays && one.catchUpHours <= one.rawKeepDays * 24, {
+      error: 'telemetry : la relecture tient dans la conservation du message brut, et celle-ci dans la conservation des positions',
+    }),
   worker: z.strictObject({ databaseConnections: whole }),
   /** SD-18, HYPOTHÈSE : le nombre de pannes sous lequel l'usage entre deux pannes (FL-15) ne s'affiche pas. */
   indicators: z.strictObject({ minimumFailures: whole }),

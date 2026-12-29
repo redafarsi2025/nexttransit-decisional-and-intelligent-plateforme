@@ -27,6 +27,8 @@ export const exceptions: readonly Exception[] = [
   { file: 'apps/web/next.config.ts', found: '`localhost:${', reason: 'nom fixe du poste lui-même, pas une adresse à régler' },
   { file: 'apps/workers/src/mail-sender.ts', found: "'127.0.0.1'", reason: 'seul hôte sans TLS : le poste lui-même' },
   { file: 'apps/workers/src/mail-sender.ts', found: "'localhost'", reason: 'seul hôte sans TLS : le poste lui-même' },
+  { file: 'apps/workers/src/flespi.ts', found: "'127.0.0.1'", reason: 'seul hôte sans TLS : le poste lui-même, pour les essais' },
+  { file: 'apps/workers/src/flespi.ts', found: "'localhost'", reason: 'seul hôte sans TLS : le poste lui-même, pour les essais' },
   {
     file: 'apps/workers/src/mail-sender.ts',
     found: "'SMTP_URL doit avoir la forme smtps://hôte:port, sans autre réglage'",

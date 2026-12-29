@@ -15,7 +15,7 @@ export type {
   TransactionActor,
   WorkerFunctions,
 } from './tenant.js';
-export { readEvent, recordEvent, recordProcessing } from './journal.js';
+export { readEvent, recordEvent, recordProcessing, recordRepeatedReading } from './journal.js';
 export type { EventConsumer, ProcessingEntry, ProcessingOperation } from './journal.js';
 export { shiftDay, tenantCountry, tenantCurrency, tenantLocalTime, tenantPeriod, tenantTimeZone, tenantToday } from './clock.js';
 export type { TenantPeriod } from './clock.js';

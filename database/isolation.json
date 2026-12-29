@@ -25,7 +25,8 @@
     "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
     "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
     "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
-    "privacy": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] }
+    "privacy": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
+    "telemetry": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] }
   },
   "defaultPrivileges": ["nt_owner : functions"],
   "extensions": ["plpgsql"],
@@ -929,7 +930,69 @@
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"],
-        "nt_worker": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"]
+        "nt_worker": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"],
+        "nt_definer": [
+          "SELECT (tenant_id, at, actor_kind, actor_id, operation, purpose, subject_type, subject_id, covered_day)",
+          "INSERT (tenant_id, operation, purpose, subject_type, subject_id, covered_day)"
+        ]
+      }
+    },
+    "telemetry.platform_setting": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": {
+        "nt_app": ["SELECT (at, flespi_mode)"],
+        "nt_worker": ["SELECT (at, flespi_mode)"],
+        "nt_definer": ["SELECT (at, flespi_mode)"]
+      }
+    },
+    "telemetry.tenant_setting": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT (id, tenant_id, at, fictitious, flespi_mode)"],
+        "nt_worker": ["SELECT (id, tenant_id, at, fictitious, flespi_mode)"],
+        "nt_definer": ["SELECT (tenant_id, at, fictitious, flespi_mode)"]
+      }
+    },
+    "telemetry.device": {
+      "scope": "TENANT_SCOPED",
+      "uniqueExceptions": {
+        "device_ident_key": "Un boîtier n'a qu'un client à la fois sur toute la plateforme. Seul l'exploitant l'attribue, par une commande : aucun client ne peut apprendre par ce refus qu'un autre a ce boîtier"
+      },
+      "rights": {
+        "nt_app": ["SELECT (id, tenant_id, ident, assigned_at, released_at)"],
+        "nt_worker": ["SELECT (id, tenant_id, ident, assigned_at, released_at)"],
+        "nt_definer": ["SELECT (id, tenant_id, ident, assigned_at, released_at)"]
+      }
+    },
+    "telemetry.device_mapping": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT", "INSERT (tenant_id, device_id, asset_id, valid_from, created_by)", "UPDATE (valid_to, ended_by)"],
+        "nt_worker": ["SELECT"]
+      }
+    },
+    "telemetry.unknown_device": {
+      "scope": "TECHNICAL_INTERNAL",
+      "rights": { "nt_definer": ["SELECT", "INSERT (ident)", "UPDATE (last_seen_at)", "DELETE"] }
+    },
+    "telemetry.telemetry_inbox": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, device_id, source, measured_at, received_at, payload)",
+          "UPDATE (state, rejection)",
+          "DELETE"
+        ],
+        "nt_definer": ["SELECT (tenant_id, device_id, measured_at, rejection)"]
+      }
+    },
+    "telemetry.gps_position": {
+      "scope": "TENANT_SCOPED",
+      "rights": {
+        "nt_app": ["SELECT"],
+        "nt_worker": ["SELECT", "INSERT (tenant_id, device_id, source, measured_at, received_at, latitude, longitude)",
+          "UPDATE (received_at, latitude, longitude)", "DELETE"]
       }
     },
     "events.outbox_event": {
@@ -1016,6 +1079,10 @@
     "privacy.stamp_processing()": [],
     "events.chain_event()": [],
     "events.tenants_with_pending_events()": ["nt_worker"],
-    "decision.tenants_to_watch()": ["nt_worker"]
+    "decision.tenants_to_watch()": ["nt_worker"],
+    "telemetry.flespi_devices()": ["nt_worker"],
+    "telemetry.tenants_with_devices()": ["nt_worker"],
+    "telemetry.note_unknown_devices(p_idents text[], p_keep_days integer)": ["nt_worker"],
+    "privacy.record_repeated_reading(p_purpose text, p_subject_type text, p_subject_ids uuid[], p_minutes integer, p_day date)": ["nt_app"]
   }
 }
