@@ -20,6 +20,7 @@ export function DecisionJourney({ data }: { data: DecisionCaseResponse }) {
     : data.options.find(({ id }) => id === decision.optionId) ?? null;
   const actions = data.followUp?.actions ?? [];
   const outcomes = data.followUp?.outcomes ?? [];
+  const latestOutcome = outcomes.at(-1);
   const noExecution = decision?.kind === 'ABSTENTION' || chosen?.kind === 'DO_NOTHING';
 
   const source = data.originAlert !== null
@@ -54,9 +55,9 @@ export function DecisionJourney({ data }: { data: DecisionCaseResponse }) {
         </dd>
         <dt>{t('outcome')}</dt>
         <dd>
-          {outcomes.length === 0
+          {latestOutcome === undefined
             ? t('outcomePending')
-            : <>{t('outcomesCount', { count: outcomes.length })} · {result(outcomes[outcomes.length - 1].result)}</>}
+            : <>{t('outcomesCount', { count: outcomes.length })} · {result(latestOutcome.result)}</>}
         </dd>
       </dl>
 
