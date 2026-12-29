@@ -199,8 +199,8 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     const home = await homeOf(manager.cookie);
     expect(home.pilotage.outcomesVisible).toBe(true);
     expect(home.pilotage.outcomes).toMatchObject([{ caseId, result: 'CONFIRMED' }]);
-    const auditor = await product.colleague(boss, 'AUDITOR', site);
-    const restricted = await homeOf(auditor.cookie);
+    const technician = await product.colleague(boss, 'TECHNICIAN', site);
+    const restricted = await homeOf(technician.cookie);
     expect(restricted.pilotage.outcomesVisible).toBe(false);
     expect(restricted.pilotage.outcomes).toEqual([]);
   });
