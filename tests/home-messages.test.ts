@@ -9,6 +9,8 @@ import {
   fieldConflictKinds,
   followUpShows,
   homeCard,
+  homeChangeEventTypes,
+  homeChangeSources,
   homeQuestions,
   homeSteps,
   serviceDueShows,
@@ -32,6 +34,13 @@ describe("textes de l'accueil", () => {
     const kinds = homeCard.options.map(({ shape }) => shape.kind.value);
     const groups = { question: homeQuestions, card: kinds };
     for (const [group, codes] of Object.entries(groups)) expect(Object.keys(home[group] as Tree).sort(), group).toEqual([...codes].sort());
+    const pilotage = home['pilotage'] as Tree;
+    expect(Object.keys(pilotage['chain'] as Tree).sort()).toEqual(['actions', 'data', 'decisions', 'evidence', 'results', 'signals']);
+    expect(Object.keys(pilotage['source'] as Tree).sort()).toEqual(['assets', 'decisions', 'workOrders']);
+    expect(Object.keys(pilotage['change'] as Tree).sort()).toEqual(['asset', 'decision', 'workOrder']);
+    expect(Object.keys(pilotage['result'] as Tree).sort()).toEqual(['confirmed', 'notConfirmed', 'notMeasurable']);
+    expect(homeChangeEventTypes).toHaveLength(15);
+    expect(homeChangeSources).toEqual(['ASSETS', 'WORK_ORDERS', 'DECISIONS']);
     const start = home['start'] as Tree;
     for (const group of ['step', 'why']) expect(Object.keys(start[group] as Tree).sort(), group).toEqual([...homeSteps].sort());
     expect(Object.keys(home['line'] as Tree)).toEqual(expect.arrayContaining([...fieldConflictKinds, 'DOUBLE', 'ACTION', 'REVIEW', ...defectGestures]));
