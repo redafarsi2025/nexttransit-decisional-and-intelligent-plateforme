@@ -105,25 +105,37 @@ function gapsOf(one: HomeCard) {
 
 
 /** Le fil ne montre que les sources explicitement couvertes par l'API. */
-function ProcessChain() {
+function ProcessChain({ active }: { active: Active }) {
   const t = useTranslations('Overview.pilotage');
+  const held = new Set(active.permissions);
   const steps = [
-    { key: 'data', href: '/assets' },
-    { key: 'evidence', href: '/documents' },
-    { key: 'signals', href: '/signals' },
-    { key: 'decisions', href: '/decision-cases' },
-    { key: 'actions', href: '/work-orders' },
-    { key: 'results', href: '/decision-cases/follow-up' },
+    { key: 'data', href: '/assets', allowed: held.has('asset.read') },
+    { key: 'evidence', href: '/documents', allowed: held.has('asset.read') },
+    {
+      key: 'signals',
+      href: '/signals',
+      allowed: held.has('alert.read') || (held.has('asset.read') && (held.has('defect.triage') || held.has('work_order.propose'))),
+    },
+    { key: 'decisions', href: '/decision-cases', allowed: held.has('decision_case.read') },
+    { key: 'actions', href: '/work-orders', allowed: held.has('asset.read') },
+    { key: 'results', href: '/decision-cases/follow-up', allowed: held.has('decision_case.read') },
   ] as const;
   return (
     <nav aria-label={t('chainTitle')}>
       <ol className="pilotage-chain">
-        {steps.map(({ key, href }, index) => (
+        {steps.map(({ key, href, allowed }, index) => (
           <li key={key}>
-            <Link href={href}>
-              <span className="pilotage-chain__index">{String(index + 1).padStart(2, '0')}</span>
-              <span>{t(`chain.${key}`)}</span>
-            </Link>
+            {allowed ? (
+              <Link href={href}>
+                <span className="pilotage-chain__index">{String(index + 1).padStart(2, '0')}</span>
+                <span>{t(`chain.${key}`)}</span>
+              </Link>
+            ) : (
+              <span className="pilotage-chain__unavailable" aria-disabled="true">
+                <span className="pilotage-chain__index">{String(index + 1).padStart(2, '0')}</span>
+                <span>{t(`chain.${key}`)}</span>
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -268,7 +280,7 @@ export function Home() {
           {t('refresh')}
         </button>
       </PageHead>
-      <ProcessChain />
+      <ProcessChain active={active} />
       <Triage triage={data.triage} />
       {data.start && <Start steps={data.start} empty={data.cards.filter((one) => !waits(one))} />}
       <h2 className="home-section-title">{t('pilotage.pendingTitle')}</h2>
