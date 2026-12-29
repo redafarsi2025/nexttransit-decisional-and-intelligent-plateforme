@@ -47,6 +47,26 @@ describe('textes des dossiers et décisions', () => {
     }
   });
 
+  it('le parcours de décision et la réversibilité ont un texte dans les trois langues', () => {
+    for (const locale of ['fr', 'ar', 'en'] as const) {
+      const decision = messages[locale]['Decision'] as Tree;
+      const journey = decision.journey as Tree;
+      for (const key of [
+        'title', 'origin', 'source', 'evidence', 'evidenceCount', 'options', 'optionsCount',
+        'decision', 'awaitingDecision', 'abstention', 'choiceRecorded', 'outcome', 'outcomePending',
+        'outcomesCount', 'execution', 'noExecution', 'actionsNotPlanned', 'owner', 'formerMember',
+        'dueOn', 'response', 'responsePending', 'responseRecorded',
+      ]) expect(journey[key], `${locale}.journey.${key}`).toBeDefined();
+      const source = journey.source as Tree;
+      for (const key of ['alert', 'defect', 'contract', 'evidence', 'unavailable']) {
+        expect(source[key], `${locale}.journey.source.${key}`).toBeDefined();
+      }
+      const detail = decision.case as Tree;
+      expect(detail.reversibility).toBeDefined();
+      expect(detail.reversibilityUnknown).toBeDefined();
+    }
+  });
+
   it('les refus rendus par le module commencent tous par « decision. »', () => {
     for (const code of decisionRefusals) expect(code).toMatch(/^decision\.[a-z0-9_]+$/);
   });

@@ -902,7 +902,9 @@
       "yourLimit": "Votre plafond pour ce dossier : <amount></amount>.",
       "noLimitForYou": "Avec les plafonds de ce dossier, votre rôle n’engage aucun montant : ne rien faire ou s’abstenir seulement.",
       "overLimit": "Au-dessus de votre plafond : une personne au plafond plus haut peut décider.",
-      "costUnknown": "Coût non estimé : une personne sans plafond peut décider."
+      "costUnknown": "Coût non estimé : une personne sans plafond peut décider.",
+      "reversibility": "Réversibilité",
+      "reversibilityUnknown": "Non renseignée dans le dossier."
     },
     "cases": {
       "title": "Dossiers de décision",
@@ -1202,6 +1204,37 @@
       "cancelledSince": "Annulée depuis la revue.",
       "cancelledDropped": "{count, plural, one {# dépense du relevé précédent a été annulée depuis : elle n’est plus comptée.} other {# dépenses du relevé précédent ont été annulées depuis : elles ne sont plus comptées.}}",
       "comparedTruncated": "{count, plural, one {Seule la décision la plus récente est affichée.} other {Seules les # décisions les plus récentes sont affichées.}}"
+    },
+    "journey": {
+      "title": "Parcours de décision",
+      "origin": "Origine du dossier",
+      "source": {
+        "alert": "Alerte",
+        "defect": "Anomalie",
+        "contract": "Contrat ou chantier",
+        "evidence": "Preuve ajoutée au dossier",
+        "unavailable": "Origine non renseignée"
+      },
+      "evidence": "Preuves",
+      "evidenceCount": "{count, plural, one {# preuve enregistrée} other {# preuves enregistrées}}",
+      "options": "Options étudiées",
+      "optionsCount": "{count, plural, one {# option active} other {# options actives}}",
+      "decision": "Décision",
+      "awaitingDecision": "En attente d'une décision.",
+      "abstention": "Abstention enregistrée.",
+      "choiceRecorded": "Choix enregistré",
+      "outcome": "Résultat constaté",
+      "outcomePending": "Aucun résultat de revue enregistré.",
+      "outcomesCount": "{count, plural, one {# revue enregistrée} other {# revues enregistrées}}",
+      "execution": "Actions et exécution",
+      "noExecution": "Aucune exécution n'est attendue pour cette décision.",
+      "actionsNotPlanned": "Aucune action n'est encore planifiée.",
+      "owner": "Responsable",
+      "formerMember": "Membre non actif ou non renseigné",
+      "dueOn": "Échéance",
+      "response": "Réponse / preuve",
+      "responsePending": "Non renseignée",
+      "responseRecorded": "Une réponse ou une preuve est enregistrée."
     }
   },
   "Fleet": {

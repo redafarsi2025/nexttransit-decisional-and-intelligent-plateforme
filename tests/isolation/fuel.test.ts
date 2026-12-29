@@ -520,7 +520,7 @@ describe('droits et isolation', () => {
     const org = await company();
     const asset = await truck(org, 'CAM-01');
     await fill(org, asset, day(2), '1000');
-    await fill(org, asset, day(4), '1500', { litres: '111', fullTank: false });
+    const hiddenFill = await fill(org, asset, day(4), '1500', { litres: '111', fullTank: false });
     await fill(org, asset, day(6), '2000');
     await admin.query('UPDATE assets.expense SET org_node_id = $1 WHERE tenant_id = $2 AND spent_on = $3', [org.otherSite, org.tenant, day(4)]);
     const reader = await memberWith(org, 'FLEET_MANAGER', org.site);
@@ -529,7 +529,9 @@ describe('droits et isolation', () => {
     expect((await list(org, reader)).assets).toMatchObject([{ fills: 2, litres: '200' }]);
     const seen = await panel(org, asset, 'counted', { member: reader });
     expect(seen).toMatchObject({ counts: { counted: 1, excluded: 1 }, outcome: { value: '10' } });
-    expect(JSON.stringify(seen)).not.toContain('111');
+    // Vérifier les champs métier, pas une sous-chaîne qui peut aussi exister dans un UUID autorisé.
+    expect(JSON.stringify(seen)).not.toContain(hiddenFill);
+    expect(seen.lines.map(({ quantity }) => quantity)).not.toContain('111');
   });
 
   it('refuse un réglage qui ne peut rien comparer', async () => {
