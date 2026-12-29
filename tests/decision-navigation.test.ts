@@ -10,15 +10,15 @@ describe('navigation centrée sur les décisions', () => {
 
   it('garde Pilotage et le catalogue des indicateurs accessibles, mais retire tout espace vide', () => {
     expect(visibleNavigation([]).map(({ id }) => id)).toEqual(['pilotage', 'results']);
-    expect(visibleNavigation(['alert.read']).map(({ id }) => id)).toEqual(['pilotage', 'signals', 'results']);
+    expect(visibleNavigation(['alert.read']).map(({ id }) => id)).toEqual(['pilotage', 'signals', 'results', 'data']);
   });
 
   it('ne montre que les pages couvertes par les permissions effectives', () => {
     const signals = visibleNavigation(['alert.read']).find(({ id }) => id === 'signals');
     expect(signals?.items.map(({ href }) => href)).toEqual(['/alerts', '/exceptions']);
 
-    const actions = visibleNavigation(['work_order.execute']).find(({ id }) => id === 'actions');
-    expect(actions?.items.map(({ href }) => href)).toEqual(['/work-orders', '/field']);
+    const actions = visibleNavigation(['asset.read', 'work_order.execute']).find(({ id }) => id === 'actions');
+    expect(actions?.items.map(({ href }) => href)).toEqual(['/work-orders', '/preventive', '/inspections', '/field']);
   });
 
   it('n’invente aucun lien et conserve les adresses historiques', () => {
@@ -26,13 +26,18 @@ describe('navigation centrée sur les décisions', () => {
     expect(links).toContain('/assets');
     expect(links).toContain('/decision-cases');
     expect(links).toContain('/work-orders');
+    expect(links).toContain('/work-orders?view=triage');
     expect(links).toContain('/preventive');
     expect(links).toContain('/imports');
+    expect(links).toContain('/alerts/rules');
     expect(new Set(links).size).toBe(links.length);
   });
 
   it('laisse visibles les écrans de lecture sans exposer les actions de gestion', () => {
-    const readOnly = visibleNavigation(['asset.read', 'decision_case.read', 'alert.read', 'expense.read', 'downtime_cost.read', 'contract.read', 'import.read']);
+    const readOnly = visibleNavigation([
+      'asset.read', 'decision_case.read', 'alert.read', 'expense.read',
+      'downtime_cost.read', 'contract.read', 'import.read',
+    ]);
     const links = readOnly.flatMap(({ items }) => items.map(({ href }) => href));
     expect(links).toContain('/alerts/rules');
     expect(links).toContain('/decision-cases/limits');
@@ -58,6 +63,7 @@ describe('navigation centrée sur les décisions', () => {
     const assetReader = visibleNavigation(['asset.read']).flatMap(({ items }) => items.map(({ href }) => href));
     expect(assetReader).toContain('/work-orders');
     expect(assetReader).not.toContain('/work-orders?view=triage');
+    expect(assetReader).toContain('/field');
   });
 
   it('garde les pages de lecture des indicateurs accessibles sans le droit de les configurer', () => {
