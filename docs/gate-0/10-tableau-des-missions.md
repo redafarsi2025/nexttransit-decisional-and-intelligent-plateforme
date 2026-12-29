@@ -29,7 +29,7 @@
 
 ## 2. Le tableau
 
-Les dépendances déjà fusionnées sont en italique.
+Les dépendances déjà fusionnées sont en italique. **Ordre en vigueur depuis le 29/12/2026 : 3.44 première partie, 3.46 à 3.49, 3.44 seconde partie, 3.39, 3.45, 3.50, 3.51, 3.10.** La 3.44 garde une seule ligne pour ses deux parties.
 
 | Mission | État | Dépend de | Acceptée quand | Valide | Taille | Pilote |
 |---|---|---|---|---|---|---|
@@ -92,7 +92,7 @@ Les dépendances déjà fusionnées sont en italique.
 ## 3. Les chemins qui décident de la date
 
 - **Volet engins** : 3.5 et 3.6 ; à côté, 3.4 et 3.7 ; toutes mènent à la 3.12, puis à la 3.29 première partie, puis aux 3.46 à 3.49 et à la 3.45. La 3.12 est fusionnée et ouvre la 3.29. La 3.8 et la 3.29 première partie sont fusionnées.
-- **Volet transport et logistique** : le même chemin, 3.45 comprise, plus 3.6 → 3.10. La carte (3.40, 3.44, 3.39), avancée le 28/12/2026, passe avant la 3.10 et retarde ce volet. Les missions 3.46 à 3.51, ajoutées le 29/12/2026, passent aussi avant la 3.10. Le volet engins n'en a pas besoin, mais il attend la 3.45, placée après elle ; la 3.45 passe devant si une entreprise volontaire se présente.
+- **Volet transport et logistique** : le même chemin, 3.45 comprise, plus 3.6 → 3.10. La carte (3.40, 3.44, 3.39), avancée le 28/12/2026, passe avant la 3.10 et retarde ce volet. Les missions 3.46 à 3.51, ajoutées le 29/12/2026, passent aussi avant la 3.10. Le volet engins n'a pas besoin de la carte, mais il attend les 3.46 à 3.49 et la 3.45 ; la 3.45 passe devant si une entreprise volontaire se présente.
 - **Contrat expliqué** : 3.27 → 3.26 → 3.28 → 3.29 seconde partie, indépendant du pilote.
 - **Les deux volets** : l'étape 5 et ses cinq travaux ajoutés le 28/12/2026 (plan, étape 5) passent avant tout client réel. Le menu est devenu la mission 3.46.
 - **Hors du code** : hébergement et ANPDP (O-04), entreprise volontaire (O-01). Un retard sur l'un d'eux retarde le pilote plus sûrement qu'une mission.

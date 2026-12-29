@@ -2,7 +2,7 @@
 
 Demande du porteur, 23/12/2026 : « Chaque page doit contenir des cartes colorié pour chaque section ».
 
-> **Décision du porteur, 29/12/2026 : « Cartes sobres ».** La mission 3.46 remplacera le bandeau de couleur par une carte blanche, avec une petite icône à la couleur du sujet, sur tous les écrans à la fois. La couleur vive sera réservée aux urgences. Tant que la 3.46 n'est pas fusionnée, la règle ci-dessous s'applique telle quelle, et aucun écran ne change seul de style.
+> **Décision du porteur, 29/12/2026 : « Cartes sobres ».** La mission 3.46 remplacera le bandeau de couleur par une carte blanche, avec une petite icône à la couleur du sujet, sur tous les écrans à la fois. Tant que la 3.46 n'est pas fusionnée, la règle ci-dessous s'applique telle quelle, et aucun écran ne change seul de style.
 
 ## Règle
 

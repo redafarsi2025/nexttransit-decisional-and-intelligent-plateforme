@@ -265,9 +265,11 @@ Parc, entretiens, dépenses, stock et coût par chantier existent déjà, y comp
 
 **La 3.23 en deux parties.** Les règles 1, 3, 4 et 5 lisent des données qui existent déjà : immobilisations, compteurs, dépenses, ordres et dossiers. Les règles 2 et 6 attendent les documents (3.7) et les échéances (3.5). La jonction de la règle 1 avec DQ-ODO-01 vient avec la 3.22.
 
-**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.43 et la carte ont changé les places. Le volet « engins » du pilote ne dépend pas de ces trois missions : il lui faut la 3.29 première partie, puis la 3.45. Mais une seule mission avance à la fois : si une entreprise volontaire se présente, la 3.45 et l'étape 4 de ce volet passent devant la carte, avec l'accord du porteur. Depuis le 29/12/2026, les missions 3.46 à 3.49 s'intercalent entre les deux parties de la 3.44 ; ce volet les attend aussi. **Le volet « transport et logistique » l'est** : il part après la 3.10.
+**La carte avant les pneus (28/12/2026).** Les rangs du tableau datent du 24/12 : depuis, la 3.43 et la carte ont changé les places. Le volet « engins » du pilote ne dépend pas de ces trois missions : il lui faut la 3.29 première partie, puis la 3.45. Mais une seule mission avance à la fois : si une entreprise volontaire se présente, la 3.45 et l'étape 4 de ce volet passent devant la carte, avec l'accord du porteur. Depuis le 29/12/2026, les missions 3.46 à 3.49 s'intercalent entre les deux parties de la 3.44 ; ce volet les attend aussi. Si une entreprise se présente, seule la 3.46 précède alors la 3.45, dont les écrans ont besoin du menu ; PROPOSÉ, à confirmer par le porteur ce jour-là. **Le volet « transport et logistique » l'est** : il part après la 3.10.
 
 ### Ordre des missions
+
+Ordre en vigueur depuis le 29/12/2026 : 3.44 première partie, 3.46 à 3.49, 3.44 seconde partie, 3.39, 3.45, 3.50, 3.51, 3.10.
 
 Une mission, une branche, un contrôle séparé, une demande de fusion. Les missions d'une même vague peuvent avancer en parallèle si elles n'ont aucun fichier en commun.
 
@@ -480,12 +482,12 @@ Demandé par le porteur le 29/12/2026 : une interface centrée sur les situation
 | Entrée | Pages d'aujourd'hui |
 |---|---|
 | **Pilotage** | Accueil |
-| **Signaux** | Alertes, exceptions, anomalies à trier |
+| **Signaux** | Alertes, exceptions, et l'onglet des anomalies à trier, aujourd'hui dans « Ordres de travail » |
 | **Décisions** | Dossiers de décision, plafonds |
-| **Actions** | Ordres de travail, entretiens, inspections, saisie terrain, suivi des actions |
+| **Actions** | Ordres de travail, entretiens dus, inspections, saisie terrain, suivi des actions |
 | **Résultats** | Indicateurs, disponibilité, jours d'arrêt, dépenses, carburant, résultats des décisions |
 | **Registre** | Parc, carte, contrats, clients et fournisseurs, affectations, documents |
-| **Données et réglages** | Import, réglages du parc, règles, postes de dépense, étiquettes QR ; ensuite les rôles (3.45) |
+| **Données et réglages** | Import, réglages du parc, règles, postes de dépense, coût d'une journée d'arrêt, plans d'entretien, points de mesure, genres de documents, étiquettes QR ; ensuite les rôles (3.45) |
 
 « Mon compte » s'ouvre par le nom de la personne. Les domaines (équipements, entretien, carburant, contrats, puis achats, stocks, trésorerie) sont des filtres communs, pas des menus : un domaine nouveau n'ajoute pas d'entrée.
 
@@ -493,11 +495,11 @@ Demandé par le porteur le 29/12/2026 : une interface centrée sur les situation
 
 - **Le menu suit les droits**, jamais le nom du rôle. Une entrée vide n'apparaît pas ; aucun lien ne mène à un refus.
 - **Aucune confiance en pourcentage.** L'écran dit pourquoi une donnée est fiable et ce qui manque. « Traçable », jamais « opposable », tant qu'un juriste ne l'a pas confirmé.
-- **La couleur signale d'abord l'urgence.** Cartes blanches, petite icône à la couleur du sujet. Ce choix du porteur remplace les bandeaux vifs du 23/12/2026, sur tous les écrans, avec la 3.46.
+- **Cartes sobres.** Cartes blanches, petite icône à la couleur du sujet. Ce choix du porteur remplace les bandeaux vifs du 23/12/2026, sur tous les écrans, avec la 3.46 : l'urgence, avec son mot et son icône, ressort mieux.
 - **Pages courtes, trois langues, 390 pixels** : rien ne change à ces règles. Police conservée : IBM Plex Sans, qui couvre l'arabe.
 - **Un atelier ne voit aucun montant** auquel il n'a pas droit, ni dans un signal, ni dans un dossier, ni par la recherche.
 
-**Place.** Après la première partie de la 3.44 : 3.46, 3.47, 3.48, 3.49. Puis 3.44 seconde partie et 3.39, puis 3.45, puis 3.50 et 3.51, puis 3.10. Coût accepté : la suite de la carte et les rôles attendent quatre missions, l'usure des pneus en attend six ; en échange, les écrans suivants naissent dans le nouveau cadre au lieu d'être repris.
+**Place.** Après la première partie de la 3.44 (demande 69), dont la 3.46 ne dépend pas techniquement ; elles se suivent pour ne pas écrire dans les mêmes fichiers. Dans l'ordre : 3.46, 3.47, 3.48, 3.49. Puis 3.44 seconde partie et 3.39, puis 3.45, puis 3.50 et 3.51, puis 3.10. Coût accepté : la suite de la carte et les rôles attendent quatre missions, l'usure des pneus en attend six ; en échange, les écrans suivants naissent dans le nouveau cadre au lieu d'être repris.
 
 **Reportés, sans mission** : assistant IA, graphe de corrélation, liaison avec les ERP, mode sombre, vue Kanban. L'écart entre budget et réel attend la 3.32 ; l'apprentissage par règle reste la 3.38.
 

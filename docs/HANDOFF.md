@@ -39,7 +39,7 @@
 | 3.36 Pièces jointes et photos | Fusionnée dans `main` (demande 57, le 28/12/2026) ; fiche `docs/missions/3.36-pieces-jointes.md`. Débloque, avec la 3.6 et la 3.7, la 3.8 |
 | 3.12 Six règles CAE et cinq indicateurs | Fusionnée dans `main` (demande 60, le 28/12/2026) ; fiche `docs/missions/3.12-six-regles-cae-et-indicateurs.md`. Débloque la 3.29 première partie, la 3.23 seconde partie, la fin de la 3.22 et la 3.14 |
 | 3.8 Saisie sans réseau et code QR | Fusionnée dans `main` (demande 62, le 28/12/2026) ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41. |
-| 3.29 Accueil de chacun, première partie | Écrite, à fusionner ; fiche `docs/missions/3.29-accueil-de-chacun.md`. Une nouvelle liste à traiter ajoute sa carte à `home.ts` (contrats) et sa condition dans son module, la même pour le nombre et la liste |
+| 3.29 Accueil de chacun, première partie | Fusionnée dans `main` (demande 64, le 28/12/2026) ; fiche `docs/missions/3.29-accueil-de-chacun.md`. Une nouvelle liste à traiter ajoute sa carte à `home.ts` (contrats) et sa condition dans son module, la même pour le nombre et la liste |
 | 3.40 Carte des sites et des équipements | Fusionnée dans `main` (demande 68, le 28/12/2026) ; fiche `docs/missions/3.40-carte-des-sites.md`. Demande `pnpm db:init`, puis `pnpm map:fetch` (250 Mo) sur chaque machine. Suite : 3.44, puis 3.39 |
 
 ## Étape 3 en cours
