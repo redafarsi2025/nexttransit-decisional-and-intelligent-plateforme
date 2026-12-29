@@ -15,7 +15,14 @@ describe('navigation centrée sur les décisions', () => {
 
   it('ne montre que les pages couvertes par les permissions effectives', () => {
     const signals = visibleNavigation(['alert.read']).find(({ id }) => id === 'signals');
-    expect(signals?.items.map(({ href }) => href)).toEqual(['/alerts', '/exceptions']);
+    expect(signals?.items.map(({ href }) => href)).toEqual(['/signals', '/alerts', '/exceptions']);
+
+    const defectReaderWithoutAsset = visibleNavigation(['defect.triage']).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(defectReaderWithoutAsset).not.toContain('/signals');
+    const defectReaderWithAsset = visibleNavigation(['asset.read', 'defect.triage']).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(defectReaderWithAsset).toContain('/signals');
+    const proposerWithAsset = visibleNavigation(['asset.read', 'work_order.propose']).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(proposerWithAsset).toContain('/signals');
 
     const actions = visibleNavigation(['asset.read', 'work_order.execute']).find(({ id }) => id === 'actions');
     expect(actions?.items.map(({ href }) => href)).toEqual(['/work-orders', '/preventive', '/inspections', '/field']);
