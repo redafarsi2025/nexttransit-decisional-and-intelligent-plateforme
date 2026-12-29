@@ -124,7 +124,7 @@ export function AppNav({ current }: { current: Section }) {
                 <div className="decision-nav__primary-row">
                   <Link
                     className="decision-nav__primary"
-                    href={group.href}
+                    href={group.href as never}
                     aria-current={hrefIsCurrent(first.href, pathname, queryString, groups) || (!knownRoute && first.section === current) ? 'page' : undefined}
                     onClick={closeMenu}
                   >
@@ -150,7 +150,7 @@ export function AppNav({ current }: { current: Section }) {
                   <ul id={`decision-nav-${group.id}`} className={`decision-nav__submenu ${isExpanded ? 'open' : ''}`} hidden={!isExpanded}>
                     {children.map((item) => (
                       <li key={item.id}>
-                        <Link href={item.href} aria-current={hrefIsCurrent(item.href, pathname, queryString, groups) ? 'page' : undefined} onClick={closeMenu}>
+                        <Link href={item.href as never} aria-current={hrefIsCurrent(item.href, pathname, queryString, groups) ? 'page' : undefined} onClick={closeMenu}>
                           {t(item.label)}
                         </Link>
                       </li>

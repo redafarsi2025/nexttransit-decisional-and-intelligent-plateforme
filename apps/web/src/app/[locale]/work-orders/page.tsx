@@ -5,7 +5,7 @@ export default async function Page({ searchParams }: PageProps<'/[locale]/work-o
   const { show, defects, view } = await searchParams;
   return (
     <AppShell section={view === 'triage' ? 'triage' : 'workOrders'}>
-      <WorkOrderRegister key={JSON.stringify([show, defects])} asked={{ show, defects }} />
+      <WorkOrderRegister key={JSON.stringify([show, defects, view])} asked={{ show, defects }} />
     </AppShell>
   );
 }
