@@ -943,7 +943,7 @@
     },
     "nav": {
       "cases": "Dossiers",
-      "followUp": "Suivi des dossiers (ouverture, décision, action, résultat)",
+      "followUp": "Suivi des décisions",
       "limits": "Plafonds"
     },
     "strength": {
@@ -1685,7 +1685,7 @@
         "text": "Véhicules, engins et équipements, suivis en kilomètres et en heures moteur."
       },
       "maintenance": {
-        "title": "Préventif et ordres de travail (proposition, approbation, avancement, clôture)",
+        "title": "Préventif et ordres de travail",
         "text": "Échéances, anomalies remontées du terrain, réparations et remise en service."
       },
       "decision": {
