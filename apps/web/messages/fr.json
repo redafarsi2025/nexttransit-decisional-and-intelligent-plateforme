@@ -4451,9 +4451,9 @@
         "notMeasurable": "Effet non mesurable"
       },
       "source": {
-        "assets": "équipements",
-        "workOrders": "ordres de travail",
-        "decisions": "décisions"
+        "assets": "équipements (création, import, état)",
+        "workOrders": "ordres de travail (proposition, approbation, avancement, clôture)",
+        "decisions": "dossiers (ouverture, décision, action, résultat)"
       }
     },
 "start": {
