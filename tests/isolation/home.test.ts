@@ -167,8 +167,9 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
   it('montre le dernier résultat réel, distinct de la décision et de ses actions', async () => {
     const { boss, near, site } = await twoDepots();
     const manager = await product.colleague(boss, 'FLEET_MANAGER', site);
-    const defectId = await report(manager.cookie, near);
-    await triage(manager.cookie, defectId);
+    const workshop = await product.colleague(boss, 'WORKSHOP_MANAGER', site);
+    const defectId = await report(workshop.cookie, near);
+    await triage(workshop.cookie, defectId);
     const caseId = await openCase(manager.cookie, near, defectId, true);
     const found = decisionCaseResponse.parse(await get(manager.cookie, `/decision-cases/${caseId}`));
     const nothing = found.options.find(({ kind }) => kind === 'DO_NOTHING');
