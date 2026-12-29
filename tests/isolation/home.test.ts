@@ -163,6 +163,36 @@ describe('ce que voit chaque rôle', () => {
   });
 });
 
+describe('pilotage de la chaîne et événements enregistrés', () => {
+  it('ne montre que les sources autorisées et les événements des lieux lisibles', async () => {
+    const { boss, near, far, site } = await twoDepots();
+    const technician = await product.colleague(boss, 'TECHNICIAN', site);
+    const workOrderId = await order(technician.cookie, near);
+
+    const global = await homeOf(boss.cookie);
+    expect(global.pilotage.coveredSources).toEqual(['ASSETS', 'WORK_ORDERS', 'DECISIONS']);
+    expect(global.pilotage.changesFrom).toMatch(/^\\d{4}-\\d{2}-\\d{2}T/);
+    expect(global.pilotage.changesTruncated).toBe(true);
+    expect(global.pilotage.outcomesVisible).toBe(true);
+    expect(global.pilotage.outcomes).toEqual([]);
+
+    const local = await homeOf(technician.cookie);
+    expect(local.pilotage.coveredSources).toEqual(['ASSETS', 'WORK_ORDERS']);
+    expect(local.pilotage.outcomesVisible).toBe(false);
+    expect(local.pilotage.outcomes).toEqual([]);
+    expect(local.pilotage.changes.some(({ id, eventType }) => id === workOrderId && eventType === 'WorkOrderProposed')).toBe(true);
+    expect(local.pilotage.changes.every(({ eventType }) => !eventType.startsWith('Decision'))).toBe(true);
+
+    // Un autre dépôt appartient au même client, mais sort du périmètre du technicien.
+    const foreignIds = [far];
+    expect(local.pilotage.changes.some(({ id }) => foreignIds.includes(id))).toBe(false);
+
+    const otherTenant = await product.signUp();
+    const other = await homeOf(otherTenant.cookie);
+    expect(other.pilotage.changes.some(({ id }) => id === workOrderId || id === near || id === far)).toBe(false);
+  });
+});
+
 describe('chaque compte s’ouvre sur ses propres lignes', () => {
   it('ordres et anomalies : le geste, le lieu, et un seul dépôt pour qui n’en a qu’un', async () => {
     const { boss, near, nearCode, far, site } = await twoDepots();
