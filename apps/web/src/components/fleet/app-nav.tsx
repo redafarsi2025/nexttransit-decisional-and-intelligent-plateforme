@@ -1,7 +1,7 @@
 'use client';
 // Navigation groupée par décision. Le menu suit les permissions effectives, jamais le nom du rôle.
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { MeResponse } from '@nexttransit/contracts';
 import { get } from '../../lib/api';
 import { useSearchParams } from 'next/navigation';
@@ -10,7 +10,33 @@ import { visibleNavigation, type Section } from '../../lib/decision-navigation';
 
 export type { Section } from '../../lib/decision-navigation';
 
-type GroupId = ReturnType<typeof visibleNavigation>[number]['id'];
+type VisibleGroups = ReturnType<typeof visibleNavigation>;
+type GroupId = VisibleGroups[number]['id'];
+
+function hrefIsCurrent(href: string, pathname: string, queryString: string, groups: VisibleGroups): boolean {
+  const [targetPath, targetQuery = ''] = href.split('?');
+  if (pathname !== targetPath) return false;
+  if (targetQuery === '') {
+    // A query-specific child (for example the defect triage view) takes precedence over its parent route.
+    const actual = new URLSearchParams(queryString);
+    const queryChildIsCurrent = groups.some((group) => group.items.some((item) => {
+      const [itemPath, itemQuery = ''] = item.href.split('?');
+      if (itemPath !== targetPath || itemQuery === '') return false;
+      let matches = true;
+      new URLSearchParams(itemQuery).forEach((value, key) => {
+        if (actual.get(key) !== value) matches = false;
+      });
+      return matches;
+    }));
+    return !queryChildIsCurrent;
+  }
+  const actual = new URLSearchParams(queryString);
+  let matches = true;
+  new URLSearchParams(targetQuery).forEach((value, key) => {
+    if (actual.get(key) !== value) matches = false;
+  });
+  return matches;
+}
 
 function GroupIcon({ name }: { name: GroupId }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -60,34 +86,12 @@ export function AppNav({ current }: { current: Section }) {
     return () => { mounted = false; };
   }, []);
 
-  const groups = identity ? visibleNavigation(identity.permissions) : [];
-  const isCurrentPage = (href: string) => {
-    const [targetPath, targetQuery = ''] = href.split('?');
-    if (pathname !== targetPath) return false;
-    if (targetQuery === '') {
-      // A query-specific child (for example the defect triage view) takes precedence over its parent route.
-      const queryChildIsCurrent = groups.some((group) => group.items.some((item) => {
-        const [itemPath, itemQuery = ''] = item.href.split('?');
-        if (itemPath !== targetPath || itemQuery === '') return false;
-        let matches = true;
-        new URLSearchParams(itemQuery).forEach((value, key) => {
-          if (searchParams.get(key) !== value) matches = false;
-        });
-        return matches;
-      }));
-      return !queryChildIsCurrent;
-    }
-    let matches = true;
-    new URLSearchParams(targetQuery).forEach((value, key) => {
-      if (searchParams.get(key) !== value) matches = false;
-    });
-    return matches;
-  };
+  const groups = useMemo(() => identity ? visibleNavigation(identity.permissions) : [], [identity]);
 
   useEffect(() => {
-    const selected = groups.find((group) => group.items.slice(1).some((item) => isCurrentPage(item.href)));
+    const selected = groups.find((group) => group.items.slice(1).some((item) => hrefIsCurrent(item.href, pathname, queryString, groups)));
     setExpanded(selected?.id ?? null);
-  }, [pathname, queryString, identity]);
+  }, [groups, pathname, queryString]);
 
   const closeMenu = () => {
     setExpanded(null);
@@ -120,7 +124,7 @@ export function AppNav({ current }: { current: Section }) {
                   <Link
                     className="decision-nav__primary"
                     href={group.href}
-                    aria-current={isCurrentPage(first.href) ? 'page' : undefined}
+                    aria-current={hrefIsCurrent(first.href, pathname, queryString, groups) ? 'page' : undefined}
                     onClick={closeMenu}
                   >
                     <GroupIcon name={group.id} />
@@ -145,7 +149,7 @@ export function AppNav({ current }: { current: Section }) {
                   <ul id={`decision-nav-${group.id}`} className={`decision-nav__submenu ${isExpanded ? 'open' : ''}`} hidden={!isExpanded}>
                     {children.map((item) => (
                       <li key={item.id}>
-                        <Link href={item.href} aria-current={isCurrentPage(item.href) ? 'page' : undefined} onClick={closeMenu}>
+                        <Link href={item.href} aria-current={hrefIsCurrent(item.href, pathname, queryString, groups) ? 'page' : undefined} onClick={closeMenu}>
                           {t(item.label)}
                         </Link>
                       </li>
