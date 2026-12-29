@@ -52,7 +52,10 @@ export class PositionsController {
     return this.backend.inActiveTenant(session, async (transaction, actor) => {
       const reader = readers(transaction, actor);
       if (!(await reader.authorization.somewhere()).includes('device.manage')) throw new AccessDenied();
-      return { mode: await receptionMode(transaction), devices: await listDevices(transaction, reader.telemetry) };
+      const mode = await receptionMode(transaction);
+      const devices = await listDevices(transaction, reader.telemetry);
+      // Éteinte, elle ne dit pas non plus quand un boîtier a parlé.
+      return { mode, now: new Date().toISOString(), devices: mode === 'DISABLED' ? devices.map((device) => ({ ...device, lastSignalAt: null })) : devices };
     });
   }
 

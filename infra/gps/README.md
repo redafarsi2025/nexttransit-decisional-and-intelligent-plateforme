@@ -4,6 +4,15 @@ La plateforme va chercher les positions chez Flespi toutes les 30 secondes ; Fle
 
 **Seul un client déclaré fictif reçoit des positions**, toujours marquées « essai » : elles ne changent ni alerte, ni compteur, ni indicateur. Un vrai client, un vrai véhicule en service ou un vrai conducteur attendent les formalités ANPDP (§29.9), même pour essayer.
 
+## Quelle machine, quel appareil
+
+| | PC du porteur | Serveur d'essai |
+|---|---|---|
+| Simulateur TrackBox | Oui | Oui |
+| Boîtier réel (Sinocastel LT168L) | Oui, garé, sur un véhicule à soi | **Non** : ce serveur est hors d'Algérie et ne garde que des données fictives |
+
+Chaque machine a son propre réglage : le jeton, l'attribution et la pose se font sur chacune. Avant la première fois, la machine doit avoir la version qui contient la mission 3.44, et `pnpm db:init` doit y avoir tourné (`install.sh` le fait sur le serveur).
+
 ## Essai réel, pas à pas
 
 Sur le serveur d'essai, remplacer `pnpm gps` par `sudo /opt/nexttransit/node/bin/node tools/gps.ts`, depuis `/opt/nexttransit/app`. Sur le PC, dans PowerShell, depuis le dossier du dépôt.
@@ -17,7 +26,7 @@ Un canal (« channel ») reçoit les données d'une marque de boîtier. La plate
 
 **Avec le simulateur TrackBox** (https://trackbox.flespi.io) : inventer un numéro de 15 chiffres, par exemple `990000000000001`. TrackBox a son propre jeton, de type Standard ; il ne sert jamais à la plateforme.
 
-**Avec un boîtier Sinocastel LT168L** : un canal « sinocastel », et l'appareil porte l'IMEI écrit sur le boîtier ([page de Flespi](https://flespi.com/protocols/sinocastel)). Le laisser débranché jusqu'à l'étape 5. Il s'alimente par la prise OBD : l'essayer sur un véhicule garé, à soi, sans rouler. Le lieu où il se trouve sera enregistré et visible par les responsables du client fictif.
+**Avec un boîtier Sinocastel LT168L** : un canal « sinocastel », et l'appareil porte l'IMEI écrit sur le boîtier ([page de Flespi](https://flespi.com/protocols/sinocastel)). Un canal qui a déjà reçu le boîtier ne suffit pas : vérifier que l'appareil existe. **Laisser le boîtier débranché jusqu'à l'étape 5** : ce qu'il envoie avant l'attribution n'entre pas. Il s'alimente par la prise OBD : l'essayer sur un véhicule garé, à soi, sans rouler. Le lieu où il se trouve sera enregistré et visible par les responsables du client fictif.
 
 ### 2. Chez Flespi, créer le jeton de la plateforme
 
@@ -62,6 +71,6 @@ Après `demo:reset`, le client de démonstration est neuf : refaire `assign`, pu
 
 - `pnpm gps platform DISABLED --by … --reason …` arrête tout, tout de suite ; plus aucune position n'est montrée.
 - `pnpm gps token --remove` retire le jeton. Le supprimer aussi chez Flespi.
-- `pnpm gps release <client> <numéro> --by … --reason …` retire un boîtier à son client.
+- `pnpm gps release <client> <numéro> --by … --reason …` retire un boîtier à son client. Attendre son dernier signal : ensuite, il n'est plus lu.
 
 Chaque réglage garde son auteur, son motif, sa date et l'ancienne valeur. Les messages bruts s'effacent après 30 jours, les positions après 90.

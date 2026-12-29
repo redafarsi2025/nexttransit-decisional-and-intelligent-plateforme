@@ -7,7 +7,7 @@ import { alertWatch, runAlertEngine, watchTenants } from './alerts.js';
 import { deliverEvent, eventDelivery, relayEvents } from './events.js';
 import type { Flespi } from './flespi.js';
 import { runMailJob, type MailServices } from './mail-job.js';
-import { positionReading, readPositions } from './positions.js';
+import { positionReading, positionRounds } from './positions.js';
 
 export interface Worker {
   stop(): Promise<void>;
@@ -75,18 +75,8 @@ export async function startWorker(valkeyUrl: string, services: WorkerServices): 
   const watchWorker = new QueueWorker(alertWatchQueueName, () => watchTenants(services.jobs, alerts), { connection, concurrency: 1 });
   const positions = new Queue(positionQueueName, { connection });
   await positions.upsertJobScheduler('read', { every: positionReading.everyMs });
-  // La relecture longue se fait au démarrage, puis à son intervalle ; manquée, elle se refait au passage suivant.
-  let caughtUpAt = 0;
-  const positionWorker = new QueueWorker(
-    positionQueueName,
-    async () => {
-      const startedAt = Date.now();
-      const catchUp = startedAt - caughtUpAt >= settings.telemetry.catchUpEveryMinutes * 60_000;
-      await readPositions(services.jobs, services.flespi ?? null, { catchUp });
-      if (catchUp) caughtUpAt = startedAt;
-    },
-    { connection, concurrency: 1 },
-  );
+  const readNow = positionRounds(services.jobs, services.flespi ?? null);
+  const positionWorker = new QueueWorker(positionQueueName, () => readNow(), { connection, concurrency: 1 });
   for (const [name, worker] of [
     ['Livraison des événements', delivery],
     ['Publication des événements', relayWorker],

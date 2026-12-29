@@ -70,6 +70,12 @@ export function useLoad<T>(path: string | null): {
   return { data, failure, reload };
 }
 
+/** Un filtre demandé par l'adresse (« ?show=decide »), s'il fait partie de ceux de la page. */
+export type Asked = string | string[] | undefined;
+export function askedOf<T extends string>(offered: readonly T[], asked: Asked): T | undefined {
+  return offered.find((one) => one === asked);
+}
+
 type Values = Record<string, string | number>;
 type Dynamic = { (key: string, values?: Values): string; has: (key: string) => boolean };
 

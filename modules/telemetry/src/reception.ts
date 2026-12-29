@@ -82,25 +82,34 @@ export async function judgeMessages(
     if (fix.kind === 'UNREADABLE') return { message, fix, rejection: 'UNREADABLE' as const };
     return { message, fix, rejection: null };
   });
-  const accepted = judged.filter(({ rejection }) => rejection === null);
-  if (accepted.length > 0) {
+  // Dans une même seconde, une position l'emporte sur un signe de vie, qu'ils arrivent ensemble ou non.
+  const measures = Map.groupBy(
+    judged.filter(({ rejection }) => rejection === null).map((one) => ({ ...one, second: Math.floor(one.message.measured_at.getTime() / 1000) * 1000 })),
+    ({ message, second }) => `${message.device_id} ${String(second)}`,
+  );
+  if (measures.size > 0) {
     await transaction
       .insertInto('telemetry.gps_position')
       .values(
-        accepted
-          // Dans une même seconde, une position l'emporte sur un signe de vie.
-          .toSorted((a, b) => Number(b.fix.kind === 'PLACE') - Number(a.fix.kind === 'PLACE'))
-          .map(({ message, fix }) => ({
+        [...measures.values()]
+          .flatMap((same) => same.find(({ fix }) => fix.kind === 'PLACE') ?? same.slice(0, 1))
+          .map(({ message, fix, second }) => ({
             tenant_id: activeTenant,
             device_id: message.device_id,
             source: 'FLESPI' as const,
-            measured_at: new Date(Math.floor(message.measured_at.getTime() / 1000) * 1000),
+            measured_at: new Date(second),
             received_at: message.received_at,
             latitude: fix.kind === 'PLACE' ? fix.latitude.toFixed(6) : null,
             longitude: fix.kind === 'PLACE' ? fix.longitude.toFixed(6) : null,
           })),
       )
-      .onConflict((conflict) => conflict.constraint('gps_position_measure_key').doNothing())
+      .onConflict((conflict) =>
+        conflict
+          .constraint('gps_position_measure_key')
+          .doUpdateSet((eb) => ({ latitude: eb.ref('excluded.latitude'), longitude: eb.ref('excluded.longitude'), received_at: eb.ref('excluded.received_at') }))
+          .where('telemetry.gps_position.latitude', 'is', null)
+          .where('excluded.latitude', 'is not', null),
+      )
       .execute();
   }
   for (const [rejection, messages] of Map.groupBy(judged, (one) => one.rejection)) {
@@ -118,12 +127,13 @@ export async function eraseOldPositions(
   transaction: TenantTransaction,
   { rawKeepDays, positionKeepDays }: { rawKeepDays: number; positionKeepDays: number },
 ): Promise<void> {
-  await sql`DELETE FROM telemetry.telemetry_inbox WHERE ingested_at < clock_timestamp() - make_interval(days => ${rawKeepDays})`.execute(transaction);
   const { rows } = await sql<{ device_id: DeviceId }>`
-    WITH erased AS (
+    WITH raw AS (
+      DELETE FROM telemetry.telemetry_inbox WHERE ingested_at < clock_timestamp() - make_interval(days => ${rawKeepDays}) RETURNING device_id
+    ), erased AS (
       DELETE FROM telemetry.gps_position WHERE measured_at < clock_timestamp() - make_interval(days => ${positionKeepDays}) RETURNING device_id
     )
-    SELECT DISTINCT device_id FROM erased`.execute(transaction);
+    SELECT device_id FROM raw UNION SELECT device_id FROM erased`.execute(transaction);
   await recordProcessing(transaction, {
     operation: 'ERASE',
     purpose: positionPurpose,

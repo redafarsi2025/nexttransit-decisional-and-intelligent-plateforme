@@ -6,7 +6,8 @@ import { settings } from '@nexttransit/settings';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openFlespi, type Flespi } from '../../apps/workers/dist/flespi.js';
-import { readPositions } from '../../apps/workers/dist/positions.js';
+import { positionRounds, readPositions } from '../../apps/workers/dist/positions.js';
+import { checkFlespiToken } from '../../tools/flespi-token.ts';
 import { assignDevice, findTenants, releaseDevice, setPlatformMode, setTenantMode, telemetryState } from '../../tools/telemetry-settings.ts';
 import { fakeMessage, startFakeFlespi, type FakeDevice, type FakeFlespi } from './flespi.ts';
 import { call, fleetOf, type Fleet } from './fleet.ts';
@@ -170,6 +171,23 @@ describe('réception (Gate G4)', () => {
     expect(kept.map(({ latitude }) => latitude)).toEqual(['35.698700', '36.189800']);
   });
 
+  it('même heure exacte : la position reste, avant ou après le signe de vie, dans le même passage ou au suivant', async () => {
+    const client = await clientOf();
+    const { id, ident, source } = await deviceOf(client);
+    const at = (minutes: number) => ago(minutes * minute);
+    const [together, reversed, later] = [at(12), at(10), at(8)];
+    source.messages.push(fakeMessage(ident, together, null), fakeMessage(ident, together, oran));
+    source.messages.push(fakeMessage(ident, reversed, setif), fakeMessage(ident, reversed, null), fakeMessage(ident, later, null));
+    await read(true);
+    expect((await rowsOf(id)).map(({ latitude }) => latitude)).toEqual(['35.698700', '36.189800', null]);
+    // La position arrive au passage suivant : elle complète le signe de vie déjà rangé. Une autre ne la remplace pas.
+    source.messages.push(fakeMessage(ident, later, oran));
+    await read(true);
+    source.messages.push(fakeMessage(ident, later, setif), fakeMessage(ident, together, null, { 'position.valid': false }));
+    await read(true);
+    expect((await rowsOf(id)).map(({ latitude }) => latitude)).toEqual(['35.698700', '36.189800', '35.698700']);
+  });
+
   it('désordre et retard : le trajet suit l’heure des mesures, et une vieille position ne remplace pas la dernière', async () => {
     const client = await clientOf();
     const { id, ident, source } = await deviceOf(client);
@@ -243,15 +261,34 @@ describe('réception (Gate G4)', () => {
       { ...fakeMessage(ident, bad, null), 'position.latitude': 95, 'position.longitude': 3 },
       { ...fakeMessage(ident, ago(7 * minute), null), 'position.latitude': '36', 'position.longitude': 3 },
       fakeMessage('un-autre-numero', ago(8 * minute), setif),
-      // Un texte démesuré est coupé, pas gardé.
+      // Un texte à la place d'un oui ou d'un non : la position n'est pas sûre, et le texte n'est pas gardé.
       fakeMessage(ident, ago(9 * minute), oran, { 'position.valid': 'x'.repeat(100_000) }),
     );
     await read(true);
-    expect((await rowsOf(id)).map(({ latitude }) => latitude)).toEqual(['35.698700', '35.698700']);
+    expect((await rowsOf(id)).map(({ latitude }) => latitude)).toEqual(['35.698700']);
     const { rows } = await admin.query<{ rejection: string }>("SELECT rejection FROM telemetry.telemetry_inbox WHERE device_id = $1 AND state = 'REJECTED' ORDER BY 1", [id]);
-    expect(rows.map(({ rejection }) => rejection)).toEqual(['FUTURE', 'UNREADABLE', 'UNREADABLE']);
+    expect(rows.map(({ rejection }) => rejection)).toEqual(['FUTURE', 'UNREADABLE', 'UNREADABLE', 'UNREADABLE']);
     const read2 = await import('../../modules/telemetry/dist/flespi.js');
     for (const timestamp of [undefined, null, 'hier', -5, 0, Number.NaN, 1e18]) expect(read2.readFlespiMessage({ timestamp })).toBeNull();
+  });
+
+  it('un texte que la base refuse n’arrête ni la page, ni les autres boîtiers', async () => {
+    const client = await clientOf();
+    const [strange, other] = [await deviceOf(client), await deviceOf(client)];
+    const half = '\ud83d';
+    for (const [index, text] of ['\u0000', half, `${'a'.repeat(63)}\ud83d\ude9a`].entries()) {
+      strange.source.messages.push(
+        fakeMessage(strange.ident, ago((20 - index) * minute), oran, { 'position.valid': text, 'server.timestamp': text }),
+        fakeMessage(text, ago((15 - index) * minute), oran),
+      );
+    }
+    strange.source.messages.push(fakeMessage(strange.ident, ago(minute), setif));
+    other.source.messages.push(fakeMessage(other.ident, ago(minute), oran));
+    // Chez Flespi, des boîtiers au numéro absent, impossible ou trop long.
+    for (const ident of [null, '\u0000', half, 'x'.repeat(65)]) fake.device(ident);
+    await read(true);
+    expect((await rowsOf(strange.id)).map(({ latitude }) => latitude)).toEqual(['36.189800']);
+    expect(await rowsOf(other.id)).toHaveLength(1);
   });
 
   it('lit page après page', async () => {
@@ -364,6 +401,31 @@ describe('deux clients', () => {
     expect((await vehicleOf(one.cookie, one.fleet.assetId))?.detachedAt).not.toBeNull();
   });
 
+  it('après une panne, la relecture d’un jour ne se refait pas à chaque passage, et rien ne se perd', async () => {
+    const client = await clientOf();
+    const { id, ident, source } = await deviceOf(client);
+    source.messages.push(fakeMessage(ident, ago(3 * minute), oran));
+    await read();
+    const round = positionRounds(product.services.jobs, flespi);
+    const start = Date.now();
+    const starts = () =>
+      fake.requests
+        .filter((request) => request.includes(`/devices/${String(source.id)}/`))
+        .map((request) => (JSON.parse(new URL(request.split(' ')[1] ?? '', fake.url).searchParams.get('data') ?? '{}') as { from: number }).from * 1000);
+    fake.state.status = 503;
+    await expect(round(new Date(start))).rejects.toThrow('réponse 503');
+    fake.state.status = 200;
+    source.messages.push(fakeMessage(ident, ago(minute), setif));
+    const before = starts().length;
+    await round(new Date(start + 30_000));
+    const [short] = starts().slice(before);
+    expect(short).toBeGreaterThan(start - (3 + settings.telemetry.overlapMinutes + 1) * minute);
+    expect(await rowsOf(id)).toHaveLength(2);
+    const long = starts().length;
+    await round(new Date(start + settings.telemetry.catchUpEveryMinutes * minute));
+    expect(starts()[long]).toBeLessThan(start - (settings.telemetry.catchUpHours - 2) * hour);
+  });
+
   it('un client en panne n’arrête pas les autres', async () => {
     const [one, two] = [await clientOf(), await clientOf()];
     const [broken, fine] = [await deviceOf(one), await deviceOf(two)];
@@ -392,6 +454,7 @@ describe('modes et verrou (S-21, loi 18-07)', () => {
     expect(fake.requests).toHaveLength(before);
     expect(await rowsOf(id)).toHaveLength(1);
     expect(await positionsOf(client.cookie)).toMatchObject({ mode: 'DISABLED', vehicles: [] });
+    expect(devicesResponse.parse(await call(product, client.cookie, 'GET', '/devices'))).toMatchObject({ mode: 'DISABLED', devices: [{ id, lastSignalAt: null }] });
     expect((await product.send('GET', `/positions/assets/${client.fleet.assetId}/track?day=${local(new Date()).slice(0, 10)}`, { cookie: client.cookie })).status).toBe(403);
   });
 
@@ -457,6 +520,15 @@ describe('modes et verrou (S-21, loi 18-07)', () => {
     expect((await findTenants(admin, client.tenant)).map(({ id }) => id)).toEqual([client.tenant]);
   });
 
+  it('le nom et les motifs de l’exploitant restent dans leur table, pas dans le journal du client', async () => {
+    const client = await clientOf();
+    const { ident } = await deviceOf(client);
+    await releaseDevice(admin, client.tenant, ident, signed);
+    const { rows } = await admin.query<{ line: string }>("SELECT l::text AS line FROM ops.audit_log l WHERE tenant_id = $1 AND object_type LIKE 'telemetry.%'", [client.tenant]);
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    for (const { line } of rows) for (const word of [signed.by, signed.reason]) expect(line).not.toContain(word);
+  });
+
   it('une position d’essai ne change ni compteur, ni alerte, ni indicateur', async () => {
     const client = await clientOf();
     const { id, ident, source } = await deviceOf(client);
@@ -515,7 +587,7 @@ describe('droits et carnet', () => {
       (
         await admin.query<{ n: number }>(
           `SELECT count(*)::int AS n FROM privacy.processing_activity_log
-           WHERE tenant_id = $1 AND purpose = 'vehicle_position' AND operation = 'READ' AND subject_type = 'asset' AND subject_id = $2 AND actor_kind = 'MEMBER'
+           WHERE tenant_id = $1 AND purpose IN ('vehicle_position', 'vehicle_track') AND operation = 'READ' AND subject_type = 'asset' AND subject_id = $2 AND actor_kind = 'MEMBER'
            GROUP BY actor_id ORDER BY 1`,
           [client.tenant, client.fleet.assetId],
         )
@@ -530,6 +602,21 @@ describe('droits et carnet', () => {
     await rewrite('UPDATE privacy.processing_activity_log SET at = at - make_interval(mins => $2) WHERE tenant_id = $1', [client.tenant, settings.telemetry.readLogMinutes]);
     await positionsOf(client.cookie);
     expect(await lines()).toEqual([1, 2]);
+    // Un trajet n'est pas la dernière position, et chaque jour lu compte.
+    const days = [ago(24 * hour), ago(48 * hour)];
+    for (const day of [...days, ...days]) await trackOf(manager.cookie, client.fleet.assetId, day);
+    await positionsOf(manager.cookie);
+    const { rows } = await admin.query<{ purpose: string; day: string | null }>(
+      `SELECT purpose, covered_day::text AS day FROM privacy.processing_activity_log l
+       WHERE tenant_id = $1 AND subject_id = $2 AND operation = 'READ' AND at > clock_timestamp() - make_interval(mins => $3)
+         AND actor_id <> (SELECT a.actor_id FROM privacy.processing_activity_log a WHERE a.tenant_id = $1 AND a.purpose = 'vehicle_position' AND a.subject_id = $2 ORDER BY a.at LIMIT 1)
+       ORDER BY 1, 2`,
+      [client.tenant, client.fleet.assetId, settings.telemetry.readLogMinutes],
+    );
+    expect(rows).toEqual([
+      { purpose: 'vehicle_position', day: null },
+      ...days.map((day) => ({ purpose: 'vehicle_track', day: local(day).slice(0, 10) })).toReversed(),
+    ]);
   });
 
   it('efface le message brut et les positions à la fin de leur durée, même chez un client suspendu', async () => {
@@ -546,6 +633,103 @@ describe('droits et carnet', () => {
     const count = async (sql: string) => (await admin.query(sql, [id])).rowCount;
     expect(await count('SELECT FROM telemetry.telemetry_inbox WHERE device_id = $1')).toBe(0);
     expect(await count("SELECT FROM privacy.processing_activity_log WHERE subject_id = $1 AND operation = 'ERASE' AND subject_type = 'device'")).toBe(1);
+  });
+});
+
+describe('règles tenues par la base, en SQL direct', () => {
+  it('une période de boîtier a son vrai auteur, et un accès support n’en écrit aucune', async () => {
+    const client = await clientOf();
+    const { id } = await deviceOf(client);
+    const { rows } = await admin.query<{ id: string }>('SELECT id FROM iam.tenant_membership WHERE tenant_id = $1', [client.tenant]);
+    const author = rows[0]?.id;
+    const colleague = await product.colleague(client, 'FLEET_MANAGER');
+    const { rows: others } = await admin.query<{ id: string }>(
+      'SELECT m.id FROM iam.tenant_membership m JOIN iam.user_identity u ON u.id = m.user_id WHERE m.tenant_id = $1 AND u.email = $2',
+      [client.tenant, colleague.email],
+    );
+    const other = others[0]?.id;
+    const as = (kind: string, actor: string | undefined, sql: string, values: unknown[]) =>
+      verdict(() =>
+        inTenant(app, client.tenant, async () => {
+          await app.query("SELECT set_config('app.actor_kind', $1, true), set_config('app.actor_id', $2, true)", [kind, actor]);
+          await app.query(sql, values);
+        }),
+      );
+    const insert = 'INSERT INTO telemetry.device_mapping (tenant_id, device_id, asset_id, valid_from, created_by) VALUES ($1, $2, $3, $4, $5)';
+    const values = [client.tenant, id, client.fleet.assetId, ago(hour), author];
+    expect(await as('SUPPORT', author, insert, values)).toBe('device_mapping_support');
+    expect(await as('MEMBER', other, insert, values)).toBe('device_mapping_actor');
+    expect(await as('MEMBER', author, insert, values)).toBe('accepté');
+    const end = 'UPDATE telemetry.device_mapping SET valid_to = clock_timestamp(), ended_by = $2 WHERE device_id = $1';
+    expect(await as('SUPPORT', author, end, [id, author])).toBe('device_mapping_support');
+    expect(await as('MEMBER', author, end, [id, other])).toBe('device_mapping_actor');
+    expect(await as('MEMBER', author, end, [id, author])).toBe('accepté');
+  });
+
+  it('un message ou une position hors du temps où le boîtier est au client est refusé', async () => {
+    const client = await clientOf();
+    const { id, ident } = await deviceOf(client, 2);
+    const push = (table: 'telemetry_inbox' | 'gps_position', at: Date) =>
+      verdict(() =>
+        inTenant(worker, client.tenant, () =>
+          worker.query(
+            table === 'gps_position'
+              ? "INSERT INTO telemetry.gps_position (tenant_id, device_id, source, measured_at) VALUES ($1, $2, 'FLESPI', $3)"
+              : "INSERT INTO telemetry.telemetry_inbox (tenant_id, device_id, source, measured_at, payload) VALUES ($1, $2, 'FLESPI', $3, '{}')",
+            [client.tenant, id, at],
+          ),
+        ),
+      );
+    for (const table of ['telemetry_inbox', 'gps_position'] as const) {
+      expect(await push(table, ago(3 * hour)), table).toBe('telemetry_device_period');
+      expect(await push(table, ago(hour)), table).toBe('accepté');
+    }
+    await releaseDevice(admin, client.tenant, ident, signed);
+    for (const table of ['telemetry_inbox', 'gps_position'] as const) {
+      expect(await push(table, new Date(Math.ceil(Date.now() / 1000) * 1000 + 1000)), table).toBe('telemetry_device_period');
+      expect(await push(table, ago(30 * minute)), table).toBe('accepté');
+    }
+  });
+
+  it('une position est à la seconde, sur la Terre, complète, pas dans le futur, et ne se réécrit pas', async () => {
+    const client = await clientOf();
+    const { id } = await deviceOf(client);
+    const push = (at: string, latitude: number | null, longitude: number | null) =>
+      verdict(() =>
+        inTenant(worker, client.tenant, () =>
+          worker.query(
+            `INSERT INTO telemetry.gps_position (tenant_id, device_id, source, measured_at, latitude, longitude) VALUES ($1, $2, 'FLESPI', date_trunc('second', now()) + $3::interval, $4, $5)`,
+            [client.tenant, id, at, latitude, longitude],
+          ),
+        ),
+      );
+    expect(await push('-1.5 seconds', 36, 3)).toBe('gps_position_whole_second');
+    expect(await push('-2 seconds', 36, null)).toBe('gps_position_both');
+    expect(await push('-3 seconds', 90.1, 3)).toBe('gps_position_range');
+    expect(await push('-4 seconds', 36, -180.1)).toBe('gps_position_range');
+    expect(await push('2 hours', 36, 3)).toBe('gps_position_future');
+    expect(await push('-5 seconds', 36, 3)).toBe('accepté');
+    expect(await push('-6 seconds', null, null)).toBe('accepté');
+    const change = (sql: string) => verdict(() => inTenant(worker, client.tenant, () => worker.query(`UPDATE telemetry.gps_position SET ${sql} AND device_id = $1`, [id])));
+    expect(await change('latitude = 35 WHERE latitude IS NOT NULL')).toBe('gps_position_known');
+    expect(await change('received_at = now() WHERE latitude IS NULL')).toBe('gps_position_known');
+    expect(await change('latitude = 35, longitude = 1 WHERE latitude IS NULL')).toBe('accepté');
+    expect(await change('measured_at = now() WHERE latitude IS NOT NULL')).toBe('42501');
+  });
+
+  it('un message brut est borné, et ne se juge qu’une fois', async () => {
+    const client = await clientOf();
+    const { id } = await deviceOf(client);
+    const push = (payload: object) =>
+      verdict(() =>
+        inTenant(worker, client.tenant, () =>
+          worker.query("INSERT INTO telemetry.telemetry_inbox (tenant_id, device_id, source, measured_at, payload) VALUES ($1, $2, 'FLESPI', now(), $3)", [client.tenant, id, payload]),
+        ),
+      );
+    expect(await push({ ident: 'x'.repeat(4096) })).toBe('telemetry_inbox_payload_size');
+    expect(await push({})).toBe('accepté');
+    const judge = () => verdict(() => inTenant(worker, client.tenant, () => worker.query("UPDATE telemetry.telemetry_inbox SET state = 'DONE' WHERE device_id = $1", [id])));
+    expect([await judge(), await judge()]).toEqual(['accepté', 'telemetry_inbox_judged']);
   });
 });
 
@@ -580,7 +764,7 @@ describe('abus des fonctions étroites', () => {
 
   it('le carnet refuse un appel sans client, une fenêtre trop longue, ou un acteur d’ailleurs', async () => {
     const [one, two] = [await clientOf(), await clientOf()];
-    const sql = (minutes: number) => `SELECT privacy.record_repeated_reading('vehicle_position', 'asset', ARRAY['${randomUUID()}']::uuid[], ${String(minutes)})`;
+    const sql = (minutes: number) => `SELECT privacy.record_repeated_reading('vehicle_position', 'asset', ARRAY['${randomUUID()}']::uuid[], ${String(minutes)}, NULL)`;
     expect(await verdict(() => app.query(sql(5)))).toBe('processing_reading');
     for (const minutes of [0, 61]) expect(await verdict(() => inTenant(app, one.tenant, () => app.query(sql(minutes))))).toBe('processing_reading');
     const { rows } = await admin.query<{ id: string }>('SELECT id FROM iam.tenant_membership WHERE tenant_id = $1', [two.tenant]);
@@ -621,6 +805,22 @@ describe('lecture chez Flespi', () => {
     }
     const nobody = openFlespi({ url: 'http://127.0.0.1:1', token: fake.token });
     await expect(nobody?.devices()).rejects.toThrow('Flespi : service injoignable');
+  });
+
+  it('un jeton qui lit le compte, ou qui n’en est pas un, est refusé sans être montré', async () => {
+    const refusal = async (token: string) => {
+      try {
+        return await checkFlespiToken(fake.url, token);
+      } catch (error) {
+        expect(String(error)).not.toContain(token);
+        return String(error);
+      }
+    };
+    expect(await refusal(fake.token)).toBe((await flespi.devices()).length);
+    fake.state.wideToken = true;
+    expect(await refusal(fake.token)).toContain('trop de droits');
+    expect(await refusal('trop court')).toContain('pas un jeton');
+    expect(await refusal('UnAutreJetonFictifPourLesEssais')).toContain('réponse 401');
   });
 
   it('une panne de Flespi laisse le reste du passage se faire', async () => {

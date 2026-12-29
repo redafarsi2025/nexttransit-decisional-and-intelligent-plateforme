@@ -97,7 +97,7 @@ export const serviceBaselineRequest = z
   .refine(({ doneOn, meters }) => doneOn !== null || meters.length === 0, { path: ['meters'] });
 
 const point = z.strictObject({ on: day, value: z.string() });
-const due = z.strictObject({
+export const serviceDueItem = z.strictObject({
   plan: z.strictObject({
     id: id<ServicePlanId>(),
     name: z.string(),
@@ -151,7 +151,11 @@ const due = z.strictObject({
 const usageDays = z.number().int().positive().nullable();
 const formula = z.strictObject({ id: z.literal('CAE-01'), version: z.number().int().positive() });
 
+/** `waiting` : dus ou en retard, sans ordre ouvert, là où la personne a le droit d'en proposer un. */
+export const serviceDueShows = ['all', 'waiting'] as const;
+export type ServiceDueShow = (typeof serviceDueShows)[number];
 export const serviceDuesQuery = z.strictObject({
+  show: z.enum(serviceDueShows).default('all'),
   state: state.optional(),
   page: z.coerce.number().int().min(1).max(lastPage).default(1),
 });
@@ -164,12 +168,14 @@ export const serviceDuesResponse = z.strictObject({
   counts: z.strictObject({ OVERDUE: count, DUE: count, SOON: count, UPCOMING: count, UNKNOWN: count }),
   /** Échéances que le dernier relevé ne dit pas atteintes, mais que l'usage moyen dit sans doute atteintes. */
   likelyReached: count,
+  /** Échéances du choix `waiting`. */
+  waiting: count,
   /** Équipements en service qu'aucun plan ne suit. */
   assetsWithoutPlan: count,
   /** Plans en vigueur que la personne peut lire ; zéro : rien à calculer. */
   plans: count,
   state: state.nullable(),
-  items: z.array(due),
+  items: z.array(serviceDueItem),
   page: z.number().int().positive(),
   pages: z.number().int().positive(),
 });
@@ -184,7 +190,7 @@ export const assetServiceDuesResponse = z.strictObject({
   canManage: z.boolean(),
   /** Dernier compteur valide de chaque genre suivi. */
   meters: z.array(z.strictObject({ kind: meterKind, last: point.nullable() })),
-  items: z.array(due),
+  items: z.array(serviceDueItem),
   history: z.array(
     z.strictObject({
       planId: id<ServicePlanId>(),

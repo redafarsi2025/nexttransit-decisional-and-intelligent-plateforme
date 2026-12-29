@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { receptionModes, type ReceptionMode } from '@nexttransit/contracts';
 import pg from 'pg';
-import { openFlespi } from '../apps/workers/dist/flespi.js';
 import { databaseUrl, root, withClient } from './database.ts';
 import { writeEnvValue } from './env-file.ts';
+import { checkFlespiToken } from './flespi-token.ts';
 import { assignDevice, findTenants, releaseDevice, setPlatformMode, setTenantMode, telemetryState, type Signed, type TenantName } from './telemetry-settings.ts';
 
 const usage = `Usage :
@@ -61,18 +61,9 @@ async function setToken(envFile: string, remove: boolean): Promise<void> {
     return;
   }
   const token = (await readSecret('Jeton Flespi (il ne s’affiche pas) : ')).replace(/^FlespiToken\s+/i, '');
-  if (!/^[0-9A-Za-z]{20,200}$/.test(token)) stop('Ce n’est pas un jeton Flespi. Rien n’a changé.');
-  const url = process.env['FLESPI_URL'];
-  const flespi = openFlespi({ url, token }) ?? stop('Jeton absent.');
-  // Un jeton qui lit le compte peut tout faire : le nôtre ne doit lire que les boîtiers et leurs messages.
-  const account = await fetch(new URL('/platform/customer', url), { headers: { authorization: `FlespiToken ${token}` }, redirect: 'error', signal: AbortSignal.timeout(20_000) });
-  await account.body?.cancel();
-  if (account.ok) stop('Ce jeton a trop de droits : il lit aussi le compte Flespi. Créer un jeton de type ACL, en lecture des boîtiers et de leurs messages. Rien n’a changé.');
-  const devices = await flespi.devices();
-  const [first] = devices;
-  if (first) await flespi.messages(first, new Date());
+  const devices = await checkFlespiToken(process.env['FLESPI_URL'], token);
   writeEnvValue(envFile, 'FLESPI_TOKEN', token);
-  console.log(`Jeton enregistré. Flespi répond : ${String(devices.length)} boîtier(s). Relancer le worker pour s’en servir.`);
+  console.log(`Jeton enregistré. Flespi répond : ${String(devices)} boîtier(s). Relancer le worker pour s’en servir.`);
 }
 
 async function showState(admin: pg.Client): Promise<void> {

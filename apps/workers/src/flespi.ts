@@ -1,7 +1,6 @@
 // Flespi, lu par la plateforme (§10.9) : aucun accès n'est ouvert vers nous. L'adresse et le jeton viennent du serveur,
 // jamais d'une requête ; ni l'un ni l'autre ne paraît dans une erreur.
-import { textLimits } from '@nexttransit/contracts';
-import { flespiFields } from '@nexttransit/telemetry';
+import { flespiFields, isDeviceIdent } from '@nexttransit/telemetry';
 import { settings } from '@nexttransit/settings';
 import { z } from 'zod';
 
@@ -19,7 +18,8 @@ export interface Flespi {
 }
 
 const reply = <T>(item: z.ZodType<T>) => z.object({ result: z.array(item) });
-const device = z.object({ id: z.int().positive(), configuration: z.object({ ident: z.string().min(1).max(textLimits.deviceIdent).optional() }).nullish() });
+// Un boîtier au numéro illisible est passé : il n'empêche pas de lire les autres.
+const device = z.object({ id: z.int().positive(), configuration: z.object({ ident: z.unknown().optional() }).nullish() });
 const local = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** `null` : aucun jeton sur ce serveur, Flespi n'est jamais appelé. */
@@ -72,7 +72,7 @@ export function openFlespi({ url, token }: { url: string | undefined; token: str
   return {
     devices: async () =>
       (await read('/gw/devices/all', { fields: 'id,configuration' }, device)).flatMap(({ id, configuration }) =>
-        configuration?.ident === undefined ? [] : [{ id, ident: configuration.ident }],
+        isDeviceIdent(configuration?.ident) ? [{ id, ident: configuration.ident }] : [],
       ),
     messages: ({ id }, from) =>
       read(

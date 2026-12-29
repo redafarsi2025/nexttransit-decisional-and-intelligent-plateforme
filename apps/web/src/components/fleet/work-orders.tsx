@@ -29,7 +29,7 @@ import { ShortList, View, Views } from './views';
 type Defect = DefectsResponse['items'][number];
 type Detail = WorkOrderResponse;
 
-function StatusBadge({ status }: { status: WorkOrderStatusCode }) {
+export function WorkOrderStatusBadge({ status }: { status: WorkOrderStatusCode }) {
   const m = useTranslations('Maintenance');
   return <span className={`badge work-order-${status.toLowerCase().replaceAll('_', '-')}`}>{m(`woStatus.${status}`)}</span>;
 }
@@ -84,7 +84,7 @@ export function WorkOrdersPanel({
                         </p>
                       </td>
                       <td>
-                        <StatusBadge status={order.status} />
+                        <WorkOrderStatusBadge status={order.status} />
                       </td>
                       <td>
                         <Instant value={order.proposedAt} timeZone={active.timeZone} />
@@ -248,7 +248,7 @@ function WorkOrderPage({ id, active }: { id: string; active: Active }) {
       <p>
         <Link href={`/assets/${data.assetId}`}>{t('back')}</Link>
       </p>
-      <PageHead title={t('title', { number: data.number })} lead={<StatusBadge status={data.status} />} />
+      <PageHead title={t('title', { number: data.number })} lead={<WorkOrderStatusBadge status={data.status} />} />
       <Views label={views('sections')} tabs={[{ id: 'order', label: views('tab.order') }, { id: 'work', label: views('tab.work') }, { id: 'findings', label: views('tab.findings') }]}>
         <View id="order">
           <div className="grid-2 align-start">

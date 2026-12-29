@@ -13,8 +13,8 @@ const during = sql`p.tenant_id = m.tenant_id AND p.device_id = m.device_id
 /** Une période annulée n'a jamais compté. */
 const held = sql`m.tenant_id = a.tenant_id AND m.asset_id = a.id AND m.valid_to IS DISTINCT FROM m.valid_from`;
 
-const recordReading = (transaction: TenantTransaction, subjectIds: readonly AssetId[], minutes: number) =>
-  recordRepeatedReading(transaction, { purpose: positionPurpose, subjectType: 'asset', subjectIds, minutes });
+/** Finalité du trajet d'un jour : le carnet la distingue de la dernière position, et garde le jour lu. */
+const trackPurpose = 'vehicle_track';
 
 /** La dernière position et le dernier signal de chaque équipement qui porte, ou a porté, un boîtier. */
 export async function lastPositions(
@@ -49,7 +49,7 @@ export async function lastPositions(
     ) signal ON true
     WHERE a.lifecycle <> 'RETIRED' AND n.id IN ${reader.visibleNodes('position.read')}
     ORDER BY a.internal_code, a.id`.execute(transaction);
-  await recordReading(transaction, rows.map(({ assetId }) => assetId), readLogMinutes);
+  await recordRepeatedReading(transaction, { purpose: positionPurpose, subjectType: 'asset', subjectIds: rows.map(({ assetId }) => assetId), minutes: readLogMinutes });
   return rows;
 }
 
@@ -71,7 +71,7 @@ export async function dayTrack(
   if (visible.length === 0) throw new AccessDenied();
   const period = await tenantPeriod(transaction, { from: day, to: day });
   if (!period) return null;
-  await recordReading(transaction, [assetId], readLogMinutes);
+  await recordRepeatedReading(transaction, { purpose: trackPurpose, subjectType: 'asset', subjectIds: [assetId], minutes: readLogMinutes, day });
   const { rows } = await sql<{
     latitude: number;
     longitude: number;

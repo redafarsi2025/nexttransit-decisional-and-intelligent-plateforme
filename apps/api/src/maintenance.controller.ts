@@ -13,8 +13,16 @@ import {
   releaseRequest,
   triageRequest,
   workOrderMoveRequest,
+  workOrderRegisterQuery,
+  defectsToHandleQuery,
   workOrderRequest,
+  type DefectsToHandleResponse,
+  type DefectToHandle,
   type MeasurementUnitsResponse,
+  type OpenWorkOrder,
+  type OpenWorkOrdersResponse,
+  type StoppedAsset,
+  type StoppedAssetsResponse,
   type WorkOrderMoveResponse,
 } from '@nexttransit/contracts';
 import { tenantLocalTime, type TenantTransaction } from '@nexttransit/database';
@@ -27,8 +35,11 @@ import {
   declareNoParts,
   endDowntime,
   listDefects,
+  listDefectsToHandle,
   listDowntimes,
   listMeasurementUnits,
+  listOpenOrders,
+  listStoppedAssets,
   listSystems,
   listWorkOrders,
   moveSeenWorkOrder,
@@ -40,10 +51,13 @@ import {
   releaseWorkOrder,
   reportDefect,
   triageDefect,
+  type DefectRow,
+  type OpenOrderRow,
+  type StoppedRow,
 } from '@nexttransit/maintenance';
 import { settings } from '@nexttransit/settings';
 import { happenedAt } from '@nexttransit/sync';
-import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentSession } from './access.guard.js';
 import { page, pageSize } from './assets.controller.js';
@@ -68,6 +82,19 @@ export async function instantOf(transaction: TenantTransaction, local: string, f
   if (!at) throw new Refusal(400, 'invalid_request', [field]);
   return at;
 }
+
+const iso = (at: Date | null) => at?.toISOString() ?? null;
+export const orderLine = (row: OpenOrderRow): OpenWorkOrder => ({ ...row, since: row.since.toISOString(), stoppedSince: iso(row.stoppedSince) });
+export const defectLine = (row: DefectRow): DefectToHandle => ({
+  ...row,
+  observedAt: row.observedAt.toISOString(),
+  stoppedSince: iso(row.stoppedSince),
+});
+export const stoppedLine = (row: StoppedRow): StoppedAsset => ({
+  ...row,
+  startedAt: row.startedAt.toISOString(),
+  plannedEndAt: iso(row.plannedEndAt),
+});
 
 @Controller()
 export class MaintenanceController {
@@ -219,6 +246,55 @@ export class MaintenanceController {
         servicePlanIds: body.servicePlanIds,
       }),
     );
+  }
+
+  /** Les ordres ouverts de tout le périmètre, ou ceux qui attendent un geste de la personne. */
+  @Get('work-orders')
+  orders(
+    @CurrentSession() session: Session,
+    @Query(new Valid(workOrderRegisterQuery)) { show }: z.infer<typeof workOrderRegisterQuery>,
+  ): Promise<OpenWorkOrdersResponse> {
+    return this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const reader = readers(transaction, actor);
+      const { items, open, waiting } = await listOpenOrders(transaction, reader.maintenance, { show, limit: pageSize + 1 });
+      const held = new Set(await reader.authorization.somewhere());
+      return {
+        items: items.slice(0, pageSize).map(orderLine),
+        truncated: items.length > pageSize,
+        open,
+        waiting: {
+          release: held.has('work_order.release') ? waiting.release : null,
+          approve: held.has('work_order.manage') ? waiting.approve : null,
+          work: held.has('work_order.execute') ? waiting.work : null,
+        },
+      };
+    });
+  }
+
+  @Get('defects-to-handle')
+  toHandle(@CurrentSession() session: Session, @Query(new Valid(defectsToHandleQuery)) { show }: z.infer<typeof defectsToHandleQuery>): Promise<DefectsToHandleResponse> {
+    return this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const reader = readers(transaction, actor);
+      const permissions = new Set(await reader.authorization.somewhere());
+      const { waiting, items } = await listDefectsToHandle(transaction, reader.maintenance, { show, limit: pageSize });
+      const total = show === 'all' ? waiting.triage + waiting.order : waiting[show];
+      return {
+        waiting: {
+          triage: permissions.has('defect.triage') ? waiting.triage : null,
+          order: permissions.has('work_order.propose') ? waiting.order : null,
+        },
+        items: items.map(defectLine),
+        truncated: total > items.length,
+      };
+    });
+  }
+
+  @Get('stopped-assets')
+  stopped(@CurrentSession() session: Session): Promise<StoppedAssetsResponse> {
+    return this.backend.inActiveTenant(session, async (transaction, actor) => {
+      const { total, items } = await listStoppedAssets(transaction, readers(transaction, actor).maintenance, { limit: pageSize });
+      return { total, items: items.map(stoppedLine), truncated: total > items.length };
+    });
   }
 
   @Get('work-orders/:id')

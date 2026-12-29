@@ -1246,6 +1246,7 @@ export interface Schema {
     received_at: Once<Date | null>;
     ingested_at: Fixed<Date>;
     payload: Once<unknown>;
+    payload_key: Fixed<string>;
     state: ColumnType<'PENDING' | 'DONE' | 'REJECTED', never, 'DONE' | 'REJECTED'>;
     rejection: ColumnType<'FUTURE' | 'UNREADABLE' | 'CLOSED' | null, never, 'FUTURE' | 'UNREADABLE' | 'CLOSED' | null>;
   };
@@ -1257,10 +1258,11 @@ export interface Schema {
     source: Once<PositionSource>;
     trial: Fixed<boolean>;
     measured_at: Once<Date>;
-    received_at: Once<Date | null>;
+    // Un signe de vie se complète d'une position de la même seconde, une fois.
+    received_at: Date | null;
     ingested_at: Fixed<Date>;
-    latitude: Once<string | null>;
-    longitude: Once<string | null>;
+    latitude: string | null;
+    longitude: string | null;
   };
   'decision.control_case': {
     id: Fixed<DecisionCaseId>;
@@ -1440,6 +1442,8 @@ export interface Schema {
     purpose: Once<string>;
     subject_type: Once<string>;
     subject_id: Once<string>;
+    /** Jour des données lues ; écrit par `privacy.record_repeated_reading` seule. */
+    covered_day: Fixed<string | null>;
   };
   'events.outbox_event': AppendOnly<EventColumns> & {
     id: Fixed<EventId>;

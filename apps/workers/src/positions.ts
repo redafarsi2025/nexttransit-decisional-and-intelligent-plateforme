@@ -35,6 +35,20 @@ export async function readPositions(database: Database, flespi: Flespi | null, {
   if (failures.length > 0) throw new Error([...new Set(failures)].join(' ; '));
 }
 
+/**
+ * Un passage après l'autre. La relecture longue se fait au démarrage, puis à son intervalle, même si un boîtier est en
+ * panne : la refaire à chaque passage relirait un jour entier de tous les boîtiers toutes les trente secondes. La
+ * lecture courte, elle, reprend toujours à la dernière mesure reçue.
+ */
+export function positionRounds(database: Database, flespi: Flespi | null): (now?: Date) => Promise<void> {
+  let caughtUpAt = -Infinity;
+  return async (now = new Date()) => {
+    const catchUp = now.getTime() - caughtUpAt >= telemetry.catchUpEveryMinutes * minute;
+    if (catchUp) caughtUpAt = now.getTime();
+    await readPositions(database, flespi, { catchUp, now });
+  };
+}
+
 async function readFlespi(
   database: Database,
   flespi: Flespi,

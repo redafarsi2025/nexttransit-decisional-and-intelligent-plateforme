@@ -932,8 +932,8 @@
         "nt_app": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"],
         "nt_worker": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"],
         "nt_definer": [
-          "SELECT (tenant_id, at, actor_kind, actor_id, operation, purpose, subject_type, subject_id)",
-          "INSERT (tenant_id, operation, purpose, subject_type, subject_id)"
+          "SELECT (tenant_id, at, actor_kind, actor_id, operation, purpose, subject_type, subject_id, covered_day)",
+          "INSERT (tenant_id, operation, purpose, subject_type, subject_id, covered_day)"
         ]
       }
     },
@@ -991,7 +991,8 @@
       "scope": "TENANT_SCOPED",
       "rights": {
         "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, device_id, source, measured_at, received_at, latitude, longitude)", "DELETE"]
+        "nt_worker": ["SELECT", "INSERT (tenant_id, device_id, source, measured_at, received_at, latitude, longitude)",
+          "UPDATE (received_at, latitude, longitude)", "DELETE"]
       }
     },
     "events.outbox_event": {
@@ -1082,6 +1083,6 @@
     "telemetry.flespi_devices()": ["nt_worker"],
     "telemetry.tenants_with_devices()": ["nt_worker"],
     "telemetry.note_unknown_devices(p_idents text[], p_keep_days integer)": ["nt_worker"],
-    "privacy.record_repeated_reading(p_purpose text, p_subject_type text, p_subject_ids uuid[], p_minutes integer)": ["nt_app"]
+    "privacy.record_repeated_reading(p_purpose text, p_subject_type text, p_subject_ids uuid[], p_minutes integer, p_day date)": ["nt_app"]
   }
 }

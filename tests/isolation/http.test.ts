@@ -500,6 +500,9 @@ describe('toutes les routes', () => {
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/inspections`),
       await call(product, victim.cookie, 'GET', `/decision-cases/${decidedCase}`),
       await call(product, victim.cookie, 'GET', '/decision-follow-up'),
+      await call(product, victim.cookie, 'GET', '/work-orders'),
+      await call(product, victim.cookie, 'GET', '/defects-to-handle'),
+      await call(product, victim.cookie, 'GET', '/stopped-assets'),
       await call(product, victim.cookie, 'GET', '/approval-limits'),
       await call(product, victim.cookie, 'GET', '/service-plans'),
       await call(product, victim.cookie, 'GET', '/service-dues'),
@@ -532,9 +535,8 @@ describe('toutes les routes', () => {
       await call(product, victim.cookie, 'GET', '/map'),
       await call(product, victim.cookie, 'GET', `/map/sites/${fleet.site}`),
       // Sans l'heure du serveur, seule à changer d'une lecture à l'autre.
-      { ...(await call<Record<string, unknown>>(product, victim.cookie, 'GET', '/positions')), now: null },
+      ...(await Promise.all(['/positions', '/devices'].map((url) => call<Record<string, unknown>>(product, victim.cookie, 'GET', url)))).map((one) => ({ ...one, now: null })),
       await call(product, victim.cookie, 'GET', trackUrl),
-      await call(product, victim.cookie, 'GET', '/devices'),
       await call(product, victim.cookie, 'GET', `/assets/${fleet.assetId}/custody?at=2026-12-04T08:00`),
       await call(product, victim.cookie, 'GET', '/people'),
       await call(product, victim.cookie, 'GET', '/assets'),
@@ -634,6 +636,10 @@ describe('toutes les routes', () => {
     };
     const attacks: Record<string, () => Promise<void>> = {
       'GET /me': () => own('/me'),
+      'GET /home': () => own('/home'),
+      'GET /work-orders': () => own('/work-orders'),
+      'GET /defects-to-handle': () => own('/defects-to-handle'),
+      'GET /stopped-assets': () => own('/stopped-assets'),
       'GET /members': () => own('/members'),
       'GET /invitations': () => own('/invitations'),
       'POST /me/tenant': () => attempt('/me/tenant', { tenantId }),

@@ -484,7 +484,7 @@ describe('aucune fuite entre deux clients', () => {
     {
       table: 'telemetry.gps_position',
       operations: ['SELECT'],
-      workerOperations: ['SELECT', 'INSERT', 'DELETE'],
+      workerOperations: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
       updatable: 'latitude',
       row: async (tenant) => ({ device_id: await newDevice(tenant), source: 'FLESPI', measured_at: measuredNow(), latitude: 36, longitude: 3 }),
       foreign: { column: 'device_id', target: newDevice },

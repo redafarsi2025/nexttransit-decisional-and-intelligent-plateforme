@@ -186,6 +186,7 @@ export function VehiclePanel({
       <p>
         <Signal vehicle={vehicle} positions={positions} />
       </p>
+      {detachedAt === null && lastSignalAt !== null && isOld(lastSignalAt, positions.now, positions.silenceMinutes) && <SilenceHint minutes={positions.silenceMinutes} />}
       {detachedAt !== null && <p className="warning">{t.rich('detached', { date: () => <Instant value={detachedAt} timeZone={active.timeZone} /> })}</p>}
       <dl className="facts">
         {position && (

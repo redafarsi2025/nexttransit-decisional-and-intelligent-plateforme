@@ -38,5 +38,5 @@
   "database/migrations/socle/20261229150000_regles_cae_et_indicateurs.sql": "7fbf0e848ec763e0b6bc367a8747ab3fb0f20e97bdb0d8ae256a6c2381ca57d0",
   "database/migrations/socle/20261230090000_saisie_hors_ligne.sql": "c4b5b33bcd31ac31f9f7e6e5834d50eeaa31f14f11abba6dd890a4e8ec049cce",
   "database/migrations/socle/20261230150000_position_des_sites.sql": "30413878845526fe07e0ff5e415ddd5fe845dec668de0ece606214ef343b92ac",
-  "database/migrations/socle/20261231090000_positions_gps.sql": "bae072f2bcb07205623257373f7c5cf222dded8bd457ed67a3b53589d3249c08"
+  "database/migrations/socle/20261231090000_positions_gps.sql": "f75d67489205322abd701eeb550858c6123be500c17e6e8040e0c9c6791f1604"
 }

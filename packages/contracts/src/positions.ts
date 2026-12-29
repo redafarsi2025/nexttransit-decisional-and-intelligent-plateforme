@@ -79,12 +79,15 @@ const mapping = z.strictObject({
 });
 export const devicesResponse = z.strictObject({
   mode: z.enum(receptionModes),
+  /** L'heure du serveur, comme pour les positions. */
+  now: instant,
   devices: z.array(
     z.strictObject({
       id: id<DeviceId>(),
       /** Numéro du boîtier (IMEI). */
       ident: z.string(),
       assignedAt: instant,
+      /** `null` : rien reçu, ou réception éteinte. */
       lastSignalAt: instant.nullable(),
       /** De la plus récente à la plus ancienne. La première, sans fin, est celle en cours. */
       periods: z.array(mapping),

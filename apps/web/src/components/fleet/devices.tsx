@@ -35,7 +35,7 @@ export function Devices({ active, onChange }: { active: Active; onChange: () => 
           {(rows) => (
             <ul className="class-list devices">
               {rows.map((one) => (
-                <DeviceRow key={`${one.id}-${one.periods[0]?.id ?? ''}-${String(currentOf(one) !== undefined)}`} device={one} active={active} onSaved={saved} />
+                <DeviceRow key={`${one.id}-${one.periods[0]?.id ?? ''}-${String(currentOf(one) !== undefined)}`} device={one} now={data.mode === 'DISABLED' ? null : data.now} active={active} onSaved={saved} />
               ))}
             </ul>
           )}
@@ -55,7 +55,8 @@ export function Devices({ active, onChange }: { active: Active; onChange: () => 
 /** La période en cours ; `undefined` : le boîtier n'est sur aucun équipement. */
 const currentOf = ({ periods }: Device) => periods.find(({ to }) => to === null);
 
-function DeviceRow({ device, active, onSaved }: { device: Device; active: Active; onSaved: (text: string) => Promise<string> }) {
+/** `now` : l'heure du serveur ; `null`, réception éteinte : rien ne se dit du dernier signal. */
+function DeviceRow({ device, now, active, onSaved }: { device: Device; now: string | null; active: Active; onSaved: (text: string) => Promise<string> }) {
   const t = useTranslations('Positions');
   const locale = useLocale();
   const current = currentOf(device);
@@ -72,7 +73,7 @@ function DeviceRow({ device, active, onSaved }: { device: Device; active: Active
       ) : (
         <span className="badge document-expiring">{t('carriedByNone')}</span>
       )}
-      <span className="sub">{device.lastSignalAt === null ? t('never') : t('signal', { age: ageText(locale, device.lastSignalAt, new Date().toISOString()) })}</span>
+      {now !== null && <span className="sub">{device.lastSignalAt === null ? t('never') : t('signal', { age: ageText(locale, device.lastSignalAt, now) })}</span>}
       <AttachForm device={device} moving={current !== undefined} active={active} onSaved={onSaved} />
       {current && <DetachForm mappingId={current.id} code={current.assetCode} active={active} onSaved={onSaved} />}
       {device.periods.length > (current ? 1 : 0) && (

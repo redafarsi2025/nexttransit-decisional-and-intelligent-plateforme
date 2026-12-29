@@ -268,11 +268,13 @@ CREATE TABLE telemetry.telemetry_inbox (
   received_at timestamptz,
   ingested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   payload jsonb NOT NULL CONSTRAINT telemetry_inbox_payload_size CHECK (octet_length(payload::text) <= 4096),
+  -- Un boîtier peut dire deux choses à la même heure : un signe de vie, puis une position. Seul le même message est un doublon.
+  payload_key text NOT NULL GENERATED ALWAYS AS (md5(payload::text)) STORED,
   state text NOT NULL DEFAULT 'PENDING' CHECK (state IN ('PENDING', 'DONE', 'REJECTED')),
   -- FUTURE : heure à venir ; UNREADABLE : position illisible ; CLOSED : le mode a été éteint avant qu'il soit jugé.
   rejection text CHECK (rejection IN ('FUTURE', 'UNREADABLE', 'CLOSED')),
   UNIQUE (tenant_id, id),
-  CONSTRAINT telemetry_inbox_message_key UNIQUE (tenant_id, device_id, source, measured_at),
+  CONSTRAINT telemetry_inbox_message_key UNIQUE (tenant_id, device_id, source, measured_at, payload_key),
   CHECK ((state = 'REJECTED') = (rejection IS NOT NULL)),
   FOREIGN KEY (tenant_id, device_id) REFERENCES telemetry.device (tenant_id, id)
 );
@@ -314,7 +316,8 @@ CREATE POLICY tenant_isolation ON telemetry.gps_position
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 GRANT SELECT ON telemetry.gps_position TO nt_app;
-GRANT SELECT, INSERT (tenant_id, device_id, source, measured_at, received_at, latitude, longitude), DELETE
+GRANT SELECT, INSERT (tenant_id, device_id, source, measured_at, received_at, latitude, longitude),
+  UPDATE (received_at, latitude, longitude), DELETE
   ON telemetry.gps_position TO nt_worker;
 
 -- Le verrou : rien n'entre pour un client éteint, réel ou suspendu, ni hors du temps où le boîtier est le sien.
@@ -352,6 +355,20 @@ CREATE TRIGGER telemetry_inbox_guard BEFORE INSERT ON telemetry.telemetry_inbox 
   EXECUTE FUNCTION telemetry.guard_reception();
 CREATE TRIGGER gps_position_guard BEFORE INSERT ON telemetry.gps_position FOR EACH ROW
   EXECUTE FUNCTION telemetry.guard_reception();
+-- Une position reçue après un signe de vie de la même seconde le complète. Une position connue ne change plus.
+CREATE FUNCTION telemetry.guard_completion() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF NEW IS NOT DISTINCT FROM OLD THEN
+    RETURN NEW;
+  END IF;
+  IF OLD.latitude IS NOT NULL OR NEW.latitude IS NULL THEN
+    RAISE EXCEPTION 'Une position ne se réécrit pas' USING ERRCODE = 'check_violation', CONSTRAINT = 'gps_position_known';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER gps_position_completion BEFORE UPDATE ON telemetry.gps_position FOR EACH ROW
+  EXECUTE FUNCTION telemetry.guard_completion();
 -- Un message se juge une fois.
 CREATE FUNCTION telemetry.guard_judgement() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
@@ -406,8 +423,10 @@ REVOKE CREATE ON SCHEMA telemetry FROM nt_definer;
 -- ————— Carnet de la loi 18-07 —————
 
 -- Un écran qui se rafraîchit seul relit les mêmes positions chaque minute : une lecture par la même personne, pour la
--- même finalité et le même sujet, compte une fois par fenêtre. La première est toujours inscrite.
-CREATE FUNCTION privacy.record_repeated_reading(p_purpose text, p_subject_type text, p_subject_ids uuid[], p_minutes integer)
+-- même finalité, le même sujet et le même jour de données, compte une fois par fenêtre. La première est toujours inscrite.
+-- `covered_day` : le jour des données lues, quand la lecture en choisit un (le trajet d'un jour passé).
+ALTER TABLE privacy.processing_activity_log ADD COLUMN covered_day date;
+CREATE FUNCTION privacy.record_repeated_reading(p_purpose text, p_subject_type text, p_subject_ids uuid[], p_minutes integer, p_day date)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   tenant uuid := NULLIF(current_setting('app.tenant_id', true), '')::uuid;
@@ -417,23 +436,23 @@ BEGIN
     RAISE EXCEPTION 'Lecture mal décrite' USING ERRCODE = 'check_violation', CONSTRAINT = 'processing_reading';
   END IF;
   SELECT a.kind, a.actor_id INTO actor FROM ops.current_actor(tenant) a;
-  INSERT INTO privacy.processing_activity_log (tenant_id, operation, purpose, subject_type, subject_id)
-  SELECT DISTINCT tenant, 'READ', p_purpose, p_subject_type, subject.id FROM unnest(p_subject_ids) AS subject (id)
+  INSERT INTO privacy.processing_activity_log (tenant_id, operation, purpose, subject_type, subject_id, covered_day)
+  SELECT DISTINCT tenant, 'READ', p_purpose, p_subject_type, subject.id, p_day FROM unnest(p_subject_ids) AS subject (id)
   WHERE NOT EXISTS (
     SELECT FROM privacy.processing_activity_log l
     WHERE l.tenant_id = tenant AND l.subject_type = p_subject_type AND l.subject_id = subject.id
       AND l.operation = 'READ' AND l.purpose = p_purpose AND l.actor_kind = actor.kind
-      AND l.actor_id IS NOT DISTINCT FROM actor.actor_id
+      AND l.actor_id IS NOT DISTINCT FROM actor.actor_id AND l.covered_day IS NOT DISTINCT FROM p_day
       AND l.at > clock_timestamp() - make_interval(mins => p_minutes)
   );
 END
 $$;
-GRANT EXECUTE ON FUNCTION privacy.record_repeated_reading(text, text, uuid[], integer) TO nt_app;
-GRANT INSERT (tenant_id, operation, purpose, subject_type, subject_id),
-  SELECT (tenant_id, operation, purpose, subject_type, subject_id, actor_kind, actor_id, at)
+GRANT EXECUTE ON FUNCTION privacy.record_repeated_reading(text, text, uuid[], integer, date) TO nt_app;
+GRANT INSERT (tenant_id, operation, purpose, subject_type, subject_id, covered_day),
+  SELECT (tenant_id, operation, purpose, subject_type, subject_id, covered_day, actor_kind, actor_id, at)
   ON privacy.processing_activity_log TO nt_definer;
 GRANT CREATE ON SCHEMA privacy TO nt_definer;
-ALTER FUNCTION privacy.record_repeated_reading(text, text, uuid[], integer) OWNER TO nt_definer;
+ALTER FUNCTION privacy.record_repeated_reading(text, text, uuid[], integer, date) OWNER TO nt_definer;
 REVOKE CREATE ON SCHEMA privacy FROM nt_definer;
 
 -- ————— Droits —————
@@ -447,10 +466,11 @@ SELECT role, permission FROM unnest(ARRAY['TENANT_ADMIN', 'FLEET_MANAGER']) AS r
 
 -- ————— Journal d'audit —————
 
+-- Le nom de l'exploitant et ses motifs restent dans leur table : le journal du client ne les recopie pas.
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON telemetry.tenant_setting
-  FOR EACH ROW EXECUTE FUNCTION ops.audit_row();
+  FOR EACH ROW EXECUTE FUNCTION ops.audit_row('changed_by', 'reason');
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON telemetry.device
-  FOR EACH ROW EXECUTE FUNCTION ops.audit_row();
+  FOR EACH ROW EXECUTE FUNCTION ops.audit_row('proof', 'assigned_by', 'released_by', 'release_reason');
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON telemetry.device_mapping
   FOR EACH ROW EXECUTE FUNCTION ops.audit_row();
 SET ROLE nt_definer;

@@ -432,8 +432,11 @@ const summary = {
   openCase: z.strictObject({ id: id<DecisionCaseId>(), number: z.int().positive() }).nullable(),
 };
 export const alertSummary = z.strictObject(summary);
+/** `waiting` : à suivre par la personne, ou sans responsable et à sa portée ; ni reportées, ni closes. */
+export const alertScopes = ['all', 'mine', 'waiting'] as const;
+export type AlertScope = (typeof alertScopes)[number];
 export const alertsQuery = z.strictObject({
-  scope: z.enum(['all', 'mine']).default('all'),
+  scope: z.enum(alertScopes).default('all'),
   state: z.enum(['open', 'closed']).default('open'),
   domain: z.enum(alertDomains).optional(),
   severity: z.enum(alertSeverities).optional(),

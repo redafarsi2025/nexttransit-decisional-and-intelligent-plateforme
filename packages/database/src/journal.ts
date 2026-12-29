@@ -57,14 +57,15 @@ export async function recordProcessing(
 
 /**
  * Inscrit au carnet la lecture par un écran qui se rafraîchit seul : la même personne qui relit le même sujet, pour la
- * même finalité, compte une fois par fenêtre de `minutes`. La première lecture est toujours inscrite.
+ * même finalité, compte une fois par fenêtre de `minutes`. La première lecture est toujours inscrite. `day` : le jour des
+ * données lues, quand la lecture en choisit un ; deux jours sont deux lectures.
  */
 export async function recordRepeatedReading(
   transaction: TenantTransaction,
-  { purpose, subjectType, subjectIds, minutes }: Omit<ProcessingEntry, 'operation'> & { minutes: number },
+  { purpose, subjectType, subjectIds, minutes, day = null }: Omit<ProcessingEntry, 'operation'> & { minutes: number; day?: string | null },
 ): Promise<void> {
   if (subjectIds.length === 0) return;
-  await sql`SELECT privacy.record_repeated_reading(${purpose}, ${subjectType}, ${subjectIds}::uuid[], ${minutes})`.execute(transaction);
+  await sql`SELECT privacy.record_repeated_reading(${purpose}, ${subjectType}, ${subjectIds}::uuid[], ${minutes}, ${day}::date)`.execute(transaction);
 }
 
 /** Un consommateur d'événements, dans le module qui en a besoin. Son nom ne change plus : il clé ses réceptions. */

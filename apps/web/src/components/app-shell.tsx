@@ -14,18 +14,18 @@ export async function AppShell({ section, children }: { section: Section; childr
     getMessages(),
   ]);
   // Le navigateur ne reçoit que les textes des écrans du produit et les messages d'erreur communs.
-  const { Fleet, Assets, Documents, Custody, Expenses, Fuel, Contracts, Import, Maintenance, Services, Inspections, Availability, Downtime, Indicators, Decision, Alerts, Attachments, Field, Map, Positions, Views } = messages;
+  const { Overview, Fleet, Assets, Documents, Custody, Expenses, Fuel, Contracts, Import, Maintenance, Services, Inspections, Availability, Downtime, Indicators, Decision, Alerts, Attachments, Field, Map, Positions, Views } = messages;
   const { errors } = messages.Auth;
   return (
     <IntlClient
       locale={locale}
       timeZone={timeZone}
-      messages={{ Fleet, Assets, Documents, Custody, Expenses, Fuel, Contracts, Import, Maintenance, Services, Inspections, Availability, Downtime, Indicators, Decision, Alerts, Attachments, Field, Map, Positions, Views, Auth: { errors } }}
+      messages={{ Overview, Fleet, Assets, Documents, Custody, Expenses, Fuel, Contracts, Import, Maintenance, Services, Inspections, Availability, Downtime, Indicators, Decision, Alerts, Attachments, Field, Map, Positions, Views, Auth: { errors } }}
       fallback={fallback('missing')}
     >
       <div className="app-layout">
         <header className="app-top">
-          <BrandLink />
+          <BrandLink href="/home" />
           <AppNav current={section} />
         </header>
         <main className="app-main">

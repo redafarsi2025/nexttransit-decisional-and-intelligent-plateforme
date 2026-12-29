@@ -97,6 +97,12 @@ export const listLimits = {
   attachments: 20,
   /** Coûts prévus et réels les plus récents montrés avec le suivi des décisions. */
   comparedCosts: 10,
+  /** Cartes de l'accueil (§31.8) : au plus huit, quel que soit le rôle. */
+  homeCards: 8,
+  /** Lignes montrées par une carte de l'accueil ; la suite s'ouvre dans sa liste. */
+  homeLines: 3,
+  /** Lieux nommés dans la portée de l'accueil ; les autres se comptent. */
+  homePlaces: 3,
 } as const;
 
 /**

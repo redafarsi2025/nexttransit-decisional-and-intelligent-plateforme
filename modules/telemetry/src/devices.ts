@@ -34,7 +34,7 @@ export async function listDevices(transaction: TenantTransaction, reader: Reader
   }));
 }
 
-/** L'équipement, verrouillé, si la personne en gère les boîtiers. */
+/** L'équipement, si la personne en gère les boîtiers. */
 async function managedAsset(transaction: TenantTransaction, caller: Caller, id: AssetId): Promise<{ retired: boolean }> {
   const { rows } = await sql<{ site: OrgNodeId; retired: boolean }>`
     SELECT e.org_node_id AS site, a.lifecycle = 'RETIRED' AS retired FROM assets.asset a
