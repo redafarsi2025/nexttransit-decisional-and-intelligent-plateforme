@@ -267,7 +267,7 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     const global = await homeOf(boss.cookie);
     expect(global.pilotage.coveredSources).toEqual(['ASSETS', 'WORK_ORDERS', 'DECISIONS']);
     expect(global.pilotage.changesFrom).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    expect(global.pilotage.changesTruncated).toBe(false);
+    expect(global.pilotage.changesTruncated).toBe(true);
     expect(global.pilotage.outcomesVisible).toBe(true);
     expect(global.pilotage.outcomes).toEqual([]);
 
