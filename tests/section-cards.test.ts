@@ -67,8 +67,10 @@ describe('cartes colorées des sections', () => {
     expect(cardFaults("<form {...card('time')}>\n  <h2>a</h2></form>")).toEqual([]);
   });
 
-  it('garde la règle qui fait du titre un bandeau', () => {
-    expect(css).toMatch(/\.card > h2:first-child, \.card > summary, \.card > legend \{[^}]*background: var\(--tone\); color: #fff;/);
+  it('garde des cartes blanches avec un titre sobre et une icône de domaine', () => {
+    expect(css).toMatch(/\.card \{[^}]*background: var\(--surface\);/);
+    expect(css).toMatch(/\.card > h2:first-child, \.card > summary, \.card > legend \{[^}]*background: transparent; color: var\(--ink\);/);
+    expect(css).toMatch(/\.card > h2:first-child::before, \.card > summary::before, \.card > legend::before \{[^}]*background: var\(--tone\);/);
   });
 
   it.each(tones)('%s : une couleur, une icône et un texte lisible (WCAG AA)', (tone) => {
