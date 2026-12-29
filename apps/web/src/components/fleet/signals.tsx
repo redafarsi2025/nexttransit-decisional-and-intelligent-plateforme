@@ -32,6 +32,7 @@ type Signal = {
 export function SignalsRegister() {
   const t = useTranslations('Signals');
   const alertsText = useTranslations('Alerts');
+  const maintenanceText = useTranslations('Maintenance');
   const locale = useLocale();
   const { active, failure } = useActive();
   const canReadAlerts = active?.permissions.includes('alert.read') ?? false;
@@ -55,13 +56,16 @@ export function SignalsRegister() {
       date: one.raisedAt,
       title: alertsText(`rule.${one.ruleCode}.name`),
       subtitle: one.subject.label,
-      severity: one.severity,
+      severity: alertsText(`severity.${one.severity}`),
       status: alertsText(`status.${one.status}`),
       owner: one.owner?.name ?? null,
       href: `/alerts/${one.id}`,
       description: one.statement ?? one.subject.place,
     });
+    const visibleAlertIds = new Set((alerts.data?.items ?? []).map(({ id }) => id));
     for (const one of exceptions.data?.items ?? []) {
+      // Une exception liée à une alerte déjà visible est représentée par cette alerte, jamais comptée deux fois.
+      if (one.alert !== null && visibleAlertIds.has(one.alert.id)) continue;
       result.push({
         key: `exception:${one.id}`,
         kind: 'exception',
@@ -84,7 +88,7 @@ export function SignalsRegister() {
         date: one.observedAt,
         title: one.asset.internalCode,
         subtitle: one.asset.siteName,
-        severity: one.severity,
+        severity: maintenanceText(`severity.${one.severity}`),
         status: t(one.waits),
         owner: null,
         href: `/assets/${one.asset.id}?view=state`,
@@ -92,7 +96,7 @@ export function SignalsRegister() {
       });
     }
     return result.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
-  }, [alerts.data, exceptions.data, defects.data, alertsText, t]);
+  }, [alerts.data, exceptions.data, defects.data, alertsText, maintenanceText, t]);
 
   if (problem) return <Failed failure={problem} />;
   if (!active) return <Loading />;
