@@ -3,7 +3,8 @@
 // (`at`), sinon tout l'historique fictif semblerait saisi à la minute du chargement.
 import { openDatabase, withTenant, type Database } from '@nexttransit/database';
 import { checkAntivirus } from '@nexttransit/evidence';
-import type { AssignableRole, TenantId } from '@nexttransit/domain';
+import type { AssignableRole, DeviceId, TenantId } from '@nexttransit/domain';
+import { settings } from '@nexttransit/settings';
 import {
   acceptInvitation,
   completeSignup,
@@ -17,10 +18,12 @@ import {
   startSecondFactor,
   type Session,
 } from '@nexttransit/identity';
+import { judgeMessages, receiveFlespiMessages } from '@nexttransit/telemetry';
 import pg from 'pg';
 import { createApp } from '../../apps/api/dist/app.js';
 import type { ApiConfig } from '../../apps/api/dist/config.js';
 import { runAlertEngine } from '../../apps/workers/dist/alerts.js';
+import { assignDevice, setTenantMode } from '../telemetry-settings.ts';
 import { fromBase32, hotp, stepAt } from '../../modules/identity/dist/second-factor.js';
 import { timezone } from './calendar.ts';
 
@@ -47,6 +50,14 @@ export interface OpenTenant {
   at: <T>(moment: string, work: () => Promise<T>) => Promise<T>;
   /** Un passage du moteur d'alertes, comme le worker en fait toutes les quelques minutes. */
   watch: () => Promise<void>;
+  /** Les boîtiers GPS : ce que l'exploitant règle sur le serveur, et des messages reçus comme s'ils venaient de Flespi. */
+  gps: {
+    /** Déclare le client fictif, et lui ouvre les positions d'essai. */
+    open: () => Promise<void>;
+    assign: (ident: string) => Promise<string>;
+    /** Heure de la mesure en millisecondes, latitude et longitude. */
+    receive: (deviceId: string, measures: readonly (readonly [at: number, place: readonly [number, number]])[]) => Promise<void>;
+  };
   /** Pour que l'administrateur puisse se connecter : sa clé d'application d'authentification et ses codes de secours. */
   secondFactor: { secret: string; recoveryCodes: string[] };
 }
@@ -55,11 +66,15 @@ export interface DemoSession {
   openTenant: (tenant: NewTenant, password: string) => Promise<OpenTenant>;
   /** Pourquoi aucun fichier ne peut se joindre ; `null` : tout est prêt. */
   filesFault: string | null;
+  /** La réception des positions est éteinte sur ce serveur : aucune n'entrera. */
+  gpsClosed: boolean;
   close: () => Promise<void>;
 }
 
 /** Schémas dont les heures d'enregistrement se reculent. Ni les journaux ni les accès : ils disent la vérité. */
-const datedSchemas = ['org', 'assets', 'ingest', 'maintenance', 'commercial', 'decision', 'evidence', 'kpi'];
+const datedSchemas = ['org', 'assets', 'ingest', 'maintenance', 'commercial', 'decision', 'evidence', 'kpi', 'telemetry'];
+/** Un réglage de l'exploitant se date de lui-même, et une position garde l'heure où elle est arrivée ici. */
+const undated = ['telemetry.tenant_setting', 'telemetry.telemetry_inbox', 'telemetry.gps_position'];
 
 /** Le temps que l'antivirus, au démarrage, charge ses signatures et va chercher les nouvelles. */
 const antivirusWaitSeconds = 180;
@@ -84,10 +99,11 @@ async function backdate(admin: pg.Client, tenantId: TenantId, since: string, mom
      WHERE c.table_schema = ANY($1) AND t.table_type = 'BASE TABLE' AND c.data_type = 'timestamp with time zone'
        -- Un délai se recule à part, en jours : il peut retomber sur l'heure du chargement sans en être une.
        AND NOT (c.table_schema = 'decision' AND c.column_name = 'due_at')
+       AND format('%I.%I', c.table_schema, c.table_name) <> ALL($2)
        AND EXISTS (SELECT FROM information_schema.columns k
          WHERE k.table_schema = c.table_schema AND k.table_name = c.table_name AND k.column_name = 'tenant_id')
      GROUP BY 1`,
-    [datedSchemas],
+    [datedSchemas, undated],
   );
   await admin.query('BEGIN');
   try {
@@ -177,6 +193,8 @@ export async function openDemoSession(target: DemoTarget): Promise<DemoSession> 
   const key = secondFactorKey(target.api.secondFactorKey);
   const admin = new pg.Client({ connectionString: target.adminDatabaseUrl });
   await admin.connect();
+  const { rows: [platform] } = await admin.query<{ mode: string }>('SELECT mode FROM telemetry.platform_mode()');
+  const gpsClosed = platform?.mode !== 'TEST_ONLY';
   const server = await createApp(target.api);
   await server.init();
 
@@ -233,12 +251,39 @@ export async function openDemoSession(target: DemoTarget): Promise<DemoSession> 
       const failed = await runAlertEngine(worker, { tenantId });
       if (failed.length > 0) throw new Error(`Démonstration : règles en défaut : ${failed.join(', ')}`);
     };
-    return { call, at, watch, secondFactor: { secret, recoveryCodes: factor.recoveryCodes } };
+    const operator = { by: 'Chargement de la démonstration', reason: 'Client fictif de démonstration' };
+    const idents = new Map<string, { ident: string; assignedAt: Date }>();
+    const gps: OpenTenant['gps'] = {
+      open: async () => { await setTenantMode(admin, tenantId, { ...operator, fictitious: true, mode: 'TEST_ONLY' }); },
+      assign: async (ident) => {
+        const id = await assignDevice(admin, tenantId, ident, operator);
+        idents.set(id, { ident, assignedAt: new Date(0) });
+        return id;
+      },
+      receive: async (deviceId, measures) => {
+        if (gpsClosed) return;
+        const { ident, assignedAt } = found(`boîtier inconnu ${deviceId}`, idents.get(deviceId));
+        const messages = measures.map(([time, [latitude, longitude]]) => ({
+          ident,
+          timestamp: Math.floor(time / 1000),
+          'position.latitude': latitude,
+          'position.longitude': longitude,
+          'position.valid': true,
+        }));
+        const { clockToleranceMinutes } = settings.telemetry;
+        await withTenant(worker, tenantId, async (tx) => {
+          await receiveFlespiMessages(tx, { id: deviceId as DeviceId, ident, assignedAt }, messages);
+          await judgeMessages(tx, { clockToleranceMinutes, limit: messages.length });
+        });
+      },
+    };
+    return { call, at, watch, gps, secondFactor: { secret, recoveryCodes: factor.recoveryCodes } };
   }
 
   return {
     openTenant,
     filesFault,
+    gpsClosed,
     close: async () => {
       await server.close();
       await Promise.all([auth.close(), app.close(), worker.close(), admin.end()]);

@@ -1,5 +1,6 @@
 // La seule façon d'ouvrir une transaction d'un client (document maître, §30.2).
-import { AccessDenied, RuleViolation, type MembershipId, type TenantId, type UserId } from '@nexttransit/domain';
+import type { ReceptionMode } from '@nexttransit/contracts';
+import { AccessDenied, RuleViolation, type DeviceId, type MembershipId, type TenantId, type UserId } from '@nexttransit/domain';
 import { Kysely, PostgresDialect, sql, type RawBuilder, type Transaction } from 'kysely';
 import pg from 'pg';
 import type { Locale, Schema, TenantStatus } from './schema.js';
@@ -246,6 +247,17 @@ export async function callAuthFunction<Name extends keyof AuthFunctions>(
 export interface WorkerFunctions {
   'events.tenants_with_pending_events': { parameters: []; row: { tenant_id: TenantId } };
   'decision.tenants_to_watch': { parameters: []; row: { tenant_id: TenantId } };
+  /** Le mode de Flespi pour toute la plateforme. */
+  'telemetry.platform_mode': { parameters: []; row: { mode: ReceptionMode } };
+  /** Les boîtiers à lire, clients éteints ou suspendus exclus, et jusqu'où chacun a déjà été lu. */
+  'telemetry.flespi_devices': {
+    parameters: [];
+    row: { tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; last_measured_at: Date | null };
+  };
+  /** Les clients qui ont eu un boîtier, même suspendus. */
+  'telemetry.tenants_with_devices': { parameters: []; row: { tenant_id: TenantId } };
+  /** Met à part les numéros attribués à personne. */
+  'telemetry.note_unknown_devices': { parameters: [idents: string[], keepDays: number]; row: never };
 }
 
 export async function callWorkerFunction<Name extends keyof WorkerFunctions>(

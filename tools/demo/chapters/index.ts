@@ -18,8 +18,9 @@ import { inspections } from './inspections.ts';
 import { limits } from './limits.ts';
 import { map } from './map.ts';
 import { park } from './park.ts';
+import { positions } from './positions.ts';
 import { services } from './services.ts';
 import { workshop } from './workshop.ts';
 
 /** `park` d'abord : il crée les lieux et les équipements que les autres nomment. */
-export const chapters: readonly Chapter[] = [park, contracts, expenses, downtime, workshop, decisions, followUp, indicators, alerts, contradictions, limits, caeRules, services, inspections, fuel, documents, custody, map, attachments, field];
+export const chapters: readonly Chapter[] = [park, contracts, expenses, downtime, workshop, decisions, followUp, indicators, alerts, contradictions, limits, caeRules, services, inspections, fuel, documents, custody, map, positions, attachments, field];

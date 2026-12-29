@@ -27,6 +27,7 @@
     "@nexttransit/organization": "workspace:*",
     "@nexttransit/settings": "workspace:*",
     "@nexttransit/sync": "workspace:*",
+    "@nexttransit/telemetry": "workspace:*",
     "bullmq": "6.9.0",
     "ioredis": "6.2.0",
     "pmtiles": "4.5.0",

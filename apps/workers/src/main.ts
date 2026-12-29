@@ -1,5 +1,6 @@
 import { openDatabase } from '@nexttransit/database';
 import { settings, settingsFile } from '@nexttransit/settings';
+import { openFlespi } from './flespi.js';
 import { smtpSender } from './mail-sender.js';
 import { startWorker } from './worker.js';
 
@@ -21,9 +22,11 @@ const services = {
   auth: open('DATABASE_URL_AUTH'),
   sender: smtpSender(process.env),
   webOrigin: new URL(required('WEB_ORIGIN')).origin,
+  flespi: openFlespi({ url: process.env['FLESPI_URL'], token: process.env['FLESPI_TOKEN'] }),
 };
 const worker = await startWorker(required('VALKEY_URL'), services);
 if (!services.sender) console.error("Aucun envoi d'e-mails n'est réglé : chaque e-mail échouera");
+if (!services.flespi) console.log("Flespi : aucun jeton sur ce serveur, aucune position n'est cherchée");
 console.log(`Réglages de la plateforme : ${settingsFile}`);
 console.log('Worker prêt : connecté à Valkey');
 

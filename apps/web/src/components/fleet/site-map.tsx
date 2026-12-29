@@ -1,7 +1,7 @@
 'use client';
 // Où sont les sites, et ce qui s'y trouve (mission 3.40). Un équipement est montré sur le site où il est rattaché : sa
-// position réelle n'est pas suivie, l'écran le dit. Un site jamais placé attend dans son onglet, il ne disparaît pas.
-import { positionLimits, type MapResponse, type MapSite, type MapSiteResponse } from '@nexttransit/contracts';
+// position réelle, quand il porte un boîtier GPS, est un repère à part (mission 3.44). Un site jamais placé attend dans son onglet, il ne disparaît pas.
+import { positionLimits, type MapResponse, type MapSite, type MapSiteResponse, type PositionsResponse } from '@nexttransit/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -9,9 +9,11 @@ import { Link } from '../../i18n/navigation';
 import { coordinate } from '../../lib/map-groups';
 import { card } from '../card';
 import { AlertSeverityBadge } from './alert-parts';
+import { Devices } from './devices';
 import { Done, Submit, useSubmit } from './asset-maintenance';
 import { CalendarDate, Failed, Instant, Labeled, Loading, PageHead, RefusalText, useActive, useLoad, type Active } from './common';
 import type { Coordinates } from './map-canvas';
+import { isLocated, PositionsNotice, usePins, usePositions, useTrack, VehicleList, VehiclePanel } from './vehicle-positions';
 import { ShortList, useShowView, View, Views } from './views';
 
 const MapCanvas = dynamic(() => import('./map-canvas'), { ssr: false, loading: Loading });
@@ -19,7 +21,7 @@ const MapCanvas = dynamic(() => import('./map-canvas'), { ssr: false, loading: L
 type Placed = MapSite & { position: NonNullable<MapSite['position']> };
 const isPlaced = (site: MapSite): site is Placed => site.position !== null;
 /** Ce que montre le panneau à côté de la carte. */
-type Panel = { kind: 'list'; only: string[] | null } | { kind: 'site'; id: string } | { kind: 'place'; id: string };
+type Panel = { kind: 'list'; only: string[] | null } | { kind: 'site'; id: string } | { kind: 'place'; id: string } | { kind: 'vehicles'; only: string[] } | { kind: 'vehicle'; id: string; day: string | null };
 
 /** Les nombres d'un site en une ligne : jamais « ici », toujours « sur le site ». */
 function SiteFacts({ site }: { site: MapSite }) {
@@ -47,6 +49,7 @@ export function SiteMap() {
   const views = useTranslations('Views');
   const { active, failure } = useActive();
   const { data, failure: loadFailure, reload } = useLoad<MapResponse>(active ? '/map' : null);
+  const gps = usePositions(active);
   const [panel, setPanel] = useState<Panel>({ kind: 'list', only: null });
   const [done, setDone] = useState<string | null>(null);
   const open = useCallback((next: Panel) => {
@@ -57,16 +60,18 @@ export function SiteMap() {
   if (problem) return <Failed failure={problem} />;
   if (!active || !data) return <Loading />;
   const toPlace = data.sites.filter((site) => !isPlaced(site));
+  const manages = active.permissions.includes('device.manage');
   return (
     <div className="stack">
       <PageHead title={t('title')} lead={t('lead')} />
-      <Views label={views('sections')} tabs={[{ id: 'map', label: views('tab.map') }, { id: 'unplaced', label: views('tab.unplaced') }]}>
+      <Views label={views('sections')} tabs={[{ id: 'map', label: views('tab.map') }, { id: 'unplaced', label: views('tab.unplaced') }, ...(manages ? [{ id: 'devices', label: views('tab.devices') }] : [])]}>
         <View id="map">
           <section {...card('asset')} aria-labelledby="map-title">
             <h2 id="map-title">{t('mapTitle')}</h2>
-            <p className="hint">{t('noTracking')}</p>
+            <PositionsNotice mayRead={gps.mayRead} positions={gps.positions} failure={gps.failure} active={active} />
             <MapAndPanel
               data={data}
+              positions={gps.positions}
               active={active}
               panel={panel}
               done={done}
@@ -82,6 +87,11 @@ export function SiteMap() {
         <View id="unplaced" count={toPlace.filter(({ canPlace }) => canPlace).length}>
           <Unplaced sites={toPlace} total={data.sites.length} onPlace={(id) => { open({ kind: 'place', id }); }} />
         </View>
+        {manages && (
+          <View id="devices">
+            <Devices active={active} onChange={gps.reload} />
+          </View>
+        )}
       </Views>
     </div>
   );
@@ -91,6 +101,7 @@ export function SiteMap() {
 
 function MapAndPanel({
   data,
+  positions,
   active,
   panel,
   done,
@@ -98,6 +109,8 @@ function MapAndPanel({
   onSaved,
 }: {
   data: MapResponse;
+  /** `null` : pas le droit de voir les positions, ou pas encore lues. */
+  positions: PositionsResponse | null;
   active: Active;
   panel: Panel;
   done: string | null;
@@ -107,7 +120,13 @@ function MapAndPanel({
   const t = useTranslations('Map');
   const [draft, setDraft] = useState<{ id: string; at: Coordinates | null } | null>(null);
   const placed = useMemo(() => data.sites.filter(isPlaced), [data.sites]);
-  const site = panel.kind === 'list' ? undefined : data.sites.find(({ id }) => id === panel.id);
+  const site = panel.kind === 'site' || panel.kind === 'place' ? data.sites.find(({ id }) => id === panel.id) : undefined;
+  const vehicles = usePins(positions, active.timeZone);
+  const vehicle = panel.kind === 'vehicle' ? positions?.vehicles.find(({ assetId }) => assetId === panel.id) : undefined;
+  const trip = useTrack(active, positions, panel.kind === 'vehicle' ? panel : null);
+  const { legs, day } = trip;
+  const chosenId = vehicle?.assetId;
+  const track = useMemo(() => (legs && chosenId ? { key: `${chosenId} ${day ?? ''}`, legs } : null), [legs, chosenId, day]);
   const placingId = panel.kind === 'place' ? panel.id : null;
   /** Le brouillon d'un autre site ne sert pas à celui-ci : il commence à la position connue. */
   const at = placingId === null ? null : draft?.id === placingId ? draft.at : (site?.position ?? null);
@@ -142,6 +161,8 @@ function MapAndPanel({
   );
   const onSelect = useCallback((id: string) => { answer({ kind: 'site', id }); }, [answer]);
   const onGroup = useCallback((only: string[]) => { answer({ kind: 'list', only }); }, [answer]);
+  const onVehicle = useCallback((id: string) => { answer({ kind: 'vehicle', id, day: null }); }, [answer]);
+  const onVehicles = useCallback((only: string[]) => { answer({ kind: 'vehicles', only }); }, [answer]);
   const onPlace = useCallback((position: Coordinates) => { if (placingId !== null) setDraft({ id: placingId, at: position }); }, [placingId]);
   return (
     <>
@@ -153,10 +174,14 @@ function MapAndPanel({
               key={data.background.version}
               background={data.background}
               sites={pins}
-              selected={panel.kind === 'site' ? panel.id : null}
+              vehicles={vehicles}
+              selected={panel.kind === 'site' || panel.kind === 'vehicle' ? panel.id : null}
+              track={track}
               placing={placing}
               onSelect={onSelect}
               onGroup={onGroup}
+              onVehicle={onVehicle}
+              onVehicles={onVehicles}
               onPlace={onPlace}
             />
             <MapCredit dataFrom={data.background.dataFrom} />
@@ -181,9 +206,24 @@ function MapAndPanel({
               }}
             />
           ) : panel.kind === 'site' && site ? (
-            <SitePanel key={site.id} site={site} active={active} onOpen={onOpen} onSaved={onSaved} />
+            <SitePanel key={site.id} site={site} positions={positions} active={active} onOpen={onOpen} onSaved={onSaved} />
+          ) : vehicle && positions ? (
+            <>
+              <BackToList onOpen={onOpen} />
+              <VehiclePanel key={vehicle.assetId} vehicle={vehicle} positions={positions} trip={trip} active={active} onDay={(chosen) => { onOpen({ kind: 'vehicle', id: vehicle.assetId, day: chosen }); }} />
+            </>
+          ) : panel.kind === 'vehicles' && positions ? (
+            <>
+              <BackToList onOpen={onOpen} />
+              <VehicleList positions={positions} only={panel.only} active={active} onOpen={(id) => { onOpen({ kind: 'vehicle', id, day: null }); }} />
+            </>
           ) : (
-            <PlacedList sites={placed} only={panel.kind === 'list' ? panel.only : null} onOpen={onOpen} />
+            <>
+              <PlacedList sites={placed} only={panel.kind === 'list' ? panel.only : null} onOpen={onOpen} />
+              {positions && positions.mode !== 'DISABLED' && (panel.kind !== 'list' || panel.only === null) && (
+                <VehicleList positions={positions} only={null} active={active} onOpen={(id) => { onOpen({ kind: 'vehicle', id, day: null }); }} />
+              )}
+            </>
           )}
         </div>
       </div>
@@ -253,7 +293,7 @@ function BackToList({ onOpen }: { onOpen: (panel: Panel) => void }) {
 
 // ————— Un site —————
 
-function SitePanel({ site, active, onOpen, onSaved }: { site: MapSite; active: Active; onOpen: (panel: Panel) => void; onSaved: (id: string, text: string) => Promise<void> }) {
+function SitePanel({ site, positions, active, onOpen, onSaved }: { site: MapSite; positions: PositionsResponse | null; active: Active; onOpen: (panel: Panel) => void; onSaved: (id: string, text: string) => Promise<void> }) {
   const t = useTranslations('Map');
   const { data, failure } = useLoad<MapSiteResponse>(`/map/sites/${site.id}`);
   const { busy, refusal, send } = useSubmit();
@@ -265,7 +305,7 @@ function SitePanel({ site, active, onOpen, onSaved }: { site: MapSite; active: A
       </h3>
       {failure && <Failed failure={failure} />}
       {!data && !failure && <Loading />}
-      {data && <SiteContent data={data} active={active} />}
+      {data && <SiteContent data={data} positions={positions} active={active} onOpen={onOpen} />}
       {site.position !== null ? (
         <p className="hint">{t.rich('placedOn', { date: () => <Instant value={site.position?.placedAt ?? null} timeZone={active.timeZone} /> })}</p>
       ) : (
@@ -316,8 +356,11 @@ function AlertLinks({ alerts }: { alerts: AlertLine[] }) {
   );
 }
 
-function SiteContent({ data, active }: { data: MapSiteResponse; active: Active }) {
+function SiteContent({ data, positions, active, onOpen }: { data: MapSiteResponse; positions: PositionsResponse | null; active: Active; onOpen: (panel: Panel) => void }) {
   const t = useTranslations('Map');
+  const gps = useTranslations('Positions');
+  /** Il a une position GPS : l'écran ne dit plus qu'il est sur le site, seulement qu'il y est rattaché. */
+  const located = new Set<string>(positions?.vehicles.filter(isLocated).map(({ assetId }) => assetId));
   const instant = (value: string) => () => <Instant value={value} timeZone={active.timeZone} />;
   /** Un même contrat peut avoir plusieurs alertes : il n'est nommé qu'une fois. */
   const others = [...new Set(data.otherAlerts.map(({ label }) => label))].map((label) => ({ label, alerts: data.otherAlerts.filter((one) => one.label === label) }));
@@ -338,12 +381,17 @@ function SiteContent({ data, active }: { data: MapSiteResponse; active: Active }
                     (<bdi>{one.className}</bdi>)
                   </span>
                   {one.transfer === null ? (
-                    <span className="sub">{t('here')}</span>
+                    <span className="sub">{located.has(one.assetId) ? gps('attachedHere') : t('here')}</span>
                   ) : (
                     <span className="sub">
                       <span className="badge document-expiring">{t.rich('transferTo', { site: () => <bdi>{one.transfer?.to.name}</bdi> })}</span>{' '}
                       {t.rich('since', { date: instant(one.transfer.departedAt) })}
                     </span>
+                  )}
+                  {located.has(one.assetId) && (
+                    <button type="button" className="link" onClick={() => { onOpen({ kind: 'vehicle', id: one.assetId, day: null }); }}>
+                      {gps('seePosition')}
+                    </button>
                   )}
                   {one.stoppedSince !== null && (
                     <span className="sub">

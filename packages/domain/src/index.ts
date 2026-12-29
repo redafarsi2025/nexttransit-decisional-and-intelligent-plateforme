@@ -47,6 +47,9 @@ export type KpiResultId = Id<'KpiResultId'>;
 export type AttachmentId = Id<'AttachmentId'>;
 export type AlertId = Id<'AlertId'>;
 export type RuleExceptionId = Id<'RuleExceptionId'>;
+/** Un boîtier GPS, et le temps qu'il passe sur un véhicule. */
+export type DeviceId = Id<'DeviceId'>;
+export type DeviceMappingId = Id<'DeviceMappingId'>;
 
 /**
  * Forme canonique d'un code saisi ou importé (identifiant interne, immatriculation, châssis) : espaces de bord

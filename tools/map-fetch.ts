@@ -1,9 +1,10 @@
 // Dépose le fond de carte de l'Algérie à côté du .env : un seul fichier, découpé dans la carte du jour de Protomaps.
 // Usage : pnpm map:fetch [AAAAMMJJ]. Mode d'emploi : infra/map/README.md
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { root } from './database.ts';
+import { writeEnvValue } from './env-file.ts';
 
 const folder = join(root, 'infra/map');
 const { builds, daysKept, image, region, maxZoom } = JSON.parse(readFileSync(join(folder, 'source.json'), 'utf8')) as {
@@ -65,12 +66,7 @@ try {
 renameSync(join(target, part), join(target, file));
 chmodSync(join(target, file), 0o644);
 
-const kept = readFileSync(envFile, 'utf8').replace(/^MAP_FILE=.*\r?\n?/gm, '');
-// Écrit à côté puis renommé : un arrêt au mauvais moment ne coupe pas le fichier des secrets.
-const settingsFile = realpathSync(envFile);
-writeFileSync(`${settingsFile}.part`, `${kept}${kept.endsWith('\n') ? '' : '\n'}MAP_FILE='${join(target, file)}'\n`, { mode: 0o600 });
-chmodSync(`${settingsFile}.part`, statSync(settingsFile).mode);
-renameSync(`${settingsFile}.part`, settingsFile);
+writeEnvValue(envFile, 'MAP_FILE', join(target, file));
 
 // Les cartes précédentes de cet outil, et seulement elles. L'API qui tourne peut encore tenir la sienne.
 for (const old of readdirSync(target)) {

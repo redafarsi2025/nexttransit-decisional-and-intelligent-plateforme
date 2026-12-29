@@ -23,6 +23,7 @@
     "@nexttransit/maintenance": "workspace:*",
     "@nexttransit/settings": "workspace:*",
     "@nexttransit/sync": "workspace:*",
+    "@nexttransit/telemetry": "workspace:*",
     "bullmq": "6.9.0",
     "ioredis": "6.2.0",
     "nodemailer": "10.6.8",

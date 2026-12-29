@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Méthode | Parcours des flux du premier lot, avec les six familles STRIDE |
-| Portée | Application web, API, jobs, base, fichiers, saisie mobile, imports, sauvegardes. Hors portée : Traccar et Flespi, dont les menaces s'ajoutent ici avec la mission 3.44, avant son code |
+| Portée | Application web, API, jobs, base, fichiers, saisie mobile, imports, sauvegardes, réception des positions par Flespi (3.44, partie 1). Hors portée : Traccar, dont les menaces s'ajoutent ici avec la partie 2 de la 3.44, avant son code |
 | Révision | À chaque gate et à chaque changement d'architecture |
 | État | À signer par Redha |
 
@@ -64,6 +64,13 @@ Navigateur ou téléphone → API → base. API → file de tâches → jobs →
 | T-29 | Fuite d'une clé de chiffrement | Divulgation | Haute | Clés hors du dépôt et de la base, rotation, procédure de remplacement | Exercice, G7 |
 | T-30 | Abus d'une fonction de base étroite | Élévation | Critique | Liste fermée, `search_path` fixé, un test d'abus par fonction | E-06 |
 | T-31 | Rôle créé ou modifié par un client pour gagner des droits, un site ou un plafond | Élévation | Haute | Droit sur tout le client, tous les droits du rôle avant et après, rôle porté non modifiable, plafond comparé, journal | Essais de la mission 3.45 |
+| T-32 | Un client déclare le numéro du boîtier d'un autre pour lire ses positions | Divulgation | Critique | Seul l'exploitant de la plateforme attribue un boîtier à un client, par une commande sur le serveur ; un numéro n'a qu'un client à la fois ; le client choisit seulement le véhicule qui le porte | Essais de la mission 3.44 |
+| T-33 | Une position va au mauvais client ou au mauvais véhicule, après un boîtier déplacé ou une trame en retard | Divulgation, altération | Critique | Client et véhicule lus dans nos périodes datées, à l'heure de la mesure, jamais dans le message reçu ; clés étrangères composites et RLS | Essais de la mission 3.44, E-01 |
+| T-34 | Position d'un vrai client reçue ou affichée avant les formalités de la loi 18-07 | Divulgation | Critique | Tout client est réel par défaut ; la base refuse une position à un client qui n'est pas déclaré fictif ; mode éteint au départ | S-21 et essais de la mission 3.44 |
+| T-35 | Jeton Flespi volé dans le dépôt, un journal, une conversation ou sur le serveur | Divulgation | Haute | Jeton à droits limités, lecture seule des messages ; saisi sur le serveur sans s'afficher, gardé hors du dépôt, jamais écrit dans une erreur ; remplaçable | Essais de la mission 3.44, contrôle des secrets |
+| T-36 | Trame fausse, future, illisible ou trop longue ; flot de messages | Altération, déni de service | Haute | Trame jugée champ par champ, heure future refusée, numéro inconnu mis à part sans sa position, taille et nombre de pages limités ; une position d'essai ne touche ni alerte, ni indicateur, ni compteur | Essais de la mission 3.44, S-21 |
+| T-37 | Réponse de Flespi, ou d'un serveur qui se fait passer pour lui, utilisée pour atteindre le réseau interne | Élévation | Haute | Adresse fixée sur le serveur, jamais reçue d'un utilisateur ; https obligatoire hors de la machine ; aucune redirection suivie ; délai et taille de réponse limités | Essais de la mission 3.44 |
+| T-38 | Salarié du client qui suit un conducteur sans raison | Divulgation, répudiation | Haute | Droit à part pour lire les positions, périmètre du site, lecture inscrite au carnet par la base ; vitesse ni demandée ni gardée | Essais de la mission 3.44, S-04 |
 | T-24 | Agent de développement qui envoie du code défectueux | Altération | Haute | Contrôleur séparé, contrôles relancés, fusion humaine | `docs/agents.md` |
 
 ## 5. Risques acceptés pour le moment

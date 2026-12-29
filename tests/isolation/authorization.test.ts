@@ -68,6 +68,7 @@ beforeAll(async () => {
       ('ESSAI_ROLES', 'decision_action.execute'),
       ('ESSAI_ROLES', 'alert.read'), ('ESSAI_ROLES', 'alert.treat'),
       ('ESSAI_ROLES', 'assignment.read'), ('ESSAI_ROLES', 'assignment.manage'),
+      ('ESSAI_ROLES', 'position.read'), ('ESSAI_ROLES', 'device.manage'),
       ('ESSAI_SUPPORT', 'support.grant'), ('ESSAI_MEMBRES', 'member.manage');`);
   world = await buildWorld();
 });

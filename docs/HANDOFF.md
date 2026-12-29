@@ -40,7 +40,8 @@
 | 3.12 Six règles CAE et cinq indicateurs | Fusionnée dans `main` (demande 60, le 28/12/2026) ; fiche `docs/missions/3.12-six-regles-cae-et-indicateurs.md`. Débloque la 3.29 première partie, la 3.23 seconde partie, la fin de la 3.22 et la 3.14 |
 | 3.8 Saisie sans réseau et code QR | Fusionnée dans `main` (demande 62, le 28/12/2026) ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41. |
 | 3.29 Accueil de chacun, première partie | Fusionnée dans `main` (demande 64, le 28/12/2026) ; fiche `docs/missions/3.29-accueil-de-chacun.md`. Une nouvelle liste à traiter ajoute sa carte à `home.ts` (contrats) et sa condition dans son module, la même pour le nombre et la liste |
-| 3.40 Carte des sites et des équipements | Fusionnée dans `main` (demande 68, le 28/12/2026) ; fiche `docs/missions/3.40-carte-des-sites.md`. Demande `pnpm db:init`, puis `pnpm map:fetch` (250 Mo) sur chaque machine. Suite : 3.44, puis 3.39 |
+| 3.40 Carte des sites et des équipements | Fusionnée dans `main` (demande 68, le 28/12/2026) ; fiche `docs/missions/3.40-carte-des-sites.md`. Demande `pnpm db:init`, puis `pnpm map:fetch` (250 Mo) sur chaque machine |
+| 3.44 Positions GPS, première partie (Flespi) | Fusionnée dans `main` (demande 69, le 29/12/2026) ; fiche `docs/missions/3.44-positions-gps-partie-1.md`. Demande `pnpm db:init` ; essai réel : `infra/gps/README.md`. Suite : 3.46 à 3.49, puis seconde partie (Traccar), puis 3.39 |
 
 ## Étape 3 en cours
 
@@ -98,7 +99,8 @@ pnpm db:init && pnpm dev             # seulement pour voir le produit tourner
 - Un module écrit ses événements par `recordEvent` et la consultation de données personnelles par `recordProcessing` (`packages/database`). Un nouveau contenu d'événement : `pnpm build && pnpm events:lock` ; une version verrouillée ne change plus.
 - Une migration déjà dans `main` ne change plus. Après une retouche permise : `pnpm db:seal`.
 - Aucune table partitionnée pour l'instant : incompatible avec `UNIQUE (tenant_id, id)`.
-- Carte : le fond est un fichier hors du dépôt (`MAP_FILE`, `infra/map/README.md`). Sans lui, l'écran montre la liste des sites ; les essais fabriquent le leur (`tests/isolation/basemap.ts`). Un équipement n'a pas de position : il est « sur le site », jamais « ici ».
+- Carte : le fond est un fichier hors du dépôt (`MAP_FILE`, `infra/map/README.md`). Sans lui, l'écran montre la liste des sites ; les essais fabriquent le leur (`tests/isolation/basemap.ts`). Sans boîtier, un équipement est « sur le site », jamais « ici ».
+- Positions GPS (3.44) : le véhicule d'une position ne se range jamais, il se lit dans `telemetry.device_mapping` à l'heure de la mesure. Toute lecture passe par `lastPositions` ou `dayTrack`, qui l'inscrivent au carnet (`recordRepeatedReading`). Un client est réel tant que `telemetry.tenant_setting` ne dit pas le contraire, et la base refuse alors toute position : un essai passe par `setTenantMode` (`tools/telemetry-settings.ts`). Aucune alerte, aucun indicateur ne lit `telemetry` (S-21). Le faux Flespi des essais est `tests/isolation/flespi.ts`.
 - Une permission de lecture finit par `.read` ; elle ouvre aussi les sites fermés, qui se lisent mais ne se modifient plus.
 - `pnpm db:seal` n'écrase jamais une empreinte : après une retouche d'une migration encore hors de `main`, retirer sa ligne de `database/migrations.sha256.json` puis relancer `pnpm db:seal`. Une base de `db:init` déjà migrée ne rejoue pas une migration retouchée : `docker compose -p nexttransit … down -v` puis `pnpm db:init`.
 - Un administrateur doit activer son second facteur avant d'entrer chez son client : les aides d'essai (`tests/isolation/product.ts`, `signUp`) le font déjà.
