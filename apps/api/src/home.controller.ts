@@ -86,7 +86,7 @@ export class HomeController {
 }
 
 
-type ChangeRow = { eventType: HomeChangeEventType; id: string; recordedAt: Date };
+type ChangeRow = { eventType: HomeChangeEventType; id: string; subject: string; recordedAt: Date };
 
 /**
  * Le fil V1 ne lit que l'outbox du client et les objets dont la personne peut lire le périmètre.
