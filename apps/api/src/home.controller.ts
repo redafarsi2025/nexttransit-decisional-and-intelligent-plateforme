@@ -7,6 +7,7 @@ import { shiftDay, sql, tenantPeriod, tenantToday, type TenantTransaction } from
 import { alertTriage, awaitedAlerts, awaitedCases, awaitedFollowUp, rulesChecked } from '@nexttransit/decision';
 import type { Permission, Session } from '@nexttransit/identity';
 import { highlightedIndicators } from '@nexttransit/kpi';
+import type { DecisionCaseId } from '@nexttransit/domain';
 import {
   awaitedServices,
   countServicePlans,
@@ -178,7 +179,7 @@ async function pilotageOf(
   let outcomesTruncated = false;
   if (outcomesVisible) {
     const { rows } = await sql<{
-      caseId: string;
+      caseId: DecisionCaseId;
       number: number;
       result: 'CONFIRMED' | 'NOT_CONFIRMED' | 'NOT_MEASURABLE';
       reviewedAt: Date;
