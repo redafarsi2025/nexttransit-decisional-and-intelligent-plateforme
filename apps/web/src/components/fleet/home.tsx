@@ -152,6 +152,8 @@ function changeHref(eventType: HomeChangeEventType, id: string): string {
     case 'OutcomeRecorded':
       return `/decision-cases/${id}?view=follow`;
   }
+  const unreachable: never = eventType;
+  return unreachable;
 }
 
 function changeLabel(eventType: HomeChangeEventType, t: ReturnType<typeof useTranslations<'Overview.pilotage'>>): string {
@@ -175,6 +177,8 @@ function changeLabel(eventType: HomeChangeEventType, t: ReturnType<typeof useTra
     case 'OutcomeRecorded':
       return t('change.decision');
   }
+  const unreachable: never = eventType;
+  return unreachable;
 }
 
 function PilotageChanges({ data, active }: { data: HomeResponse['pilotage']; active: Active }) {
