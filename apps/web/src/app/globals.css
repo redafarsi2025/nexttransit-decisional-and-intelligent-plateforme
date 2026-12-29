@@ -205,6 +205,7 @@ h3 { font-size: 1rem; margin-block: 1.25rem 0.5rem; }
 .decision-nav__expand:hover, .decision-nav__expand[aria-expanded='true'] { background: var(--accent-wash); color: var(--accent); }
 .decision-nav__expand svg { inline-size: 0.8rem; block-size: 0.8rem; transition: transform 120ms ease; }
 .decision-nav__expand[aria-expanded='true'] svg { transform: rotate(180deg); }
+.app-nav .decision-nav__submenu { display: grid; }
 .decision-nav__submenu { position: absolute; inset-block-start: calc(100% + 0.35rem); inset-inline-start: 0; z-index: 20; display: grid; gap: 0.15rem; min-inline-size: 15rem; max-inline-size: min(21rem, 90vw); margin: 0; padding: 0.45rem; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 12px 28px rgb(15 23 42 / 12%); }
 .decision-nav__submenu[hidden] { display: none !important; }
 .decision-nav__submenu a { display: block; padding: 0.55rem 0.7rem; border-radius: var(--radius-sm); color: var(--ink-soft); font-size: 0.9rem; font-weight: 500; line-height: 1.35; text-decoration: none; white-space: normal; }

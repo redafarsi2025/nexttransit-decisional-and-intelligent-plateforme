@@ -18,7 +18,7 @@ describe('navigation centrée sur les décisions', () => {
     expect(signals?.items.map(({ href }) => href)).toEqual(['/alerts', '/exceptions']);
 
     const actions = visibleNavigation(['work_order.execute']).find(({ id }) => id === 'actions');
-    expect(actions?.items.map(({ href }) => href)).toEqual(['/work-orders']);
+    expect(actions?.items.map(({ href }) => href)).toEqual(['/work-orders', '/field']);
   });
 
   it('n’invente aucun lien et conserve les adresses historiques', () => {
