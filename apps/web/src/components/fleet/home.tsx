@@ -2,7 +2,7 @@
 // Accueil de chaque personne, première partie (§31.5, §31.7, §31.8 ; mission 3.29) : d'abord ce qui attend un geste d'elle,
 // dans son périmètre. Chaque nombre s'ouvre sur ses lignes. Une carte vide ne prend pas de place, mais elle se dit ; ce que
 // l'accueil ne peut pas vérifier se dit aussi : l'absence d'alerte n'est jamais présentée comme une bonne nouvelle.
-import { listLimits, type HomeCard, type HomeCardOf, type HomeResponse, type HomeStep } from '@nexttransit/contracts';
+import { listLimits, type HomeCard, type HomeCardOf, type HomeChangeEventType, type HomeResponse, type HomeStep } from '@nexttransit/contracts';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Link } from '../../i18n/navigation';
@@ -103,6 +103,147 @@ function gapsOf(one: HomeCard) {
   return [];
 }
 
+
+/** Le fil ne montre que les sources explicitement couvertes par l'API. */
+function ProcessChain() {
+  const t = useTranslations('Overview.pilotage');
+  const steps = [
+    { key: 'data', href: '/assets' },
+    { key: 'evidence', href: '/documents' },
+    { key: 'signals', href: '/signals' },
+    { key: 'decisions', href: '/decision-cases' },
+    { key: 'actions', href: '/work-orders' },
+    { key: 'results', href: '/decision-cases/follow-up' },
+  ] as const;
+  return (
+    <nav aria-label={t('chainTitle')}>
+      <ol className="pilotage-chain">
+        {steps.map(({ key, href }, index) => (
+          <li key={key}>
+            <Link href={href}>
+              <span className="pilotage-chain__index">{String(index + 1).padStart(2, '0')}</span>
+              <span>{t(`chain.${key}`)}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+function changeHref(eventType: HomeChangeEventType, id: string): string {
+  switch (eventType) {
+    case 'AssetCreated':
+    case 'AssetImported':
+    case 'AssetLifecycleChanged':
+      return `/assets/${id}?view=state`;
+    case 'WorkOrderProposed':
+    case 'WorkOrderApproved':
+    case 'WorkStarted':
+    case 'WorkPaused':
+    case 'WorkSubmittedForVerification':
+    case 'WorkOrderCancelled':
+    case 'WorkOrderClosed':
+    case 'VehicleReleased':
+      return `/work-orders/${id}`;
+    case 'DecisionCaseOpened':
+    case 'DecisionApproved':
+    case 'ActionValidated':
+    case 'OutcomeRecorded':
+      return `/decision-cases/${id}?view=follow`;
+  }
+}
+
+function changeLabel(eventType: HomeChangeEventType, t: ReturnType<typeof useTranslations<'Overview.pilotage'>>): string {
+  switch (eventType) {
+    case 'AssetCreated':
+    case 'AssetImported':
+    case 'AssetLifecycleChanged':
+      return t('change.asset');
+    case 'WorkOrderProposed':
+    case 'WorkOrderApproved':
+    case 'WorkStarted':
+    case 'WorkPaused':
+    case 'WorkSubmittedForVerification':
+    case 'WorkOrderCancelled':
+    case 'WorkOrderClosed':
+    case 'VehicleReleased':
+      return t('change.workOrder');
+    case 'DecisionCaseOpened':
+    case 'DecisionApproved':
+    case 'ActionValidated':
+    case 'OutcomeRecorded':
+      return t('change.decision');
+  }
+}
+
+function PilotageChanges({ data, active }: { data: HomeResponse['pilotage']; active: Active }) {
+  const t = useTranslations('Overview.pilotage');
+  const sourceNames = data.coveredSources.map((source) => {
+    switch (source) {
+      case 'ASSETS': return t('source.assets');
+      case 'WORK_ORDERS': return t('source.workOrders');
+      case 'DECISIONS': return t('source.decisions');
+    }
+  });
+  return (
+    <section {...card('evidence')} data-wide aria-labelledby="home-pilotage-changes">
+      <h2 id="home-pilotage-changes">{t('changesTitle')}</h2>
+      <p className="hint">{t('changesLead')} <Instant value={data.changesFrom} timeZone={active.timeZone} /></p>
+      {sourceNames.length > 0 && <p className="hint">{t('coverage', { sources: sourceNames.join(' · ') })}</p>}
+      {sourceNames.length === 0 ? (
+        <p className="muted">{t('noReadableSource')}</p>
+      ) : data.changes.length === 0 ? (
+        <p className="muted">{t('noChanges')}</p>
+      ) : (
+        <ul className="home-lines">
+          {data.changes.map((one, index) => (
+            <li key={`${one.eventType} ${one.id} ${one.recordedAt} ${String(index)}`}>
+              <Link href={changeHref(one.eventType, one.id)}>{changeLabel(one.eventType, t)}</Link>
+              <span className="sub"><Instant value={one.recordedAt} timeZone={active.timeZone} /></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.changesTruncated && <p className="hint">{t('truncated', { count: listLimits.homeLines })}</p>}
+    </section>
+  );
+}
+
+function PilotageOutcomes({ data, active }: { data: HomeResponse['pilotage']; active: Active }) {
+  const t = useTranslations('Overview.pilotage');
+  if (!data.outcomesVisible) return null;
+  const resultText = (result: HomeResponse['pilotage']['outcomes'][number]['result']) => {
+    switch (result) {
+      case 'CONFIRMED': return t('result.confirmed');
+      case 'NOT_CONFIRMED': return t('result.notConfirmed');
+      case 'NOT_MEASURABLE': return t('result.notMeasurable');
+    }
+  };
+  return (
+    <section {...card('decision')} data-wide aria-labelledby="home-pilotage-outcomes">
+      <h2 id="home-pilotage-outcomes">{t('outcomesTitle')}</h2>
+      <p className="hint">{t('outcomesLead')}</p>
+      {data.outcomes.length === 0 ? (
+        <p className="muted">{t('noOutcomes')}</p>
+      ) : (
+        <ul className="home-lines">
+          {data.outcomes.map((one) => (
+            <li key={one.caseId}>
+              <Link href={`/decision-cases/${one.caseId}?view=follow`}>{t('caseNumber', { number: one.number })}</Link>
+              {' · '}
+              <span className="badge">{resultText(one.result)}</span>
+              <span className="sub"><Instant value={one.reviewedAt} timeZone={active.timeZone} /></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.outcomesTruncated && <p className="hint">{t('truncated', { count: listLimits.homeLines })}</p>}
+      <p><Link href="/decision-cases/follow-up">{t('allOutcomes')}</Link></p>
+    </section>
+  );
+}
+
 export function Home() {
   const t = useTranslations('Overview');
   const { active, failure } = useActive();
@@ -123,9 +264,13 @@ export function Home() {
           {t('refresh')}
         </button>
       </PageHead>
+      <ProcessChain />
       <Triage triage={data.triage} />
       {data.start && <Start steps={data.start} empty={data.cards.filter((one) => !waits(one))} />}
+      <h2 className="home-section-title">{t('pilotage.pendingTitle')}</h2>
       <Cards data={data} active={active} />
+      <PilotageChanges data={data.pilotage} active={active} />
+      <PilotageOutcomes data={data.pilotage} active={active} />
     </div>
   );
 }
