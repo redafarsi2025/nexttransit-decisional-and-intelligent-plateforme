@@ -116,14 +116,8 @@ async function pilotageOf(
     batches.push(rows);
   }
 
-  const orderPermissions = ['work_order.propose', 'work_order.manage', 'work_order.execute', 'work_order.release'] as const;
-  const heldOrderPermissions = orderPermissions.filter((permission) => heldPermissions.has(permission));
-  if (heldOrderPermissions.length > 0) {
+  if (heldPermissions.has('asset.read')) {
     coveredSources.push('WORK_ORDERS');
-    const visibleOrderNodes = sql`(${sql.join(
-      heldOrderPermissions.map((permission) => sql`org_scope IN ${reader.maintenance.visibleNodes(permission)}`),
-      sql` OR `,
-    )})`;
     const { rows } = await sql<ChangeRow>`
       SELECT event_type AS "eventType", aggregate_id AS id, recorded_at AS "recordedAt"
       FROM events.outbox_event
@@ -138,7 +132,7 @@ async function pilotageOf(
           'WorkOrderClosed',
           'VehicleReleased',
         ]}::text[])
-        AND ${visibleOrderNodes}
+        AND org_scope IN ${reader.maintenance.visibleNodes('asset.read')}
         AND recorded_at >= ${period.from} AND recorded_at < ${period.to}
       ORDER BY recorded_at DESC, id DESC LIMIT ${limit + 1}`.execute(transaction);
     batches.push(rows);
