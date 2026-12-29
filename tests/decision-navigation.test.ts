@@ -31,10 +31,24 @@ describe('navigation centrée sur les décisions', () => {
     expect(new Set(links).size).toBe(links.length);
   });
 
-  it('dissimule les réglages et les plafonds aux personnes sans droits de gestion', () => {
-    const links = visibleNavigation(['asset.read']).flatMap(({ items }) => items.map(({ href }) => href));
-    expect(links).not.toContain('/alerts/rules');
-    expect(links).not.toContain('/decision-cases/limits');
-    expect(links).not.toContain('/expenses/settings');
+  it('laisse visibles les écrans de lecture sans exposer les actions de gestion', () => {
+    const readOnly = visibleNavigation(['asset.read', 'decision_case.read', 'alert.read', 'expense.read', 'downtime_cost.read']);
+    const links = readOnly.flatMap(({ items }) => items.map(({ href }) => href));
+    expect(links).toContain('/alerts/rules');
+    expect(links).toContain('/decision-cases/limits');
+    expect(links).toContain('/expenses/settings');
+    expect(links).toContain('/preventive');
+    expect(links).toContain('/preventive/plans');
+    expect(links).toContain('/custody');
+    expect(links).toContain('/inspections/points');
+    expect(links).toContain('/documents/settings');
+    expect(links).toContain('/downtime/rates');
+    expect(links).toContain('/indicators');
+    expect(links).not.toContain('/alerts/new');
+  });
+
+  it('garde les pages de lecture des indicateurs accessibles sans le droit de les configurer', () => {
+    const links = visibleNavigation([]).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(links).toContain('/indicators');
   });
 });
