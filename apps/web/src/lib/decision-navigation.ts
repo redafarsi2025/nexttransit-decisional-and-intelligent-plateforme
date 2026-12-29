@@ -21,6 +21,8 @@ export interface MenuItem {
   requires?: readonly string[];
   /** Tous ces droits sont nécessaires, en complément de `requires`. */
   requiresAll?: readonly string[];
+  /** Au moins un groupe doit être entièrement détenu (OU entre groupes, ET dans chaque groupe). */
+  requiresAnyOf?: readonly (readonly string[])[];
 }
 
 export interface MenuGroup {
@@ -39,7 +41,7 @@ export const navigationGroups: readonly MenuGroup[] = [
     id: 'signals',
     label: 'signals',
     items: [
-      { id: 'signals', label: 'signals', href: '/signals', section: 'signals', requires: ['alert.read', 'defect.triage', 'work_order.propose'] },
+      { id: 'signals', label: 'signals', href: '/signals', section: 'signals', requiresAnyOf: [['alert.read'], ['asset.read', 'defect.triage'], ['asset.read', 'work_order.propose']] },
       { id: 'alerts', label: 'alerts', href: '/alerts', section: 'alerts', requires: ['alert.read'] },
       { id: 'exceptions', label: 'exceptions', href: '/exceptions', section: 'alerts', requires: ['alert.read'] },
       { id: 'triage', label: 'triage', href: '/work-orders?view=triage', section: 'triage', requires: ['defect.triage', 'work_order.propose'], requiresAll: ['asset.read'] },
@@ -109,9 +111,10 @@ export const navigationGroups: readonly MenuGroup[] = [
 export function visibleNavigation(permissions: readonly string[]) {
   const held = new Set(permissions);
   return navigationGroups.flatMap((group) => {
-    const items = group.items.filter(({ requires, requiresAll }) =>
+    const items = group.items.filter(({ requires, requiresAll, requiresAnyOf }) =>
       (!requires || requires.some((permission) => held.has(permission)))
-      && (!requiresAll || requiresAll.every((permission) => held.has(permission))),
+      && (!requiresAll || requiresAll.every((permission) => held.has(permission)))
+      && (!requiresAnyOf || requiresAnyOf.some((group) => group.every((permission) => held.has(permission)))),
     );
     const first = items.at(0);
     if (!first) return [];
