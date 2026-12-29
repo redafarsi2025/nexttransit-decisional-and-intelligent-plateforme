@@ -137,6 +137,7 @@ function OptionCard({ option, chosen, onCorrect }: { option: Option; chosen: boo
       <p className="hint">
         {t('delay', { delay: option.estimatedDelayHours === null ? c('notEstimated') : c('hours', { hours: option.estimatedDelayHours }) })}
       </p>
+      <p className="hint"><strong>{c('reversibility')}:</strong> {c('reversibilityUnknown')}</p>
       {onCorrect && (
         <button type="button" className="secondary" onClick={() => { onCorrect(option); }}>
           {t('correct')}
