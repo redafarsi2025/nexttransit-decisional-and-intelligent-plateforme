@@ -114,6 +114,7 @@ export function SignalsRegister() {
       <PageHead title={t('title')} lead={t('lead')} />
       {silent > 0 && <p className="warning" role="status">{t('silent', { count: silent })}</p>}
       <section {...card('evidence')} aria-label={t('title')}>
+        <h2>{t('title')}</h2>
         <div className="filters">
           {(['all', 'alert', 'exception', 'defect'] as const).map((value) => (
             <button key={value} type="button" className="secondary" aria-pressed={kind === value} onClick={() => { setKind(value); setSelected(null); }}>
