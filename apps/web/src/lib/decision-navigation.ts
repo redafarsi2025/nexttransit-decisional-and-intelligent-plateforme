@@ -112,7 +112,8 @@ export function visibleNavigation(permissions: readonly string[]) {
       (!requires || requires.some((permission) => held.has(permission)))
       && (!requiresAll || requiresAll.every((permission) => held.has(permission))),
     );
-    if (items.length === 0) return [];
-    return [{ ...group, items, href: items[0]!.href }];
+    const first = items.at(0);
+    if (!first) return [];
+    return [{ ...group, items, href: first.href }];
   });
 }

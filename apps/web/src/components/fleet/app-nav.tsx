@@ -115,7 +115,8 @@ export function AppNav({ current }: { current: Section }) {
       {!loading && !unavailable && (
         <ul id="decision-nav-groups" className={`decision-nav__groups ${mobileOpen ? 'open is-open' : ''}`}>
           {groups.map((group) => {
-            const first = group.items[0]!;
+            const first = group.items.at(0);
+            if (!first) return null;
             const children = group.items.slice(1);
             const active = knownRoute ? group.items.some((item) => hrefIsCurrent(item.href, pathname, queryString, groups)) : group.items.some((item) => item.section === current);
             const isExpanded = expanded === group.id;
