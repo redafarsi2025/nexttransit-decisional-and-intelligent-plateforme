@@ -522,7 +522,7 @@
   },
   "Availability": {
     "title": "Disponibilité du parc",
-    "lead": "Le temps où vos équipements pouvaient servir, d'après les immobilisations déclarées.",
+    "lead": "Le temps où vos équipements (création, import, état) pouvaient servir, d'après les immobilisations déclarées.",
     "period": {
       "title": "Période",
       "currentMonth": "Mois en cours",
@@ -943,7 +943,7 @@
     },
     "nav": {
       "cases": "Dossiers",
-      "followUp": "Suivi des décisions",
+      "followUp": "Suivi des dossiers (ouverture, décision, action, résultat)",
       "limits": "Plafonds"
     },
     "strength": {
@@ -1685,7 +1685,7 @@
         "text": "Véhicules, engins et équipements, suivis en kilomètres et en heures moteur."
       },
       "maintenance": {
-        "title": "Préventif et ordres de travail",
+        "title": "Préventif et ordres de travail (proposition, approbation, avancement, clôture)",
         "text": "Échéances, anomalies remontées du terrain, réparations et remise en service."
       },
       "decision": {
@@ -4419,9 +4419,9 @@
       "pendingTitle": "À trancher et à traiter",
       "changesTitle": "Ce qui a changé depuis hier",
       "changesLead": "Événements consignés depuis le début de la période :",
-      "coverage": "Sources suivies : {sources}. Ce fil ne couvre pas les autres modifications.",
+      "coverage": "Sources et événements sélectionnés : {sources}. Les autres types d’événements et modifications ne sont pas inclus.",
       "noReadableSource": "Aucune source de ce fil n'est lisible dans votre périmètre.",
-      "noChanges": "Aucun événement des sources suivies n'a été consigné dans votre périmètre depuis cette date. Cela ne signifie pas qu'aucun autre changement n'a eu lieu.",
+      "noChanges": "Aucun des types d’événements sélectionnés n’a été consigné dans votre périmètre depuis cette date. Cela ne signifie pas qu’aucun autre changement n’a eu lieu.",
       "truncated": "Seules les {count} dernières lignes sont affichées.",
       "change": {
         "AssetCreated": "Équipement créé",
