@@ -72,6 +72,17 @@ describe('aucune fuite entre deux clients', () => {
     );
   };
   const newAsset = (tenant: string) => make.asset(tenant as TenantId).then(({ id }) => id);
+  /** Un boîtier du client, déclaré fictif, dont la réception d'essai est ouverte. */
+  const newDevice = async (tenant: string) => {
+    const signed = { changed_by: 'Exploitant fictif', reason: 'Essai' };
+    await insert(maker, 'telemetry.platform_setting', { flespi_mode: 'TEST_ONLY', ...signed });
+    return inTenant(maker, tenant, async () => {
+      await insert(maker, 'telemetry.tenant_setting', { tenant_id: tenant, fictitious: true, flespi_mode: 'TEST_ONLY', ...signed });
+      return insert(maker, 'telemetry.device', { tenant_id: tenant, ident: randomUUID(), assigned_by: 'Exploitant fictif', proof: 'Essai' });
+    });
+  };
+  /** Une seconde entière, juste après l'attribution. */
+  const measuredNow = () => new Date(Math.ceil(Date.now() / 1000) * 1000);
   const siteOf = async (tenant: string, asset: string) => {
     const { rows } = await inTenant(maker, tenant, () =>
       maker.query<{ site: string }>(
@@ -449,6 +460,34 @@ describe('aucune fuite entre deux clients', () => {
         created_by: await newMember(tenant),
       }),
       foreign: { column: 'person_id', target: newPerson },
+    },
+    {
+      table: 'telemetry.device_mapping',
+      operations: ['SELECT', 'INSERT', 'UPDATE'],
+      updatable: 'valid_to',
+      row: async (tenant) => ({
+        device_id: await newDevice(tenant),
+        asset_id: await newAsset(tenant),
+        valid_from: new Date(),
+        created_by: await newMember(tenant),
+      }),
+      foreign: { column: 'device_id', target: newDevice },
+    },
+    {
+      table: 'telemetry.telemetry_inbox',
+      operations: [],
+      workerOperations: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+      updatable: 'state',
+      row: async (tenant) => ({ device_id: await newDevice(tenant), source: 'FLESPI', measured_at: measuredNow(), payload: '{}' }),
+      foreign: { column: 'device_id', target: newDevice },
+    },
+    {
+      table: 'telemetry.gps_position',
+      operations: ['SELECT'],
+      workerOperations: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+      updatable: 'latitude',
+      row: async (tenant) => ({ device_id: await newDevice(tenant), source: 'FLESPI', measured_at: measuredNow(), latitude: 36, longitude: 3 }),
+      foreign: { column: 'device_id', target: newDevice },
     },
     {
       table: 'iam.role_assignment',
@@ -1282,6 +1321,19 @@ describe('aucune fuite entre deux clients', () => {
       expect(found).toEqual([]);
     });
 
+    // Écrites par l'exploitant seulement : ni l'application ni le worker n'attribuent un boîtier ou n'ouvrent la réception.
+    it.each([
+      ['telemetry.tenant_setting', 'flespi_mode', () => ({ fictitious: true, flespi_mode: 'DISABLED', reason: 'Essai', changed_by: 'Exploitant fictif' })],
+      ['telemetry.device', 'released_by', () => ({ ident: randomUUID(), assigned_by: 'Exploitant fictif', proof: 'Essai' })],
+    ] as const)('%s', async (table, updatable, row) => {
+      const found = await leaks(
+        [await make.tenant(), await make.tenant()],
+        { table, operations: ['SELECT'], updatable, insert: (client, tenant) => insert(client, table, { tenant_id: tenant, ...row() }) },
+        ['SELECT'],
+      );
+      expect(found).toEqual([]);
+    });
+
     it('iam.tenant', async () => {
       const subject: TenantTableCase = {
         table: 'iam.tenant',
@@ -1294,6 +1346,7 @@ describe('aucune fuite entre deux clients', () => {
 
   // tenantLeaks essaie une clé par table : voici les autres.
   it.each([
+    ['telemetry.device_mapping', 'created_by'],
     ['org.org_node', 'created_by'],
     ['org.person', 'created_by'],
     ['org.person_policy', 'created_by'],
@@ -1746,6 +1799,7 @@ describe('aucune fuite entre deux clients', () => {
     ['maintenance.defect', 'triaged_by', "UPDATE maintenance.defect SET status = 'TRIAGED', triaged_by = $2 WHERE id = $1"],
     ['maintenance.field_conflict', 'settled_by', "UPDATE maintenance.field_conflict SET outcome = 'KEPT', settled_by = $2 WHERE id = $1"],
     ['maintenance.defect_double', 'settled_by', "UPDATE maintenance.defect_double SET verdict = 'DIFFERENT', settled_by = $2 WHERE id = $1"],
+    ['telemetry.device_mapping', 'ended_by', 'UPDATE telemetry.device_mapping SET valid_to = now(), ended_by = $2 WHERE id = $1'],
     ['maintenance.downtime_event', 'ended_by', 'UPDATE maintenance.downtime_event SET ended_at = now(), ended_by = $2 WHERE id = $1'],
   ])("la clé %s.%s ne vise pas l'autre client", async (table, _column, update) => {
     const [a, b] = [await make.tenant(), await make.tenant()];
@@ -1756,6 +1810,16 @@ describe('aucune fuite entre deux clients', () => {
     };
     expect(await attempt((await make.member(a)).id)).toBe('accepté');
     expect(await attempt((await make.member(b)).id)).toContain('23503');
+  });
+
+  it("un boîtier ne se pose pas sur l'actif d'un autre client", async () => {
+    const [a, b] = [await make.tenant(), await make.tenant()];
+    const put = async (asset: string) => {
+      const row = { tenant_id: a, ...(await cases.find((one) => one.table === 'telemetry.device_mapping')?.row(a)), asset_id: asset };
+      return verdict(() => inTenant(owner, a, () => insert(owner, 'telemetry.device_mapping', row)));
+    };
+    expect(await put(await newAsset(a))).toBe('accepté');
+    expect(await put(await newAsset(b))).toBe('23503 device_mapping_asset_fkey');
   });
 
   it("une immobilisation vise une anomalie de son client et du même actif", async () => {

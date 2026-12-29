@@ -59,6 +59,9 @@ importers:
       '@nexttransit/sync':
         specifier: workspace:*
         version: link:modules/sync
+      '@nexttransit/telemetry':
+        specifier: workspace:*
+        version: link:modules/telemetry
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -155,6 +158,9 @@ importers:
       '@nexttransit/sync':
         specifier: workspace:*
         version: link:../../modules/sync
+      '@nexttransit/telemetry':
+        specifier: workspace:*
+        version: link:../../modules/telemetry
       bullmq:
         specifier: 6.9.0
         version: 6.9.0(ioredis@6.2.0(supports-color@7.2.0))(pg@8.23.1)
@@ -255,6 +261,9 @@ importers:
       '@nexttransit/sync':
         specifier: workspace:*
         version: link:../../modules/sync
+      '@nexttransit/telemetry':
+        specifier: workspace:*
+        version: link:../../modules/telemetry
       bullmq:
         specifier: 6.9.0
         version: 6.9.0(ioredis@6.2.0(supports-color@7.2.0))(pg@8.23.1)
@@ -392,6 +401,18 @@ importers:
         version: link:../../packages/domain
 
   modules/sync:
+    dependencies:
+      '@nexttransit/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@nexttransit/database':
+        specifier: workspace:*
+        version: link:../../packages/database
+      '@nexttransit/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+
+  modules/telemetry:
     dependencies:
       '@nexttransit/contracts':
         specifier: workspace:*

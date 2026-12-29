@@ -5,9 +5,10 @@ import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { readConfig } from '../apps/api/dist/config.js';
-import { databaseUrl, root } from './database.ts';
+import { databaseUrl, root, withClient } from './database.ts';
 import { sectors } from './demo/sectors.ts';
 import { emailOf, loadDemo, persons, removeDemo, targetFaults, type LoadedTenant } from './demo/tenants.ts';
+import { setPlatformMode } from './telemetry-settings.ts';
 
 const envFile = join(root, '.env');
 const accountsFile = join(root, 'comptes-demo.txt');
@@ -60,6 +61,13 @@ async function main(): Promise<void> {
     console.log(count === 0 ? 'Aucune démonstration à retirer.' : `Démonstration retirée : ${String(count)} clients fictifs.`);
   }
   if (action === 'remove') return;
+  // Jamais réglée, la réception des positions s'ouvre en essai : seuls les clients déclarés fictifs en reçoivent.
+  const opened = await withClient(adminDatabaseUrl, async (client) => {
+    if ((await client.query('SELECT FROM telemetry.platform_setting LIMIT 1')).rowCount !== 0) return false;
+    await setPlatformMode(client, 'TEST_ONLY', { by: 'Chargement de la démonstration', reason: 'Positions fictives de la démonstration' });
+    return true;
+  });
+  if (opened) console.log('Réception des positions GPS ouverte en essai (pnpm gps status).');
   const password = demoPassword();
   const tenants = await loadDemo({ api, workerDatabaseUrl: worker, adminDatabaseUrl }, password, {
     onTenant: ({ tenantName }) => {

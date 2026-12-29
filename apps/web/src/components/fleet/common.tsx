@@ -89,7 +89,7 @@ export function useDynamic(
     | 'Import'
     | 'Expenses'
     | 'Indicators.formula'
-    | `${'Assets' | 'Import' | 'Fleet' | 'Maintenance' | 'Decision' | 'Contracts' | 'Indicators' | 'Attachments' | 'Field'}.refusal`,
+    | `${'Assets' | 'Import' | 'Fleet' | 'Maintenance' | 'Decision' | 'Contracts' | 'Indicators' | 'Attachments' | 'Field' | 'Positions'}.refusal`,
 ) {
   const t = useTranslations(namespace) as unknown as Dynamic;
   return (key: string, values?: Values): string | null => (t.has(key) ? t(key, values) : null);
@@ -123,12 +123,13 @@ export function RefusalText({ answer, tooLarge }: { answer: Answer<unknown> | nu
   const indicators = useDynamic('Indicators.refusal');
   const files = useDynamic('Attachments.refusal');
   const field = useDynamic('Field.refusal');
+  const positions = useDynamic('Positions.refusal');
   const bounds = useCitedBounds();
   if (!answer || answer.ok) return null;
   let text = errors(answer.error);
   const [module, name] = (answer.rule ?? '').split('.', 2);
   if (answer.error === 'rule_violated' && name) {
-    const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions, commercial: contracts, kpi: indicators, evidence: files, sync: field }[module ?? ''];
+    const catalog = { assets, import: imports, organization: fleet, maintenance, decision: decisions, commercial: contracts, kpi: indicators, evidence: files, sync: field, telemetry: positions }[module ?? ''];
     text = catalog?.(name, bounds) ?? text;
   }
   // Un corps trop long est coupé par l'API avant tout contrôle : pour un fichier, c'est sa taille.

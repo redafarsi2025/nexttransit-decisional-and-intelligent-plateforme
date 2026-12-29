@@ -86,8 +86,8 @@ Même contenu que la version pilote en vigueur (`docs/gate-0/09-version-pilote.m
 | **4** | **3.7** — Documents, transferts, affectations | `Fusionnée` *(demande 52, sans fichiers)* | **H** | `3.36` *(dates livrables sans fichiers si retard)* | Échéances assurance, vignette, contrôle technique |
 | **5** | **3.12** — Six règles CAE & indicateurs | `Fusionnée` *(demande 60)* | **H** | `3.2` à `3.7`, `3.25` ✅ | Verrou décisionnel du premier lot |
 | **6** | **3.8** — Saisie terrain hors ligne & code QR | `Fusionnée` *(demande 62)* | **H** | Contrats `2.3`–`3.6` | **Existentielle** : parcours ≤ 30 s, 9 tests offline obligatoires |
-| **7** | **3.29 p.1** — Accueil par rôle | `Écrite, à fusionner` | **M** | `3.1`, `3.5`, `3.12`, `3.25`, `3.35`, `3.37` | ≤ 8 cartes, arbitrages en premier |
-| **8** | **3.40**, puis **3.44**, puis **3.39** — Carte, positions GPS, distances | `3.40 fusionnée, reste à faire` | **H** | `3.7`, `3.25` ✅ ; fond de carte, compte Flespi | Priorité du porteur (28/12/2026) ; hors critères du pilote |
+| **7** | **3.29 p.1** — Accueil par rôle | `Fusionnée` *(demande 64)* | **M** | `3.1`, `3.5`, `3.12`, `3.25`, `3.35`, `3.37` | ≤ 8 cartes, arbitrages en premier |
+| **8** | **3.40**, puis **3.44**, puis **3.39** — Carte, positions GPS, distances | 3.40 fusionnée ; 3.44 première partie écrite | **H** | `3.7`, `3.25` ✅ ; fond de carte, compte Flespi | Priorité du porteur (28/12/2026) ; hors critères du pilote |
 | **9** | **3.45** — Rôles réglés par le client, invitations | `À faire` | **H** | `3.35` ✅ | Obligatoire avant le premier client réel ; passe devant la carte si une entreprise se présente, avec l'accord du porteur |
 | **10** | **3.10** — Pneus et chenilles (+ écran `3.20`) | `À faire` | **H** | `3.6`, calcul `3.20` ✅ | Uniquement si pilote **Transport & Logistique** |
 

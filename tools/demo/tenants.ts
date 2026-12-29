@@ -137,6 +137,7 @@ export async function loadDemo(
   try {
     const session = await openDemoSession(target);
     if (session.filesFault !== null) console.warn(`Aucun fichier joint dans cette démonstration : ${session.filesFault}. Recharger plus tard : pnpm demo:reset.`);
+    if (session.gpsClosed) console.warn('Aucune position GPS dans cette démonstration : la réception est éteinte. Pour en voir : pnpm gps platform TEST_ONLY, puis pnpm demo:reset.');
     try {
       for (const sector of only) {
         onTenant?.(sector);
@@ -159,6 +160,7 @@ export async function loadDemo(
           post: (person, url, body) => tenant.call(emailOf(sector, person), 'POST', url, body),
           get: (person, url) => tenant.call(emailOf(sector, person), 'GET', url),
           watch: tenant.watch,
+          gps: tenant.gps,
           attach: async (person, record, { nature, fileName, bytes }) => {
             if (session.filesFault !== null) return null;
             const body = { ...record, nature, fileName, content: bytes.toString('base64') };
