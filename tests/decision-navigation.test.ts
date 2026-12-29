@@ -32,7 +32,7 @@ describe('navigation centrée sur les décisions', () => {
   });
 
   it('laisse visibles les écrans de lecture sans exposer les actions de gestion', () => {
-    const readOnly = visibleNavigation(['asset.read', 'decision_case.read', 'alert.read', 'expense.read', 'downtime_cost.read']);
+    const readOnly = visibleNavigation(['asset.read', 'decision_case.read', 'alert.read', 'expense.read', 'downtime_cost.read', 'contract.read', 'import.read']);
     const links = readOnly.flatMap(({ items }) => items.map(({ href }) => href));
     expect(links).toContain('/alerts/rules');
     expect(links).toContain('/decision-cases/limits');
@@ -43,7 +43,21 @@ describe('navigation centrée sur les décisions', () => {
     expect(links).toContain('/inspections/points');
     expect(links).toContain('/documents/settings');
     expect(links).toContain('/downtime/rates');
+    expect(links).toContain('/assets/settings');
+    expect(links).toContain('/map');
+    expect(links).toContain('/third-parties');
+    expect(links).toContain('/imports');
     expect(links).toContain('/indicators');
+  });
+
+  it('exige à la fois la lecture du parc et un droit de tri pour ouvrir le raccourci anomalies', () => {
+    const withoutAssetRead = visibleNavigation(['defect.triage']).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(withoutAssetRead).not.toContain('/work-orders?view=triage');
+    const withBoth = visibleNavigation(['asset.read', 'defect.triage']).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(withBoth).toContain('/work-orders?view=triage');
+    const assetReader = visibleNavigation(['asset.read']).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(assetReader).toContain('/work-orders');
+    expect(assetReader).not.toContain('/work-orders?view=triage');
   });
 
   it('garde les pages de lecture des indicateurs accessibles sans le droit de les configurer', () => {
