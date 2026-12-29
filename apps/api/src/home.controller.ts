@@ -109,9 +109,10 @@ async function pilotageOf(
       SELECT e.event_type AS "eventType", a.id, a.internal_code AS subject, e.recorded_at AS "recordedAt"
       FROM events.outbox_event e
       JOIN assets.asset a ON a.tenant_id = e.tenant_id AND a.id = e.aggregate_id::uuid
+      JOIN org.operational_entity oe ON oe.tenant_id = a.tenant_id AND oe.id = a.entity_id
       WHERE e.source_module = 'assets' AND e.aggregate_type = 'asset'
         AND e.event_type = ANY (${['AssetCreated', 'AssetImported', 'AssetLifecycleChanged']}::text[])
-        AND e.org_scope IN ${reader.assets.visibleNodes('asset.read')}
+        AND oe.org_node_id IN ${reader.assets.visibleNodes('asset.read')}
         AND e.recorded_at >= ${period.from} AND e.recorded_at < ${period.to}
       ORDER BY e.recorded_at DESC, e.id DESC LIMIT ${limit + 1}`.execute(transaction);
     batches.push(rows);
@@ -125,6 +126,7 @@ async function pilotageOf(
       FROM events.outbox_event e
       JOIN maintenance.work_order w ON w.tenant_id = e.tenant_id AND w.id = e.aggregate_id::uuid
       JOIN assets.asset a ON a.tenant_id = w.tenant_id AND a.id = w.asset_id
+      JOIN org.operational_entity oe ON oe.tenant_id = a.tenant_id AND oe.id = a.entity_id
       WHERE e.source_module = 'maintenance' AND e.aggregate_type = 'work_order'
         AND e.event_type = ANY (${[
           'WorkOrderProposed',
@@ -136,7 +138,7 @@ async function pilotageOf(
           'WorkOrderClosed',
           'VehicleReleased',
         ]}::text[])
-        AND e.org_scope IN ${reader.maintenance.visibleNodes('asset.read')}
+        AND oe.org_node_id IN ${reader.maintenance.visibleNodes('asset.read')}
         AND e.recorded_at >= ${period.from} AND e.recorded_at < ${period.to}
       ORDER BY e.recorded_at DESC, e.id DESC LIMIT ${limit + 1}`.execute(transaction);
     batches.push(rows);
