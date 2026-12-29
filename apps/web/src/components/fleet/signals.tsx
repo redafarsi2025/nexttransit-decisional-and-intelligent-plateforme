@@ -2,7 +2,6 @@
 
 // Vue de travail commune : les objets restent fournis et autorisés par leurs modules propriétaires.
 import type {
-  AlertSummary,
   AlertsResponse,
   AlertDomain,
   ExceptionsResponse,
@@ -149,7 +148,7 @@ export function SignalsRegister() {
                 <dl className="facts">
                   <dt>{t('domain')}</dt><dd>{alertsText(`domain.${current.domain}`)}</dd>
                   <dt>{t('occurred')}</dt><dd><Instant value={current.date} timeZone={active.timeZone} /></dd>
-                  <dt>{t('severity')}</dt><dd>{current.severity === '—' ? current.severity : current.severity}</dd>
+                  <dt>{t('severity')}</dt><dd>{current.severity}</dd>
                   <dt>{t('status')}</dt><dd>{current.status}</dd>
                   <dt>{t('owner')}</dt><dd>{current.owner ?? alertsText('unowned')}</dd>
                 </dl>
