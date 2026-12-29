@@ -522,7 +522,7 @@
   },
   "Availability": {
     "title": "Disponibilité du parc",
-    "lead": "Le temps où vos équipements (création, import, état) pouvaient servir, d'après les immobilisations déclarées.",
+    "lead": "Le temps où vos équipements pouvaient servir, d'après les immobilisations déclarées.",
     "period": {
       "title": "Période",
       "currentMonth": "Mois en cours",
