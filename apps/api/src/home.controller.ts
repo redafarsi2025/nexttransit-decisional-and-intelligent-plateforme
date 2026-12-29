@@ -106,23 +106,27 @@ async function pilotageOf(
   if (heldPermissions.has('asset.read')) {
     coveredSources.push('ASSETS');
     const { rows } = await sql<ChangeRow>`
-      SELECT event_type AS "eventType", aggregate_id AS id, recorded_at AS "recordedAt"
-      FROM events.outbox_event
-      WHERE source_module = 'assets' AND aggregate_type = 'asset'
-        AND event_type = ANY (${['AssetCreated', 'AssetImported', 'AssetLifecycleChanged']}::text[])
-        AND org_scope IN ${reader.assets.visibleNodes('asset.read')}
-        AND recorded_at >= ${period.from} AND recorded_at < ${period.to}
-      ORDER BY recorded_at DESC, id DESC LIMIT ${limit + 1}`.execute(transaction);
+      SELECT e.event_type AS "eventType", a.id, a.internal_code AS subject, e.recorded_at AS "recordedAt"
+      FROM events.outbox_event e
+      JOIN assets.asset a ON a.tenant_id = e.tenant_id AND a.id = e.aggregate_id::uuid
+      WHERE e.source_module = 'assets' AND e.aggregate_type = 'asset'
+        AND e.event_type = ANY (${['AssetCreated', 'AssetImported', 'AssetLifecycleChanged']}::text[])
+        AND e.org_scope IN ${reader.assets.visibleNodes('asset.read')}
+        AND e.recorded_at >= ${period.from} AND e.recorded_at < ${period.to}
+      ORDER BY e.recorded_at DESC, e.id DESC LIMIT ${limit + 1}`.execute(transaction);
     batches.push(rows);
   }
 
   if (heldPermissions.has('asset.read')) {
     coveredSources.push('WORK_ORDERS');
     const { rows } = await sql<ChangeRow>`
-      SELECT event_type AS "eventType", aggregate_id AS id, recorded_at AS "recordedAt"
-      FROM events.outbox_event
-      WHERE source_module = 'maintenance' AND aggregate_type = 'work_order'
-        AND event_type = ANY (${[
+      SELECT e.event_type AS "eventType", w.id, concat('WO-', w.number::text, ' · ', a.internal_code) AS subject,
+        e.recorded_at AS "recordedAt"
+      FROM events.outbox_event e
+      JOIN maintenance.work_order w ON w.tenant_id = e.tenant_id AND w.id = e.aggregate_id::uuid
+      JOIN assets.asset a ON a.tenant_id = w.tenant_id AND a.id = w.asset_id
+      WHERE e.source_module = 'maintenance' AND e.aggregate_type = 'work_order'
+        AND e.event_type = ANY (${[
           'WorkOrderProposed',
           'WorkOrderApproved',
           'WorkStarted',
@@ -132,16 +136,16 @@ async function pilotageOf(
           'WorkOrderClosed',
           'VehicleReleased',
         ]}::text[])
-        AND org_scope IN ${reader.maintenance.visibleNodes('asset.read')}
-        AND recorded_at >= ${period.from} AND recorded_at < ${period.to}
-      ORDER BY recorded_at DESC, id DESC LIMIT ${limit + 1}`.execute(transaction);
+        AND e.org_scope IN ${reader.maintenance.visibleNodes('asset.read')}
+        AND e.recorded_at >= ${period.from} AND e.recorded_at < ${period.to}
+      ORDER BY e.recorded_at DESC, e.id DESC LIMIT ${limit + 1}`.execute(transaction);
     batches.push(rows);
   }
 
   if (heldPermissions.has('decision_case.read')) {
     coveredSources.push('DECISIONS');
     const { rows } = await sql<ChangeRow>`
-      SELECT e.event_type AS "eventType", c.id AS id, e.recorded_at AS "recordedAt"
+      SELECT e.event_type AS "eventType", c.id, concat('DC-', c.number::text) AS subject, e.recorded_at AS "recordedAt"
       FROM events.outbox_event e
       JOIN LATERAL (
         SELECT e.aggregate_id::uuid AS case_id WHERE e.aggregate_type = 'control_case'
