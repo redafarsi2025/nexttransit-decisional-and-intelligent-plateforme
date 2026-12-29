@@ -432,7 +432,7 @@
     },
     "workOrders": {
       "title": "Work orders",
-      "none": "No work orders (proposal, approval, progress, closure).",
+      "none": "No work orders.",
       "number": "WO #{number}",
       "propose": "Propose a work order",
       "kind": "Type of work",
@@ -1062,7 +1062,7 @@
       "byDecider": "The same person decided and reviewed.",
       "otherFormula": "The formula changed between the two figures (version {before}, then {after}): the comparison is fragile.",
       "otherLength": "The two periods differ in length: {before, plural, one {# day} other {# days}} at the start, {after, plural, one {# day} other {# days}} here.",
-      "allResults": "What the cases (opening, decision, action, result) achieved",
+      "allResults": "What the decisions achieved",
       "allResultsHint": "The latest result of each decision you can read.",
       "noResult": "No result yet: the first will come on a review date.",
       "openActions": "Actions to do",
