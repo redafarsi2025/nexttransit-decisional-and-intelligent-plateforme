@@ -594,6 +594,7 @@ details.card[open] > summary::after { transform: translateY(25%) rotate(-135deg)
 .pilotage-chain li { min-inline-size: 0; }
 .pilotage-chain a { display: flex; align-items: center; gap: 0.5rem; min-block-size: 3rem; padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: 0.9rem; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .pilotage-chain a:hover { border-color: var(--accent); background: var(--accent-wash); color: var(--accent); }
+.pilotage-chain__unavailable { display: flex; align-items: center; gap: 0.5rem; min-block-size: 3rem; padding: 0.625rem 0.75rem; border: 1px dashed var(--line); border-radius: var(--radius-sm); color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .pilotage-chain__index { flex: none; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .home-section-title { margin-block: 0.5rem 0; }
 @media (max-width: 48rem) {
