@@ -4451,9 +4451,9 @@
         "notMeasurable": "Effect not measurable"
       },
       "source": {
-        "assets": "equipment",
-        "workOrders": "work orders",
-        "decisions": "decisions"
+        "assets": "equipment (creation, import, status)",
+        "workOrders": "work orders (proposal, approval, progress, closure)",
+        "decisions": "cases (opening, decision, action, result)"
       }
     },
 "start": {
