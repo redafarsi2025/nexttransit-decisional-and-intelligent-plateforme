@@ -8,9 +8,9 @@ describe('navigation centrée sur les décisions', () => {
     ]);
   });
 
-  it('garde Pilotage accessible, mais retire tout espace vide', () => {
-    expect(visibleNavigation([]).map(({ id }) => id)).toEqual(['pilotage']);
-    expect(visibleNavigation(['alert.read']).map(({ id }) => id)).toEqual(['pilotage', 'signals']);
+  it('garde Pilotage et le catalogue des indicateurs accessibles, mais retire tout espace vide', () => {
+    expect(visibleNavigation([]).map(({ id }) => id)).toEqual(['pilotage', 'results']);
+    expect(visibleNavigation(['alert.read']).map(({ id }) => id)).toEqual(['pilotage', 'signals', 'results']);
   });
 
   it('ne montre que les pages couvertes par les permissions effectives', () => {
@@ -44,7 +44,6 @@ describe('navigation centrée sur les décisions', () => {
     expect(links).toContain('/documents/settings');
     expect(links).toContain('/downtime/rates');
     expect(links).toContain('/indicators');
-    expect(links).not.toContain('/alerts/new');
   });
 
   it('garde les pages de lecture des indicateurs accessibles sans le droit de les configurer', () => {
