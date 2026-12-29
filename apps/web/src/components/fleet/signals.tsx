@@ -49,7 +49,19 @@ export function SignalsRegister() {
   const problem = failure ?? alerts.failure ?? exceptions.failure ?? defects.failure;
   const rows = useMemo<Signal[]>(() => {
     const result: Signal[] = [];
-    for (const one of alerts.data?.items ?? []) result.push(alertSignal(one, alertsText));
+    for (const one of alerts.data?.items ?? []) result.push({
+      key: `alert:${one.id}`,
+      kind: 'alert',
+      domain: one.domain,
+      date: one.raisedAt,
+      title: alertsText(`rule.${one.ruleCode}.name`),
+      subtitle: one.subject.label,
+      severity: one.severity,
+      status: alertsText(`status.${one.status}`),
+      owner: one.owner?.name ?? null,
+      href: `/alerts/${one.id}`,
+      description: one.statement ?? one.subject.place,
+    });
     for (const one of exceptions.data?.items ?? []) {
       result.push({
         key: `exception:${one.id}`,
@@ -152,18 +164,3 @@ export function SignalsRegister() {
   );
 }
 
-function alertSignal(one: AlertSummary, alertsText: (key: string) => string): Signal {
-  return {
-    key: `alert:${one.id}`,
-    kind: 'alert',
-    domain: one.domain,
-    date: one.raisedAt,
-    title: alertsText(`rule.${one.ruleCode}.name`),
-    subtitle: one.subject.label,
-    severity: one.severity,
-    status: alertsText(`status.${one.status}`),
-    owner: one.owner?.name ?? null,
-    href: `/alerts/${one.id}`,
-    description: one.statement ?? one.subject.place,
-  };
-}
