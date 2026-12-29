@@ -10,7 +10,7 @@ ExecStart=/opt/nexttransit/node/bin/node dist/main.js
 Environment=NODE_ENV=production
 EnvironmentFile=/opt/nexttransit/.env
 # Ce service n'en a pas besoin : il ne les reçoit pas.
-UnsetEnvironment=POSTGRES_PASSWORD VALKEY_PASSWORD DEMO_PASSWORD TRIAL_GATE_HASH DATABASE_URL_OWNER DATABASE_URL_BACKUP DATABASE_URL_PUBLISHER DATABASE_URL_WORKER FLESPI_TOKEN
+UnsetEnvironment=POSTGRES_PASSWORD VALKEY_PASSWORD DEMO_PASSWORD DATABASE_URL_OWNER DATABASE_URL_BACKUP DATABASE_URL_PUBLISHER DATABASE_URL_WORKER FLESPI_TOKEN
 Restart=always
 RestartSec=5
 # Un compte sans droits, créé au démarrage : il lit le code et n'écrit nulle part.

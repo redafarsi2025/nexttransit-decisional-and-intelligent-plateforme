@@ -1,4 +1,4 @@
-# Le relais du serveur d'essai : il porte le certificat et la porte d'entrée. Base, Valkey et boîte d'e-mails
+# Le relais du serveur d'essai : il porte le certificat et dit ce qui est ouvert. Base, Valkey et boîte d'e-mails
 # viennent de infra/compose/compose.yaml, comme sur un poste. Lancé par install.sh.
 name: nexttransit-relay
 
@@ -11,7 +11,6 @@ services:
     restart: unless-stopped
     environment:
       TRIAL_SITE_ORIGIN: ${TRIAL_SITE_ORIGIN:?lancer install.sh}
-      TRIAL_GATE_HASH: ${TRIAL_GATE_HASH:?lancer install.sh}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - certificates:/data
