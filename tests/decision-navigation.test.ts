@@ -63,7 +63,7 @@ describe('navigation centrée sur les décisions', () => {
     const assetReader = visibleNavigation(['asset.read']).flatMap(({ items }) => items.map(({ href }) => href));
     expect(assetReader).toContain('/work-orders');
     expect(assetReader).not.toContain('/work-orders?view=triage');
-    expect(assetReader).toContain('/field');
+    expect(assetReader).not.toContain('/field');
   });
 
   it('garde les pages de lecture des indicateurs accessibles sans le droit de les configurer', () => {
