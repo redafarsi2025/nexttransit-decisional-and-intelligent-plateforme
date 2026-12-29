@@ -170,24 +170,21 @@ function changeHref(eventType: HomeChangeEventType, id: string): string {
 
 function changeLabel(eventType: HomeChangeEventType, t: ReturnType<typeof useTranslations<'Overview.pilotage'>>): string {
   switch (eventType) {
-    case 'AssetCreated':
-    case 'AssetImported':
-    case 'AssetLifecycleChanged':
-      return t('change.asset');
-    case 'WorkOrderProposed':
-    case 'WorkOrderApproved':
-    case 'WorkStarted':
-    case 'WorkPaused':
-    case 'WorkSubmittedForVerification':
-    case 'WorkOrderCancelled':
-    case 'WorkOrderClosed':
-    case 'VehicleReleased':
-      return t('change.workOrder');
-    case 'DecisionCaseOpened':
-    case 'DecisionApproved':
-    case 'ActionValidated':
-    case 'OutcomeRecorded':
-      return t('change.decision');
+    case 'AssetCreated': return t('change.AssetCreated');
+    case 'AssetImported': return t('change.AssetImported');
+    case 'AssetLifecycleChanged': return t('change.AssetLifecycleChanged');
+    case 'WorkOrderProposed': return t('change.WorkOrderProposed');
+    case 'WorkOrderApproved': return t('change.WorkOrderApproved');
+    case 'WorkStarted': return t('change.WorkStarted');
+    case 'WorkPaused': return t('change.WorkPaused');
+    case 'WorkSubmittedForVerification': return t('change.WorkSubmittedForVerification');
+    case 'WorkOrderCancelled': return t('change.WorkOrderCancelled');
+    case 'WorkOrderClosed': return t('change.WorkOrderClosed');
+    case 'VehicleReleased': return t('change.VehicleReleased');
+    case 'DecisionCaseOpened': return t('change.DecisionCaseOpened');
+    case 'DecisionApproved': return t('change.DecisionApproved');
+    case 'ActionValidated': return t('change.ActionValidated');
+    case 'OutcomeRecorded': return t('change.OutcomeRecorded');
   }
   const unreachable: never = eventType;
   return unreachable;
@@ -215,7 +212,7 @@ function PilotageChanges({ data, active }: { data: HomeResponse['pilotage']; act
         <ul className="home-lines">
           {data.changes.map((one, index) => (
             <li key={`${one.eventType} ${one.id} ${one.recordedAt} ${String(index)}`}>
-              <Link href={changeHref(one.eventType, one.id)}>{changeLabel(one.eventType, t)}</Link>
+              <Link href={changeHref(one.eventType, one.id)}>{changeLabel(one.eventType, t)} · <bdi>{one.subject}</bdi></Link>
               <span className="sub"><Instant value={one.recordedAt} timeZone={active.timeZone} /></span>
             </li>
           ))}
