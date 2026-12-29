@@ -5,17 +5,38 @@
 }
 
 {$TRIAL_SITE_ORIGIN} {
-	# Porte d'entrée commune : personne ne s'inscrit par hasard sur un serveur hors d'Algérie.
-	basic_auth {
-		essai {$TRIAL_GATE_HASH}
-	}
 	header {
 		X-Robots-Tag "noindex, nofollow"
 		Strict-Transport-Security "max-age=86400"
 		-Server
 	}
-	reverse_proxy 127.0.0.1:3100 {
-		header_up X-Forwarded-For {remote_host}
-		header_up -Authorization
+
+	# La première page est la connexion.
+	redir / /fr/login
+	@welcome path_regexp welcome ^/(fr|ar|en)/?$
+	redir @welcome /{re.welcome.1}/login
+
+	# Personne ne laisse son adresse e-mail sur un serveur hors d'Algérie : ni compte nouveau, ni mot de passe oublié.
+	# Les comptes sont ceux de la démonstration. Aucun e-mail ne partirait d'ici.
+	@closedRequest path /api/signup* /api/recovery*
+	handle @closedRequest {
+		header Content-Type application/json
+		respond `{"error":"access_denied"}` 403
+	}
+	@closedPage path_regexp ^/(fr|ar|en)/(signup|recovery)/?$
+	handle @closedPage {
+		header Content-Type "text/html; charset=utf-8"
+		respond <<HTML
+			<!doctype html><meta name="viewport" content="width=device-width"><title>NextTransit</title>
+			<p>Serveur d'essai : la création de compte et le mot de passe oublié sont fermés. <a href="/fr/login">Se connecter</a></p>
+			<p lang="ar" dir="rtl">خادم تجريبي: إنشاء حساب واسترجاع كلمة المرور مغلقان. <a href="/ar/login">تسجيل الدخول</a></p>
+			<p lang="en">Trial server: sign-up and password recovery are closed. <a href="/en/login">Log in</a></p>
+			HTML 403
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3100 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 }
