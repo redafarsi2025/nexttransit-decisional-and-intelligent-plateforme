@@ -164,6 +164,47 @@ describe('ce que voit chaque rôle', () => {
 });
 
 describe('pilotage de la chaîne et événements enregistrés', () => {
+  it('montre le dernier résultat réel, distinct de la décision et de ses actions', async () => {
+    const { boss, near, site } = await twoDepots();
+    const manager = await product.colleague(boss, 'FLEET_MANAGER', site);
+    const defectId = await report(manager.cookie, near);
+    await triage(manager.cookie, defectId);
+    const caseId = await openCase(manager.cookie, near, defectId, true);
+    const found = decisionCaseResponse.parse(await get(manager.cookie, `/decision-cases/${caseId}`));
+    const nothing = found.options.find(({ kind }) => kind === 'DO_NOTHING');
+    if (!nothing) throw new Error('Option « ne rien faire » absente');
+
+    await post(manager.cookie, `/decision-cases/${caseId}/decision`, {
+      kind: 'CHOICE',
+      caseVersion: found.version,
+      optionId: nothing.id,
+      reason: 'Conserver la situation actuelle',
+      expectedEffect: 'Vérifier que la situation reste stable',
+      reviewOn: dayIn(0),
+      exceptionReason: null,
+      baseline: { kind: 'STATEMENT', statement: 'Situation stable avant décision' },
+      confounders: null,
+      action: null,
+    });
+    await post(manager.cookie, `/decision-cases/${caseId}/outcomes`, {
+      result: 'CONFIRMED',
+      observation: 'La situation est restée stable à la revue',
+      period: null,
+      distortions: null,
+      lesson: null,
+      nextReviewOn: null,
+      costs: null,
+    });
+
+    const home = await homeOf(manager.cookie);
+    expect(home.pilotage.outcomesVisible).toBe(true);
+    expect(home.pilotage.outcomes).toMatchObject([{ caseId, result: 'CONFIRMED' }]);
+    const auditor = await product.colleague(boss, 'AUDITOR', site);
+    const restricted = await homeOf(auditor.cookie);
+    expect(restricted.pilotage.outcomesVisible).toBe(false);
+    expect(restricted.pilotage.outcomes).toEqual([]);
+  });
+
   it('ne montre que les sources autorisées et les événements des lieux lisibles', async () => {
     const { boss, near, far, site } = await twoDepots();
     const technician = await product.colleague(boss, 'TECHNICIAN', site);
