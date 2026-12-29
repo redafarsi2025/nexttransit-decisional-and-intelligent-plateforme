@@ -189,11 +189,12 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     const defectId = await report(workshop.cookie, near);
     await triage(workshop.cookie, defectId);
     const caseId = await openCase(manager.cookie, near, defectId, true);
-    const found = decisionCaseResponse.parse(await get(manager.cookie, `/decision-cases/${caseId}`));
+    const found = decisionCaseResponse.parse(await get(boss.cookie, `/decision-cases/${caseId}`));
     const nothing = found.options.find(({ kind }) => kind === 'DO_NOTHING');
     if (!nothing) throw new Error('Option « ne rien faire » absente');
 
-    await post(manager.cookie, `/decision-cases/${caseId}/decision`, {
+    // Le dirigeant qui tranche n'a ni ouvert ni instruit le dossier : séparation préparateur / décideur.
+    await post(boss.cookie, `/decision-cases/${caseId}/decision`, {
       kind: 'CHOICE',
       caseVersion: found.version,
       optionId: nothing.id,
@@ -211,7 +212,7 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     await admin.query('UPDATE decision.decision SET review_on = $2 WHERE case_id = $1', [caseId, dayIn(0)]);
     await admin.query('COMMIT');
 
-    await post(manager.cookie, `/decision-cases/${caseId}/outcomes`, {
+    await post(boss.cookie, `/decision-cases/${caseId}/outcomes`, {
       result: 'CONFIRMED',
       observation: 'La situation est restée stable à la revue',
       period: null,
