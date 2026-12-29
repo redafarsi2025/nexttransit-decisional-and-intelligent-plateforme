@@ -902,7 +902,9 @@
       "yourLimit": "Your limit for this case: <amount></amount>.",
       "noLimitForYou": "With this case’s limits, your role cannot commit any amount: only do nothing or abstain.",
       "overLimit": "Above your limit: a person with a higher limit can decide.",
-      "costUnknown": "Cost not estimated: a person without a limit can decide."
+      "costUnknown": "Cost not estimated: a person without a limit can decide.",
+      "reversibility": "Reversibility",
+      "reversibilityUnknown": "Not recorded in this case."
     },
     "cases": {
       "title": "Decision cases",
@@ -1202,6 +1204,37 @@
       "cancelledSince": "Cancelled since the review.",
       "cancelledDropped": "{count, plural, one {# expense from the previous record has been cancelled since: it is no longer counted.} other {# expenses from the previous record have been cancelled since: they are no longer counted.}}",
       "comparedTruncated": "{count, plural, one {Only the most recent decision is shown.} other {Only the # most recent decisions are shown.}}"
+    },
+    "journey": {
+      "title": "Decision journey",
+      "origin": "Case origin",
+      "source": {
+        "alert": "Alert",
+        "defect": "Defect",
+        "contract": "Contract or worksite",
+        "evidence": "Evidence added to the case",
+        "unavailable": "Origin not recorded"
+      },
+      "evidence": "Evidence",
+      "evidenceCount": "{count, plural, one {# item recorded} other {# items recorded}}",
+      "options": "Options considered",
+      "optionsCount": "{count, plural, one {# active option} other {# active options}}",
+      "decision": "Decision",
+      "awaitingDecision": "Awaiting a decision.",
+      "abstention": "Abstention recorded.",
+      "choiceRecorded": "Choice recorded",
+      "outcome": "Observed outcome",
+      "outcomePending": "No review outcome has been recorded.",
+      "outcomesCount": "{count, plural, one {# review recorded} other {# reviews recorded}}",
+      "execution": "Actions and execution",
+      "noExecution": "No execution is expected for this decision.",
+      "actionsNotPlanned": "No action has been planned yet.",
+      "owner": "Owner",
+      "formerMember": "Inactive or unspecified member",
+      "dueOn": "Due date",
+      "response": "Response / evidence",
+      "responsePending": "Not recorded",
+      "responseRecorded": "A response or proof has been recorded."
     }
   },
   "Fleet": {
