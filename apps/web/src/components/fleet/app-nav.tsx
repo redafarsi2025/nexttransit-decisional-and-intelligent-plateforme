@@ -1,10 +1,10 @@
 'use client';
 // Navigation groupée par décision. Le menu suit les permissions effectives, jamais le nom du rôle.
 import { useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import type { MeResponse } from '@nexttransit/contracts';
 import { get } from '../../lib/api';
-import { useSearchParams } from 'next/navigation';
 import { Link, usePathname } from '../../i18n/navigation';
 import { visibleNavigation, type Section } from '../../lib/decision-navigation';
 
@@ -93,6 +93,7 @@ export function AppNav({ current }: { current: Section }) {
     setExpanded(selected?.id ?? null);
   }, [groups, pathname, queryString]);
 
+  const knownRoute = groups.some((group) => group.items.some((item) => hrefIsCurrent(item.href, pathname, queryString, groups)));
   const closeMenu = () => {
     setExpanded(null);
     setMobileOpen(false);
@@ -116,7 +117,7 @@ export function AppNav({ current }: { current: Section }) {
           {groups.map((group) => {
             const first = group.items[0]!;
             const children = group.items.slice(1);
-            const active = group.items.some((item) => item.section === current);
+            const active = knownRoute ? group.items.some((item) => hrefIsCurrent(item.href, pathname, queryString, groups)) : group.items.some((item) => item.section === current);
             const isExpanded = expanded === group.id;
             return (
               <li key={group.id} className={`decision-nav__group ${active ? 'is-active' : ''} ${isExpanded ? 'is-expanded' : ''}`}>
@@ -124,7 +125,7 @@ export function AppNav({ current }: { current: Section }) {
                   <Link
                     className="decision-nav__primary"
                     href={group.href}
-                    aria-current={hrefIsCurrent(first.href, pathname, queryString, groups) ? 'page' : undefined}
+                    aria-current={hrefIsCurrent(first.href, pathname, queryString, groups) || (!knownRoute && first.section === current) ? 'page' : undefined}
                     onClick={closeMenu}
                   >
                     <GroupIcon name={group.id} />

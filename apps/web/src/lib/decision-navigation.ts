@@ -1,3 +1,5 @@
+import type messages from '../../messages/fr.json';
+
 // Navigation du produit, groupée par intention. Les écrans et leurs URLs restent inchangés.
 export type Section =
   | 'home' | 'field' | 'alerts' | 'assets' | 'map' | 'custody' | 'documents'
@@ -5,9 +7,12 @@ export type Section =
   | 'downtime' | 'expenses' | 'fuel' | 'contracts' | 'decisions' | 'settings'
   | 'imports' | 'account';
 
+type NavigationLabel = keyof typeof messages.Fleet.nav;
+type NavigationGroupLabel = 'pilotage' | 'signals' | 'decisionsGroup' | 'actionsGroup' | 'resultsGroup' | 'registryGroup' | 'dataGroup';
+
 export interface MenuItem {
   id: string;
-  label: string;
+  label: NavigationLabel;
   href: string;
   section: Section;
   /** Au moins un droit doit être détenu quelque part dans le client actif. */
@@ -16,7 +21,7 @@ export interface MenuItem {
 
 export interface MenuGroup {
   id: 'pilotage' | 'signals' | 'decisions' | 'actions' | 'results' | 'registry' | 'data';
-  label: string;
+  label: NavigationGroupLabel;
   items: readonly MenuItem[];
 }
 

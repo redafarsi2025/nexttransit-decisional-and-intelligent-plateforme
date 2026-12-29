@@ -215,6 +215,10 @@ h3 { font-size: 1rem; margin-block: 1.25rem 0.5rem; }
 .decision-nav__account bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .decision-nav__account[aria-current='page'] { background: var(--accent-wash); color: var(--accent) !important; box-shadow: none !important; }
 .decision-nav__state { color: var(--muted); font-size: 0.8125rem; }
+@media (min-width: 641px) and (max-width: 960px) {
+  .app-nav.decision-nav { flex-wrap: wrap; }
+  .app-nav .decision-nav__groups { flex-wrap: wrap; }
+}
 .app-main { inline-size: 100%; max-inline-size: 72rem; margin-inline: auto; padding: 1.5rem clamp(1rem, 4vw, 2rem) 3rem; }
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
 .page-head h1 { margin: 0; }
