@@ -37,7 +37,7 @@ describe("textes de l'accueil", () => {
     const pilotage = home['pilotage'] as Tree;
     expect(Object.keys(pilotage['chain'] as Tree).sort()).toEqual(['actions', 'data', 'decisions', 'evidence', 'results', 'signals']);
     expect(Object.keys(pilotage['source'] as Tree).sort()).toEqual(['assets', 'decisions', 'workOrders']);
-    expect(Object.keys(pilotage['change'] as Tree).sort()).toEqual(['asset', 'decision', 'workOrder']);
+    expect(Object.keys(pilotage['change'] as Tree).sort()).toEqual([...homeChangeEventTypes].sort());
     expect(Object.keys(pilotage['result'] as Tree).sort()).toEqual(['confirmed', 'notConfirmed', 'notMeasurable']);
     expect(homeChangeEventTypes).toHaveLength(15);
     expect(homeChangeSources).toEqual(['ASSETS', 'WORK_ORDERS', 'DECISIONS']);
