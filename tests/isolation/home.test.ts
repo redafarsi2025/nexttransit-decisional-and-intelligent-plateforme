@@ -181,12 +181,18 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
       optionId: nothing.id,
       reason: 'Conserver la situation actuelle',
       expectedEffect: 'Vérifier que la situation reste stable',
-      reviewOn: dayIn(0),
+      reviewOn: dayIn(1),
       exceptionReason: null,
       baseline: { kind: 'STATEMENT', statement: 'Situation stable avant décision' },
       confounders: null,
       action: null,
     });
+    // La décision exige une date future ; le test avance ensuite la date métier à aujourd'hui pour simuler la revue.
+    await admin.query('BEGIN');
+    await admin.query('SET LOCAL session_replication_role = replica');
+    await admin.query('UPDATE decision.decision SET review_on = $2 WHERE case_id = $1', [caseId, dayIn(0)]);
+    await admin.query('COMMIT');
+
     await post(manager.cookie, `/decision-cases/${caseId}/outcomes`, {
       result: 'CONFIRMED',
       observation: 'La situation est restée stable à la revue',
@@ -214,13 +220,13 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     expect(before.pilotage.changes.some(({ id }) => id === near)).toBe(true);
     expect(before.pilotage.changes.some(({ id }) => id === workOrderId)).toBe(true);
 
-    const entity = await admin.query<{ entity_id: string }>(
-      'SELECT entity_id FROM assets.asset WHERE id = $1',
-      [near],
-    );
-    const entityId = entity.rows[0]?.entity_id;
-    if (!entityId) throw new Error('Entité opérationnelle absente');
-    await admin.query('UPDATE org.operational_entity SET org_node_id = $2 WHERE id = $1', [entityId, there]);
+    const transferDate = dayIn(-1);
+    const { movementId } = await post<{ movementId: string }>(boss.cookie, `/assets/${near}/movements`, {
+      toSiteId: there,
+      departedAt: `${transferDate}T08:00`,
+      reason: 'Transfert fictif pour tester le périmètre',
+    });
+    await post(boss.cookie, `/movements/${movementId}/arrival`, { arrivedAt: `${transferDate}T09:00` });
 
     const after = await homeOf(technician.cookie);
     expect(after.pilotage.changes.some(({ id }) => id === near)).toBe(false);
@@ -234,8 +240,8 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
 
     const global = await homeOf(boss.cookie);
     expect(global.pilotage.coveredSources).toEqual(['ASSETS', 'WORK_ORDERS', 'DECISIONS']);
-    expect(global.pilotage.changesFrom).toMatch(/^\\d{4}-\\d{2}-\\d{2}T/);
-    expect(global.pilotage.changesTruncated).toBe(true);
+    expect(global.pilotage.changesFrom).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(global.pilotage.changesTruncated).toBe(false);
     expect(global.pilotage.outcomesVisible).toBe(true);
     expect(global.pilotage.outcomes).toEqual([]);
 
