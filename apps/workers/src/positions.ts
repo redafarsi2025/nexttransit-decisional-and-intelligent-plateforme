@@ -219,24 +219,31 @@ async function readFlespi(
   const seen = Map.groupBy(await flespi.devices(), ({ ident }) => ident);
   // Un numéro que personne n'a se note, sans lire ses messages.
   await callWorkerFunction(database, 'telemetry.note_unknown_devices', [...seen.keys()], telemetry.rawKeepDays);
+  const failures: string[] = [];
   for (const known of await callWorkerFunction(database, 'telemetry.flespi_devices')) {
     // Un même numéro peut être déclaré plusieurs fois chez Flespi, pour deux protocoles.
     for (const source of seen.get(known.ident) ?? []) {
-      const last = known.last_measured_at;
-      const back = catchUp ? telemetry.catchUpHours * 60 : telemetry.overlapMinutes;
-      const resume = last ? Math.min(last.getTime(), now.getTime()) - (catchUp ? 0 : back * minute) : 0;
-      const from = Math.max(
-        known.assigned_at.getTime(),
-        now.getTime() - telemetry.rawKeepDays * day,
-        catchUp ? Math.min(resume, now.getTime() - back * minute) : resume,
-      );
-      await readDevice(flespi, source, new Date(from), async (messages) => {
-        await runTenantJob(database, { tenantId: known.tenant_id }, (transaction) =>
-          receiveFlespiMessages(transaction, { id: known.device_id, ident: known.ident, assignedAt: known.assigned_at }, messages),
+      try {
+        const last = known.last_measured_at;
+        const back = catchUp ? telemetry.catchUpHours * 60 : telemetry.overlapMinutes;
+        const resume = last ? Math.min(last.getTime(), now.getTime()) - (catchUp ? 0 : back * minute) : 0;
+        const from = Math.max(
+          known.assigned_at.getTime(),
+          now.getTime() - telemetry.rawKeepDays * day,
+          catchUp ? Math.min(resume, now.getTime() - back * minute) : resume,
         );
-      });
+        await readDevice(flespi, source, new Date(from), async (messages) => {
+          await runTenantJob(database, { tenantId: known.tenant_id }, (transaction) =>
+            receiveFlespiMessages(transaction, { id: known.device_id, ident: known.ident, assignedAt: known.assigned_at }, messages),
+          );
+        });
+      } catch (error) {
+        // Une panne sur un boîtier ne doit pas empêcher la lecture des autres clients.
+        failures.push(nameOf(error));
+      }
     }
   }
+  if (failures.length > 0) throw new Error([...new Set(failures)].join(' ; '));
 }
 
 /** Lit page après page ; un plafonnement empêche le curseur d'avancer au-delà des messages réellement reçus. */
