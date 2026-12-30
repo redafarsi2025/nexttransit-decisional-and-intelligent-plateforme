@@ -1719,13 +1719,13 @@
     "telemetry.sync_traccar_devices(p_devices jsonb)": [
       "nt_worker"
     ],
-    "telemetry.traccar_devices()": [
-      "nt_worker"
-    ],
-    "telemetry.traccar_target(p_traccar_id integer)": [
-      "nt_worker"
-    ],
     "telemetry.note_unknown_traccar_devices(p_ids integer[], p_keep_days integer)": [
+      "nt_worker"
+    ],
+    "telemetry.traccar_devices(p_keep_days integer)": [
+      "nt_worker"
+    ],
+    "telemetry.traccar_target(p_traccar_id integer, p_measured_at timestamp with time zone, p_keep_days integer)": [
       "nt_worker"
     ]
   }
