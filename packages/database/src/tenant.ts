@@ -263,12 +263,13 @@ export interface WorkerFunctions {
   /** Les boîtiers Traccar reliés à un IMEI actif et à un client d'essai. */
   'telemetry.traccar_devices': {
     parameters: [];
-    row: { traccar_id: number; tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; last_measured_at: Date | null };
+    parameters: [keepDays: number];
+    row: { traccar_id: number; tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; released_at: Date | null; last_measured_at: Date | null };
   };
-  /** Résout un identifiant Traccar au moment de la réception, sans accepter un tenant du webhook. */
+  /** Résout un identifiant Traccar selon l'IMEI attribué à la date de mesure. */
   'telemetry.traccar_target': {
-    parameters: [traccarId: number];
-    row: { traccar_id: number; tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; last_measured_at: Date | null };
+    parameters: [traccarId: number, measuredAt: Date, keepDays: number];
+    row: { traccar_id: number; tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; released_at: Date | null; last_measured_at: Date | null };
   };
   /** Quarantaine des identifiants Traccar sans correspondance. */
   'telemetry.note_unknown_traccar_devices': { parameters: [ids: number[]; keepDays: number]; row: never };
