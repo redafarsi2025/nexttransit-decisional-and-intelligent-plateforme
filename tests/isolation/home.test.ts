@@ -192,8 +192,8 @@ describe('pilotage de la chaîne et événements enregistrés', () => {
     const { boss, near, site } = await twoDepots();
     const manager = await product.colleague(boss, 'FLEET_MANAGER', site);
     const workshop = await product.colleague(boss, 'WORKSHOP_MANAGER', site);
-    // Deux comptes distincts : le signalement est corroboré par le tri de l’atelier.
-    const defectId = await report(manager.cookie, near);
+    // Comme dans le scénario de référence : l’administrateur signale, l’atelier confirme.
+    const defectId = await report(boss.cookie, near);
     await triage(workshop.cookie, defectId);
     const caseId = await openCase(manager.cookie, near, defectId, true, 'MEDIUM');
     const found = decisionCaseResponse.parse(await get(boss.cookie, `/decision-cases/${caseId}`));
