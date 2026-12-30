@@ -66,10 +66,7 @@ BEGIN
   WHERE telemetry.traccar_device.ident = excluded.ident
     AND NOT telemetry.traccar_device.identity_conflict;
 
-  -- Les ids qui ne figurent plus dans l'API restent mémorisés : s'ils réapparaissent avec une autre identité,
-  -- la mise en conflit ci-dessus empêche leur réutilisation.
-  DELETE FROM telemetry.unknown_traccar_device u
-  WHERE EXISTS (SELECT FROM telemetry.traccar_device d WHERE d.traccar_id = u.traccar_id);
+  -- La quarantaine est purgée uniquement par note_unknown_traccar_devices, après résolution métier.
 END
 $$;
 
