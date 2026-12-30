@@ -7,6 +7,8 @@ export interface ApiConfig {
   appDatabaseUrl: string;
   /** Connexion de nt_auth. */
   authDatabaseUrl: string;
+  /** Secret machine du webhook Traccar ; `null` ferme la route. */
+  traccarForwardToken: string | null;
   valkeyUrl: string;
   /** Adresse du site, seule origine permise pour une requête qui modifie. */
   webOrigin: string;
@@ -108,6 +110,7 @@ export function readConfig(env: Env): ApiConfig {
   return {
     appDatabaseUrl: required(env, 'DATABASE_URL_APP'),
     authDatabaseUrl: required(env, 'DATABASE_URL_AUTH'),
+    traccarForwardToken: env['TRACCAR_FORWARD_TOKEN']?.trim() || null,
     valkeyUrl: required(env, 'VALKEY_URL'),
     webOrigin: new URL(required(env, 'WEB_ORIGIN')).origin,
     secondFactorKey: required(env, 'SECOND_FACTOR_KEY'),
