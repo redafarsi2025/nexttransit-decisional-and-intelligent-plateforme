@@ -19,6 +19,7 @@ CREATE TABLE telemetry.traccar_device (
 CREATE INDEX traccar_device_ident_idx ON telemetry.traccar_device (ident);
 GRANT SELECT, INSERT (traccar_id, ident), UPDATE (last_seen_at, identity_conflict)
   ON telemetry.traccar_device TO nt_definer;
+GRANT SELECT (source) ON telemetry.telemetry_inbox TO nt_definer;
 
 -- Les ids Traccar reçus sans correspondance restent une quarantaine technique, sans coordonnées ni tenant.
 CREATE TABLE telemetry.unknown_traccar_device (
@@ -127,6 +128,7 @@ BEGIN
 END
 $;
 
+GRANT CREATE ON SCHEMA telemetry TO nt_definer;
 GRANT EXECUTE ON FUNCTION telemetry.sync_traccar_devices(jsonb),
   telemetry.traccar_devices(), telemetry.traccar_target(integer),
   telemetry.note_unknown_traccar_devices(integer[], integer) TO nt_worker;
@@ -136,5 +138,6 @@ ALTER FUNCTION telemetry.traccar_devices() OWNER TO nt_definer;
 ALTER FUNCTION telemetry.traccar_target(integer) OWNER TO nt_definer;
 ALTER FUNCTION telemetry.note_unknown_traccar_devices(integer[], integer) OWNER TO nt_definer;
 RESET ROLE;
+REVOKE CREATE ON SCHEMA telemetry FROM nt_definer;
 
 -- migrate:down
