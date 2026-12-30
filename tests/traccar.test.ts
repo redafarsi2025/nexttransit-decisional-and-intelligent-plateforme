@@ -95,7 +95,7 @@ describe('Traccar contract and REST client', () => {
       latitude: 43.08864,
       longitude: -87.879163,
     }]);
-    expect(headers).toEqual(['Bearer SecretForTraccarRestTests', 'Bearer SecretForTraccarRestTests']);
+    expect(headers).toEqual([`Bearer ${token}`, `Bearer ${token}`]);
     expect(paths[0]).toContain('excludeAttributes=true');
     expect(paths[0]).not.toContain('all=true');
     expect(paths[0]).toContain('limit=');
@@ -112,7 +112,7 @@ describe('Traccar contract and REST client', () => {
     expect(openTraccar({ url: undefined, token: undefined })).toBeNull();
     expect(() => openTraccar({ url: undefined, token: 'configured' })).toThrow('TRACCAR_URL est absente');
     expect(() => openTraccar({ url: 'http://traccar.example.invalid', token: 'configured' })).toThrow('https');
-    expect(() => openTraccar({ url: `https://${['user', 'pass'].join(':')}@traccar.example.invalid`, token: 'configured' })).toThrow('identifiant');
+    expect(() => openTraccar({ url: `https://${['traccar-user', 'invalid-credential'].join(':')}@traccar.example.invalid`, token: 'configured' })).toThrow('identifiant');
 
     const token = randomBytes(32).toString('base64url');
     const url = await serve((_request, response) => {
