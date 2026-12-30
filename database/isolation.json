@@ -1,57 +1,239 @@
 {
   "database": {
-    "nt_app": ["CONNECT"],
-    "nt_worker": ["CONNECT"],
-    "nt_auth": ["CONNECT"],
-    "nt_publisher": ["CONNECT"],
-    "nt_backup": ["CONNECT"]
+    "nt_app": [
+      "CONNECT"
+    ],
+    "nt_worker": [
+      "CONNECT"
+    ],
+    "nt_auth": [
+      "CONNECT"
+    ],
+    "nt_publisher": [
+      "CONNECT"
+    ],
+    "nt_backup": [
+      "CONNECT"
+    ]
   },
   "schemas": {
     "public": {},
     "iam": {
-      "nt_app": ["USAGE"],
-      "nt_worker": ["USAGE"],
-      "nt_auth": ["USAGE"],
-      "nt_definer": ["USAGE"]
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ],
+      "nt_auth": [
+        "USAGE"
+      ],
+      "nt_definer": [
+        "USAGE"
+      ]
     },
-    "org": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "packs": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_publisher": ["USAGE"] },
-    "ingest": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "assets": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "maintenance": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "decision": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "commercial": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "kpi": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "events": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
-    "evidence": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"] },
-    "ops": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
-    "privacy": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] },
-    "telemetry": { "nt_app": ["USAGE"], "nt_worker": ["USAGE"], "nt_definer": ["USAGE"] }
+    "org": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ]
+    },
+    "packs": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ],
+      "nt_publisher": [
+        "USAGE"
+      ]
+    },
+    "ingest": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ]
+    },
+    "assets": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ]
+    },
+    "maintenance": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ]
+    },
+    "decision": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ]
+    },
+    "commercial": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ]
+    },
+    "kpi": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ]
+    },
+    "events": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ],
+      "nt_definer": [
+        "USAGE"
+      ]
+    },
+    "evidence": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ]
+    },
+    "ops": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ],
+      "nt_definer": [
+        "USAGE"
+      ]
+    },
+    "privacy": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ],
+      "nt_definer": [
+        "USAGE"
+      ]
+    },
+    "telemetry": {
+      "nt_app": [
+        "USAGE"
+      ],
+      "nt_worker": [
+        "USAGE"
+      ],
+      "nt_definer": [
+        "USAGE"
+      ]
+    }
   },
-  "defaultPrivileges": ["nt_owner : functions"],
-  "extensions": ["plpgsql"],
+  "defaultPrivileges": [
+    "nt_owner : functions"
+  ],
+  "extensions": [
+    "plpgsql"
+  ],
   "roles": {
-    "nt_owner": { "attributes": ["LOGIN"], "memberOf": { "nt_definer": ["SET"] } },
-    "nt_app": { "attributes": ["LOGIN"], "memberOf": {} },
-    "nt_worker": { "attributes": ["LOGIN"], "memberOf": {} },
-    "nt_auth": { "attributes": ["LOGIN"], "memberOf": {} },
-    "nt_publisher": { "attributes": ["LOGIN"], "memberOf": {} },
-    "nt_definer": { "attributes": ["BYPASSRLS"], "memberOf": {} },
+    "nt_owner": {
+      "attributes": [
+        "LOGIN"
+      ],
+      "memberOf": {
+        "nt_definer": [
+          "SET"
+        ]
+      }
+    },
+    "nt_app": {
+      "attributes": [
+        "LOGIN"
+      ],
+      "memberOf": {}
+    },
+    "nt_worker": {
+      "attributes": [
+        "LOGIN"
+      ],
+      "memberOf": {}
+    },
+    "nt_auth": {
+      "attributes": [
+        "LOGIN"
+      ],
+      "memberOf": {}
+    },
+    "nt_publisher": {
+      "attributes": [
+        "LOGIN"
+      ],
+      "memberOf": {}
+    },
+    "nt_definer": {
+      "attributes": [
+        "BYPASSRLS"
+      ],
+      "memberOf": {}
+    },
     "nt_backup": {
-      "attributes": ["BYPASSRLS", "LOGIN"],
-      "memberOf": { "pg_read_all_data": ["INHERIT", "SET"] }
+      "attributes": [
+        "BYPASSRLS",
+        "LOGIN"
+      ],
+      "memberOf": {
+        "pg_read_all_data": [
+          "INHERIT",
+          "SET"
+        ]
+      }
     },
     "pg_monitor": {
       "attributes": [],
       "memberOf": {
-        "pg_read_all_settings": ["INHERIT", "SET"],
-        "pg_read_all_stats": ["INHERIT", "SET"],
-        "pg_stat_scan_tables": ["INHERIT", "SET"]
+        "pg_read_all_settings": [
+          "INHERIT",
+          "SET"
+        ],
+        "pg_read_all_stats": [
+          "INHERIT",
+          "SET"
+        ],
+        "pg_stat_scan_tables": [
+          "INHERIT",
+          "SET"
+        ]
       }
     }
   },
   "tables": {
-    "public.schema_migrations": { "scope": "TECHNICAL_INTERNAL", "rights": {} },
+    "public.schema_migrations": {
+      "scope": "TECHNICAL_INTERNAL",
+      "rights": {}
+    },
     "iam.user_identity": {
       "scope": "GLOBAL_CATALOG",
       "rights": {
@@ -108,23 +290,63 @@
     "iam.mfa_recovery_code": {
       "scope": "GLOBAL_CATALOG",
       "rights": {
-        "nt_definer": ["SELECT (user_id, code_hash, used_at)", "INSERT (user_id, code_hash)", "UPDATE (used_at)", "DELETE"]
+        "nt_definer": [
+          "SELECT (user_id, code_hash, used_at)",
+          "INSERT (user_id, code_hash)",
+          "UPDATE (used_at)",
+          "DELETE"
+        ]
       }
     },
-    "iam.role": { "scope": "GLOBAL_CATALOG", "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] } },
+    "iam.role": {
+      "scope": "GLOBAL_CATALOG",
+      "rights": {
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
+      }
+    },
     "iam.permission": {
       "scope": "GLOBAL_CATALOG",
-      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"], "nt_definer": ["SELECT (code, privileged)"] }
+      "rights": {
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ],
+        "nt_definer": [
+          "SELECT (code, privileged)"
+        ]
+      }
     },
     "iam.role_permission": {
       "scope": "GLOBAL_CATALOG",
-      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"], "nt_definer": ["SELECT"] }
+      "rights": {
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ],
+        "nt_definer": [
+          "SELECT"
+        ]
+      }
     },
     "iam.tenant": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "UPDATE (name, timezone, default_locale, version)"],
-        "nt_worker": ["SELECT"],
+        "nt_app": [
+          "SELECT",
+          "UPDATE (name, timezone, default_locale, version)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ],
         "nt_definer": [
           "SELECT (tenant_id, name, status, default_locale)",
           "INSERT (id, tenant_id, name, country_code, timezone, currency)"
@@ -134,8 +356,13 @@
     "iam.tenant_membership": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "UPDATE (status, locale, revoked_at, version)"],
-        "nt_worker": ["SELECT"],
+        "nt_app": [
+          "SELECT",
+          "UPDATE (status, locale, revoked_at, version)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ],
         "nt_definer": [
           "SELECT (id, tenant_id, user_id, status, locale, version)",
           "INSERT (tenant_id, user_id, created_by)",
@@ -151,7 +378,9 @@
           "INSERT (tenant_id, membership_id, role_code, scope, org_node_id, valid_from, valid_to, created_by)",
           "UPDATE (valid_to, version)"
         ],
-        "nt_worker": ["SELECT"],
+        "nt_worker": [
+          "SELECT"
+        ],
         "nt_definer": [
           "SELECT (tenant_id, membership_id, role_code, valid_from, valid_to)",
           "INSERT (tenant_id, membership_id, role_code, scope, org_node_id, created_by)"
@@ -187,8 +416,12 @@
           "INSERT (tenant_id, user_id, reason, scope, org_node_id, granted_by, expires_at)",
           "UPDATE (revoked_at, version)"
         ],
-        "nt_worker": ["SELECT"],
-        "nt_definer": ["SELECT (tenant_id, user_id, expires_at, revoked_at)"]
+        "nt_worker": [
+          "SELECT"
+        ],
+        "nt_definer": [
+          "SELECT (tenant_id, user_id, expires_at, revoked_at)"
+        ]
       }
     },
     "org.org_node": {
@@ -199,14 +432,22 @@
           "INSERT",
           "UPDATE (parent_id, parent_type, code, name, valid_to, version, latitude, longitude, positioned_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "org.legal_entity": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT", "UPDATE (legal_form, nif, nis, rc, version)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT",
+          "UPDATE (legal_form, nif, nis, rc, version)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "org.person": {
@@ -217,7 +458,9 @@
           "INSERT",
           "UPDATE (display_name, kind, employer, membership_id, version, closed_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "org.person_policy": {
@@ -227,7 +470,9 @@
           "SELECT",
           "INSERT (tenant_id, people_allowed, legal_reference, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "ingest.source_system": {
@@ -238,14 +483,21 @@
           "INSERT (tenant_id, name, kind, source_level, owner_id, expected_every, created_by)",
           "UPDATE (name, source_level, owner_id, expected_every, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "ingest.column_mapping": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, source_id, kind, version, mapping, created_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, source_id, kind, version, mapping, created_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "ingest.ingestion_batch": {
@@ -256,7 +508,9 @@
           "INSERT (tenant_id, source_id, kind, legal_entity_id, site_node_id, file_name, file_hash, original, delimiter, headers, row_count, created_by)",
           "UPDATE (mapping_version, status, decided_by, rejection_reason, accepted_warnings, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "ingest.source_record": {
@@ -267,14 +521,21 @@
           "INSERT (tenant_id, batch_id, row_number, raw, issues)",
           "UPDATE (status, normalized, issues, idempotency_key, excluded_by, exclusion_reason, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "ingest.idempotency_ledger": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, source_id, key, result_ref)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, source_id, key, result_ref)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.asset_class": {
@@ -284,7 +545,9 @@
           "SELECT",
           "INSERT (tenant_id, code, name, required_identifiers, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.asset_class_meter": {
@@ -295,7 +558,9 @@
           "INSERT (tenant_id, class_id, kind, max_daily_usage, created_by)",
           "UPDATE (max_daily_usage)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.asset": {
@@ -306,7 +571,9 @@
           "INSERT (tenant_id, entity_id, class_id, internal_code, make, model, model_year, commissioned_on, source_record_id, created_by)",
           "UPDATE (lifecycle, version, exited_on)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.asset_identifier": {
@@ -316,7 +583,9 @@
           "SELECT",
           "INSERT (tenant_id, asset_id, kind, value_normalized, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.asset_meter": {
@@ -326,7 +595,9 @@
           "SELECT",
           "INSERT (tenant_id, asset_id, class_id, kind, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.meter_reading": {
@@ -336,7 +607,9 @@
           "SELECT",
           "INSERT (tenant_id, asset_meter_id, unit_code, value, read_at, source_level, source_id, source_record_id, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.expense_category": {
@@ -347,7 +620,9 @@
           "INSERT (tenant_id, nature, name, created_by)",
           "UPDATE (closed_by, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.expense_reference_price": {
@@ -358,7 +633,9 @@
           "INSERT (tenant_id, category_id, currency, valid_from, unit_price, tolerance_percent, created_by)",
           "UPDATE (unit_price, tolerance_percent, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.document_type": {
@@ -369,7 +646,9 @@
           "INSERT (tenant_id, nature, name, notice_days, created_by)",
           "UPDATE (notice_days, closed_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.document_requirement": {
@@ -380,7 +659,9 @@
           "INSERT (tenant_id, class_id, type_id, created_by)",
           "UPDATE (ended_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.asset_document": {
@@ -391,7 +672,9 @@
           "INSERT (tenant_id, asset_id, type_id, reference, issuer, valid_from, expires_on, without_expiry, created_by)",
           "UPDATE (withdrawn_by, withdrawn_reason)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "evidence.attachment": {
@@ -412,7 +695,9 @@
           "INSERT (tenant_id, asset_id, from_node_id, to_node_id, departed_at, reason, created_by)",
           "UPDATE (arrived_at, received_by, cancelled_by, cancel_reason)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.asset_assignment": {
@@ -432,7 +717,9 @@
           "SELECT",
           "INSERT (tenant_id, asset_id, valid_from, tank_litres, meter_kind, reference, margin_percent, limit_litres, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.expense_setting": {
@@ -442,7 +729,9 @@
           "SELECT",
           "INSERT (tenant_id, duplicate_window_days, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "assets.expense": {
@@ -453,7 +742,9 @@
           "INSERT (tenant_id, spent_on, category_id, org_node_id, asset_id, contract_code, amount, currency, quantity, litres, full_tank, periodic, km_value, hours_value, supplier, invoice_number, source_level, source_id, source_record_id, accepted_issues, created_by)",
           "UPDATE (cancelled_by, cancel_reason, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "commercial.third_party": {
@@ -464,7 +755,9 @@
           "INSERT (tenant_id, code, name, is_customer, is_supplier, legal_nature, source_record_id, created_by)",
           "UPDATE (name, is_customer, is_supplier, legal_nature, closed_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "commercial.contract": {
@@ -475,22 +768,43 @@
           "INSERT (tenant_id, entity_id, kind, code, title, customer_id, supplier_id, starts_on, ends_on, agreed_amount, currency, signed_on, document_ref, source_record_id, created_by)",
           "UPDATE (kind, title, customer_id, supplier_id, starts_on, ends_on, agreed_amount, currency, signed_on, document_ref, updated_by, confirmed_by, closed_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "kpi.kpi_definition": {
       "scope": "GLOBAL_CATALOG",
-      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] }
+      "rights": {
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
+      }
     },
     "kpi.kpi_version": {
       "scope": "GLOBAL_CATALOG",
-      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] }
+      "rights": {
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
+      }
     },
     "kpi.kpi_setting": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, kpi_code, target, responsible_id, created_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, kpi_code, target, responsible_id, created_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "kpi.kpi_result": {
@@ -500,7 +814,9 @@
           "SELECT",
           "INSERT (tenant_id, kpi_code, kpi_version, entity_id, org_node_id, first_day, last_day, period_from, period_to, currency, per_unit, status, missing, value, numerator, denominator, target, gaps, line_count, computed_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "kpi.kpi_input_link": {
@@ -510,12 +826,21 @@
           "SELECT",
           "INSERT (tenant_id, result_id, position, counted, reason, record_type, record_id, parent_id, label, org_node_id, place, day, started_at, ended_at, quantity, unit, currency, base, origin)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "packs.taxonomy_item": {
       "scope": "SHARED_VERSIONED",
-      "rights": { "nt_app": ["SELECT"], "nt_worker": ["SELECT"] }
+      "rights": {
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
+      }
     },
     "maintenance.defect": {
       "scope": "TENANT_SCOPED",
@@ -525,7 +850,9 @@
           "INSERT (tenant_id, asset_id, reported_severity, severity, system_code, description, observed_at, reported_by)",
           "UPDATE (severity, system_code, status, triaged_by, rejection_reason, triage_reason, work_order_id)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.defect_transition": {
@@ -535,7 +862,9 @@
           "SELECT",
           "INSERT (tenant_id, defect_id, from_status, to_status, from_severity, to_severity, from_system_code, to_system_code, actor_id, reason)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.downtime_event": {
@@ -546,7 +875,9 @@
           "INSERT (tenant_id, asset_id, cause, started_at, planned_end_at, defect_id, note, declared_by)",
           "UPDATE (ended_at, ended_by, end_note)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.field_conflict": {
@@ -562,7 +893,11 @@
     "maintenance.defect_double": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, asset_id, defect_id, other_id)", "UPDATE (verdict, settled_by)"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, defect_id, other_id)",
+          "UPDATE (verdict, settled_by)"
+        ]
       }
     },
     "maintenance.work_order": {
@@ -573,35 +908,57 @@
           "INSERT (tenant_id, asset_id, kind, description, proposed_by)",
           "UPDATE (status, status_by, status_reason, no_parts_reason, no_parts_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.work_order_transition": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, from_status, to_status, actor_id, reason)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, work_order_id, from_status, to_status, actor_id, reason)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.labour_entry": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, started_at, ended_at, recorded_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, work_order_id, started_at, ended_at, recorded_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.part_requirement": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, designation, quantity, supplier, recorded_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, work_order_id, designation, quantity, supplier, recorded_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.repair_finding": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, cause, causal_confidence, system_code, recorded_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, work_order_id, cause, causal_confidence, system_code, recorded_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.service_plan": {
@@ -612,14 +969,21 @@
           "INSERT (tenant_id, class_id, asset_id, replaces_id, name, work, system_code, created_by, changed_by)",
           "UPDATE (name, work, system_code, changed_by, retired_at)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.service_plan_criterion": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, plan_id, kind, interval_value, notice, tolerance)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, plan_id, kind, interval_value, notice, tolerance)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.service_baseline": {
@@ -629,14 +993,21 @@
           "SELECT",
           "INSERT (tenant_id, plan_id, asset_id, done_on, km_value, km_on, hours_value, hours_on, cycles_value, cycles_on, source, work_order_id, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.work_order_service": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, asset_id, plan_id)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, work_order_id, asset_id, plan_id)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.due_item": {
@@ -646,14 +1017,21 @@
           "SELECT",
           "INSERT (tenant_id, plan_id, plan_version, asset_id, work_order_id, kind, interval_value, tolerance, reference_value, reference_on, done_value, done_on, done_exact)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.service_setting": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, usage_days, created_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, usage_days, created_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.downtime_rate": {
@@ -663,7 +1041,9 @@
           "SELECT",
           "INSERT (tenant_id, class_id, asset_id, valid_from, daily_cost, currency, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.measurement_point": {
@@ -674,7 +1054,9 @@
           "INSERT (tenant_id, class_id, system_code, name, position, method, conditions, unit_code, created_by)",
           "UPDATE (retired_by, retired_at)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.inspection_limit": {
@@ -684,14 +1066,21 @@
           "SELECT",
           "INSERT (tenant_id, point_id, asset_id, back_to_class, low_limit, low_warning, high_warning, high_limit, reading_error, validity_days, created_by)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.inspection": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, asset_id, inspected_at, note, recorded_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, asset_id, inspected_at, note, recorded_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.inspection_measurement": {
@@ -702,105 +1091,181 @@
           "INSERT (tenant_id, inspection_id, asset_id, point_id, value, replaces_id, recorded_by)",
           "UPDATE (discarded_by, discarded_at, discard_reason)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "maintenance.technical_release": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, work_order_id, signed_by, exception_reason, note)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, work_order_id, signed_by, exception_reason, note)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.rule": {
       "scope": "GLOBAL_CATALOG",
       "rights": {
-        "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.rule_version": {
       "scope": "GLOBAL_CATALOG",
       "rights": {
-        "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.rule_parameter": {
       "scope": "GLOBAL_CATALOG",
       "rights": {
-        "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.alert_policy": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, critical_hours, high_days, medium_days, rest_days, critical_budget, created_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, critical_hours, high_days, medium_days, rest_days, critical_budget, created_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.rule_setting": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, rule_code, mode, severity, responsible_id, escalation_id, wait_days, parameters, created_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, rule_code, mode, severity, responsible_id, escalation_id, wait_days, parameters, created_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.rule_run": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient, awaiting)", "UPDATE (ran_at, succeeded_at, status, failing, insufficient, awaiting)"]
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, rule_code, ran_at, succeeded_at, status, failing, insufficient, awaiting)",
+          "UPDATE (ran_at, succeeded_at, status, failing, insufficient, awaiting)"
+        ]
       }
     },
     "decision.rule_exception": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, rule_version, record_type, record_id, period_key, entity_id, org_node_id, label, permissions, responsible_id, facts, window_from, window_to)", "UPDATE (rule_version, label, responsible_id, facts, window_from, window_to, end_reason)"]
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, rule_code, rule_version, record_type, record_id, period_key, entity_id, org_node_id, label, permissions, responsible_id, facts, window_from, window_to)",
+          "UPDATE (rule_version, label, responsible_id, facts, window_from, window_to, end_reason)"
+        ]
       }
     },
     "decision.rule_evaluation": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, exception_id, rule_code, rule_version, result, facts)"]
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, exception_id, rule_code, rule_version, result, facts)"
+        ]
       }
     },
     "decision.alert": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, rule_code, domain, entity_id, org_node_id, severity, statement, window_from, window_to, owner_id, raised_by)", "UPDATE (status, owner_id, snoozed_until, verdict, verified_by, outcome, changed_by, note)"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, rule_code, exception_id, owner_id)", "UPDATE (status, owner_id, exception_id, cleared_at, due_at, escalated_at, escalation_id, changed_by)"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, rule_code, domain, entity_id, org_node_id, severity, statement, window_from, window_to, owner_id, raised_by)",
+          "UPDATE (status, owner_id, snoozed_until, verdict, verified_by, outcome, changed_by, note)"
+        ],
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, rule_code, exception_id, owner_id)",
+          "UPDATE (status, owner_id, exception_id, cleared_at, due_at, escalated_at, escalation_id, changed_by)"
+        ]
       }
     },
     "decision.alert_event": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, alert_id, kind, actor_id, note, owner_id, until, verdict, outcome)"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, alert_id, kind, actor_id, note, owner_id, until, verdict, outcome)"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, alert_id, kind, actor_id, note, owner_id, until, verdict, outcome)"
+        ],
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, alert_id, kind, actor_id, note, owner_id, until, verdict, outcome)"
+        ]
       }
     },
     "decision.alert_link": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, alert_id, related_id, reason)"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, alert_id, related_id, reason)"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, alert_id, related_id, reason)"
+        ],
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, alert_id, related_id, reason)"
+        ]
       }
     },
     "decision.case_hypothesis": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, case_id, statement, added_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, case_id, statement, added_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.approval_policy": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, limits, created_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, limits, created_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.action": {
@@ -811,14 +1276,21 @@
           "INSERT (tenant_id, case_id, decision_id, summary, owner_id, due_on, planned_by)",
           "UPDATE (status, owner_id, due_on, changed_by, note, proof_kind, work_order_id, expense_id, contract_id, attachment_id, statement, done_on)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.action_event": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, action_id, kind, actor_id, note, owner_id, due_on)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, action_id, kind, actor_id, note, owner_id, due_on)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.outcome": {
@@ -828,7 +1300,9 @@
           "SELECT",
           "INSERT (tenant_id, case_id, decision_id, result, observation, kpi_result_id, distortions, lesson, next_review_on, reviewed_by, cost_lines, cost_state)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.control_case": {
@@ -839,7 +1313,9 @@
           "INSERT (tenant_id, asset_id, org_node_id, origin_defect_id, question, due_at, opened_by, contract_id, origin_alert_id)",
           "UPDATE (status, status_by, status_reason, reliability, strength, strength_reason)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.case_transition": {
@@ -849,7 +1325,9 @@
           "SELECT",
           "INSERT (tenant_id, case_id, from_status, to_status, reliability, actor_id, reason, strength, strength_reason)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.case_item": {
@@ -859,7 +1337,9 @@
           "SELECT",
           "INSERT (tenant_id, case_id, asset_id, kind, defect_id, downtime_id, statement, added_by, contract_id, kpi_result_id, alert_id)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.decision_option": {
@@ -869,7 +1349,9 @@
           "SELECT",
           "INSERT (tenant_id, case_id, kind, summary, consequences, estimated_cost, estimated_delay_hours, added_by, course, cost_lines, replaces_id)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "decision.decision": {
@@ -879,7 +1361,9 @@
           "SELECT",
           "INSERT (tenant_id, case_id, kind, option_id, reason, expected_effect, review_on, exception_reason, decided_by, case_version, baseline_item_id, baseline_statement, confounders)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "org.operational_entity": {
@@ -890,7 +1374,9 @@
           "INSERT (tenant_id, entity_type, org_node_id, label, created_by)",
           "UPDATE (org_node_id, label, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "org.entity_relation": {
@@ -901,13 +1387,17 @@
           "INSERT (tenant_id, from_id, to_id, relation_type, valid_from, valid_to, created_by)",
           "UPDATE (valid_to, version)"
         ],
-        "nt_worker": ["SELECT"]
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "ops.audit_log": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_definer": ["INSERT (tenant_id, actor_kind, actor_id, action, object_type, object_id, before, after)"]
+        "nt_definer": [
+          "INSERT (tenant_id, actor_kind, actor_id, action, object_type, object_id, before, after)"
+        ]
       }
     },
     "ops.sync_operation": {
@@ -922,15 +1412,26 @@
     "ops.sync_upload_part": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, upload_id, created_by, starts_at, bytes)", "DELETE"],
-        "nt_worker": ["SELECT (id, tenant_id, upload_id, created_by, created_at)", "DELETE"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, upload_id, created_by, starts_at, bytes)",
+          "DELETE"
+        ],
+        "nt_worker": [
+          "SELECT (id, tenant_id, upload_id, created_by, created_at)",
+          "DELETE"
+        ]
       }
     },
     "privacy.processing_activity_log": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"],
-        "nt_worker": ["INSERT (tenant_id, operation, purpose, subject_type, subject_id)"],
+        "nt_app": [
+          "INSERT (tenant_id, operation, purpose, subject_type, subject_id)"
+        ],
+        "nt_worker": [
+          "INSERT (tenant_id, operation, purpose, subject_type, subject_id)"
+        ],
         "nt_definer": [
           "SELECT (tenant_id, at, actor_kind, actor_id, operation, purpose, subject_type, subject_id, covered_day)",
           "INSERT (tenant_id, operation, purpose, subject_type, subject_id, covered_day)"
@@ -940,17 +1441,29 @@
     "telemetry.platform_setting": {
       "scope": "GLOBAL_CATALOG",
       "rights": {
-        "nt_app": ["SELECT (at, flespi_mode)"],
-        "nt_worker": ["SELECT (at, flespi_mode)"],
-        "nt_definer": ["SELECT (at, flespi_mode)"]
+        "nt_app": [
+          "SELECT (at, flespi_mode)"
+        ],
+        "nt_worker": [
+          "SELECT (at, flespi_mode)"
+        ],
+        "nt_definer": [
+          "SELECT (at, flespi_mode)"
+        ]
       }
     },
     "telemetry.tenant_setting": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT (id, tenant_id, at, fictitious, flespi_mode)"],
-        "nt_worker": ["SELECT (id, tenant_id, at, fictitious, flespi_mode)"],
-        "nt_definer": ["SELECT (tenant_id, at, fictitious, flespi_mode)"]
+        "nt_app": [
+          "SELECT (id, tenant_id, at, fictitious, flespi_mode)"
+        ],
+        "nt_worker": [
+          "SELECT (id, tenant_id, at, fictitious, flespi_mode)"
+        ],
+        "nt_definer": [
+          "SELECT (tenant_id, at, fictitious, flespi_mode)"
+        ]
       }
     },
     "telemetry.device": {
@@ -959,21 +1472,61 @@
         "device_ident_key": "Un boîtier n'a qu'un client à la fois sur toute la plateforme. Seul l'exploitant l'attribue, par une commande : aucun client ne peut apprendre par ce refus qu'un autre a ce boîtier"
       },
       "rights": {
-        "nt_app": ["SELECT (id, tenant_id, ident, assigned_at, released_at)"],
-        "nt_worker": ["SELECT (id, tenant_id, ident, assigned_at, released_at)"],
-        "nt_definer": ["SELECT (id, tenant_id, ident, assigned_at, released_at)"]
+        "nt_app": [
+          "SELECT (id, tenant_id, ident, assigned_at, released_at)"
+        ],
+        "nt_worker": [
+          "SELECT (id, tenant_id, ident, assigned_at, released_at)"
+        ],
+        "nt_definer": [
+          "SELECT (id, tenant_id, ident, assigned_at, released_at)"
+        ]
       }
     },
     "telemetry.device_mapping": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT", "INSERT (tenant_id, device_id, asset_id, valid_from, created_by)", "UPDATE (valid_to, ended_by)"],
-        "nt_worker": ["SELECT"]
+        "nt_app": [
+          "SELECT",
+          "INSERT (tenant_id, device_id, asset_id, valid_from, created_by)",
+          "UPDATE (valid_to, ended_by)"
+        ],
+        "nt_worker": [
+          "SELECT"
+        ]
       }
     },
     "telemetry.unknown_device": {
       "scope": "TECHNICAL_INTERNAL",
-      "rights": { "nt_definer": ["SELECT", "INSERT (ident)", "UPDATE (last_seen_at)", "DELETE"] }
+      "rights": {
+        "nt_definer": [
+          "SELECT",
+          "INSERT (ident)",
+          "UPDATE (last_seen_at)",
+          "DELETE"
+        ]
+      }
+    },
+    "telemetry.traccar_device": {
+      "scope": "TECHNICAL_INTERNAL",
+      "rights": {
+        "nt_definer": [
+          "SELECT",
+          "INSERT (traccar_id, ident)",
+          "UPDATE (last_seen_at, identity_conflict)"
+        ]
+      }
+    },
+    "telemetry.unknown_traccar_device": {
+      "scope": "TECHNICAL_INTERNAL",
+      "rights": {
+        "nt_definer": [
+          "SELECT",
+          "INSERT (traccar_id)",
+          "UPDATE (last_seen_at)",
+          "DELETE"
+        ]
+      }
     },
     "telemetry.telemetry_inbox": {
       "scope": "TENANT_SCOPED",
@@ -984,15 +1537,23 @@
           "UPDATE (state, rejection)",
           "DELETE"
         ],
-        "nt_definer": ["SELECT (tenant_id, device_id, measured_at, rejection)"]
+        "nt_definer": [
+          "SELECT (tenant_id, device_id, measured_at, rejection)"
+        ]
       }
     },
     "telemetry.gps_position": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_app": ["SELECT"],
-        "nt_worker": ["SELECT", "INSERT (tenant_id, device_id, source, measured_at, received_at, latitude, longitude)",
-          "UPDATE (received_at, latitude, longitude)", "DELETE"]
+        "nt_app": [
+          "SELECT"
+        ],
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, device_id, source, measured_at, received_at, latitude, longitude)",
+          "UPDATE (received_at, latitude, longitude)",
+          "DELETE"
+        ]
       }
     },
     "events.outbox_event": {
@@ -1007,17 +1568,28 @@
           "INSERT (tenant_id, event_type, schema_version, idempotency_key, occurred_at, legal_entity_id, org_scope, source_module, aggregate_type, aggregate_id, aggregate_version, actor_id, system_actor, actor_role, source_channel, correlation_id, causation_id, workflow_id, source_record_id, source_level, ingestion_batch_id, evidence_ids, quality_status, payload)",
           "UPDATE (published_at)"
         ],
-        "nt_definer": ["SELECT (tenant_id, published_at)"]
+        "nt_definer": [
+          "SELECT (tenant_id, published_at)"
+        ]
       }
     },
     "events.event_log": {
       "scope": "TENANT_SCOPED",
-      "rights": { "nt_worker": ["SELECT"], "nt_definer": ["INSERT"] }
+      "rights": {
+        "nt_worker": [
+          "SELECT"
+        ],
+        "nt_definer": [
+          "INSERT"
+        ]
+      }
     },
     "events.event_sequence": {
       "scope": "TENANT_SCOPED",
       "rights": {
-        "nt_worker": ["SELECT"],
+        "nt_worker": [
+          "SELECT"
+        ],
         "nt_definer": [
           "SELECT (tenant_id, last_sequence, last_hash)",
           "INSERT (tenant_id)",
@@ -1027,7 +1599,12 @@
     },
     "events.consumer_receipt": {
       "scope": "TENANT_SCOPED",
-      "rights": { "nt_worker": ["SELECT", "INSERT (tenant_id, consumer, event_id)"] }
+      "rights": {
+        "nt_worker": [
+          "SELECT",
+          "INSERT (tenant_id, consumer, event_id)"
+        ]
+      }
     },
     "events.dead_letter": {
       "scope": "TENANT_SCOPED",
@@ -1042,47 +1619,114 @@
   },
   "views": {
     "assets.asset_stay": {
-      "readers": ["nt_app", "nt_worker"],
+      "readers": [
+        "nt_app",
+        "nt_worker"
+      ],
       "reason": "Sur quel site était chaque équipement, et de quand à quand : lecture avec les droits et la RLS de qui la lit",
       "test": "les séjours ne montrent que ceux du client actif"
     },
     "iam.tenant_member_view": {
-      "readers": ["nt_app"],
+      "readers": [
+        "nt_app"
+      ],
       "reason": "Nom et adresse des membres du client actif, sans aucun droit sur iam.user_identity",
       "test": "la vue des membres ne montre que ceux du client actif"
     }
   },
   "sequences": {},
   "definerFunctions": {
-    "iam.list_memberships(p_user_id uuid)": ["nt_auth"],
-    "iam.resolve_access(p_user_id uuid, p_tenant_id uuid)": ["nt_auth"],
-    "iam.find_credential(p_email text)": ["nt_auth"],
-    "iam.open_session(p_user_id uuid, p_secret_hash text, p_token_hash bytea, p_lifetime_seconds integer, p_pending_seconds integer)": ["nt_auth"],
-    "iam.read_session(p_token_hash bytea, p_idle_seconds integer)": ["nt_auth"],
-    "iam.close_sessions(p_token_hash bytea, p_everywhere boolean)": ["nt_auth"],
-    "iam.session_revoked(p_token_hash bytea)": ["nt_auth"],
-    "iam.switch_tenant(p_token_hash bytea, p_tenant_id uuid)": ["nt_auth"],
-    "iam.create_account_token(p_purpose text, p_email text, p_token_hash bytea, p_lifetime_seconds integer)": ["nt_auth"],
-    "iam.complete_signup(p_token_hash bytea, p_display_name text, p_secret_hash text, p_tenant_name text, p_country_code text, p_timezone text, p_currency text)": ["nt_auth"],
-    "iam.complete_recovery(p_token_hash bytea, p_secret_hash text)": ["nt_auth"],
-    "iam.change_password(p_token_hash bytea, p_current_hash text, p_new_hash text)": ["nt_auth"],
-    "iam.find_invitation(p_token_hash bytea)": ["nt_auth"],
-    "iam.accept_invitation(p_token_hash bytea, p_user_id uuid, p_display_name text, p_secret_hash text)": ["nt_auth"],
-    "iam.read_second_factor(p_token_hash bytea)": ["nt_auth"],
-    "iam.start_second_factor(p_token_hash bytea, p_secret_encrypted bytea)": ["nt_auth"],
-    "iam.confirm_second_factor(p_token_hash bytea, p_new_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint, p_code_hashes bytea[])": ["nt_auth"],
+    "iam.list_memberships(p_user_id uuid)": [
+      "nt_auth"
+    ],
+    "iam.resolve_access(p_user_id uuid, p_tenant_id uuid)": [
+      "nt_auth"
+    ],
+    "iam.find_credential(p_email text)": [
+      "nt_auth"
+    ],
+    "iam.open_session(p_user_id uuid, p_secret_hash text, p_token_hash bytea, p_lifetime_seconds integer, p_pending_seconds integer)": [
+      "nt_auth"
+    ],
+    "iam.read_session(p_token_hash bytea, p_idle_seconds integer)": [
+      "nt_auth"
+    ],
+    "iam.close_sessions(p_token_hash bytea, p_everywhere boolean)": [
+      "nt_auth"
+    ],
+    "iam.session_revoked(p_token_hash bytea)": [
+      "nt_auth"
+    ],
+    "iam.switch_tenant(p_token_hash bytea, p_tenant_id uuid)": [
+      "nt_auth"
+    ],
+    "iam.create_account_token(p_purpose text, p_email text, p_token_hash bytea, p_lifetime_seconds integer)": [
+      "nt_auth"
+    ],
+    "iam.complete_signup(p_token_hash bytea, p_display_name text, p_secret_hash text, p_tenant_name text, p_country_code text, p_timezone text, p_currency text)": [
+      "nt_auth"
+    ],
+    "iam.complete_recovery(p_token_hash bytea, p_secret_hash text)": [
+      "nt_auth"
+    ],
+    "iam.change_password(p_token_hash bytea, p_current_hash text, p_new_hash text)": [
+      "nt_auth"
+    ],
+    "iam.find_invitation(p_token_hash bytea)": [
+      "nt_auth"
+    ],
+    "iam.accept_invitation(p_token_hash bytea, p_user_id uuid, p_display_name text, p_secret_hash text)": [
+      "nt_auth"
+    ],
+    "iam.read_second_factor(p_token_hash bytea)": [
+      "nt_auth"
+    ],
+    "iam.start_second_factor(p_token_hash bytea, p_secret_encrypted bytea)": [
+      "nt_auth"
+    ],
+    "iam.confirm_second_factor(p_token_hash bytea, p_new_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint, p_code_hashes bytea[])": [
+      "nt_auth"
+    ],
     "iam.spend_second_factor(p_user_id uuid, p_secret_encrypted bytea, p_step bigint, p_code_hash bytea)": [],
-    "iam.verify_second_factor(p_token_hash bytea, p_new_token_hash bytea, p_secret_encrypted bytea, p_step bigint, p_code_hash bytea, p_lifetime_seconds integer)": ["nt_auth"],
-    "iam.remove_second_factor(p_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint, p_code_hash bytea)": ["nt_auth"],
+    "iam.verify_second_factor(p_token_hash bytea, p_new_token_hash bytea, p_secret_encrypted bytea, p_step bigint, p_code_hash bytea, p_lifetime_seconds integer)": [
+      "nt_auth"
+    ],
+    "iam.remove_second_factor(p_token_hash bytea, p_secret_hash text, p_secret_encrypted bytea, p_step bigint, p_code_hash bytea)": [
+      "nt_auth"
+    ],
     "ops.audit_row()": [],
     "ops.current_actor(p_tenant_id uuid, OUT kind text, OUT actor_id uuid)": [],
     "privacy.stamp_processing()": [],
     "events.chain_event()": [],
-    "events.tenants_with_pending_events()": ["nt_worker"],
-    "decision.tenants_to_watch()": ["nt_worker"],
-    "telemetry.flespi_devices()": ["nt_worker"],
-    "telemetry.tenants_with_devices()": ["nt_worker"],
-    "telemetry.note_unknown_devices(p_idents text[], p_keep_days integer)": ["nt_worker"],
-    "privacy.record_repeated_reading(p_purpose text, p_subject_type text, p_subject_ids uuid[], p_minutes integer, p_day date)": ["nt_app"]
+    "events.tenants_with_pending_events()": [
+      "nt_worker"
+    ],
+    "decision.tenants_to_watch()": [
+      "nt_worker"
+    ],
+    "telemetry.flespi_devices()": [
+      "nt_worker"
+    ],
+    "telemetry.tenants_with_devices()": [
+      "nt_worker"
+    ],
+    "telemetry.note_unknown_devices(p_idents text[], p_keep_days integer)": [
+      "nt_worker"
+    ],
+    "privacy.record_repeated_reading(p_purpose text, p_subject_type text, p_subject_ids uuid[], p_minutes integer, p_day date)": [
+      "nt_app"
+    ],
+    "telemetry.sync_traccar_devices(p_devices jsonb)": [
+      "nt_worker"
+    ],
+    "telemetry.traccar_devices()": [
+      "nt_worker"
+    ],
+    "telemetry.traccar_target(p_traccar_id integer)": [
+      "nt_worker"
+    ],
+    "telemetry.note_unknown_traccar_devices(p_ids integer[], p_keep_days integer)": [
+      "nt_worker"
+    ]
   }
 }
