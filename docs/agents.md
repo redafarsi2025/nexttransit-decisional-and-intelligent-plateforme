@@ -28,6 +28,8 @@ Les définitions sont dans `.claude/agents/`. Chacune ne dit que ce qui est prop
 
 ## 3. La fiche de mission
 
+Toute mission importante suit aussi `docs/quality/QUALITY_VALIDATION_TRUST_FRAMEWORK.md` : les preuves et leurs limites sont prévues dans la fiche, pas ajoutées après coup.
+
 ```text
 But : …                       Terminé quand : … (critères de docs/gate-0/10-tableau-des-missions.md)
 Données d'entrée : …           Rôles autorisés : …
@@ -41,6 +43,8 @@ Tests à couvrir (identifiants de l'annexe E) : …
 Contrôles à lancer : pnpm verify, …
 Arrêt : si une contrainte est impossible, s'arrêter et le dire
 Chapitre de démonstration : …  Commandes déjà vertes : …
+Preuves de validation : commit, environnement, données, contrôles, commandes,
+                        résultats, dénominateur, reproductibilité, relecteur, CI
 Compte rendu : résultat de chaque contrôle, résumé, fichiers changés,
                ce qui n'a pas pu être vérifié, écarts à la fiche, risques
 ```
@@ -130,6 +134,9 @@ Acceptée par le porteur le 20/12/2026, à condition que le développement reste
 - Aucune note, aucun classement, aucune accusation tirée d'un calcul.
 
 ### Les essais et la livraison
+
+- Chaque mission importante renseigne les preuves selon `docs/quality/QUALITY_VALIDATION_TRUST_FRAMEWORK.md` : commit exact, commande, environnement, origine des données, dénominateur, résultat et limites. Une simulation est toujours étiquetée comme telle.
+- Une formulation commerciale ne dépasse jamais la preuve disponible : un test automatisé n'est ni une certification, ni une garantie de comportement en production. Toute affirmation externe cite une version et un périmètre vérifiables.
 
 - Après un échec, relancer seulement ce qui a échoué. La suite complète tourne une fois, à la fin, puis dans GitHub, où elle doit réussir avant l'annonce.
 - Ne jamais écrire qu'un essai a réussi s'il n'a pas tourné.

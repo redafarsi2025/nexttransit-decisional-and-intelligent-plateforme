@@ -5,6 +5,7 @@ Réponds toujours en français.
 ## Référence
 - `docs/reference/NEXTTRANSIT_DOCUMENT_REFERENCE_MAITRE_v1.0_12.2027.md` est la seule référence. En cas d'écart avec ce fichier ou avec le code, elle fait foi.
 - Suivi du cadrage et plan : `docs/gate-0/`. Agents : `docs/agents.md`. Décisions : `docs/adr/`.
+- Cadre qualité, validation et preuves de confiance : `docs/quality/QUALITY_VALIDATION_TRUST_FRAMEWORK.md`. Toute mission importante fournit les preuves, les limites et la conclusion autorisée selon ce cadre.
 - L'ancien dépôt sert seulement aux fiches de reprise et à la démonstration. Ne copie aucun de ses fichiers hors de ce que les fiches autorisent.
 
 ## Nom
@@ -32,7 +33,7 @@ Une plateforme SaaS d'intelligence opérationnelle et décisionnelle, avec ou sa
 - Règle métier floue : arrête-toi et pose la question à Akram. Question technique ou de sécurité : à Redha.
 
 ## Définition de terminé
-`pnpm verify` réussit (types, tests, isolation, frontières, traductions, secrets), le parcours concerné est essayé dans le navigateur, et le compte rendu cite les preuves. Une capture d'écran ne suffit pas.
+`pnpm verify` réussit (types, tests, isolation, frontières, traductions, secrets), le parcours concerné est essayé dans le navigateur, le contrôle indépendant et la CI portent sur le commit exact, et le compte rendu contient le dossier de preuves (niveau, environnement, données, commandes, résultats, dénominateur, limites et contrôles non exécutés) selon `docs/quality/QUALITY_VALIDATION_TRUST_FRAMEWORK.md`. Une capture d'écran ne suffit pas.
 
 ## Accords obligatoires
 - Aucune fusion dans `main`, aucun déploiement et aucune suppression sans accord écrit.
