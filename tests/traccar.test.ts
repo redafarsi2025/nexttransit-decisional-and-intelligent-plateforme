@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server, type RequestListener } from 'node:http';
 import { type AddressInfo } from 'node:net';
-import { traccarForwardRequest, traccarInstant } from '@nexttransit/contracts';
+import { traccarForwardRequest, traccarForwardSignal, traccarInstant } from '@nexttransit/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openTraccar, TraccarFailure } from '../apps/workers/dist/traccar.js';
 
@@ -55,6 +55,22 @@ describe('Traccar contract and REST client', () => {
     });
     expect(traccarInstant.safeParse('not-a-date').success).toBe(false);
     expect(traccarInstant.safeParse('2020-11-19').success).toBe(false);
+  });
+
+  it('stores only a Traccar device/time signal for the wake-up queue', () => {
+    expect(traccarForwardSignal.parse({
+      traccarDeviceId: 4_294_967_296,
+      fixTime: '2020-11-19T14:41:22.000+0000',
+    })).toEqual({
+      traccarDeviceId: 4_294_967_296,
+      fixTime: '2020-11-19T14:41:22.000+0000',
+    });
+    expect(traccarForwardSignal.safeParse({
+      traccarDeviceId: 4_294_967_296,
+      fixTime: '2020-11-19T14:41:22.000+0000',
+      latitude: 43.08,
+      longitude: -0.87,
+    }).success).toBe(false);
   });
 
   it('authenticates REST calls, paginates with bounded fields, and discards sensitive response fields', async () => {
