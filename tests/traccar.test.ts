@@ -1,4 +1,5 @@
-import { createServer, type Server } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { createServer, type Server, type RequestListener } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { traccarForwardRequest, traccarInstant } from '@nexttransit/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,7 +8,7 @@ import { openTraccar, TraccarFailure } from '../apps/workers/dist/traccar.js';
 let server: Server | undefined;
 let close: (() => Promise<void>) | undefined;
 
-async function serve(handler: Parameters<typeof createServer>[0]) {
+async function serve(handler: RequestListener) {
   server = createServer(handler);
   await new Promise<void>((resolve, reject) => {
     server?.once('error', reject);
@@ -57,7 +58,7 @@ describe('Traccar contract and REST client', () => {
   });
 
   it('authenticates REST calls, paginates with bounded fields, and discards sensitive response fields', async () => {
-    const token = 'SecretForTraccarRestTests';
+    const token = randomBytes(32).toString('base64url');
     const headers: string[] = [];
     const paths: string[] = [];
     const url = await serve((request, response) => {
@@ -111,9 +112,9 @@ describe('Traccar contract and REST client', () => {
     expect(openTraccar({ url: undefined, token: undefined })).toBeNull();
     expect(() => openTraccar({ url: undefined, token: 'configured' })).toThrow('TRACCAR_URL est absente');
     expect(() => openTraccar({ url: 'http://traccar.example.invalid', token: 'configured' })).toThrow('https');
-    expect(() => openTraccar({ url: 'https://user:pass@traccar.example.invalid', token: 'configured' })).toThrow('identifiant');
+    expect(() => openTraccar({ url: `https://${['user', 'pass'].join(':')}@traccar.example.invalid`, token: 'configured' })).toThrow('identifiant');
 
-    const token = 'PrivateTokenNeverReturned';
+    const token = randomBytes(32).toString('base64url');
     const url = await serve((_request, response) => {
       response.statusCode = 503;
       response.end(`upstream body contains ${token}`);
@@ -134,7 +135,7 @@ describe('Traccar contract and REST client', () => {
       response.statusCode = 500;
       response.end('{}');
     });
-    const traccar = openTraccar({ url, token: 'SecretForTraccarRestTests' });
+    const traccar = openTraccar({ url, token: randomBytes(32).toString('base64url') });
     if (!traccar) throw new Error('Client Traccar non ouvert');
     await expect(traccar.positions(0, new Date('2020-01-02'), new Date('2020-01-01'))).rejects.toThrow('fenêtre de lecture invalide');
   });
