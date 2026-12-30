@@ -81,7 +81,7 @@ export class Backend implements OnApplicationShutdown {
       await this.#positions.add(
         'traccar-forward',
         { traccarDeviceId, payload },
-        { jobId: `traccar-${key}`, removeOnComplete: true, removeOnFail: true },
+        { jobId: `traccar-${key}`, attempts: 5, backoff: { type: 'exponential', delay: 1_000 }, removeOnComplete: true, removeOnFail: true },
       );
     } catch {
       // Traccar reçoit 503 et réessaie ; la réconciliation REST rattrape aussi toute livraison abandonnée.
