@@ -186,12 +186,22 @@ async function readTraccar(
       const until = device.released_at ? Math.min(device.released_at.getTime(), now.getTime()) : now.getTime();
       if (from >= until) continue;
       const positions = await traccar.positions(device.traccar_id, new Date(from), new Date(until));
-      if (positions.length === 0) continue;
+      // Traccar borne la requête de façon inclusive. NextTransit garde les périodes [assigned_at, released_at) :
+      // un point à la date de retrait ne doit jamais être attribué à l'ancien équipement/client.
+      const eligible = positions.filter((position) => {
+        const measuredAt = Date.parse(position.fixTime);
+        return (
+          position.deviceId === device.traccar_id &&
+          measuredAt >= device.assigned_at.getTime() &&
+          (device.released_at === null || measuredAt < device.released_at.getTime())
+        );
+      });
+      if (eligible.length === 0) continue;
       await runTenantJob(database, { tenantId: device.tenant_id }, (transaction) =>
         receiveTraccarMessages(
           transaction,
           { id: device.device_id, ident: device.ident, assignedAt: device.assigned_at },
-          positions.map((position) => ({ position })),
+          eligible.map((position) => ({ position })),
         ),
       );
     } catch (error) {
