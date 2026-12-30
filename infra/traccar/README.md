@@ -49,6 +49,33 @@ Aucun port de protocole GPS n'est exposé par ce Compose. Avant d'en ouvrir un :
 
 La liste officielle de Traccar associe le **Sinocastel LT-168** au protocole `castel` sur le port 5086, mais cela ne prouve pas la compatibilité de la variante **LT-168L**. Ne pas ouvrir ni configurer ce port sur la seule base de la proximité du nom commercial : capturer et valider une trame de test d'abord. Voir [appareils pris en charge](https://www.traccar.org/devices/) et [identification de protocole](https://www.traccar.org/identify-protocol/).
 
+## Rétention brute Traccar : 30 jours
+
+Traccar 6.15.2 ne doit pas être configuré avec `database.historyDays` ou `database.positionsHistoryDays` : ces options de nettoyage automatique ont été retirées. Le Compose lance un service `cleanup` séparé qui utilise le client PostgreSQL et la même base dédiée, sans accès réseau externe.
+
+- La purge démarre après que Traccar est sain, s'exécute tout de suite puis chaque 24 heures.
+- Les événements expirés sont supprimés par lots de 10 000.
+- Les pointeurs `tc_devices.positionid` et `motionpositionid` sont remis à `NULL` lorsqu'ils désignent une position expirée.
+- Les événements qui référencent une position expirée sont supprimés, puis les positions de plus de 30 jours.
+- Les indexes `fixtime`, `eventtime` et `positionid` sont créés une seule fois pour que le nettoyage par lots ne scanne pas inutilement l'historique.
+- Les journaux tournants sont supprimés après trois jours ; le volume de logs est distinct de la base.
+
+Le nettoyage par lots et les index suivent la procédure officielle de Traccar, adaptée ici à PostgreSQL et à une limite de conservation stricte. La procédure officielle conserve la dernière position connue ; notre profil d'essai efface aussi ses pointeurs dès qu'elle sort des 30 jours, afin qu'aucune position GPS expirée ne reste accessible dans la base Traccar.
+
+Avant un premier nettoyage sur une base contenant des données à conserver, effectuer une sauvegarde vérifiée. Pour arrêter uniquement le nettoyeur :
+
+```powershell
+docker compose --env-file .env -f infra/traccar/compose.yaml stop cleanup
+```
+
+Après le démarrage, vérifier l'exécution avec :
+
+```powershell
+docker compose --env-file .env -f infra/traccar/compose.yaml logs --tail 100 cleanup
+```
+
+Le volume NextTransit reste soumis à sa politique distincte de 90 jours. La suppression dans Traccar n'efface ni ne raccourcit l'historique déjà normalisé dans NextTransit.
+
 ## Stockage, arrêt et suppression
 
 - La base Traccar est dans le volume `traccar_postgres`, séparé des volumes de NextTransit.
