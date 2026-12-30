@@ -1,4 +1,5 @@
 // Client REST Traccar. Il ne demande ni nom, ni numéro de téléphone, ni attributs, ni données de vitesse.
+import { traccarInstant } from '@nexttransit/contracts';
 import { settings } from '@nexttransit/settings';
 import { z } from 'zod';
 
@@ -27,8 +28,8 @@ const device = z.object({
 });
 const position = z.object({
   deviceId: z.number().int().positive().max(2_147_483_647),
-  fixTime: z.iso.datetime({ offset: true }),
-  serverTime: z.iso.datetime({ offset: true }).nullable().optional(),
+  fixTime: traccarInstant,
+  serverTime: traccarInstant.nullable().optional(),
   valid: z.boolean(),
   latitude: z.number(),
   longitude: z.number(),
