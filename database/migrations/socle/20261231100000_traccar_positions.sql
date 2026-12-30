@@ -156,6 +156,9 @@ BEGIN
 END
 $$;
 
+REVOKE ALL ON FUNCTION telemetry.sync_traccar_devices(jsonb),
+  telemetry.traccar_devices(integer), telemetry.traccar_target(bigint, timestamptz, integer),
+  telemetry.note_unknown_traccar_devices(bigint[], integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION telemetry.sync_traccar_devices(jsonb),
   telemetry.traccar_devices(integer), telemetry.traccar_target(bigint, timestamptz, integer),
   telemetry.note_unknown_traccar_devices(bigint[], integer) TO nt_worker;
