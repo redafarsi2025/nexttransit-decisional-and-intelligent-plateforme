@@ -68,6 +68,7 @@ const laterSecrets = {
   FILES_ACCESS_KEY: () => randomBytes(10).toString('hex'),
   FILES_SECRET_KEY: () => randomBytes(24).toString('hex'),
   FILE_LINK_KEY: () => randomBytes(32).toString('base64url'),
+  TRACCAR_FORWARD_TOKEN: () => randomBytes(32).toString('base64url'),
 };
 for (const [name, make] of Object.entries(laterSecrets)) {
   if (present[name] === undefined) appendFileSync(envFile, `${name}=${make()}\n`);
