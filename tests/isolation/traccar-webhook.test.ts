@@ -2,14 +2,14 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Traccar } from '../../apps/workers/dist/traccar.js';
-import { assignDevice, setPlatformMode, setTenantMode } from '../../tools/telemetry-settings.ts';
+import { assignDevice, releaseDevice, setPlatformMode, setTenantMode } from '../../tools/telemetry-settings.ts';
 import { fleetOf } from './fleet.ts';
 import { eventually, startProduct, type Product } from './product.ts';
 
 let product: Product;
 let admin: pg.Client;
 const signed = { by: 'Exploitant fictif', reason: 'Essai automatique Traccar' };
-const traccarId = 901;
+let traccarId = 901;
 let ident = '';
 
 const traccar: Traccar = {
@@ -46,6 +46,78 @@ describe('réception Traccar', () => {
     });
     expect(absent.status).toBe(401);
     expect(wrong.status).toBe(401);
+  });
+
+
+  it('résout une position tardive vers le client qui détenait le boîtier à son heure de mesure', async () => {
+    traccarId += 1;
+    const oldClient = await product.signUp();
+    const oldRows = await admin.query<{ tenant_id: string }>(
+      'SELECT m.tenant_id FROM iam.tenant_membership m JOIN iam.user_identity u ON u.id = m.user_id WHERE u.email = $1',
+      [oldClient.email],
+    );
+    const oldTenant = oldRows.rows[0]?.tenant_id;
+    if (!oldTenant) throw new Error('Ancien client fictif introuvable');
+
+    const newClient = await product.signUp();
+    const newRows = await admin.query<{ tenant_id: string }>(
+      'SELECT m.tenant_id FROM iam.tenant_membership m JOIN iam.user_identity u ON u.id = m.user_id WHERE u.email = $1',
+      [newClient.email],
+    );
+    const newTenant = newRows.rows[0]?.tenant_id;
+    if (!newTenant) throw new Error('Nouveau client fictif introuvable');
+
+    await setPlatformMode(admin, 'TEST_ONLY', signed);
+    await setTenantMode(admin, oldTenant, { ...signed, fictitious: true, mode: 'TEST_ONLY' });
+    await setTenantMode(admin, newTenant, { ...signed, fictitious: true, mode: 'TEST_ONLY' });
+
+    ident = `98${String(Math.floor(Math.random() * 1e13)).padStart(13, '0')}`;
+    const oldDeviceId = await assignDevice(admin, oldTenant, ident, signed);
+    await admin.query('BEGIN');
+    await admin.query("SET LOCAL session_replication_role = 'replica'");
+    await admin.query("UPDATE telemetry.device SET assigned_at = assigned_at - interval '2 days' WHERE id = $1", [oldDeviceId]);
+    await admin.query('COMMIT');
+
+    expect(await releaseDevice(admin, oldTenant, ident, signed)).toBe(true);
+    const newDeviceId = await assignDevice(admin, newTenant, ident, signed);
+    const { rows: oldRowsAfterRelease } = await admin.query<{ released_at: Date }>(
+      'SELECT released_at FROM telemetry.device WHERE id = $1',
+      [oldDeviceId],
+    );
+    const releasedAt = oldRowsAfterRelease[0]?.released_at;
+    if (!releasedAt) throw new Error('Fin de l’ancienne attribution absente');
+    const measuredAt = new Date(releasedAt.getTime() - 30_000);
+
+    const accepted = await product.send('POST', '/integrations/traccar/positions', {
+      body: {
+        position: {
+          deviceId: traccarId,
+          fixTime: measuredAt.toISOString(),
+          serverTime: new Date().toISOString(),
+          valid: true,
+          latitude: 36.1898,
+          longitude: 5.4108,
+        },
+      },
+      headers: {
+        origin: undefined,
+        'x-nexttransit-traccar-token': 'T'.repeat(43),
+      },
+    });
+    expect(accepted.status).toBe(202);
+
+    const oldPosition = await eventually('position tardive conservée chez son ancien client', async () => {
+      const result = await admin.query<{ tenant_id: string; device_id: string; measured_at: Date }>(
+        'SELECT tenant_id, device_id, measured_at FROM telemetry.gps_position WHERE device_id = $1',
+        [oldDeviceId],
+      );
+      return result.rows[0];
+    });
+    expect(oldPosition.tenant_id).toBe(oldTenant);
+    expect(oldPosition.device_id).toBe(oldDeviceId);
+    expect(oldPosition.measured_at).toEqual(measuredAt);
+    const { rows: newPositions } = await admin.query('SELECT FROM telemetry.gps_position WHERE device_id = $1', [newDeviceId]);
+    expect(newPositions).toHaveLength(0);
   });
 
   it('vérifie le secret, résout le boîtier par l’API Traccar et ne garde que les champs autorisés', async () => {
