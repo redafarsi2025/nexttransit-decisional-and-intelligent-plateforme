@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type Server, type RequestListener } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { traccarForwardRequest, traccarForwardSignal, traccarInstant } from '@nexttransit/contracts';
+import { settings } from '@nexttransit/settings';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openTraccar, TraccarFailure } from '../apps/workers/dist/traccar.js';
 
@@ -73,7 +74,7 @@ describe('Traccar contract and REST client', () => {
     }).success).toBe(false);
   });
 
-  it('authenticates REST calls, paginates with bounded fields, and discards sensitive response fields', async () => {
+  it('authenticates REST calls, reads bounded fields, and discards sensitive response fields', async () => {
     const token = randomBytes(32).toString('base64url');
     const headers: string[] = [];
     const paths: string[] = [];
@@ -119,9 +120,75 @@ describe('Traccar contract and REST client', () => {
     expect(paths[1]).toContain('deviceId=4294967296');
     expect(paths[1]).toContain('from=');
     expect(paths[1]).toContain('to=');
-    expect(paths[1]).toContain('limit=');
-    expect(paths[1]).toContain('offset=0');
+    expect(paths[1]).not.toContain('limit=');
+    expect(paths[1]).not.toContain('offset=');
     expect(JSON.stringify(positions)).not.toMatch(/Private name|phone|speed|attributes|ignition/);
+  });
+
+  it('subdivides a Traccar history window when report.maxPositions saturates the response', async () => {
+    const token = randomBytes(32).toString('base64url');
+    const from = new Date('2020-11-19T00:00:00.000Z');
+    const to = new Date('2020-11-20T00:00:00.000Z');
+    const middle = from.getTime() + Math.floor((to.getTime() - from.getTime()) / 2);
+    const calls: { from: number; to: number; url: string }[] = [];
+    const maximum = settings.telemetry.traccarMaxPositionsPerQuery;
+    const url = await serve((request, response) => {
+      const address = new URL(request.url ?? '/', 'http://traccar.test');
+      const start = Date.parse(address.searchParams.get('from') ?? '');
+      const end = Date.parse(address.searchParams.get('to') ?? '');
+      calls.push({ from: start, to: end, url: request.url ?? '' });
+      response.setHeader('content-type', 'application/json');
+      if (start === from.getTime() && end === to.getTime()) {
+        response.end(JSON.stringify(Array.from({ length: maximum }, (_, index) => ({
+          deviceId: 77,
+          fixTime: new Date(from.getTime() + index).toISOString(),
+          valid: true,
+          latitude: 35.6987,
+          longitude: -0.6349,
+        }))));
+      } else {
+        const measuredAt = start === from.getTime() ? from.getTime() + 1_000 : middle + 2_000;
+        response.end(JSON.stringify([{
+          deviceId: 77,
+          fixTime: new Date(measuredAt).toISOString(),
+          valid: true,
+          latitude: 35.6987,
+          longitude: -0.6349,
+        }]));
+      }
+    });
+    const traccar = openTraccar({ url, token });
+    if (!traccar) throw new Error('Client Traccar non ouvert');
+    const positions = await traccar.positions(77, from, to);
+    expect(calls).toHaveLength(3);
+    expect(calls[0]).toMatchObject({ from: from.getTime(), to: to.getTime() });
+    expect(calls[1]?.to).toBe(middle);
+    expect(calls[2]?.from).toBe(middle + 1);
+    expect(calls.every(({ url: query }) => !query.includes('limit=') && !query.includes('offset='))).toBe(true);
+    expect(positions.map(({ fixTime }) => fixTime)).toEqual([
+      new Date(from.getTime() + 1_000).toISOString(),
+      new Date(middle + 2_000).toISOString(),
+    ]);
+  });
+
+  it('refuses a Traccar history window that remains saturated at minimum precision', async () => {
+    const url = await serve((_request, response) => {
+      response.setHeader('content-type', 'application/json');
+      response.end(JSON.stringify(Array.from({ length: settings.telemetry.traccarMaxPositionsPerQuery }, (_, index) => ({
+        deviceId: 77,
+        fixTime: new Date(Date.UTC(2020, 0, 1) + index).toISOString(),
+        valid: true,
+        latitude: 35.6987,
+        longitude: -0.6349,
+      }))));
+    });
+    const traccar = openTraccar({ url, token: randomBytes(32).toString('base64url') });
+    if (!traccar) throw new Error('Client Traccar non ouvert');
+    await expect(traccar.positions(
+      77,
+      new Date('2020-01-01T00:00:00.000Z'),
+      new Date('2020-01-01T00:00:01.000Z'),
+    )).rejects.toThrow('plage temporelle toujours saturée');
   });
 
   it('refuses insecure remote URLs and hides HTTP response bodies and tokens in failures', async () => {
