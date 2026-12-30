@@ -7,6 +7,7 @@ import { Backend } from '../../apps/api/dist/backend.js';
 import { Limits } from '../../apps/api/dist/limits.js';
 import type { MailServices } from '../../apps/workers/dist/mail-job.js';
 import type { MailMessage, MailSender } from '../../apps/workers/dist/mail-sender.js';
+import type { Traccar } from '../../apps/workers/dist/traccar.js';
 import { startWorker } from '../../apps/workers/dist/worker.js';
 import { fromBase32, hotp, stepAt } from '../../modules/identity/dist/second-factor.js';
 import { imageOf } from '../../tools/database.ts';
@@ -95,7 +96,12 @@ export const trustedRelay = '192.0.2.1';
 export const importLimits = { maxBytes: 64 * 1024, maxRows: 500 };
 
 /** Sans `files`, aucun fichier ne peut se joindre : ni stockage ni antivirus n'écoutent. */
-export async function startProduct(sender?: MailSender, files = noFileServices(), mapFile: string | null = null) {
+export async function startProduct(
+  sender?: MailSender,
+  files = noFileServices(),
+  mapFile: string | null = null,
+  traccar: Traccar | null = null,
+) {
   const [database, valkey] = await Promise.all([startProductDatabase(), startValkey()]);
   const app = await createApp({
     appDatabaseUrl: database.urlOf('nt_app'),
@@ -131,6 +137,7 @@ export async function startProduct(sender?: MailSender, files = noFileServices()
     auth: open('nt_auth'),
     sender: sender ?? mailbox.sender,
     webOrigin,
+    traccar,
   };
   const worker = await startWorker(valkey.url, services);
   let working = true;
