@@ -36,7 +36,7 @@ delete_old_events() {
 WITH batch AS (
   SELECT id
   FROM tc_events
-  WHERE eventtime < CURRENT_TIMESTAMP - make_interval(days => $days)
+  WHERE eventtime < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => $days)
   ORDER BY eventtime, id
   LIMIT $batch
 ), deleted AS (
@@ -55,7 +55,7 @@ WITH batch AS (
   SELECT event.id
   FROM tc_events AS event
   JOIN tc_positions AS position ON position.id = event.positionid
-  WHERE position.fixtime < CURRENT_TIMESTAMP - make_interval(days => $days)
+  WHERE position.fixtime < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => $days)
   ORDER BY event.id
   LIMIT $batch
 ), deleted AS (
@@ -73,7 +73,7 @@ delete_old_positions() {
 WITH batch AS (
   SELECT id
   FROM tc_positions
-  WHERE fixtime < CURRENT_TIMESTAMP - make_interval(days => $days)
+  WHERE fixtime < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => $days)
   ORDER BY fixtime, id
   LIMIT $batch
 ), deleted AS (
@@ -104,12 +104,12 @@ cleanup_once() {
   # conserver une position ancienne après expiration de la fenêtre.
   psql_run <<SQL >/dev/null
 UPDATE tc_devices AS device
-SET positionid = NULL
+SET positionid = NULL, lastupdate = NULL
 WHERE device.positionid IS NOT NULL
   AND EXISTS (
     SELECT 1 FROM tc_positions AS position
     WHERE position.id = device.positionid
-      AND position.fixtime < CURRENT_TIMESTAMP - make_interval(days => $days)
+      AND position.fixtime < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => $days)
   );
 
 UPDATE tc_devices AS device
@@ -118,7 +118,7 @@ WHERE device.motionpositionid IS NOT NULL
   AND EXISTS (
     SELECT 1 FROM tc_positions AS position
     WHERE position.id = device.motionpositionid
-      AND position.fixtime < CURRENT_TIMESTAMP - make_interval(days => $days)
+      AND position.fixtime < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => $days)
   );
 SQL
 
