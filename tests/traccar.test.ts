@@ -30,7 +30,7 @@ describe('Traccar contract and REST client', () => {
     expect(traccarInstant.parse(value)).toBe(value);
     const parsed = traccarForwardRequest.parse({
       position: {
-        deviceId: 12,
+        deviceId: 4_294_967_296,
         fixTime: value,
         serverTime: '2020-11-19T14:41:23.315+0000',
         valid: true,
@@ -39,12 +39,12 @@ describe('Traccar contract and REST client', () => {
         speed: 58,
         attributes: { ignition: true, batteryLevel: 88 },
       },
-      device: { id: 12, uniqueId: '123456789012345', name: 'Do not retain', phone: '000' },
+      device: { id: 4_294_967_296, uniqueId: '123456789012345', name: 'Do not retain', phone: '000' },
       tenantId: '00000000-0000-0000-0000-000000000000',
     });
     expect(parsed).toEqual({
       position: {
-        deviceId: 12,
+        deviceId: 4_294_967_296,
         fixTime: value,
         serverTime: '2020-11-19T14:41:23.315+0000',
         valid: true,
@@ -65,10 +65,10 @@ describe('Traccar contract and REST client', () => {
       paths.push(request.url ?? '');
       response.setHeader('content-type', 'application/json');
       if (request.url?.startsWith('/api/devices?')) {
-        response.end(JSON.stringify([{ id: 12, uniqueId: '123456789012345', name: 'Private name', phone: '000', attributes: { personal: true } }]));
+        response.end(JSON.stringify([{ id: 4_294_967_296, uniqueId: '123456789012345', name: 'Private name', phone: '000', attributes: { personal: true } }]));
       } else if (request.url?.startsWith('/api/positions?')) {
         response.end(JSON.stringify([{
-          deviceId: 12,
+          deviceId: 4_294_967_296,
           fixTime: '2020-11-19T14:41:22.000+0000',
           serverTime: '2020-11-19T14:41:23.315+0000',
           valid: true,
@@ -84,10 +84,10 @@ describe('Traccar contract and REST client', () => {
     });
     const traccar = openTraccar({ url, token });
     if (!traccar) throw new Error('Client Traccar non ouvert');
-    expect(await traccar.devices()).toEqual([{ id: 12, uniqueId: '123456789012345' }]);
-    const positions = await traccar.positions(12, new Date('2020-11-19T00:00:00Z'), new Date('2020-11-20T00:00:00Z'));
+    expect(await traccar.devices()).toEqual([{ id: 4_294_967_296, uniqueId: '123456789012345' }]);
+    const positions = await traccar.positions(4_294_967_296, new Date('2020-11-19T00:00:00Z'), new Date('2020-11-20T00:00:00Z'));
     expect(positions).toEqual([{
-      deviceId: 12,
+      deviceId: 4_294_967_296,
       fixTime: '2020-11-19T14:41:22.000+0000',
       serverTime: '2020-11-19T14:41:23.315+0000',
       valid: true,
@@ -98,7 +98,7 @@ describe('Traccar contract and REST client', () => {
     expect(paths[0]).toContain('excludeAttributes=true');
     expect(paths[0]).toContain('limit=');
     expect(paths[0]).toContain('offset=0');
-    expect(paths[1]).toContain('deviceId=12');
+    expect(paths[1]).toContain('deviceId=4294967296');
     expect(paths[1]).toContain('from=');
     expect(paths[1]).toContain('to=');
     expect(paths[1]).toContain('limit=');
