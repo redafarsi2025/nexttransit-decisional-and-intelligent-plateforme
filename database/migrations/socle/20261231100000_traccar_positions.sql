@@ -35,8 +35,11 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   bad boolean;
 BEGIN
-  IF jsonb_typeof(p_devices) <> 'array' OR jsonb_array_length(p_devices) > 1000 THEN
+  IF jsonb_typeof(p_devices) <> 'array' THEN
     RAISE EXCEPTION 'Liste Traccar invalide' USING ERRCODE = 'check_violation', CONSTRAINT = 'traccar_devices_payload';
+  END IF;
+  IF jsonb_array_length(p_devices) > 1000 THEN
+    RAISE EXCEPTION 'Liste Traccar trop longue' USING ERRCODE = 'check_violation', CONSTRAINT = 'traccar_devices_payload';
   END IF;
   SELECT EXISTS (
     SELECT FROM jsonb_to_recordset(p_devices) AS one(id integer, "uniqueId" text)
