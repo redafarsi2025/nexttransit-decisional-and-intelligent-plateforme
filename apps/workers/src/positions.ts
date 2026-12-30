@@ -100,40 +100,68 @@ async function syncTraccarDevices(database: Database, traccar: Traccar): Promise
 /** Traite le push JSON avec les mêmes contrôles d'identité, de période et de réception que la réconciliation. */
 export async function ingestTraccarForward(database: Database, traccar: Traccar | null, value: unknown): Promise<void> {
   const parsed = traccarWebhookJob.safeParse(value);
-  if (!parsed.success) throw new Error('Tâche de position Traccar invalide');
+  if (!parsed.success) throw new Error('Signal de position Traccar invalide');
   const [platform] = await callWorkerFunction(database, 'telemetry.platform_mode');
   if (platform?.mode !== 'TEST_ONLY') return;
   if (!traccar) throw new Error('Traccar non configuré pour la réception');
   const { traccarDeviceId, fixTime } = parsed.data;
-  const measuredAt = new Date(fixTime);
-  let [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId, measuredAt, telemetry.rawKeepDays);
-  if (!target) {
+  const signalledAt = new Date(fixTime);
+  let [signalTarget] = await callWorkerFunction(
+    database,
+    'telemetry.traccar_target',
+    traccarDeviceId,
+    signalledAt,
+    telemetry.rawKeepDays,
+  );
+  if (!signalTarget) {
     // Le premier webhook peut arriver avant le premier tour de synchronisation de la liste des boîtiers.
     await syncTraccarDevices(database, traccar);
-    [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId, measuredAt, telemetry.rawKeepDays);
+    [signalTarget] = await callWorkerFunction(
+      database,
+      'telemetry.traccar_target',
+      traccarDeviceId,
+      signalledAt,
+      telemetry.rawKeepDays,
+    );
   }
-  if (!target) {
+  if (!signalTarget) {
     await callWorkerFunction(database, 'telemetry.note_unknown_traccar_devices', [traccarDeviceId], telemetry.rawKeepDays);
     return;
   }
 
-  // Le webhook Traccar peut précéder l'écriture de la position. La file ne conserve donc que l'heure ; le worker
-  // relit la fenêtre REST, puis ne garde que la seconde annoncée. Le poller périodique rattrape si la lecture échoue.
-  const second = Math.floor(measuredAt.getTime() / 1000) * 1000;
+  // Le webhook ne stocke que l'heure. Le worker relit le REST, puis résout chaque position à son heure exacte :
+  // si le boîtier a changé de client entre deux fixes, aucune position ne suit l'attribution d'une autre seconde.
+  const second = Math.floor(signalledAt.getTime() / 1000) * 1000;
   const positions = await traccar.positions(traccarDeviceId, new Date(second - 1_000), new Date(second + 2_000));
-  const matched = positions.filter((position) => Math.floor(new Date(position.fixTime).getTime() / 1000) === Math.floor(second / 1000));
+  const matched = positions.filter(
+    (position) =>
+      position.deviceId === traccarDeviceId &&
+      Math.floor(new Date(position.fixTime).getTime() / 1000) === Math.floor(second / 1000),
+  );
   if (matched.length === 0) throw new Error('Position Traccar pas encore visible via REST');
 
-  await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
-    receiveTraccarMessages(
-      transaction,
-      { id: target.device_id, ident: target.ident, assignedAt: target.assigned_at },
-      matched.map((position) => ({ position })),
-    ),
-  );
-  await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
-    judgeMessages(transaction, { clockToleranceMinutes: telemetry.clockToleranceMinutes, limit: telemetry.pageMessages }),
-  );
+  for (const position of matched) {
+    const measuredAt = new Date(position.fixTime);
+    const [target] = await callWorkerFunction(
+      database,
+      'telemetry.traccar_target',
+      traccarDeviceId,
+      measuredAt,
+      telemetry.rawKeepDays,
+    );
+    // Un fixe sans attribution valide à son heure exacte n'est jamais rattaché au client voisin.
+    if (!target) continue;
+    await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
+      receiveTraccarMessages(
+        transaction,
+        { id: target.device_id, ident: target.ident, assignedAt: target.assigned_at },
+        [{ position }],
+      ),
+    );
+    await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
+      judgeMessages(transaction, { clockToleranceMinutes: telemetry.clockToleranceMinutes, limit: telemetry.pageMessages }),
+    );
+  }
 }
 
 async function readTraccar(
