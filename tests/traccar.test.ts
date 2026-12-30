@@ -126,9 +126,10 @@ describe('Traccar contract and REST client', () => {
 
   it('refuses insecure remote URLs and hides HTTP response bodies and tokens in failures', async () => {
     expect(openTraccar({ url: undefined, token: undefined })).toBeNull();
-    expect(() => openTraccar({ url: undefined, token: 'configured' })).toThrow('TRACCAR_URL est absente');
-    expect(() => openTraccar({ url: 'http://traccar.example.invalid', token: 'configured' })).toThrow('https');
-    expect(() => openTraccar({ url: `https://${['traccar-user', 'invalid-credential'].join(':')}@traccar.example.invalid`, token: 'configured' })).toThrow('identifiant');
+    const configuredToken = randomBytes(32).toString('base64url');
+    expect(() => openTraccar({ url: undefined, token: configuredToken })).toThrow('TRACCAR_URL est absente');
+    expect(() => openTraccar({ url: 'http://traccar.example.invalid', token: configuredToken })).toThrow('https');
+    expect(() => openTraccar({ url: `https://${['traccar-user', 'invalid-credential'].join(':')}@traccar.example.invalid`, token: configuredToken })).toThrow('identifiant');
 
     const token = randomBytes(32).toString('base64url');
     const url = await serve((_request, response) => {
