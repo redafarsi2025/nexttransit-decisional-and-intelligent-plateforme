@@ -95,7 +95,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   ) unique_ident ON unique_ident.ident = mapped.ident
   WHERE NOT mapped.identity_conflict
     AND p_keep_days BETWEEN 1 AND 90
-    AND d.assigned_at >= clock_timestamp() - make_interval(days => p_keep_days)
+    AND d.assigned_at >= current_timestamp - make_interval(days => p_keep_days)
     AND telemetry.flespi_mode(d.tenant_id) <> 'DISABLED'
   ORDER BY mapped.traccar_id, d.assigned_at
 $$;
@@ -124,7 +124,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WHERE mapped.traccar_id = p_traccar_id
     AND NOT mapped.identity_conflict
     AND p_keep_days BETWEEN 1 AND 90
-    AND d.assigned_at >= clock_timestamp() - make_interval(days => p_keep_days)
+    AND d.assigned_at >= current_timestamp - make_interval(days => p_keep_days)
     AND d.assigned_at <= p_measured_at
     AND (d.released_at IS NULL OR p_measured_at < d.released_at)
     AND telemetry.flespi_mode(d.tenant_id) <> 'DISABLED'
@@ -147,7 +147,7 @@ BEGIN
   ON CONFLICT (traccar_id) DO UPDATE SET last_seen_at = clock_timestamp();
 
   DELETE FROM telemetry.unknown_traccar_device u
-  WHERE u.last_seen_at < clock_timestamp() - make_interval(days => p_keep_days)
+  WHERE u.last_seen_at < current_timestamp - make_interval(days => p_keep_days)
      OR EXISTS (SELECT FROM telemetry.traccar_devices(p_keep_days) known WHERE known.traccar_id = u.traccar_id);
 END
 $$;
