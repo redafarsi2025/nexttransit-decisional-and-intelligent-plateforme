@@ -27,6 +27,14 @@ La réconciliation REST périodique reste la voie de rattrapage. Le push JSON n'
 
 Définir `TRACCAR_FORWARD_URL` sur une URL HTTPS privée accessible **depuis le conteneur Traccar**, par exemple le point machine `/integrations/traccar/positions` derrière le proxy/API de déploiement. Le secret `TRACCAR_FORWARD_TOKEN` généré par `pnpm db:init` est envoyé dans l'en-tête `X-NextTransit-Traccar-Token`. Ne jamais ajouter ce secret à l'URL, à un dépôt Git ou aux journaux.
 
+Par défaut le conteneur utilise un réseau interne sans accès Internet. Seulement lorsque le push externe est nécessaire et l'URL vérifiée, démarrer avec l'overlay d'egress :
+
+```powershell
+docker compose --env-file .env -f infra/traccar/compose.yaml -f infra/traccar/compose.forward.yaml up -d --wait
+```
+
+Cet overlay ne raccorde au réseau sortant que Traccar ; PostgreSQL reste sur le réseau interne.
+
 Pour un environnement local où le conteneur ne peut pas joindre l'API hôte, laisser `TRACCAR_FORWARD_URL` vide ; le worker lit les positions par REST. Ne pas remplacer cela par `localhost` dans le conteneur : cette adresse désignerait le conteneur Traccar lui-même.
 
 Traccar réessaie les transmissions non livrées selon ses paramètres de retry ; la file interne de retransmission reste bornée. Le rattrapage REST NextTransit reste indispensable, car aucune file webhook ne garantit seule la livraison complète. Référence : [Forwarding officiel Traccar](https://www.traccar.org/forward/).
