@@ -122,7 +122,8 @@
     "forwardAttempts": 5,
     "forwardRetryDelayMilliseconds": 1000,
     "traccarMaxPositionsPerQuery": 5000,
-    "traccarMinQueryWindowMilliseconds": 1000
+    "traccarMinQueryWindowMilliseconds": 1000,
+    "traccarLocalHostsMaximum": 8
   },
   "worker": {
     "databaseConnections": 5
