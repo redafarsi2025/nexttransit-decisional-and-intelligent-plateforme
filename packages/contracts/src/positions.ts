@@ -10,7 +10,7 @@ const instant = z.iso.datetime({ offset: true });
 /** Traccar 6.x peut sérialiser le décalage horaire sans deux-points (+0000), contrairement à l'ISO strict de Zod. */
 export const traccarInstant = z
   .string()
-  .regex(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:?\\d{2})$/)
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})$/)
   .refine((value) => Number.isFinite(Date.parse(value)));
 const calendarDay = z.iso.date().refine((day) => day >= earliestDay && day <= latestDay);
 
