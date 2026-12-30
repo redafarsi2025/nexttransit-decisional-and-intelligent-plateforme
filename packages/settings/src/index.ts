@@ -154,7 +154,7 @@ const settingsSchema = z.strictObject({
       /** Longueur maximale d'un uniqueId tel que servi par le catalogue Traccar. */
       traccarUniqueIdMaximumLength: whole,
       /** Hôtes HTTP sans TLS explicitement permis pour le laboratoire local, jamais pour un hôte distant. */
-      traccarLocalHosts: z.array(z.string().min(1)).min(1).max(8),
+      traccarLocalHosts: z.array(z.string().min(1)).min(1),
       /** Tentatives de dépôt webhook côté API, avant rattrapage REST. */
       forwardAttempts: whole,
       /** Délai exponentiel initial des dépôts webhook, en millisecondes. */
