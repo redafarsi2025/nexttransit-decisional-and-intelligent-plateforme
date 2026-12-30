@@ -1,4 +1,5 @@
 // Réception Traccar : authentification machine, identité résolue côté serveur et pipeline commun en mode d'essai.
+import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Traccar } from '../../apps/workers/dist/traccar.js';
@@ -51,7 +52,7 @@ describe('réception Traccar', () => {
     });
     const wrong = await product.send('POST', '/integrations/traccar/positions', {
       body,
-      headers: { origin: undefined, 'x-nexttransit-traccar-token': 'faux' },
+      headers: { origin: undefined, 'x-nexttransit-traccar-token': randomBytes(32).toString('base64url') },
     });
     expect(absent.status).toBe(401);
     expect(wrong.status).toBe(401);
