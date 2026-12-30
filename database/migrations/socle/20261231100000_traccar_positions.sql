@@ -83,7 +83,7 @@ RETURNS TABLE (
   last_measured_at timestamptz
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT mapped.traccar_id, d.tenant_id, d.id, d.ident, d.assigned_at, d.released_at,
+  SELECT mapped.traccar_id::double precision, d.tenant_id, d.id, d.ident, d.assigned_at, d.released_at,
     (SELECT max(i.measured_at) FROM telemetry.telemetry_inbox i
       WHERE i.tenant_id = d.tenant_id AND i.device_id = d.id AND i.source = 'TRACCAR'
         AND i.rejection IS DISTINCT FROM 'FUTURE')
@@ -100,7 +100,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   ORDER BY mapped.traccar_id, d.assigned_at
 $$;
 
-CREATE FUNCTION telemetry.traccar_target(p_traccar_id double precision, p_measured_at timestamptz, p_keep_days integer)
+CREATE FUNCTION telemetry.traccar_target(p_traccar_id bigint, p_measured_at timestamptz, p_keep_days integer)
 RETURNS TABLE (
   traccar_id double precision,
   tenant_id uuid,
