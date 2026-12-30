@@ -109,7 +109,7 @@ export async function startProduct(
     valkeyUrl: valkey.url,
     webOrigin,
     secondFactorKey: newSecondFactorKey(),
-    traccarForwardToken: 'JetonTraccarFictifPourLesEssaisSeulement_0123456789',
+    traccarForwardToken: 'T'.repeat(43),
     importLimits,
     trustProxy: [trustedRelay],
     files,
