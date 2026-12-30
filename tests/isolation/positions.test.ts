@@ -460,6 +460,53 @@ describe('deux clients', () => {
     expect(await rowsOf(id)).toMatchObject([{ latitude: '35.698700', trial: true }]);
   });
 
+  it('ne rattache pas au précédent client une position à la borne de retrait du boîtier', async () => {
+    const previous = await clientOf();
+    const next = await clientOf();
+    const ident = newIdent();
+    const oldDeviceId = await assignDevice(admin, previous.tenant, ident, signed);
+    await rewrite("UPDATE telemetry.device SET assigned_at = assigned_at - interval '2 days' WHERE id = $1", [oldDeviceId]);
+    expect(await releaseDevice(admin, previous.tenant, ident, signed)).toBe(true);
+    const newDeviceId = await assignDevice(admin, next.tenant, ident, signed);
+
+    const [{ released_at: releasedAt }] = (await admin.query<{ released_at: Date }>(
+      'SELECT released_at FROM telemetry.device WHERE id = $1',
+      [oldDeviceId],
+    )).rows;
+    const [{ assigned_at: assignedAt }] = (await admin.query<{ assigned_at: Date }>(
+      'SELECT assigned_at FROM telemetry.device WHERE id = $1',
+      [newDeviceId],
+    )).rows;
+    if (!releasedAt || !assignedAt || assignedAt <= releasedAt) {
+      throw new Error('Les deux périodes d’attribution fictives ne sont pas ordonnées');
+    }
+
+    const oldMeasuredAt = new Date(releasedAt.getTime() - 30_000);
+    const boundaryMeasuredAt = releasedAt;
+    const newMeasuredAt = new Date(assignedAt.getTime() + 30_000);
+    const readings = [oldMeasuredAt, boundaryMeasuredAt, newMeasuredAt];
+    const traccarId = 9879;
+    const primary: Traccar = {
+      devices: async () => [{ id: traccarId, uniqueId: ident }],
+      positions: async (_deviceId, from, to) => readings
+        .filter((measuredAt) => measuredAt >= from && measuredAt <= to)
+        .map((measuredAt) => ({
+          deviceId: traccarId,
+          fixTime: measuredAt.toISOString(),
+          valid: true,
+          latitude: measuredAt.getTime() === oldMeasuredAt.getTime() ? oran.latitude : setif.latitude,
+          longitude: measuredAt.getTime() === oldMeasuredAt.getTime() ? oran.longitude : setif.longitude,
+        })),
+    };
+
+    await readPositions(product.services.jobs, null, primary, { catchUp: false });
+    const oldRows = await rowsOf(oldDeviceId);
+    const newRows = await rowsOf(newDeviceId);
+    expect(oldRows.map(({ measuredAt }) => measuredAt)).toEqual([oldMeasuredAt.toISOString()]);
+    expect(newRows.map(({ measuredAt }) => measuredAt)).toEqual([newMeasuredAt.toISOString()]);
+    expect([...oldRows, ...newRows].some(({ measuredAt }) => measuredAt === boundaryMeasuredAt.toISOString())).toBe(false);
+  });
+
   it('une même seconde Traccar/Flespi ne crée qu’une position canonique', async () => {
     const client = await clientOf();
     const { id, ident, source } = await deviceOf(client);
