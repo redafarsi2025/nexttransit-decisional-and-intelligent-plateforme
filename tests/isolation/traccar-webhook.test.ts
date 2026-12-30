@@ -86,7 +86,7 @@ describe('réception Traccar', () => {
     );
     const releasedAt = oldRowsAfterRelease[0]?.released_at;
     if (!releasedAt) throw new Error('Fin de l’ancienne attribution absente');
-    const measuredAt = new Date(releasedAt.getTime() - 30_000);
+    const measuredAt = new Date(Math.floor((releasedAt.getTime() - 30_000) / 1000) * 1000);
 
     const accepted = await product.send('POST', '/integrations/traccar/positions', {
       body: {
