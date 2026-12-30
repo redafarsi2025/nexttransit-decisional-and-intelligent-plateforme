@@ -1,4 +1,5 @@
 // Toute requête passe ici. Une route est fermée sauf si elle porte @Public().
+import { timingSafeEqual } from 'node:crypto';
 import { sessionRevokedHeader } from '@nexttransit/contracts';
 import { createParamDecorator, SetMetadata, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -20,7 +21,7 @@ export interface HttpReply {
 const isPublic = 'nexttransit:public';
 const isMachine = 'nexttransit:machine';
 export const Public = () => SetMetadata(isPublic, true);
-/** Exempte seulement le contrôle d'origine navigateur ; le contrôleur doit authentifier le secret machine. */
+/** Exempte le contrôle d'origine navigateur ; la garde vérifie le secret machine avant toute validation du corps. */
 export const Machine = () => SetMetadata(isMachine, true);
 /** La session vérifiée par la garde. */
 export const CurrentSession = createParamDecorator((_data: unknown, context: ExecutionContext): Session => {
@@ -73,6 +74,16 @@ export class AccessGuard implements CanActivate {
       if (!machine && request.headers['origin'] !== this.backend.webOrigin) throw new Refusal(403, 'origin_refused');
       const type = String(request.headers['content-type'] ?? '').split(';')[0];
       if (type?.trim().toLowerCase() !== 'application/json') throw new Refusal(415, 'json_required');
+    }
+
+    if (machine) {
+      const expected = this.backend.traccarForwardToken;
+      if (!expected) throw new Refusal(503, 'unavailable');
+      const supplied = Buffer.from(String(request.headers['x-nexttransit-traccar-token'] ?? ''), 'utf8');
+      const secret = Buffer.from(expected, 'utf8');
+      if (supplied.length !== secret.length || !timingSafeEqual(supplied, secret)) {
+        throw new Refusal(401, 'unauthenticated');
+      }
     }
 
     if (this.reflector.getAllAndOverride<boolean | undefined>(isPublic, handlers)) return true;
