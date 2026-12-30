@@ -9,7 +9,7 @@ export interface TraccarDevice {
 export interface TraccarPosition {
   deviceId: number;
   fixTime: string;
-  serverTime: string | null;
+  serverTime?: string | null;
   valid: boolean;
   latitude: number;
   longitude: number;
