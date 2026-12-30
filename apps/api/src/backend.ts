@@ -76,12 +76,13 @@ export class Backend implements OnApplicationShutdown {
   /** Dépose un message Traccar assaini ; aucun tenant ni actif ne vient du webhook. */
   async enqueueTraccarForward(payload: TraccarForwardRequest): Promise<void> {
     const traccarDeviceId = payload.position.deviceId;
+    const { forwardAttempts, forwardRetryDelayMilliseconds } = settings.telemetry;
     const key = createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex');
     try {
       await this.#positions.add(
         'traccar-forward',
         { traccarDeviceId, payload },
-        { jobId: `traccar-${key}`, attempts: 5, backoff: { type: 'exponential', delay: 1_000 }, removeOnComplete: true, removeOnFail: true },
+        { jobId: `traccar-${key}`, attempts: forwardAttempts, backoff: { type: 'exponential', delay: forwardRetryDelayMilliseconds }, removeOnComplete: true, removeOnFail: true },
       );
     } catch {
       // Traccar reçoit 503 et réessaie ; la réconciliation REST rattrape aussi toute livraison abandonnée.
