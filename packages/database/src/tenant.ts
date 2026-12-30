@@ -260,9 +260,8 @@ export interface WorkerFunctions {
   'telemetry.note_unknown_devices': { parameters: [idents: string[], keepDays: number]; row: never };
   /** Synchronise l'identité numérique des boîtiers depuis l'API Traccar authentifiée. */
   'telemetry.sync_traccar_devices': { parameters: [devices: string]; row: never };
-  /** Les boîtiers Traccar reliés à un IMEI actif et à un client d'essai. */
+  /** Les périodes Traccar reliées à un IMEI attribué dans la fenêtre brute. */
   'telemetry.traccar_devices': {
-    parameters: [];
     parameters: [keepDays: number];
     row: { traccar_id: number; tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; released_at: Date | null; last_measured_at: Date | null };
   };
