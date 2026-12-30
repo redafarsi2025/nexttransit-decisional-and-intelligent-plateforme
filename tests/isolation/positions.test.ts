@@ -481,9 +481,16 @@ describe('deux clients', () => {
       throw new Error('Les deux périodes d’attribution fictives ne sont pas ordonnées');
     }
 
-    const oldMeasuredAt = new Date(releasedAt.getTime() - 30_000);
-    const boundaryMeasuredAt = releasedAt;
-    const newMeasuredAt = new Date(assignedAt.getTime() + 30_000);
+    // Les positions GPS sont conservées à la seconde entière. Aligner aussi les périodes
+    // fictives sur des secondes passées pour tester exactement la borne [assigned_at, released_at).
+    const releaseBoundary = new Date(Math.floor((Date.now() - 60_000) / 1000) * 1000);
+    const assignmentStart = new Date(releaseBoundary.getTime() + 10_000);
+    await rewrite('UPDATE telemetry.device SET released_at = $2 WHERE id = $1', [oldDeviceId, releaseBoundary]);
+    await rewrite('UPDATE telemetry.device SET assigned_at = $2 WHERE id = $1', [newDeviceId, assignmentStart]);
+
+    const oldMeasuredAt = new Date(releaseBoundary.getTime() - 30_000);
+    const boundaryMeasuredAt = releaseBoundary;
+    const newMeasuredAt = new Date(assignmentStart.getTime() + 30_000);
     const readings = [oldMeasuredAt, boundaryMeasuredAt, newMeasuredAt];
     const traccarId = 9879;
     const primary: Traccar = {
