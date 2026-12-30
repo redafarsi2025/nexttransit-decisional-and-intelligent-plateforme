@@ -1,8 +1,11 @@
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer, type Server, type RequestListener } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { traccarForwardRequest, traccarForwardSignal, traccarInstant } from '@nexttransit/contracts';
-import { settings } from '@nexttransit/settings';
+import { readSettings, settings } from '@nexttransit/settings';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openTraccar, TraccarFailure } from '../apps/workers/dist/traccar.js';
 
@@ -195,6 +198,22 @@ describe('Traccar contract and REST client', () => {
       new Date('2020-01-01T00:00:00.000Z'),
       new Date('2020-01-01T00:00:01.000Z'),
     )).rejects.toThrow('plage temporelle toujours saturée');
+  });
+
+  it('keeps the non-TLS local host allow-list within its platform ceiling', () => {
+    const invalid = structuredClone(settings);
+    invalid.telemetry.traccarLocalHosts = Array.from(
+      { length: invalid.telemetry.traccarLocalHostsMaximum + 1 },
+      () => 'localhost',
+    );
+    const directory = mkdtempSync(join(tmpdir(), 'nexttransit-settings-'));
+    const file = join(directory, 'platform.json');
+    try {
+      writeFileSync(file, JSON.stringify(invalid), 'utf8');
+      expect(() => readSettings(file)).toThrow('trop d’hôtes locaux sans TLS');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('refuses insecure remote URLs and hides HTTP response bodies and tokens in failures', async () => {
