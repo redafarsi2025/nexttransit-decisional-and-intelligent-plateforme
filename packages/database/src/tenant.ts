@@ -256,8 +256,22 @@ export interface WorkerFunctions {
   };
   /** Les clients qui ont eu un boîtier, même suspendus. */
   'telemetry.tenants_with_devices': { parameters: []; row: { tenant_id: TenantId } };
-  /** Met à part les numéros attribués à personne. */
+  /** Met à part les numéros attribués à personne chez Flespi. */
   'telemetry.note_unknown_devices': { parameters: [idents: string[], keepDays: number]; row: never };
+  /** Synchronise l'identité numérique des boîtiers depuis l'API Traccar authentifiée. */
+  'telemetry.sync_traccar_devices': { parameters: [devices: string]; row: never };
+  /** Les boîtiers Traccar reliés à un IMEI actif et à un client d'essai. */
+  'telemetry.traccar_devices': {
+    parameters: [];
+    row: { traccar_id: number; tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; last_measured_at: Date | null };
+  };
+  /** Résout un identifiant Traccar au moment de la réception, sans accepter un tenant du webhook. */
+  'telemetry.traccar_target': {
+    parameters: [traccarId: number];
+    row: { traccar_id: number; tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; last_measured_at: Date | null };
+  };
+  /** Quarantaine des identifiants Traccar sans correspondance. */
+  'telemetry.note_unknown_traccar_devices': { parameters: [ids: number[]; keepDays: number]; row: never };
 }
 
 export async function callWorkerFunction<Name extends keyof WorkerFunctions>(
