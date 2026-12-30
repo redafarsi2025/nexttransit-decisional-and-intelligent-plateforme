@@ -96,6 +96,7 @@ describe('Traccar contract and REST client', () => {
     }]);
     expect(headers).toEqual(['Bearer SecretForTraccarRestTests', 'Bearer SecretForTraccarRestTests']);
     expect(paths[0]).toContain('excludeAttributes=true');
+    expect(paths[0]).not.toContain('all=true');
     expect(paths[0]).toContain('limit=');
     expect(paths[0]).toContain('offset=0');
     expect(paths[1]).toContain('deviceId=4294967296');
