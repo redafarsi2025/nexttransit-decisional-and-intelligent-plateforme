@@ -59,3 +59,4 @@ Une nouvelle table se déclare dans `database/isolation.json`, dans la même liv
 | [Décisions d'architecture](docs/adr/README.md) | ADR |
 | [Serveur d'essai](infra/trial/README.md) | Installer l'application sur un serveur, avec des données fictives |
 | [Système d'agents](docs/agents.md) | Qui écrit, qui contrôle |
+| [Cadre qualité, validation et preuves de confiance](docs/quality/QUALITY_VALIDATION_TRUST_FRAMEWORK.md) | Tests, preuves reproductibles, limites et communication commerciale |
