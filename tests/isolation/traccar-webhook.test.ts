@@ -9,7 +9,7 @@ import { eventually, startProduct, type Product } from './product.ts';
 let product: Product;
 let admin: pg.Client;
 const signed = { by: 'Exploitant fictif', reason: 'Essai automatique Traccar' };
-let traccarId = 901;
+let traccarId = 4_294_967_296;
 let ident = '';
 
 const traccar: Traccar = {
