@@ -151,6 +151,14 @@ const settingsSchema = z.strictObject({
       readLogMinutes: whole,
       /** Points dessinés au plus pour un jour de trajet. */
       trackPoints: whole,
+      /** Longueur maximale d'un uniqueId tel que servi par le catalogue Traccar. */
+      traccarUniqueIdMaximumLength: whole,
+      /** Hôtes HTTP sans TLS explicitement permis pour le laboratoire local, jamais pour un hôte distant. */
+      traccarLocalHosts: z.array(z.string().min(1)).min(1).max(8),
+      /** Tentatives de dépôt webhook côté API, avant rattrapage REST. */
+      forwardAttempts: whole,
+      /** Délai exponentiel initial des dépôts webhook, en millisecondes. */
+      forwardRetryDelayMilliseconds: whole,
     })
     .refine((one) => one.rawKeepDays <= one.positionKeepDays && one.catchUpHours <= one.rawKeepDays * 24, {
       error: 'telemetry : la relecture tient dans la conservation du message brut, et celle-ci dans la conservation des positions',
