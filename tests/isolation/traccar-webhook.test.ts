@@ -134,13 +134,20 @@ describe('réception Traccar', () => {
 
     ident = `99${String(Math.floor(Math.random() * 1e13)).padStart(13, '0')}`;
     const deviceId = await assignDevice(admin, tenant, ident, signed);
+    // Un boîtier actif, attribué depuis longtemps, doit rester éligible à une position actuelle.
+    await admin.query('BEGIN');
+    await admin.query("SET LOCAL session_replication_role = 'replica'");
+    await admin.query("UPDATE telemetry.device SET assigned_at = assigned_at - interval '60 days' WHERE id = $1", [deviceId]);
+    await admin.query('COMMIT');
     const { rows: deviceRows } = await admin.query<{ assigned_at: Date }>(
       'SELECT assigned_at FROM telemetry.device WHERE id = $1',
       [deviceId],
     );
     const assignedAt = deviceRows[0]?.assigned_at;
-    if (!assignedAt) throw new Error('Attribution du boîtier absente');
-    const measuredAt = new Date(Math.floor(assignedAt.getTime() / 1000) * 1000 + 1_000);
+    if (!assignedAt || assignedAt.getTime() > Date.now() - 31 * 24 * 60 * 60 * 1000) {
+      throw new Error('Attribution ancienne du boîtier absente');
+    }
+    const measuredAt = new Date(Math.floor((Date.now() - 5 * 60_000) / 1000) * 1000);
     const payload = {
       position: {
         deviceId: traccarId,
