@@ -101,7 +101,7 @@ describe('réception Traccar', () => {
       },
       headers: {
         origin: undefined,
-        'x-nexttransit-traccar-token': 'T'.repeat(43),
+        'x-nexttransit-traccar-token': product.traccarForwardToken,
       },
     });
     expect(accepted.status).toBe(202);
@@ -167,7 +167,7 @@ describe('réception Traccar', () => {
       body: payload,
       headers: {
         origin: undefined,
-        'x-nexttransit-traccar-token': 'T'.repeat(43),
+        'x-nexttransit-traccar-token': product.traccarForwardToken,
       },
     });
     expect(accepted.status).toBe(202);
