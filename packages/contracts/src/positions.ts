@@ -9,7 +9,7 @@ const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
 const calendarDay = z.iso.date().refine((day) => day >= earliestDay && day <= latestDay);
 
-/** D'où vient une position. Traccar arrivera avec la partie 2. */
+/** D'où vient une position : Traccar en source principale, Flespi en secours. */
 export const positionSources = ['TRACCAR', 'FLESPI'] as const;
 
 /** Champs utiles du JSON forwardé par Traccar ; le reste (dont vitesse, attributs et noms) est écarté par Zod. */
