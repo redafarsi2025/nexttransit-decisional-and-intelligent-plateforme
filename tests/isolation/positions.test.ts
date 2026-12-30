@@ -101,7 +101,7 @@ const codeOf = async (assetId: string) =>
   (await admin.query<{ code: string }>('SELECT internal_code AS code FROM assets.asset WHERE id = $1', [assetId])).rows[0]?.code ?? '';
 const attach = async ({ cookie }: Client, deviceId: string, assetId: string, from: Date) =>
   (await call<{ mappingId: string }>(product, cookie, 'POST', `/devices/${deviceId}/mappings`, { assetCode: await codeOf(assetId), from: local(from) })).mappingId;
-const read = (catchUp = false) => readPositions(product.services.jobs, flespi, { catchUp });
+const read = (catchUp = false) => readPositions(product.services.jobs, flespi, null, { catchUp });
 const positionsOf = async (cookie: string) => positionsResponse.parse(await call(product, cookie, 'GET', '/positions'));
 const vehicleOf = async (cookie: string, assetId: string) => (await positionsOf(cookie)).vehicles.find((one) => one.assetId === assetId);
 const trackOf = async (cookie: string, assetId: string, at: Date) =>
@@ -406,7 +406,7 @@ describe('deux clients', () => {
     const { id, ident, source } = await deviceOf(client);
     source.messages.push(fakeMessage(ident, ago(3 * minute), oran));
     await read();
-    const round = positionRounds(product.services.jobs, flespi);
+    const round = positionRounds(product.services.jobs, flespi, null);
     const start = Date.now();
     const starts = () =>
       fake.requests
@@ -434,7 +434,7 @@ describe('deux clients', () => {
       devices: () => flespi.devices(),
       messages: (device, from) => (device.ident === broken.ident ? Promise.reject(new Error('panne fictive')) : flespi.messages(device, from)),
     };
-    await expect(readPositions(product.services.jobs, partial, { catchUp: false })).rejects.toThrow('panne fictive');
+    await expect(readPositions(product.services.jobs, partial, null, { catchUp: false })).rejects.toThrow('panne fictive');
     expect(await rowsOf(broken.id)).toEqual([]);
     expect(await rowsOf(fine.id)).toHaveLength(1);
   });
