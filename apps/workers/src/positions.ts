@@ -3,6 +3,7 @@
 import { callWorkerFunction, withTenant, type Database } from '@nexttransit/database';
 import { traccarForwardRequest } from '@nexttransit/contracts';
 import { settings } from '@nexttransit/settings';
+import { z } from 'zod';
 import {
   eraseOldPositions,
   judgeMessages,
@@ -11,7 +12,6 @@ import {
 } from '@nexttransit/telemetry';
 import type { Flespi, FlespiDevice } from './flespi.js';
 import type { Traccar } from './traccar.js';
-import { z } from 'zod';
 import { runTenantJob } from './tenant-job.js';
 
 const minute = 60_000;
@@ -20,7 +20,7 @@ const { telemetry } = settings;
 export const positionReading = { everyMs: telemetry.readEverySeconds * 1000 } as const;
 
 const nameOf = (error: unknown) => (error instanceof Error ? error.message : 'erreur inconnue');
-const traccarWebhookJob = z.strictObject({ traccarDeviceId: z.number().int().positive(), payload: traccarForwardRequest });
+const traccarWebhookJob = z.strictObject({ traccarDeviceId: z.number().int().positive().max(2_147_483_647), payload: traccarForwardRequest });
 
 const chunksOf = <T>(items: readonly T[], size: number): T[][] => {
   const chunks: T[][] = [];
