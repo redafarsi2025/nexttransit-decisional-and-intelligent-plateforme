@@ -502,9 +502,9 @@ describe('deux clients', () => {
     await readPositions(product.services.jobs, null, primary, { catchUp: false });
     const oldRows = await rowsOf(oldDeviceId);
     const newRows = await rowsOf(newDeviceId);
-    expect(oldRows.map(({ measuredAt }) => measuredAt)).toEqual([oldMeasuredAt.toISOString()]);
-    expect(newRows.map(({ measuredAt }) => measuredAt)).toEqual([newMeasuredAt.toISOString()]);
-    expect([...oldRows, ...newRows].some(({ measuredAt }) => measuredAt === boundaryMeasuredAt.toISOString())).toBe(false);
+    expect(oldRows.map(({ measured_at }) => measured_at.toISOString())).toEqual([oldMeasuredAt.toISOString()]);
+    expect(newRows.map(({ measured_at }) => measured_at.toISOString())).toEqual([newMeasuredAt.toISOString()]);
+    expect([...oldRows, ...newRows].some(({ measured_at }) => measured_at.toISOString() === boundaryMeasuredAt.toISOString())).toBe(false);
   });
 
   it('une même seconde Traccar/Flespi ne crée qu’une position canonique', async () => {
