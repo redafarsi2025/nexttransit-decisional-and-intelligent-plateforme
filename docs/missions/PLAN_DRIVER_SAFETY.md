@@ -78,3 +78,46 @@ Ordre conseillé : DS-01 → DS-02/04 → DS-03 → DS-05 → DS-06. Priorité i
 - Périmètre H1, rôles, conservation, finalités, sources autorisées et règles d'attribution.
 - ADR de module, schéma et migration additive ; stratégie de retour arrière.
 - Numérotation officielle des missions dans le plan maître. DS-01 à DS-13 sont des identifiants provisoires, non des missions déjà approuvées.
+
+## 10. Principe fondateur validé par le porteur — 30/12/2026
+
+**Un système de prévention, de preuves, de responsabilité et de réduction mesurable du risque.**
+
+NextTransit n'est pas un système de notation punitive des conducteurs. Le domaine vise à comprendre où, pourquoi et dans quelles conditions le risque apparaît, puis à mesurer l'efficacité des mesures décidées.
+
+### Six piliers
+1. Prévention : détecter les situations à risque avant l'accident.
+2. Preuves : distinguer les faits, les signaux et les hypothèses.
+3. Responsabilité : examiner les responsabilités opérationnelles et organisationnelles, sans présumer la faute individuelle.
+4. Décision : arbitrage humain fondé sur les preuves et la politique applicable.
+5. Réduction du risque : comparer les résultats à l'exposition et au contexte.
+6. Apprentissage : améliorer les contrôles et documenter les retours d'expérience.
+
+### Analyse systémique obligatoire
+Chaque dossier examine, selon disponibilité : conducteur et formation ; véhicule et maintenance ; route et environnement ; chargement ; organisation, délais et amplitude de mission ; fiabilité de la source. Un facteur inconnu reste inconnu. Aucune conclusion individuelle automatique à partir d'un signal télématique.
+
+### Chaîne décisionnelle cible
+DATA → EVIDENCE → RISK SIGNAL → CORRELATION → CONTROL CASE → DECISION → ACTION → RESULT → LEARNING.
+
+Le dossier conserve : période, périmètre, sources, qualité, hypothèses, causes retenues ou écartées, auteur, approbateur, actions, échéances et résultat. La décision et la preuve restent distinctes.
+
+### Exemple de scénario de référence pour les tests
+Plusieurs freinages présumés sur un même axe, concernant plusieurs conducteurs. Vérifier d'abord que la source permet réellement de mesurer le freinage. Examiner l'état des véhicules, le chargement, les conditions routières et les délais de mission. Un signal commun ne prouve pas à lui seul une cause commune.
+
+Actions candidates soumises à décision humaine : inspection, modification d'itinéraire, révision des délais, formation ciblée. Comparer avant/après avec distance éligible, période, couverture des données et contexte. Si le dénominateur ou la qualité est insuffisant, résultat non concluant.
+
+### Mesure de la réduction du risque
+- Taux d'incidents validés par million de km éligibles, avec période et périmètre.
+- Taux d'événements validés par 1 000 km uniquement pour les sources qualifiées.
+- Taux de clôture des actions à échéance et délai de traitement.
+- Couverture des données : distance éligible / distance connue ; afficher les données manquantes.
+- Comparaison avant/après : afficher valeurs absolues, exposition et limites ; pas de promesse de causalité sans preuve.
+- Ne pas utiliser l'absence de déclaration de quasi-accidents comme preuve automatique d'amélioration.
+
+### Garde-fous d'acceptation supplémentaires pour H1
+- GPS seul : aucune attribution certaine du conducteur sans affectation fiable ; aucun diagnostic de fatigue ou de distraction.
+- Plusieurs causes possibles : le dossier doit permettre une cause organisationnelle ou matérielle sans faute conducteur.
+- Données insuffisantes : aucune décision automatique, indicateur indisponible ou non concluant.
+- Actions : responsable, échéance, preuve de réalisation et revue humaine du résultat.
+- Confidentialité : accès au dossier limité au besoin métier ; journalisation et contestation/correction selon règles applicables.
+- Validation pilote : au moins un scénario manuel sans télématique, un scénario multi-conducteurs et un scénario de données contradictoires ; mesurer couverture et résultats avant extension.
