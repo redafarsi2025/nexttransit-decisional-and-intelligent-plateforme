@@ -24,7 +24,7 @@ export interface Traccar {
 
 const device = z.object({
   id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  uniqueId: z.string().min(1).max(64),
+  uniqueId: z.string().min(1).max(settings.telemetry.traccarUniqueIdMaximumLength),
 });
 const position = z.object({
   deviceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
@@ -34,7 +34,7 @@ const position = z.object({
   latitude: z.number(),
   longitude: z.number(),
 });
-const local = new Set(['localhost', '127.0.0.1', '[::1]']);
+const local = new Set(settings.telemetry.traccarLocalHosts);
 
 export function openTraccar({ url, token }: { url: string | undefined; token: string | undefined }): Traccar | null {
   if (!token) return null;
