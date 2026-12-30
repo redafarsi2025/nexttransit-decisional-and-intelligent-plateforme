@@ -363,6 +363,10 @@
     "traccarMinQueryWindowMilliseconds": [
       100,
       60000
+    ],
+    "traccarLocalHostsMaximum": [
+      1,
+      16
     ]
   },
   "worker": {
