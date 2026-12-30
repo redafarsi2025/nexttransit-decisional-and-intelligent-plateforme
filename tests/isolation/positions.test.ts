@@ -7,6 +7,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openFlespi, type Flespi } from '../../apps/workers/dist/flespi.js';
 import { positionRounds, readPositions } from '../../apps/workers/dist/positions.js';
+import type { Traccar } from '../../apps/workers/dist/traccar.js';
 import { checkFlespiToken } from '../../tools/flespi-token.ts';
 import { assignDevice, findTenants, releaseDevice, setPlatformMode, setTenantMode, telemetryState } from '../../tools/telemetry-settings.ts';
 import { fakeMessage, startFakeFlespi, type FakeDevice, type FakeFlespi } from './flespi.ts';
@@ -424,6 +425,23 @@ describe('deux clients', () => {
     const long = starts().length;
     await round(new Date(start + settings.telemetry.catchUpEveryMinutes * minute));
     expect(starts()[long]).toBeLessThan(start - (settings.telemetry.catchUpHours - 2) * hour);
+  });
+
+  it('Traccar en panne bascule sur Flespi sans faire échouer le passage si le secours réussit', async () => {
+    const client = await clientOf();
+    const { id, ident, source } = await deviceOf(client);
+    const at = ago(2 * minute);
+    source.messages.push(fakeMessage(ident, at, oran));
+    const unavailable: Traccar = {
+      devices: async () => {
+        throw new Error('panne fictive Traccar');
+      },
+      positions: async () => [],
+    };
+
+    await expect(readPositions(product.services.jobs, flespi, unavailable, { catchUp: false })).resolves.toBeUndefined();
+    expect(await rowsOf(id)).toMatchObject([{ latitude: '35.698700', trial: true }]);
+    expect(fake.requests.length).toBeGreaterThan(0);
   });
 
   it('un client en panne n’arrête pas les autres', async () => {
