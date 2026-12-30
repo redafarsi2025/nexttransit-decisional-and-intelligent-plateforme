@@ -1,7 +1,7 @@
 // Traccar est la source principale ; Flespi n'est lu qu'en secours si Traccar ne répond pas.
 // Les deux sources déposent les mêmes messages minimaux et sont jugées par le même pipeline.
 import { callWorkerFunction, withTenant, type Database } from '@nexttransit/database';
-import { traccarForwardRequest } from '@nexttransit/contracts';
+import { traccarForwardSignal } from '@nexttransit/contracts';
 import { settings } from '@nexttransit/settings';
 import { z } from 'zod';
 import {
@@ -20,9 +20,7 @@ const { telemetry } = settings;
 export const positionReading = { everyMs: telemetry.readEverySeconds * 1000 } as const;
 
 const nameOf = (error: unknown) => (error instanceof Error ? error.message : 'erreur inconnue');
-const traccarWebhookJob = z
-  .strictObject({ traccarDeviceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), payload: traccarForwardRequest })
-  .refine(({ traccarDeviceId, payload }) => traccarDeviceId === payload.position.deviceId);
+const traccarWebhookJob = traccarForwardSignal;
 
 const chunksOf = <T>(items: readonly T[], size: number): T[][] => {
   const chunks: T[][] = [];
@@ -106,8 +104,8 @@ export async function ingestTraccarForward(database: Database, traccar: Traccar 
   const [platform] = await callWorkerFunction(database, 'telemetry.platform_mode');
   if (platform?.mode !== 'TEST_ONLY') return;
   if (!traccar) throw new Error('Traccar non configuré pour la réception');
-  const { traccarDeviceId, payload } = parsed.data;
-  const measuredAt = new Date(payload.position.fixTime);
+  const { traccarDeviceId, fixTime } = parsed.data;
+  const measuredAt = new Date(fixTime);
   let [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId, measuredAt, telemetry.rawKeepDays);
   if (!target) {
     // Le premier webhook peut arriver avant le premier tour de synchronisation de la liste des boîtiers.
@@ -118,11 +116,19 @@ export async function ingestTraccarForward(database: Database, traccar: Traccar 
     await callWorkerFunction(database, 'telemetry.note_unknown_traccar_devices', [traccarDeviceId], telemetry.rawKeepDays);
     return;
   }
+
+  // Le webhook Traccar peut précéder l'écriture de la position. La file ne conserve donc que l'heure ; le worker
+  // relit la fenêtre REST, puis ne garde que la seconde annoncée. Le poller périodique rattrape si la lecture échoue.
+  const second = Math.floor(measuredAt.getTime() / 1000) * 1000;
+  const positions = await traccar.positions(traccarDeviceId, new Date(second - 1_000), new Date(second + 2_000));
+  const matched = positions.filter((position) => Math.floor(new Date(position.fixTime).getTime() / 1000) === Math.floor(second / 1000));
+  if (matched.length === 0) throw new Error('Position Traccar pas encore visible via REST');
+
   await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
     receiveTraccarMessages(
       transaction,
       { id: target.device_id, ident: target.ident, assignedAt: target.assigned_at },
-      [payload],
+      matched.map((position) => ({ position })),
     ),
   );
   await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
