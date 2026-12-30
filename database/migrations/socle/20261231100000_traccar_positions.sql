@@ -95,7 +95,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   ) unique_ident ON unique_ident.ident = mapped.ident
   WHERE NOT mapped.identity_conflict
     AND p_keep_days BETWEEN 1 AND 90
-    AND d.assigned_at >= current_timestamp - make_interval(days => p_keep_days)
+    AND (d.released_at IS NULL OR d.released_at >= current_timestamp - make_interval(days => p_keep_days))
     AND telemetry.flespi_mode(d.tenant_id) <> 'DISABLED'
   ORDER BY mapped.traccar_id, d.assigned_at
 $$;
@@ -124,9 +124,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   WHERE mapped.traccar_id = p_traccar_id
     AND NOT mapped.identity_conflict
     AND p_keep_days BETWEEN 1 AND 90
-    AND d.assigned_at >= current_timestamp - make_interval(days => p_keep_days)
+    AND p_measured_at >= current_timestamp - make_interval(days => p_keep_days)
     AND d.assigned_at <= p_measured_at
     AND (d.released_at IS NULL OR p_measured_at < d.released_at)
+    AND (d.released_at IS NULL OR d.released_at >= current_timestamp - make_interval(days => p_keep_days))
     AND telemetry.flespi_mode(d.tenant_id) <> 'DISABLED'
   ORDER BY d.assigned_at DESC
   LIMIT 1
