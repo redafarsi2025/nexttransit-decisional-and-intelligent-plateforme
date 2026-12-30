@@ -23,8 +23,8 @@ let forwardedPosition: {
 } | null = null;
 
 const traccar: Traccar = {
-  devices: async () => [{ id: traccarId, uniqueId: ident }],
-  positions: async (deviceId) => (forwardedPosition?.deviceId === deviceId ? [forwardedPosition] : []),
+  devices: () => Promise.resolve([{ id: traccarId, uniqueId: ident }]),
+  positions: (deviceId) => Promise.resolve(forwardedPosition?.deviceId === deviceId ? [forwardedPosition] : []),
 };
 
 beforeAll(async () => {
