@@ -70,47 +70,71 @@ BEGIN
 END
 $$;
 
--- La fonction ne livre que les correspondances non ambiguës d'un boîtier actif, chez un client TEST_ONLY.
-CREATE FUNCTION telemetry.traccar_devices()
+-- Le registre renvoie les périodes d'attribution historiques encore dans la fenêtre brute.
+-- Une position tardive est résolue par l'intervalle d'attribution à l'heure mesurée, jamais par le titulaire actuel.
+CREATE FUNCTION telemetry.traccar_devices(p_keep_days integer)
 RETURNS TABLE (
   traccar_id integer,
   tenant_id uuid,
   device_id uuid,
   ident text,
   assigned_at timestamptz,
+  released_at timestamptz,
   last_measured_at timestamptz
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT mapped.traccar_id, d.tenant_id, d.id, d.ident, d.assigned_at,
+  SELECT mapped.traccar_id, d.tenant_id, d.id, d.ident, d.assigned_at, d.released_at,
     (SELECT max(i.measured_at) FROM telemetry.telemetry_inbox i
       WHERE i.tenant_id = d.tenant_id AND i.device_id = d.id AND i.source = 'TRACCAR'
         AND i.rejection IS DISTINCT FROM 'FUTURE')
   FROM telemetry.traccar_device mapped
-  JOIN telemetry.device d ON d.ident = mapped.ident AND d.released_at IS NULL
+  JOIN telemetry.device d ON d.ident = mapped.ident
   JOIN (
     SELECT ident FROM telemetry.traccar_device
     WHERE NOT identity_conflict GROUP BY ident HAVING count(*) = 1
   ) unique_ident ON unique_ident.ident = mapped.ident
-  WHERE NOT mapped.identity_conflict AND telemetry.flespi_mode(d.tenant_id) <> 'DISABLED'
-  ORDER BY mapped.traccar_id
+  WHERE NOT mapped.identity_conflict
+    AND p_keep_days BETWEEN 1 AND 90
+    AND d.assigned_at >= clock_timestamp() - make_interval(days => p_keep_days)
+    AND telemetry.flespi_mode(d.tenant_id) <> 'DISABLED'
+  ORDER BY mapped.traccar_id, d.assigned_at
 $$;
 
-CREATE FUNCTION telemetry.traccar_target(p_traccar_id integer)
+CREATE FUNCTION telemetry.traccar_target(p_traccar_id integer, p_measured_at timestamptz, p_keep_days integer)
 RETURNS TABLE (
   traccar_id integer,
   tenant_id uuid,
   device_id uuid,
   ident text,
   assigned_at timestamptz,
+  released_at timestamptz,
   last_measured_at timestamptz
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT target.* FROM telemetry.traccar_devices() AS target WHERE target.traccar_id = p_traccar_id
+  SELECT mapped.traccar_id, d.tenant_id, d.id, d.ident, d.assigned_at, d.released_at,
+    (SELECT max(i.measured_at) FROM telemetry.telemetry_inbox i
+      WHERE i.tenant_id = d.tenant_id AND i.device_id = d.id AND i.source = 'TRACCAR'
+        AND i.rejection IS DISTINCT FROM 'FUTURE')
+  FROM telemetry.traccar_device mapped
+  JOIN telemetry.device d ON d.ident = mapped.ident
+  JOIN (
+    SELECT ident FROM telemetry.traccar_device
+    WHERE NOT identity_conflict GROUP BY ident HAVING count(*) = 1
+  ) unique_ident ON unique_ident.ident = mapped.ident
+  WHERE mapped.traccar_id = p_traccar_id
+    AND NOT mapped.identity_conflict
+    AND p_keep_days BETWEEN 1 AND 90
+    AND d.assigned_at >= clock_timestamp() - make_interval(days => p_keep_days)
+    AND d.assigned_at <= p_measured_at
+    AND (d.released_at IS NULL OR p_measured_at < d.released_at)
+    AND telemetry.flespi_mode(d.tenant_id) <> 'DISABLED'
+  ORDER BY d.assigned_at DESC
+  LIMIT 1
 $$;
 
 -- Identifiants seulement : jamais les positions reçues d'un boîtier inconnu.
 CREATE FUNCTION telemetry.note_unknown_traccar_devices(p_ids integer[], p_keep_days integer)
-RETURNS SETOF void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+RETURNS SETOF void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF p_keep_days NOT BETWEEN 1 AND 90 THEN
     RAISE EXCEPTION 'Durée de quarantaine invalide' USING ERRCODE = 'check_violation', CONSTRAINT = 'traccar_unknown_keep_days';
@@ -118,24 +142,24 @@ BEGIN
   INSERT INTO telemetry.unknown_traccar_device (traccar_id)
   SELECT DISTINCT seen.id FROM unnest(p_ids[1:1000]) AS seen (id)
   WHERE seen.id > 0 AND NOT EXISTS (
-    SELECT FROM telemetry.traccar_devices() known WHERE known.traccar_id = seen.id
+    SELECT FROM telemetry.traccar_devices(p_keep_days) known WHERE known.traccar_id = seen.id
   )
   ON CONFLICT (traccar_id) DO UPDATE SET last_seen_at = clock_timestamp();
 
   DELETE FROM telemetry.unknown_traccar_device u
   WHERE u.last_seen_at < clock_timestamp() - make_interval(days => p_keep_days)
-     OR EXISTS (SELECT FROM telemetry.traccar_devices() known WHERE known.traccar_id = u.traccar_id);
+     OR EXISTS (SELECT FROM telemetry.traccar_devices(p_keep_days) known WHERE known.traccar_id = u.traccar_id);
 END
-$;
+$$;
 
 GRANT CREATE ON SCHEMA telemetry TO nt_definer;
 GRANT EXECUTE ON FUNCTION telemetry.sync_traccar_devices(jsonb),
-  telemetry.traccar_devices(), telemetry.traccar_target(integer),
+  telemetry.traccar_devices(integer), telemetry.traccar_target(integer, timestamptz, integer),
   telemetry.note_unknown_traccar_devices(integer[], integer) TO nt_worker;
 SET ROLE nt_definer;
 ALTER FUNCTION telemetry.sync_traccar_devices(jsonb) OWNER TO nt_definer;
-ALTER FUNCTION telemetry.traccar_devices() OWNER TO nt_definer;
-ALTER FUNCTION telemetry.traccar_target(integer) OWNER TO nt_definer;
+ALTER FUNCTION telemetry.traccar_devices(integer) OWNER TO nt_definer;
+ALTER FUNCTION telemetry.traccar_target(integer, timestamptz, integer) OWNER TO nt_definer;
 ALTER FUNCTION telemetry.note_unknown_traccar_devices(integer[], integer) OWNER TO nt_definer;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA telemetry FROM nt_definer;
