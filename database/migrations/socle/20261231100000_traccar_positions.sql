@@ -35,7 +35,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   bad boolean;
 BEGIN
-  IF jsonb_typeof(p_devices) <> 'array' THEN
+  IF p_devices IS NULL OR jsonb_typeof(p_devices) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'Liste Traccar invalide' USING ERRCODE = 'check_violation', CONSTRAINT = 'traccar_devices_payload';
   END IF;
   IF jsonb_array_length(p_devices) > 1000 THEN
