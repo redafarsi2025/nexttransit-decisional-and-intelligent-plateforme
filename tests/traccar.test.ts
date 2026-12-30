@@ -119,8 +119,13 @@ describe('Traccar contract and REST client', () => {
     });
     const traccar = openTraccar({ url, token });
     if (!traccar) throw new Error('Client Traccar non ouvert');
-    await expect(traccar.devices()).rejects.toBeInstanceOf(TraccarFailure);
-    await expect(traccar.devices()).rejects.not.toThrow(token);
+    const failure = await traccar.devices().then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(TraccarFailure);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).not.toContain(token);
   });
 
   it('refuses an invalid device id or an inverted time window before making a request', async () => {
