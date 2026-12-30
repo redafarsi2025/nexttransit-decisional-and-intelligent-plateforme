@@ -10,7 +10,7 @@ ALTER TABLE telemetry.gps_position ADD CONSTRAINT gps_position_source_check CHEC
 -- Correspondance obtenue uniquement par l'API authentifiée Traccar : id numérique -> uniqueId (IMEI).
 -- Un changement d'IMEI pour un id existant est verrouillé en conflit ; aucune réaffectation silencieuse.
 CREATE TABLE telemetry.traccar_device (
-  traccar_id integer PRIMARY KEY CHECK (traccar_id > 0),
+  traccar_id bigint PRIMARY KEY CHECK (traccar_id > 0),
   ident text NOT NULL CHECK (ident ~ '^[0-9A-Za-z][0-9A-Za-z._:-]{2,63}$'),
   first_seen_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   last_seen_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -23,7 +23,7 @@ GRANT SELECT (source) ON telemetry.telemetry_inbox TO nt_definer;
 
 -- Les ids Traccar reçus sans correspondance restent une quarantaine technique, sans coordonnées ni tenant.
 CREATE TABLE telemetry.unknown_traccar_device (
-  traccar_id integer PRIMARY KEY CHECK (traccar_id > 0),
+  traccar_id bigint PRIMARY KEY CHECK (traccar_id > 0),
   first_seen_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   last_seen_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
@@ -42,12 +42,12 @@ BEGIN
     RAISE EXCEPTION 'Liste Traccar trop longue' USING ERRCODE = 'check_violation', CONSTRAINT = 'traccar_devices_payload';
   END IF;
   SELECT EXISTS (
-    SELECT FROM jsonb_to_recordset(p_devices) AS one(id integer, "uniqueId" text)
-    WHERE one.id IS NULL OR one.id <= 0 OR one."uniqueId" IS NULL
+    SELECT FROM jsonb_to_recordset(p_devices) AS one(id bigint, "uniqueId" text)
+    WHERE one.id IS NULL OR one.id <= 0 OR one.id > 9007199254740991 OR one."uniqueId" IS NULL
       OR one."uniqueId" !~ '^[0-9A-Za-z][0-9A-Za-z._:-]{2,63}$'
   ) INTO bad;
   IF bad OR EXISTS (
-    SELECT FROM jsonb_to_recordset(p_devices) AS one(id integer, "uniqueId" text)
+    SELECT FROM jsonb_to_recordset(p_devices) AS one(id bigint, "uniqueId" text)
     GROUP BY one.id HAVING count(*) > 1
   ) THEN
     RAISE EXCEPTION 'Identité Traccar invalide' USING ERRCODE = 'check_violation', CONSTRAINT = 'traccar_devices_identity';
@@ -56,12 +56,12 @@ BEGIN
   -- Le même id Traccar ne peut pas être silencieusement réaffecté à un autre boîtier.
   UPDATE telemetry.traccar_device saved
   SET identity_conflict = true, last_seen_at = clock_timestamp()
-  FROM jsonb_to_recordset(p_devices) AS one(id integer, "uniqueId" text)
+  FROM jsonb_to_recordset(p_devices) AS one(id bigint, "uniqueId" text)
   WHERE saved.traccar_id = one.id AND saved.ident <> one."uniqueId";
 
   INSERT INTO telemetry.traccar_device (traccar_id, ident)
   SELECT one.id, one."uniqueId"
-  FROM jsonb_to_recordset(p_devices) AS one(id integer, "uniqueId" text)
+  FROM jsonb_to_recordset(p_devices) AS one(id bigint, "uniqueId" text)
   ON CONFLICT (traccar_id) DO UPDATE SET last_seen_at = clock_timestamp()
   WHERE telemetry.traccar_device.ident = excluded.ident
     AND NOT telemetry.traccar_device.identity_conflict;
@@ -74,7 +74,7 @@ $$;
 -- Une position tardive est résolue par l'intervalle d'attribution à l'heure mesurée, jamais par le titulaire actuel.
 CREATE FUNCTION telemetry.traccar_devices(p_keep_days integer)
 RETURNS TABLE (
-  traccar_id integer,
+  traccar_id double precision,
   tenant_id uuid,
   device_id uuid,
   ident text,
@@ -100,9 +100,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   ORDER BY mapped.traccar_id, d.assigned_at
 $$;
 
-CREATE FUNCTION telemetry.traccar_target(p_traccar_id integer, p_measured_at timestamptz, p_keep_days integer)
+CREATE FUNCTION telemetry.traccar_target(p_traccar_id double precision, p_measured_at timestamptz, p_keep_days integer)
 RETURNS TABLE (
-  traccar_id integer,
+  traccar_id double precision,
   tenant_id uuid,
   device_id uuid,
   ident text,
@@ -134,7 +134,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
 $$;
 
 -- Identifiants seulement : jamais les positions reçues d'un boîtier inconnu.
-CREATE FUNCTION telemetry.note_unknown_traccar_devices(p_ids integer[], p_keep_days integer)
+CREATE FUNCTION telemetry.note_unknown_traccar_devices(p_ids bigint[], p_keep_days integer)
 RETURNS SETOF void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF p_keep_days NOT BETWEEN 1 AND 90 THEN
@@ -155,13 +155,13 @@ $$;
 
 GRANT CREATE ON SCHEMA telemetry TO nt_definer;
 GRANT EXECUTE ON FUNCTION telemetry.sync_traccar_devices(jsonb),
-  telemetry.traccar_devices(integer), telemetry.traccar_target(integer, timestamptz, integer),
-  telemetry.note_unknown_traccar_devices(integer[], integer) TO nt_worker;
+  telemetry.traccar_devices(integer), telemetry.traccar_target(bigint, timestamptz, integer),
+  telemetry.note_unknown_traccar_devices(bigint[], integer) TO nt_worker;
 SET ROLE nt_definer;
 ALTER FUNCTION telemetry.sync_traccar_devices(jsonb) OWNER TO nt_definer;
 ALTER FUNCTION telemetry.traccar_devices(integer) OWNER TO nt_definer;
-ALTER FUNCTION telemetry.traccar_target(integer, timestamptz, integer) OWNER TO nt_definer;
-ALTER FUNCTION telemetry.note_unknown_traccar_devices(integer[], integer) OWNER TO nt_definer;
+ALTER FUNCTION telemetry.traccar_target(bigint, timestamptz, integer) OWNER TO nt_definer;
+ALTER FUNCTION telemetry.note_unknown_traccar_devices(bigint[], integer) OWNER TO nt_definer;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA telemetry FROM nt_definer;
 
