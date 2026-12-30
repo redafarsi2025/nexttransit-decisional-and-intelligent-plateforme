@@ -39,12 +39,13 @@ export async function readPositions(
   const [platform] = await callWorkerFunction(database, 'telemetry.platform_mode');
   if (platform?.mode === 'TEST_ONLY') {
     let traccarAvailable = false;
+    let traccarFailure: string | null = null;
     if (traccar) {
       try {
         await readTraccar(database, traccar, { catchUp, now });
         traccarAvailable = true;
       } catch (error) {
-        failures.push(nameOf(error));
+        traccarFailure = nameOf(error);
       }
     }
     // Ne pas solliciter Flespi quand Traccar est sain : c'est le secours, pas une seconde source concurrente.
@@ -52,8 +53,12 @@ export async function readPositions(
       try {
         await readFlespi(database, flespi, { catchUp, now });
       } catch (error) {
+        // Le passage n'échoue que si les deux sources échouent ; on conserve leurs motifs sans corps ni secrets.
+        if (traccarFailure) failures.push(traccarFailure);
         failures.push(nameOf(error));
       }
+    } else if (!traccarAvailable && traccarFailure) {
+      failures.push(traccarFailure);
     }
   }
 
