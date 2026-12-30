@@ -1538,7 +1538,7 @@
           "DELETE"
         ],
         "nt_definer": [
-          "SELECT (tenant_id, device_id, measured_at, rejection)"
+          "SELECT (tenant_id, device_id, source, measured_at, rejection)"
         ]
       }
     },
