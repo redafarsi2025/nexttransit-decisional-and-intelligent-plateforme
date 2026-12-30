@@ -427,6 +427,33 @@ describe('deux clients', () => {
     expect(starts()[long]).toBeLessThan(start - (settings.telemetry.catchUpHours - 2) * hour);
   });
 
+  it('continue à interroger un boîtier actif attribué depuis plus longtemps que la conservation brute', async () => {
+    const client = await clientOf();
+    const { id, ident } = await deviceOf(client);
+    await rewrite("UPDATE telemetry.device SET assigned_at = assigned_at - interval '60 days' WHERE id = $1", [id]);
+    const at = ago(3 * minute);
+    let requested = false;
+    const primary: Traccar = {
+      devices: async () => [{ id: 9878, uniqueId: ident }],
+      positions: async (_deviceId, from, to) => {
+        requested = true;
+        expect(from.getTime()).toBeGreaterThan(Date.now() - (settings.telemetry.rawKeepDays + 1) * 24 * hour);
+        expect(to.getTime()).toBeGreaterThan(at.getTime());
+        return [{
+          deviceId: 9878,
+          fixTime: at.toISOString(),
+          valid: true,
+          latitude: oran.latitude,
+          longitude: oran.longitude,
+        }];
+      },
+    };
+
+    await readPositions(product.services.jobs, null, primary, { catchUp: false });
+    expect(requested).toBe(true);
+    expect(await rowsOf(id)).toMatchObject([{ latitude: '35.698700', trial: true }]);
+  });
+
   it('une même seconde Traccar/Flespi ne crée qu’une position canonique', async () => {
     const client = await clientOf();
     const { id, ident, source } = await deviceOf(client);
