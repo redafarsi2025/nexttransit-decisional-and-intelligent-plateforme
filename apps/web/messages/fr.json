@@ -4406,7 +4406,57 @@
     "rulesChecked": "{count, plural, one {# règle active} other {# règles actives}}, vérification la plus ancienne le <date></date>",
     "stoppedHint": "Seuls les arrêts déclarés se voient ici. Un équipement absent de cette liste n’est pas pour autant déclaré apte.",
     "noCard": "Votre rôle ne vous donne aucun geste à faire ici pour l’instant. Demandez à l’administrateur de votre entreprise.",
-    "start": {
+        "pilotage": {
+      "chainTitle": "Chaîne de pilotage",
+      "chain": {
+        "data": "Données",
+        "evidence": "Preuves",
+        "signals": "Signaux",
+        "decisions": "Décisions",
+        "actions": "Actions",
+        "results": "Résultats"
+      },
+      "pendingTitle": "À trancher et à traiter",
+      "changesTitle": "Ce qui a changé depuis hier",
+      "changesLead": "Événements consignés depuis le début de la période :",
+      "coverage": "Sources et événements sélectionnés : {sources}. Les autres types d’événements et modifications ne sont pas inclus.",
+      "noReadableSource": "Aucune source de ce fil n'est lisible dans votre périmètre.",
+      "noChanges": "Aucun des types d’événements sélectionnés n’a été consigné dans votre périmètre depuis cette date. Cela ne signifie pas qu’aucun autre changement n’a eu lieu.",
+      "truncated": "Seules les {count} dernières lignes sont affichées.",
+      "change": {
+        "AssetCreated": "Équipement créé",
+        "AssetImported": "Équipement importé",
+        "AssetLifecycleChanged": "État de l’équipement modifié",
+        "WorkOrderProposed": "Ordre de travail proposé",
+        "WorkOrderApproved": "Ordre de travail approuvé",
+        "WorkStarted": "Travail commencé",
+        "WorkPaused": "Travail suspendu",
+        "WorkSubmittedForVerification": "Travail soumis à vérification",
+        "WorkOrderCancelled": "Ordre de travail annulé",
+        "WorkOrderClosed": "Ordre de travail clôturé",
+        "VehicleReleased": "Véhicule remis en service",
+        "DecisionCaseOpened": "Dossier de décision ouvert",
+        "DecisionApproved": "Décision prise",
+        "ActionValidated": "Action validée",
+        "OutcomeRecorded": "Résultat de décision enregistré"
+      },
+      "outcomesTitle": "Ce que les décisions ont donné",
+      "outcomesLead": "Dernier résultat enregistré pour les dossiers que vous pouvez consulter.",
+      "noOutcomes": "Aucun résultat de décision n'est enregistré dans les dossiers que vous pouvez consulter.",
+      "caseNumber": "Dossier n° {number}",
+      "allOutcomes": "Consulter le suivi des décisions",
+      "result": {
+        "confirmed": "Effet confirmé",
+        "notConfirmed": "Effet non confirmé",
+        "notMeasurable": "Effet non mesurable"
+      },
+      "source": {
+        "assets": "équipements (création, import, état)",
+        "workOrders": "ordres de travail (proposition, approbation, avancement, clôture)",
+        "decisions": "dossiers (ouverture, décision, action, résultat)"
+      }
+    },
+"start": {
       "title": "Premiers pas",
       "lead": "Cinq pas pour que l’accueil vous parle de votre entreprise.",
       "now": "À faire maintenant",

@@ -38,6 +38,24 @@ afterAll(async () => {
 const get = (cookie: string, url: string) => call<unknown>(product, cookie, 'GET', url);
 const post = <T = null>(cookie: string, url: string, body: unknown = {}) => call<T>(product, cookie, 'POST', url, body);
 const homeOf = async (cookie: string): Promise<HomeResponse> => homeResponse.parse(await get(cookie, '/home'));
+/** Heure locale à la seconde, dans le fuseau utilisé par les clients de ces essais. */
+const localDateTime = (at: Date): string => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Algiers',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(at)
+      .map(({ type, value }) => [type, value]),
+  );
+  return `${String(parts['year'])}-${String(parts['month'])}-${String(parts['day'])}T${String(parts['hour'])}:${String(parts['minute'])}:${String(parts['second'])}`;
+};
 const kindsOf = ({ cards }: HomeResponse) => cards.map(({ kind }) => kind);
 const memberOf = async (cookie: string) => (await call<{ active: { membershipId: string } }>(product, cookie, 'GET', '/me')).active.membershipId;
 function cardIn<K extends HomeCard['kind']>({ cards }: HomeResponse, kind: K): HomeCardOf<K> {
@@ -71,7 +89,13 @@ async function finish(cookie: string, workOrderId: string) {
 
 const option = { kind: 'INSPECT', summary: 'Mesurer', consequences: 'Une heure', estimatedCost: '10.00', estimatedDelayHours: 1 };
 /** Un dossier ouvert depuis une anomalie triée ; `prepared` : soumis par celui qui l'ouvre. */
-async function openCase(cookie: string, assetId: string, defectId: string, prepared: boolean): Promise<string> {
+async function openCase(
+  cookie: string,
+  assetId: string,
+  defectId: string,
+  prepared: boolean,
+  reliability: 'LOW' | 'MEDIUM' = 'LOW',
+): Promise<string> {
   const { caseId } = await post<{ caseId: string }>(cookie, `/assets/${assetId}/decision-cases`, {
     defectId,
     question: 'Que faire de cet équipement ?',
@@ -80,7 +104,7 @@ async function openCase(cookie: string, assetId: string, defectId: string, prepa
   if (!prepared) return caseId;
   await post(cookie, `/decision-cases/${caseId}/options`, option);
   await post(cookie, `/decision-cases/${caseId}/options`, { ...option, kind: 'DO_NOTHING', summary: 'Laisser', estimatedCost: '0.00', estimatedDelayHours: null });
-  await post(cookie, `/decision-cases/${caseId}/status`, { to: 'PREPARED', reason: null, reliability: 'LOW', strength: 'WEAK', strengthReason: 'Un seul constat' });
+  await post(cookie, `/decision-cases/${caseId}/status`, { to: 'PREPARED', reason: null, reliability, strength: 'WEAK', strengthReason: 'Un seul constat' });
   return caseId;
 }
 
@@ -160,6 +184,108 @@ describe('ce que voit chaque rôle', () => {
     const all = await homeOf(boss.cookie);
     expect(kindsOf(all)).toHaveLength(listLimits.homeCards);
     expect(kindsOf(all)).toEqual(['CASES', 'FOLLOW_UP', 'ALERTS', 'ORDERS', 'DEFECTS', 'SERVICES', 'SETTLE', 'FIGURES']);
+  });
+});
+
+describe('pilotage de la chaîne et événements enregistrés', () => {
+  it('montre le dernier résultat réel, distinct de la décision et de ses actions', async () => {
+    const { boss, near, site } = await twoDepots();
+    const manager = await product.colleague(boss, 'FLEET_MANAGER', site);
+    const workshop = await product.colleague(boss, 'WORKSHOP_MANAGER', site);
+    // Comme dans le scénario de référence : l’administrateur signale, l’atelier confirme.
+    const defectId = await report(boss.cookie, near);
+    await triage(workshop.cookie, defectId);
+    const caseId = await openCase(manager.cookie, near, defectId, true, 'MEDIUM');
+    const found = decisionCaseResponse.parse(await get(boss.cookie, `/decision-cases/${caseId}`));
+    const nothing = found.options.find(({ kind }) => kind === 'DO_NOTHING');
+    if (!nothing) throw new Error('Option « ne rien faire » absente');
+
+    // Le dirigeant qui tranche n'a ni ouvert ni instruit le dossier : séparation préparateur / décideur.
+    await post(boss.cookie, `/decision-cases/${caseId}/decision`, {
+      kind: 'CHOICE',
+      caseVersion: found.version,
+      optionId: nothing.id,
+      reason: 'Conserver la situation actuelle',
+      expectedEffect: 'Vérifier que la situation reste stable',
+      reviewOn: dayIn(1),
+      exceptionReason: null,
+      baseline: { kind: 'STATEMENT', statement: 'Situation stable avant décision' },
+      confounders: null,
+      action: null,
+    });
+    // La décision exige une date future ; le test avance ensuite la date métier à aujourd'hui pour simuler la revue.
+    await admin.query('BEGIN');
+    await admin.query('SET LOCAL session_replication_role = replica');
+    await admin.query('UPDATE decision.decision SET review_on = $2 WHERE case_id = $1', [caseId, dayIn(0)]);
+    await admin.query('COMMIT');
+
+    await post(boss.cookie, `/decision-cases/${caseId}/outcomes`, {
+      result: 'CONFIRMED',
+      observation: 'La situation est restée stable à la revue',
+      period: null,
+      distortions: null,
+      lesson: null,
+      nextReviewOn: null,
+      costs: null,
+    });
+
+    const home = await homeOf(manager.cookie);
+    expect(home.pilotage.outcomesVisible).toBe(true);
+    expect(home.pilotage.outcomes).toMatchObject([{ caseId, result: 'CONFIRMED' }]);
+    const technician = await product.colleague(boss, 'TECHNICIAN', site);
+    const restricted = await homeOf(technician.cookie);
+    expect(restricted.pilotage.outcomesVisible).toBe(false);
+    expect(restricted.pilotage.outcomes).toEqual([]);
+  });
+
+  it('retire du fil les objets transférés hors du périmètre actuel', async () => {
+    const { boss, near, site, there } = await twoDepots();
+    const technician = await product.colleague(boss, 'TECHNICIAN', site);
+    const workOrderId = await order(technician.cookie, near);
+    const before = await homeOf(technician.cookie);
+    expect(before.pilotage.changes.some(({ id }) => id === near)).toBe(true);
+    expect(before.pilotage.changes.some(({ id }) => id === workOrderId)).toBe(true);
+
+    const departedAt = localDateTime(new Date(Date.now() - 5_000));
+    const arrivedAt = localDateTime(new Date(Date.now() - 1_000));
+    const { movementId } = await post<{ movementId: string }>(boss.cookie, `/assets/${near}/movements`, {
+      toSiteId: there,
+      departedAt,
+      reason: 'Transfert fictif pour tester le périmètre',
+    });
+    await post(boss.cookie, `/movements/${movementId}/arrival`, { arrivedAt });
+
+    const after = await homeOf(technician.cookie);
+    expect(after.pilotage.changes.some(({ id }) => id === near)).toBe(false);
+    expect(after.pilotage.changes.some(({ id }) => id === workOrderId)).toBe(false);
+  });
+
+  it('ne montre que les sources autorisées et les événements des lieux lisibles', async () => {
+    const { boss, near, far, site } = await twoDepots();
+    const technician = await product.colleague(boss, 'TECHNICIAN', site);
+    const workOrderId = await order(technician.cookie, near);
+
+    const global = await homeOf(boss.cookie);
+    expect(global.pilotage.coveredSources).toEqual(['ASSETS', 'WORK_ORDERS', 'DECISIONS']);
+    expect(global.pilotage.changesFrom).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(global.pilotage.changesTruncated).toBe(true);
+    expect(global.pilotage.outcomesVisible).toBe(true);
+    expect(global.pilotage.outcomes).toEqual([]);
+
+    const local = await homeOf(technician.cookie);
+    expect(local.pilotage.coveredSources).toEqual(['ASSETS', 'WORK_ORDERS']);
+    expect(local.pilotage.outcomesVisible).toBe(false);
+    expect(local.pilotage.outcomes).toEqual([]);
+    expect(local.pilotage.changes.some(({ id, eventType }) => id === workOrderId && eventType === 'WorkOrderProposed')).toBe(true);
+    expect(local.pilotage.changes.every(({ eventType }) => !eventType.startsWith('Decision'))).toBe(true);
+
+    // Un autre dépôt appartient au même client, mais sort du périmètre du technicien.
+    const foreignIds = [far];
+    expect(local.pilotage.changes.some(({ id }) => foreignIds.includes(id))).toBe(false);
+
+    const otherTenant = await product.signUp();
+    const other = await homeOf(otherTenant.cookie);
+    expect(other.pilotage.changes.some(({ id }) => id === workOrderId || id === near || id === far)).toBe(false);
   });
 });
 

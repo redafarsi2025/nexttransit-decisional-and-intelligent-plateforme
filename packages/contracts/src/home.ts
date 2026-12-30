@@ -7,6 +7,7 @@ import { decisionCaseStatuses } from './decision.js';
 import { fieldConflictKinds } from './field.js';
 import { indicatorCodes } from './indicators.js';
 import { listLimits } from './limits.js';
+import { outcomeResults } from './follow-up.js';
 import { defectToHandle, openWorkOrder, stoppedAsset } from './maintenance.js';
 import { serviceDueItem } from './service-plans.js';
 
@@ -22,6 +23,43 @@ export type HomeQuestion = (typeof homeQuestions)[number];
 /** Premiers pas d'un nouveau client (§31.7), dans l'ordre. */
 export const homeSteps = ['ORGANIZATION', 'ASSETS', 'READINGS', 'PLAN', 'DEFECT'] as const;
 export type HomeStep = (typeof homeSteps)[number];
+
+/** Événements publiés et actuellement couverts par le fil V1 de pilotage. */
+export const homeChangeEventTypes = [
+  'AssetCreated',
+  'AssetImported',
+  'AssetLifecycleChanged',
+  'WorkOrderProposed',
+  'WorkOrderApproved',
+  'WorkStarted',
+  'WorkPaused',
+  'WorkSubmittedForVerification',
+  'WorkOrderCancelled',
+  'WorkOrderClosed',
+  'VehicleReleased',
+  'DecisionCaseOpened',
+  'DecisionApproved',
+  'ActionValidated',
+  'OutcomeRecorded',
+] as const;
+export type HomeChangeEventType = (typeof homeChangeEventTypes)[number];
+export const homeChangeSources = ['ASSETS', 'WORK_ORDERS', 'DECISIONS'] as const;
+export type HomeChangeSource = (typeof homeChangeSources)[number];
+
+const pilotageChange = z.strictObject({
+  eventType: z.enum(homeChangeEventTypes),
+  /** Actif, ordre ou dossier propriétaire ; aucune charge utile libre n'est exposée. */
+  id: z.uuid(),
+  /** Code d'équipement, numéro d'ordre ou numéro de dossier, filtré comme l'objet propriétaire. */
+  subject: z.string(),
+  recordedAt: instant,
+});
+const pilotageOutcome = z.strictObject({
+  caseId: id<DecisionCaseId>(),
+  number: z.int().positive(),
+  result: z.enum(outcomeResults),
+  reviewedAt: instant,
+});
 
 const caseLine = z.strictObject({
   id: id<DecisionCaseId>(),
@@ -115,6 +153,16 @@ export const homeResponse = z.strictObject({
   start: z.array(z.strictObject({ step: z.enum(homeSteps), done: z.boolean() })).nullable(),
   /** Dans l'ordre de la question. Une carte absente : la personne n'a pas le droit de faire ces gestes. */
   cards: z.array(homeCard).max(listLimits.homeCards),
+  /** Pilotage : sources consultées, événements réellement consignés et derniers résultats lisibles. */
+  pilotage: z.strictObject({
+    changesFrom: instant,
+    coveredSources: z.array(z.enum(homeChangeSources)).max(homeChangeSources.length),
+    changes: z.array(pilotageChange).max(listLimits.homeLines),
+    changesTruncated: z.boolean(),
+    outcomesVisible: z.boolean(),
+    outcomes: z.array(pilotageOutcome).max(listLimits.homeLines),
+    outcomesTruncated: z.boolean(),
+  }),
 });
 
 export type HomeCard = z.infer<typeof homeCard>;

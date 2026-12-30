@@ -2,9 +2,10 @@
 // attendre un geste d'elle, dans une seule transaction et avec ses droits du moment. Aucun rôle n'est nommé ici : la
 // question, les cartes et leur ordre viennent des permissions. Rien n'est écrit.
 import { fleetBegun, listMeteredAssets } from '@nexttransit/assets';
-import { listLimits, type HomeCard, type HomeQuestion, type HomeResponse, type HomeStep } from '@nexttransit/contracts';
-import type { TenantTransaction } from '@nexttransit/database';
+import { listLimits, type HomeCard, type HomeChangeEventType, type HomeChangeSource, type HomeQuestion, type HomeResponse, type HomeStep } from '@nexttransit/contracts';
+import { shiftDay, sql, tenantPeriod, tenantToday, type TenantTransaction } from '@nexttransit/database';
 import { alertTriage, awaitedAlerts, awaitedCases, awaitedFollowUp, rulesChecked } from '@nexttransit/decision';
+import type { DecisionCaseId } from '@nexttransit/domain';
 import type { Permission, Session } from '@nexttransit/identity';
 import { highlightedIndicators } from '@nexttransit/kpi';
 import {
@@ -66,6 +67,7 @@ export class HomeController {
       const question = questionOf(held);
       const start = await firstSteps(transaction, reader);
       const cards = await cardsOf(transaction, reader, held);
+      const pilotage = await pilotageOf(transaction, reader, permissions);
       return {
         readAt: new Date().toISOString(),
         question,
@@ -78,9 +80,133 @@ export class HomeController {
           if (kind === 'FIGURES' && start !== null && !start.some(({ done }) => done)) return [];
           return cards.find((card) => card.kind === kind) ?? [];
         }),
+        pilotage,
       };
     });
   }
+}
+
+
+type ChangeRow = { eventType: HomeChangeEventType; id: string; subject: string; recordedAt: Date };
+
+/**
+ * Le fil V1 ne lit que l'outbox du client et les objets dont la personne peut lire le périmètre.
+ * Les sources sont déclarées couvertes individuellement : un flux vide ne vaut jamais preuve d'absence de changement.
+ */
+async function pilotageOf(
+  transaction: TenantTransaction,
+  reader: Reader,
+  heldPermissions: ReadonlySet<Permission>,
+): Promise<HomeResponse['pilotage']> {
+  const today = await tenantToday(transaction);
+  const period = await tenantPeriod(transaction, { from: shiftDay(today, -1), to: today });
+  if (!period) throw new Error('Période de pilotage impossible');
+  const coveredSources: HomeChangeSource[] = [];
+  const batches: ChangeRow[][] = [];
+
+  if (heldPermissions.has('asset.read')) {
+    coveredSources.push('ASSETS');
+    const { rows } = await sql<ChangeRow>`
+      SELECT e.event_type AS "eventType", a.id, a.internal_code AS subject, e.recorded_at AS "recordedAt"
+      FROM events.outbox_event e
+      JOIN assets.asset a ON a.tenant_id = e.tenant_id AND a.id = e.aggregate_id::uuid
+      JOIN org.operational_entity oe ON oe.tenant_id = a.tenant_id AND oe.id = a.entity_id
+      WHERE e.source_module = 'assets' AND e.aggregate_type = 'asset'
+        AND e.event_type = ANY (${['AssetCreated', 'AssetImported', 'AssetLifecycleChanged']}::text[])
+        AND oe.org_node_id IN ${reader.assets.visibleNodes('asset.read')}
+        AND e.recorded_at >= ${period.from} AND e.recorded_at < ${period.to}
+      ORDER BY e.recorded_at DESC, e.id DESC LIMIT ${limit + 1}`.execute(transaction);
+    batches.push(rows);
+  }
+
+  if (heldPermissions.has('asset.read')) {
+    coveredSources.push('WORK_ORDERS');
+    const { rows } = await sql<ChangeRow>`
+      SELECT e.event_type AS "eventType", w.id, concat('WO-', w.number::text, ' · ', a.internal_code) AS subject,
+        e.recorded_at AS "recordedAt"
+      FROM events.outbox_event e
+      JOIN maintenance.work_order w ON w.tenant_id = e.tenant_id AND w.id = e.aggregate_id::uuid
+      JOIN assets.asset a ON a.tenant_id = w.tenant_id AND a.id = w.asset_id
+      JOIN org.operational_entity oe ON oe.tenant_id = a.tenant_id AND oe.id = a.entity_id
+      WHERE e.source_module = 'maintenance' AND e.aggregate_type = 'work_order'
+        AND e.event_type = ANY (${[
+          'WorkOrderProposed',
+          'WorkOrderApproved',
+          'WorkStarted',
+          'WorkPaused',
+          'WorkSubmittedForVerification',
+          'WorkOrderCancelled',
+          'WorkOrderClosed',
+          'VehicleReleased',
+        ]}::text[])
+        AND oe.org_node_id IN ${reader.maintenance.visibleNodes('asset.read')}
+        AND e.recorded_at >= ${period.from} AND e.recorded_at < ${period.to}
+      ORDER BY e.recorded_at DESC, e.id DESC LIMIT ${limit + 1}`.execute(transaction);
+    batches.push(rows);
+  }
+
+  if (heldPermissions.has('decision_case.read')) {
+    coveredSources.push('DECISIONS');
+    const { rows } = await sql<ChangeRow>`
+      SELECT e.event_type AS "eventType", c.id, concat('DC-', c.number::text) AS subject, e.recorded_at AS "recordedAt"
+      FROM events.outbox_event e
+      JOIN LATERAL (
+        SELECT e.aggregate_id::uuid AS case_id WHERE e.aggregate_type = 'control_case'
+        UNION ALL
+        SELECT d.case_id FROM decision.decision d
+          WHERE e.aggregate_type = 'decision' AND d.id = e.aggregate_id::uuid
+        UNION ALL
+        SELECT a.case_id FROM decision.action a
+          WHERE e.aggregate_type = 'action' AND a.id = e.aggregate_id::uuid
+        UNION ALL
+        SELECT o.case_id FROM decision.outcome o
+          WHERE e.aggregate_type = 'outcome' AND o.id = e.aggregate_id::uuid
+      ) linked ON true
+      JOIN decision.control_case c ON c.tenant_id = e.tenant_id AND c.id = linked.case_id
+      WHERE e.source_module = 'decision'
+        AND e.event_type = ANY (${['DecisionCaseOpened', 'DecisionApproved', 'ActionValidated', 'OutcomeRecorded']}::text[])
+        AND decision.case_place(c) IN ${reader.decisions.visibleNodes('decision_case.read')}
+        AND (c.contract_id IS NULL OR decision.case_place(c) IN ${reader.decisions.visibleNodes('contract.read')})
+        AND e.recorded_at >= ${period.from} AND e.recorded_at < ${period.to}
+      ORDER BY e.recorded_at DESC, e.id DESC LIMIT ${limit + 1}`.execute(transaction);
+    batches.push(rows);
+  }
+
+  const merged = batches.flat().sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime());
+  const changes = merged.slice(0, limit).map((one) => ({ ...one, recordedAt: one.recordedAt.toISOString() }));
+  const outcomesVisible = heldPermissions.has('decision_case.read');
+  let outcomes: HomeResponse['pilotage']['outcomes'] = [];
+  let outcomesTruncated = false;
+  if (outcomesVisible) {
+    const { rows } = await sql<{
+      caseId: DecisionCaseId;
+      number: number;
+      result: 'CONFIRMED' | 'NOT_CONFIRMED' | 'NOT_MEASURABLE';
+      reviewedAt: Date;
+    }>`
+      SELECT c.id AS "caseId", c.number, r.result, r.reviewed_at AS "reviewedAt"
+      FROM decision.outcome r
+      JOIN decision.control_case c ON c.tenant_id = r.tenant_id AND c.id = r.case_id
+      WHERE r.position = (
+          SELECT max(last.position) FROM decision.outcome last
+          WHERE last.tenant_id = r.tenant_id AND last.decision_id = r.decision_id
+        )
+        AND decision.case_place(c) IN ${reader.decisions.visibleNodes('decision_case.read')}
+        AND (c.contract_id IS NULL OR decision.case_place(c) IN ${reader.decisions.visibleNodes('contract.read')})
+      ORDER BY r.reviewed_at DESC, r.id DESC LIMIT ${limit + 1}`.execute(transaction);
+    outcomesTruncated = rows.length > limit;
+    outcomes = rows.slice(0, limit).map((one) => ({ ...one, reviewedAt: one.reviewedAt.toISOString() }));
+  }
+
+  return {
+    changesFrom: period.from.toISOString(),
+    coveredSources,
+    changes,
+    changesTruncated: merged.length > limit,
+    outcomesVisible,
+    outcomes,
+    outcomesTruncated,
+  };
 }
 
 /** Au plus huit cartes : les équipements à l'arrêt ne se montrent qu'à qui n'a pas la carte des ordres, qui les met déjà en tête. */
