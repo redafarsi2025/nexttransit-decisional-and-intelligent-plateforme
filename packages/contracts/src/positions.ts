@@ -10,7 +10,23 @@ const instant = z.iso.datetime({ offset: true });
 const calendarDay = z.iso.date().refine((day) => day >= earliestDay && day <= latestDay);
 
 /** D'où vient une position. Traccar arrivera avec la partie 2. */
-export const positionSources = ['FLESPI'] as const;
+export const positionSources = ['TRACCAR', 'FLESPI'] as const;
+
+/** Champs utiles du JSON forwardé par Traccar ; le reste (dont vitesse, attributs et noms) est écarté par Zod. */
+export const traccarForwardRequest = z.object({
+  position: z.object({
+    /** Identifiant numérique Traccar, jamais un identifiant de client ou d'équipement NextTransit. */
+    deviceId: z.number().int().positive(),
+    /** Heure de mesure retenue ; la position reste liée au boîtier à cette heure. */
+    fixTime: instant,
+    /** Heure de réception par Traccar, si la source la fournit. */
+    serverTime: instant.nullable().optional(),
+    valid: z.boolean(),
+    latitude: z.number(),
+    longitude: z.number(),
+  }),
+});
+export type TraccarForwardRequest = z.infer<typeof traccarForwardRequest>;
 /** §10.9. `TEST_ONLY` : positions marquées « essai », chez un client fictif, sans aucun effet métier. */
 export const receptionModes = ['DISABLED', 'TEST_ONLY'] as const;
 
