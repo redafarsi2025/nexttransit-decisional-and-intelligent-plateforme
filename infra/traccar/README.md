@@ -16,7 +16,7 @@ L'interface et l'API Traccar sont accessibles seulement depuis la machine sur `h
 
 ## Configuration Traccar
 
-- Créer un compte technique Traccar en lecture seule, sans droits d'administration et limité aux appareils nécessaires.
+- Créer un compte technique Traccar en lecture seule, sans droits d'administration et limité aux appareils nécessaires. Le client REST lit uniquement les appareils visibles par ce compte ; il ne demande pas la permission globale `all=true`.
 - Générer un jeton d'accès Traccar pour ce compte et le saisir dans `TRACCAR_TOKEN` sur le serveur du worker. Le client REST envoie ce jeton comme Bearer token.
 - Créer les équipements Traccar explicitement et régler `uniqueId` à l'IMEI attribué par l'exploitant. Ne pas activer l'enregistrement automatique des identifiants inconnus.
 - L'identifiant numérique Traccar est interne au catalogue de correspondance ; l'IMEI reste le lien avec `telemetry.device`.
