@@ -1,7 +1,7 @@
 // Traccar est la source principale ; Flespi n'est lu qu'en secours si Traccar ne répond pas.
 // Les deux sources déposent les mêmes messages minimaux et sont jugées par le même pipeline.
 import { callWorkerFunction, withTenant, type Database } from '@nexttransit/database';
-import { traccarForwardRequest, type TraccarForwardRequest } from '@nexttransit/contracts';
+import { traccarForwardRequest } from '@nexttransit/contracts';
 import { settings } from '@nexttransit/settings';
 import {
   eraseOldPositions,
@@ -100,11 +100,12 @@ export async function ingestTraccarForward(database: Database, traccar: Traccar 
   if (platform?.mode !== 'TEST_ONLY') return;
   if (!traccar) throw new Error('Traccar non configuré pour la réception');
   const { traccarDeviceId, payload } = parsed.data;
-  let [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId);
+  const measuredAt = new Date(payload.position.fixTime);
+  let [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId, measuredAt, telemetry.rawKeepDays);
   if (!target) {
     // Le premier webhook peut arriver avant le premier tour de synchronisation de la liste des boîtiers.
     await syncTraccarDevices(database, traccar);
-    [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId);
+    [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId, measuredAt, telemetry.rawKeepDays);
   }
   if (!target) {
     await callWorkerFunction(database, 'telemetry.note_unknown_traccar_devices', [traccarDeviceId], telemetry.rawKeepDays);
@@ -114,7 +115,7 @@ export async function ingestTraccarForward(database: Database, traccar: Traccar 
     receiveTraccarMessages(
       transaction,
       { id: target.device_id, ident: target.ident, assignedAt: target.assigned_at },
-      [payload as TraccarForwardRequest],
+      [payload],
     ),
   );
   await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
@@ -128,7 +129,7 @@ async function readTraccar(
   { catchUp, now }: { catchUp: boolean; now: Date },
 ): Promise<void> {
   await syncTraccarDevices(database, traccar);
-  const known = await callWorkerFunction(database, 'telemetry.traccar_devices');
+  const known = await callWorkerFunction(database, 'telemetry.traccar_devices', telemetry.rawKeepDays);
   const failures: string[] = [];
   for (const device of known) {
     try {
@@ -141,8 +142,9 @@ async function readTraccar(
         now.getTime() - telemetry.rawKeepDays * day,
         catchUp ? Math.min(resume, now.getTime() - back * minute) : resume,
       );
-      if (from >= now.getTime()) continue;
-      const positions = await traccar.positions(device.traccar_id, new Date(from), now);
+      const until = device.released_at ? Math.min(device.released_at.getTime(), now.getTime()) : now.getTime();
+      if (from >= until) continue;
+      const positions = await traccar.positions(device.traccar_id, new Date(from), new Date(until));
       if (positions.length === 0) continue;
       await runTenantJob(database, { tenantId: device.tenant_id }, (transaction) =>
         receiveTraccarMessages(
