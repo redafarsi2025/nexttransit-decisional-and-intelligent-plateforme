@@ -440,18 +440,18 @@ describe('deux clients', () => {
     const at = ago(3 * minute);
     let requested = false;
     const primary: Traccar = {
-      devices: async () => [{ id: 9878, uniqueId: ident }],
-      positions: async (_deviceId, from, to) => {
+      devices: () => Promise.resolve([{ id: 9878, uniqueId: ident }]),
+      positions: (_deviceId, from, to) => {
         requested = true;
         expect(from.getTime()).toBeGreaterThan(Date.now() - (settings.telemetry.rawKeepDays + 1) * 24 * hour);
         expect(to.getTime()).toBeGreaterThan(at.getTime());
-        return [{
+        return Promise.resolve([{
           deviceId: 9878,
           fixTime: at.toISOString(),
           valid: true,
           latitude: oran.latitude,
           longitude: oran.longitude,
-        }];
+        }]);
       },
     };
 
@@ -469,14 +469,14 @@ describe('deux clients', () => {
     expect(await releaseDevice(admin, previous.tenant, ident, signed)).toBe(true);
     const newDeviceId = await assignDevice(admin, next.tenant, ident, signed);
 
-    const [{ released_at: releasedAt }] = (await admin.query<{ released_at: Date }>(
+    const releasedAt = (await admin.query<{ released_at: Date }>(
       'SELECT released_at FROM telemetry.device WHERE id = $1',
       [oldDeviceId],
-    )).rows;
-    const [{ assigned_at: assignedAt }] = (await admin.query<{ assigned_at: Date }>(
+    )).rows[0]?.released_at;
+    const assignedAt = (await admin.query<{ assigned_at: Date }>(
       'SELECT assigned_at FROM telemetry.device WHERE id = $1',
       [newDeviceId],
-    )).rows;
+    )).rows[0]?.assigned_at;
     if (!releasedAt || !assignedAt || assignedAt <= releasedAt) {
       throw new Error('Les deux périodes d’attribution fictives ne sont pas ordonnées');
     }
@@ -494,8 +494,8 @@ describe('deux clients', () => {
     const readings = [oldMeasuredAt, boundaryMeasuredAt, newMeasuredAt];
     const traccarId = 9879;
     const primary: Traccar = {
-      devices: async () => [{ id: traccarId, uniqueId: ident }],
-      positions: async (_deviceId, from, to) => readings
+      devices: () => Promise.resolve([{ id: traccarId, uniqueId: ident }]),
+      positions: (_deviceId, from, to) => Promise.resolve(readings
         .filter((measuredAt) => measuredAt >= from && measuredAt <= to)
         .map((measuredAt) => ({
           deviceId: traccarId,
@@ -503,7 +503,7 @@ describe('deux clients', () => {
           valid: true,
           latitude: measuredAt.getTime() === oldMeasuredAt.getTime() ? oran.latitude : setif.latitude,
           longitude: measuredAt.getTime() === oldMeasuredAt.getTime() ? oran.longitude : setif.longitude,
-        })),
+        }))),
     };
 
     await readPositions(product.services.jobs, null, primary, { catchUp: false });
@@ -521,15 +521,15 @@ describe('deux clients', () => {
     source.messages.push(fakeMessage(ident, at, setif));
     const flespiRequestsBefore = fake.requests.length;
     const primary: Traccar = {
-      devices: async () => [{ id: 9876, uniqueId: ident }],
-      positions: async () => [{
+      devices: () => Promise.resolve([{ id: 9876, uniqueId: ident }]),
+      positions: () => Promise.resolve([{
         deviceId: 9876,
         fixTime: at.toISOString(),
         serverTime: new Date(at.getTime() + 1_000).toISOString(),
         valid: true,
         latitude: oran.latitude,
         longitude: oran.longitude,
-      }],
+      }]),
     };
 
     await readPositions(product.services.jobs, flespi, primary, { catchUp: false });
@@ -557,10 +557,8 @@ describe('deux clients', () => {
     const at = ago(2 * minute);
     source.messages.push(fakeMessage(ident, at, oran));
     const unavailable: Traccar = {
-      devices: async () => {
-        throw new Error('panne fictive Traccar');
-      },
-      positions: async () => [],
+      devices: () => Promise.reject(new Error('panne fictive Traccar')),
+      positions: () => Promise.resolve([]),
     };
 
     await expect(readPositions(product.services.jobs, flespi, unavailable, { catchUp: false })).resolves.toBeUndefined();
