@@ -12,12 +12,12 @@ Cette pile est **séparée de PostgreSQL NextTransit**. Elle utilise Traccar 6.1
 docker compose --env-file .env -f infra/traccar/compose.yaml up -d --wait
 ```
 
-L'interface et l'API Traccar sont accessibles seulement depuis la machine sur `http://127.0.0.1:8182`. Le worker NextTransit qui tourne sur cette machine utilise `TRACCAR_URL` et un jeton d'accès Traccar dédié dans `TRACCAR_TOKEN`.
+L'interface et l'API Traccar sont accessibles seulement depuis la machine sur `http://127.0.0.1:8182`. Le worker NextTransit qui tourne sur cette machine utilise `TRACCAR_URL` et un jeton d'accès Traccar dédié dans `TRACCAR_TOKEN`. Le serveur est configuré avec `report.maxPositions=5000` ; le client NextTransit utilise le même seuil pour détecter les réponses plafonnées, puis subdivise les plages temporelles. Sur une instance Traccar gérée séparément, ne pas régler `report.maxPositions` sous la valeur `telemetry.traccarMaxPositionsPerQuery` de NextTransit.
 
 ## Configuration Traccar
 
 - Créer un compte technique Traccar en lecture seule, sans droits d'administration et limité aux appareils nécessaires. Le client REST lit uniquement les appareils visibles par ce compte ; il ne demande pas la permission globale `all=true`.
-- Générer un jeton d'accès Traccar pour ce compte et le saisir dans `TRACCAR_TOKEN` sur le serveur du worker. Le client REST envoie ce jeton comme Bearer token.
+- Générer un jeton d'accès Traccar pour ce compte et le saisir dans `TRACCAR_TOKEN` sur le serveur du worker. Le client REST envoie ce jeton comme Bearer token. Il lit les périodes d'historique avec `deviceId`, `from` et `to` ; Traccar 6.15.2 n'expose pas `limit`/`offset` sur ce point d'entrée. Si le serveur retourne le plafond de positions, NextTransit découpe la plage temporelle ; une plage encore saturée au seuil minimal est refusée plutôt que tronquée.
 - Créer les équipements Traccar explicitement et régler `uniqueId` à l'IMEI attribué par l'exploitant. Ne pas activer l'enregistrement automatique des identifiants inconnus.
 - L'identifiant numérique Traccar est interne au catalogue de correspondance ; l'IMEI reste le lien avec `telemetry.device`.
 
