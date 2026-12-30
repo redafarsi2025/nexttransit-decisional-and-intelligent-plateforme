@@ -427,6 +427,42 @@ describe('deux clients', () => {
     expect(starts()[long]).toBeLessThan(start - (settings.telemetry.catchUpHours - 2) * hour);
   });
 
+  it('une même seconde Traccar/Flespi ne crée qu’une position canonique', async () => {
+    const client = await clientOf();
+    const { id, ident, source } = await deviceOf(client);
+    const at = ago(4 * minute);
+    source.messages.push(fakeMessage(ident, at, setif));
+    const primary: Traccar = {
+      devices: async () => [{ id: 9876, uniqueId: ident }],
+      positions: async () => [{
+        deviceId: 9876,
+        fixTime: at.toISOString(),
+        serverTime: new Date(at.getTime() + 1_000).toISOString(),
+        valid: true,
+        latitude: oran.latitude,
+        longitude: oran.longitude,
+      }],
+    };
+
+    await readPositions(product.services.jobs, flespi, primary, { catchUp: false });
+    expect(fake.requests).toEqual([]);
+    await readPositions(product.services.jobs, flespi, null, { catchUp: false });
+
+    const kept = await rowsOf(id);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ latitude: '35.698700', trial: true });
+    const { rows: inbox } = await admin.query<{ source: string }>(
+      'SELECT source FROM telemetry.telemetry_inbox WHERE device_id = $1 AND measured_at = $2 ORDER BY source',
+      [id, at],
+    );
+    expect(inbox.map(({ source: one }) => one).sort()).toEqual(['FLESPI', 'TRACCAR']);
+    const { rows: position } = await admin.query<{ source: string }>(
+      'SELECT source FROM telemetry.gps_position WHERE device_id = $1 AND measured_at = $2',
+      [id, at],
+    );
+    expect(position).toEqual([{ source: 'TRACCAR' }]);
+  });
+
   it('Traccar en panne bascule sur Flespi sans faire échouer le passage si le secours réussit', async () => {
     const client = await clientOf();
     const { id, ident, source } = await deviceOf(client);
