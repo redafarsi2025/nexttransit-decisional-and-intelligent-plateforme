@@ -12,9 +12,18 @@ const signed = { by: 'Exploitant fictif', reason: 'Essai automatique Traccar' };
 let traccarId = 4_294_967_296;
 let ident = '';
 
+let forwardedPosition: {
+  deviceId: number;
+  fixTime: string;
+  serverTime?: string;
+  valid: boolean;
+  latitude: number;
+  longitude: number;
+} | null = null;
+
 const traccar: Traccar = {
   devices: async () => [{ id: traccarId, uniqueId: ident }],
-  positions: async () => [],
+  positions: async (deviceId) => (forwardedPosition?.deviceId === deviceId ? [forwardedPosition] : []),
 };
 
 beforeAll(async () => {
@@ -149,6 +158,7 @@ describe('réception Traccar', () => {
       throw new Error('Attribution ancienne du boîtier absente');
     }
     const measuredAt = new Date(Math.floor((Date.now() - 5 * 60_000) / 1000) * 1000);
+    forwardedPosition = { deviceId: traccarId, fixTime: measuredAt.toISOString(), serverTime: new Date().toISOString(), valid: true, latitude: 35.6987, longitude: -0.6349 };
     const payload = {
       position: {
         deviceId: traccarId,
