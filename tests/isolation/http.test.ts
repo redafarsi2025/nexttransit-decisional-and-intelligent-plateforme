@@ -998,6 +998,22 @@ describe('toutes les routes', () => {
       'GET /alert-rules': () => own('/alert-rules'),
       'POST /alert-policy': () => call(product, intruder.cookie, 'POST', '/alert-policy', { ...policy, criticalHours: 1 }).then(() => undefined),
       'POST /alert-rules/:code/settings': () => attempt('/alert-rules/CN-END-01/settings', setting),
+      'POST /integrations/traccar/positions': async () => {
+        const response = await product.send('POST', '/integrations/traccar/positions', {
+          cookie: intruder.cookie,
+          body: {
+            position: {
+              deviceId: 987654,
+              fixTime: new Date().toISOString(),
+              valid: true,
+              latitude: 35.6987,
+              longitude: -0.6349,
+            },
+          },
+          headers: { origin: undefined },
+        });
+        expect(response.status).toBe(401);
+      },
       'POST /invitations': nothingToReach,
       'POST /me/password': nothingToReach,
       'POST /me/second-factor/setup': nothingToReach,
