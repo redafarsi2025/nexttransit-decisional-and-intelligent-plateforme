@@ -3,7 +3,6 @@
 import { callWorkerFunction, withTenant, type Database } from '@nexttransit/database';
 import { traccarForwardSignal } from '@nexttransit/contracts';
 import { settings } from '@nexttransit/settings';
-import { z } from 'zod';
 import {
   eraseOldPositions,
   judgeMessages,
