@@ -82,8 +82,9 @@ export function positionRounds(database: Database, flespi: Flespi | null, tracca
   let caughtUpAt = -Infinity;
   return async (now = new Date()) => {
     const catchUp = now.getTime() - caughtUpAt >= telemetry.catchUpEveryMinutes * minute;
-    if (catchUp) caughtUpAt = now.getTime();
     await readPositions(database, flespi, traccar, { catchUp, now });
+    // Une panne des deux sources ne doit pas marquer un rattrapage comme terminé.
+    if (catchUp) caughtUpAt = now.getTime();
   };
 }
 
