@@ -22,11 +22,11 @@ export interface Traccar {
 }
 
 const device = z.object({
-  id: z.number().int().positive(),
+  id: z.number().int().positive().max(2_147_483_647),
   uniqueId: z.string().min(1).max(64),
 });
 const position = z.object({
-  deviceId: z.number().int().positive(),
+  deviceId: z.number().int().positive().max(2_147_483_647),
   fixTime: z.iso.datetime({ offset: true }),
   serverTime: z.iso.datetime({ offset: true }).nullable().optional(),
   valid: z.boolean(),
@@ -105,7 +105,7 @@ export function openTraccar({ url, token }: { url: string | undefined; token: st
       throw new TraccarFailure('liste des boîtiers trop longue');
     },
     positions: async (deviceId, from, to) => {
-      if (!Number.isSafeInteger(deviceId) || deviceId <= 0 || from >= to) {
+      if (!Number.isSafeInteger(deviceId) || deviceId <= 0 || deviceId > 2_147_483_647 || from >= to) {
         throw new TraccarFailure('fenêtre de lecture invalide');
       }
       const all: TraccarPosition[] = [];
