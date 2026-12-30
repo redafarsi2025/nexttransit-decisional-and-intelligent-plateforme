@@ -271,7 +271,7 @@ export interface WorkerFunctions {
     row: { traccar_id: number; tenant_id: TenantId; device_id: DeviceId; ident: string; assigned_at: Date; released_at: Date | null; last_measured_at: Date | null };
   };
   /** Quarantaine des identifiants Traccar sans correspondance. */
-  'telemetry.note_unknown_traccar_devices': { parameters: [ids: number[]; keepDays: number]; row: never };
+  'telemetry.note_unknown_traccar_devices': { parameters: [ids: number[], keepDays: number]; row: never };
 }
 
 export async function callWorkerFunction<Name extends keyof WorkerFunctions>(
