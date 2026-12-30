@@ -19,7 +19,12 @@ async function serve(handler: RequestListener) {
     server?.listen(0, '127.0.0.1', resolve);
   });
   const address = server.address() as AddressInfo;
-  close = () => new Promise<void>((resolve, reject) => server?.close((error) => (error ? reject(error) : resolve())));
+  close = () => new Promise<void>((resolve, reject) => {
+    server?.close((error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
   return `http://127.0.0.1:${String(address.port)}`;
 }
 
@@ -159,7 +164,9 @@ describe('Traccar contract and REST client', () => {
           longitude: -0.6349,
         }];
         if (start === from.getTime()) {
-          fixes.push({ ...fixes[0]!, longitude: -0.6350 });
+          const first = fixes[0];
+          if (!first) throw new Error('Position de test absente');
+          fixes.push({ ...first, longitude: -0.6350 });
         }
         response.end(JSON.stringify(fixes));
       }
