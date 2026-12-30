@@ -159,6 +159,10 @@ const settingsSchema = z.strictObject({
       forwardAttempts: whole,
       /** Délai exponentiel initial des dépôts webhook, en millisecondes. */
       forwardRetryDelayMilliseconds: whole,
+      /** Plafond configuré sur Traccar report.maxPositions ; une réponse saturée est subdivisée temporellement. */
+      traccarMaxPositionsPerQuery: whole,
+      /** Plus petite largeur de plage autorisée lors de la subdivision d'une réponse saturée. */
+      traccarMinQueryWindowMilliseconds: whole,
     })
     .refine((one) => one.rawKeepDays <= one.positionKeepDays && one.catchUpHours <= one.rawKeepDays * 24, {
       error: 'telemetry : la relecture tient dans la conservation du message brut, et celle-ci dans la conservation des positions',
