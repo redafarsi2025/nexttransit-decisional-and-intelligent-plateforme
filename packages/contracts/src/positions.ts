@@ -21,7 +21,7 @@ export const positionSources = ['TRACCAR', 'FLESPI'] as const;
 export const traccarForwardRequest = z.object({
   position: z.object({
     /** Identifiant numérique Traccar, jamais un identifiant de client ou d'équipement NextTransit. */
-    deviceId: z.number().int().positive().max(2_147_483_647),
+    deviceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
     /** Heure de mesure retenue ; la position reste liée au boîtier à cette heure. */
     fixTime: traccarInstant,
     /** Heure de réception par Traccar, si la source la fournit. */
