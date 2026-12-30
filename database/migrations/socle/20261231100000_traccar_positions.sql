@@ -105,7 +105,7 @@ RETURNS TABLE (
   last_measured_at timestamptz
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT * FROM telemetry.traccar_devices() WHERE traccar_devices.traccar_id = p_traccar_id
+  SELECT target.* FROM telemetry.traccar_devices() AS target WHERE target.traccar_id = p_traccar_id
 $$;
 
 -- Identifiants seulement : jamais les positions reçues d'un boîtier inconnu.
