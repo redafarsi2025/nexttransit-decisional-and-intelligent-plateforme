@@ -121,6 +121,7 @@ describe('réception Traccar', () => {
   });
 
   it('vérifie le secret, résout le boîtier par l’API Traccar et ne garde que les champs autorisés', async () => {
+    traccarId += 1;
     const { cookie, email } = await product.signUp();
     const fleet = await fleetOf(product, cookie);
     const { rows } = await admin.query<{ tenant_id: string }>(
