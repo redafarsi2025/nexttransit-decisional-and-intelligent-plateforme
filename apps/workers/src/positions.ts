@@ -20,7 +20,7 @@ const { telemetry } = settings;
 export const positionReading = { everyMs: telemetry.readEverySeconds * 1000 } as const;
 
 const nameOf = (error: unknown) => (error instanceof Error ? error.message : 'erreur inconnue');
-const traccarWebhookJob = z.strictObject({ traccarDeviceId: z.number().int().positive().max(2_147_483_647), payload: traccarForwardRequest });
+const traccarWebhookJob = z.strictObject({ traccarDeviceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), payload: traccarForwardRequest });
 
 const chunksOf = <T>(items: readonly T[], size: number): T[][] => {
   const chunks: T[][] = [];
