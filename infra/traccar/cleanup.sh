@@ -124,6 +124,7 @@ SQL
 
   repeat_batches delete_events_for_old_positions
   repeat_batches delete_old_positions
+  find /opt/traccar/logs -maxdepth 1 -type f -name "tracker-server.log.*" -mtime +3 -delete
   echo "Purge Traccar terminée."
 }
 
