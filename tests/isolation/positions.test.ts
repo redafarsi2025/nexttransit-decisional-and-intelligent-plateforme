@@ -432,6 +432,7 @@ describe('deux clients', () => {
     const { id, ident, source } = await deviceOf(client);
     const at = ago(4 * minute);
     source.messages.push(fakeMessage(ident, at, setif));
+    const flespiRequestsBefore = fake.requests.length;
     const primary: Traccar = {
       devices: async () => [{ id: 9876, uniqueId: ident }],
       positions: async () => [{
@@ -445,7 +446,7 @@ describe('deux clients', () => {
     };
 
     await readPositions(product.services.jobs, flespi, primary, { catchUp: false });
-    expect(fake.requests).toEqual([]);
+    expect(fake.requests).toHaveLength(flespiRequestsBefore);
     await readPositions(product.services.jobs, flespi, null, { catchUp: false });
 
     const kept = await rowsOf(id);
