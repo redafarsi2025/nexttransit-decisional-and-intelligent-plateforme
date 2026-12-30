@@ -59,7 +59,7 @@ describe('réglages de la plateforme', () => {
     const names = (value: unknown, path = ''): string[] =>
       typeof value !== 'object' || value === null || Array.isArray(value)
         ? [path]
-        : Object.entries(value).flatMap(([name, one]) => (name === 'restDaysByCountry' ? [] : names(one, `${path}.${name}`)));
+        : Object.entries(value).flatMap(([name, one]) => (['restDaysByCountry', 'traccarLocalHosts'].includes(name) ? [] : names(one, `${path}.${name}`)));
     const bounds: unknown = JSON.parse(readFileSync(join(import.meta.dirname, '../bounds.json'), 'utf8'));
     expect(names(bounds)).toEqual(names(JSON.parse(shipped)));
   });
