@@ -18,7 +18,10 @@ export interface HttpReply {
 }
 
 const isPublic = 'nexttransit:public';
+const isMachine = 'nexttransit:machine';
 export const Public = () => SetMetadata(isPublic, true);
+/** Exempte seulement le contrôle d'origine navigateur ; le contrôleur doit authentifier le secret machine. */
+export const Machine = () => SetMetadata(isMachine, true);
 /** La session vérifiée par la garde. */
 export const CurrentSession = createParamDecorator((_data: unknown, context: ExecutionContext): Session => {
   const { session } = context.switchToHttp().getRequest<HttpRequest>();
@@ -62,14 +65,16 @@ export class AccessGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<HttpRequest>();
     const reply = context.switchToHttp().getResponse<HttpReply>();
 
-    // Protection CSRF : un autre site ne peut ni se donner notre origine, ni envoyer du JSON sans la demander.
+    const handlers = [context.getHandler(), context.getClass()];
+    const machine = this.reflector.getAllAndOverride<boolean | undefined>(isMachine, handlers) === true;
+
+    // Une requête de navigateur est protégée par origine + JSON. Une route machine dédiée garde JSON et son propre secret.
     if (!['GET', 'HEAD'].includes(request.method)) {
-      if (request.headers['origin'] !== this.backend.webOrigin) throw new Refusal(403, 'origin_refused');
+      if (!machine && request.headers['origin'] !== this.backend.webOrigin) throw new Refusal(403, 'origin_refused');
       const type = String(request.headers['content-type'] ?? '').split(';')[0];
       if (type?.trim().toLowerCase() !== 'application/json') throw new Refusal(415, 'json_required');
     }
 
-    const handlers = [context.getHandler(), context.getClass()];
     if (this.reflector.getAllAndOverride<boolean | undefined>(isPublic, handlers)) return true;
     const token = tokenOf(request);
     const session = token ? await readSession(this.backend.auth, token) : null;
