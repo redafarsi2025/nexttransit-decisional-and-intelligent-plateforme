@@ -111,7 +111,7 @@ RETURNS TABLE (
   last_measured_at timestamptz
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT mapped.traccar_id, d.tenant_id, d.id, d.ident, d.assigned_at, d.released_at,
+  SELECT mapped.traccar_id::double precision, d.tenant_id, d.id, d.ident, d.assigned_at, d.released_at,
     (SELECT max(i.measured_at) FROM telemetry.telemetry_inbox i
       WHERE i.tenant_id = d.tenant_id AND i.device_id = d.id AND i.source = 'TRACCAR'
         AND i.rejection IS DISTINCT FROM 'FUTURE')
@@ -137,7 +137,7 @@ $$;
 CREATE FUNCTION telemetry.note_unknown_traccar_devices(p_ids bigint[], p_keep_days integer)
 RETURNS SETOF void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  IF p_keep_days NOT BETWEEN 1 AND 90 THEN
+  IF p_keep_days IS NULL OR p_keep_days NOT BETWEEN 1 AND 90 THEN
     RAISE EXCEPTION 'Durée de quarantaine invalide' USING ERRCODE = 'check_violation', CONSTRAINT = 'traccar_unknown_keep_days';
   END IF;
   INSERT INTO telemetry.unknown_traccar_device (traccar_id)
