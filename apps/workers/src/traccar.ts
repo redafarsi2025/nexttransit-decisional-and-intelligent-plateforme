@@ -33,11 +33,14 @@ const position = z.object({
   valid: z.boolean(),
   latitude: z.number(),
   longitude: z.number(),
-});
+}).transform(({ serverTime, ...rest }): TraccarPosition =>
+  serverTime === undefined ? rest : { ...rest, serverTime },
+);
 const local = new Set(settings.telemetry.traccarLocalHosts);
 
 export function openTraccar({ url, token }: { url: string | undefined; token: string | undefined }): Traccar | null {
   if (!token) return null;
+  const bearerToken: string = token;
   if (!url) throw new Error('TRACCAR_URL est absente');
   let base: URL;
   try {
@@ -66,7 +69,7 @@ export function openTraccar({ url, token }: { url: string | undefined; token: st
     let text = '';
     try {
       const response = await fetch(address, {
-        headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+        headers: { authorization: `Bearer ${bearerToken}`, accept: 'application/json' },
         redirect: 'error',
         signal: AbortSignal.timeout(requestTimeoutSeconds * 1000),
       });
