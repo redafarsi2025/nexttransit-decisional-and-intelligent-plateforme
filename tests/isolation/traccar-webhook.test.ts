@@ -88,7 +88,7 @@ describe('réception Traccar', () => {
       body: payload,
       headers: {
         origin: undefined,
-        'x-nexttransit-traccar-token': 'JetonTraccarFictifPourLesEssaisSeulement_0123456789',
+        'x-nexttransit-traccar-token': 'T'.repeat(43),
       },
     });
     expect(accepted.status).toBe(202);
