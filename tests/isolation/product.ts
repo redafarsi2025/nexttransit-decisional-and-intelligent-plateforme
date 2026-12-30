@@ -103,13 +103,14 @@ export async function startProduct(
   traccar: Traccar | null = null,
 ) {
   const [database, valkey] = await Promise.all([startProductDatabase(), startValkey()]);
+  const traccarForwardToken = randomBytes(32).toString('base64url');
   const app = await createApp({
     appDatabaseUrl: database.urlOf('nt_app'),
     authDatabaseUrl: database.urlOf('nt_auth'),
     valkeyUrl: valkey.url,
     webOrigin,
     secondFactorKey: newSecondFactorKey(),
-    traccarForwardToken: 'T'.repeat(43),
+    traccarForwardToken,
     importLimits,
     trustProxy: [trustedRelay],
     files,
@@ -255,6 +256,7 @@ export async function startProduct(
   };
   return {
     database,
+    traccarForwardToken,
     valkey,
     limits: app.get(Limits),
     /** Ce que l'API prête aux fichiers : un essai y remplace un service pour le faire tomber. */
