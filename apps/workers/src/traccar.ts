@@ -51,7 +51,14 @@ export function openTraccar({ url, token }: { url: string | undefined; token: st
   if (base.username || base.password || base.search || base.hash) {
     throw new Error('TRACCAR_URL ne doit contenir ni identifiant, ni mot de passe, ni paramètre');
   }
-  const { requestTimeoutSeconds, responseMaxMebibytes, pageMessages, maxPages } = settings.telemetry;
+  const {
+    requestTimeoutSeconds,
+    responseMaxMebibytes,
+    pageMessages,
+    maxPages,
+    traccarMaxPositionsPerQuery,
+    traccarMinQueryWindowMilliseconds,
+  } = settings.telemetry;
 
   async function read<T>(path: string, query: Record<string, string>, item: z.ZodType<T>): Promise<T[]> {
     const address = new URL(path, base);
@@ -108,20 +115,39 @@ export function openTraccar({ url, token }: { url: string | undefined; token: st
       if (!Number.isSafeInteger(deviceId) || deviceId <= 0 || deviceId > Number.MAX_SAFE_INTEGER || from >= to) {
         throw new TraccarFailure('fenêtre de lecture invalide');
       }
-      const all: TraccarPosition[] = [];
-      for (let page = 0; page < maxPages; page += 1) {
+
+      // Traccar 6.15.2 ne gère ni limit ni offset sur /api/positions. report.maxPositions plafonne le résultat.
+      // Une réponse qui atteint le plafond est donc subdivisée en plages temporelles disjointes, jusqu'à preuve
+      // que chaque plage est complète. Si la granularité ou le budget de requêtes est atteint, on échoue fermé.
+      const collected: TraccarPosition[] = [];
+      let queries = 0;
+      const collect = async (start: number, end: number): Promise<void> => {
+        queries += 1;
+        if (queries > maxPages) throw new TraccarFailure('trop de sous-fenêtres historiques');
         const current = await read('/api/positions', {
           deviceId: String(deviceId),
-          from: from.toISOString(),
-          to: to.toISOString(),
-          limit: String(pageMessages),
-          offset: String(page * pageMessages),
+          from: new Date(start).toISOString(),
+          to: new Date(end).toISOString(),
         }, position);
-        all.push(...current);
-        if (current.length < pageMessages) return all;
-      }
-      // Ne pas annoncer une réconciliation complète si la limite a coupé la fenêtre.
-      throw new TraccarFailure('fenêtre de positions trop longue');
+        if (current.length < traccarMaxPositionsPerQuery) {
+          if (current.some((item) => item.deviceId !== deviceId)) {
+            throw new TraccarFailure('position retournée pour un autre boîtier');
+          }
+          collected.push(...current);
+          return;
+        }
+        if (end - start <= traccarMinQueryWindowMilliseconds) {
+          throw new TraccarFailure('plage temporelle toujours saturée');
+        }
+        const middle = start + Math.floor((end - start) / 2);
+        await collect(start, middle);
+        await collect(middle + 1, end);
+      };
+
+      await collect(from.getTime(), to.getTime());
+      const unique = new Map<string, TraccarPosition>();
+      for (const item of collected) unique.set(`${item.deviceId}:${item.fixTime}`, item);
+      return [...unique.values()].sort((left, right) => Date.parse(left.fixTime) - Date.parse(right.fixTime));
     },
   };
 }
