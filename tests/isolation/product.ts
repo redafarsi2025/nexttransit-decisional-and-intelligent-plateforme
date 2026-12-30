@@ -132,7 +132,7 @@ export async function startProduct(
         throw error;
       },
     });
-  const services: MailServices = {
+  const services: MailServices & { traccar: Traccar | null } = {
     jobs: open('nt_worker'),
     auth: open('nt_auth'),
     sender: sender ?? mailbox.sender,
