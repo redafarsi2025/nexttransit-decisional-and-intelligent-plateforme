@@ -32,6 +32,13 @@ export const traccarForwardRequest = z.object({
   }),
 });
 export type TraccarForwardRequest = z.infer<typeof traccarForwardRequest>;
+
+/** Signal léger stocké en file : les coordonnées sont relues dans l'API REST Traccar, pas persistées dans Redis. */
+export const traccarForwardSignal = z.strictObject({
+  traccarDeviceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  fixTime: traccarInstant,
+});
+export type TraccarForwardSignal = z.infer<typeof traccarForwardSignal>;
 /** §10.9. `TEST_ONLY` : positions marquées « essai », chez un client fictif, sans aucun effet métier. */
 export const receptionModes = ['DISABLED', 'TEST_ONLY'] as const;
 
