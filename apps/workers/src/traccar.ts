@@ -95,7 +95,6 @@ export function openTraccar({ url, token }: { url: string | undefined; token: st
       const all: TraccarDevice[] = [];
       for (let page = 0; page < maxPages; page += 1) {
         const current = await read('/api/devices', {
-          all: 'true',
           excludeAttributes: 'true',
           limit: String(pageMessages),
           offset: String(page * pageMessages),
