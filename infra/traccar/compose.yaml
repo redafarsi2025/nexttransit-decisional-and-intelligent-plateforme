@@ -35,6 +35,7 @@ services:
       DATABASE_USER: traccar
       DATABASE_PASSWORD: ${TRACCAR_DB_PASSWORD:?Lancer pnpm db:init}
       WEB_PORT: '8082'
+      REPORT_MAX_POSITIONS: '5000'
       FORWARD_TYPE: json
       FORWARD_URL: ${TRACCAR_FORWARD_URL:-}
       FORWARD_HEADER: 'X-NextTransit-Traccar-Token: ${TRACCAR_FORWARD_TOKEN:?Lancer pnpm db:init}'
