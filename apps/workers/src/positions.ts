@@ -1,6 +1,7 @@
 // Traccar est la source principale ; Flespi n'est lu qu'en secours si Traccar ne répond pas.
 // Les deux sources déposent les mêmes messages minimaux et sont jugées par le même pipeline.
 import { callWorkerFunction, withTenant, type Database } from '@nexttransit/database';
+import { traccarForwardRequest, type TraccarForwardRequest } from '@nexttransit/contracts';
 import { settings } from '@nexttransit/settings';
 import {
   eraseOldPositions,
@@ -10,6 +11,7 @@ import {
 } from '@nexttransit/telemetry';
 import type { Flespi, FlespiDevice } from './flespi.js';
 import type { Traccar } from './traccar.js';
+import { z } from 'zod';
 import { runTenantJob } from './tenant-job.js';
 
 const minute = 60_000;
@@ -18,6 +20,8 @@ const { telemetry } = settings;
 export const positionReading = { everyMs: telemetry.readEverySeconds * 1000 } as const;
 
 const nameOf = (error: unknown) => (error instanceof Error ? error.message : 'erreur inconnue');
+const traccarWebhookJob = z.strictObject({ traccarDeviceId: z.number().int().positive(), payload: traccarForwardRequest });
+
 const chunksOf = <T>(items: readonly T[], size: number): T[][] => {
   const chunks: T[][] = [];
   for (let start = 0; start < items.length; start += size) chunks.push(items.slice(start, start + size));
@@ -79,17 +83,51 @@ export function positionRounds(database: Database, flespi: Flespi | null, tracca
   };
 }
 
-async function readTraccar(
-  database: Database,
-  traccar: Traccar,
-  { catchUp, now }: { catchUp: boolean; now: Date },
-): Promise<void> {
+async function syncTraccarDevices(database: Database, traccar: Traccar): Promise<void> {
   const seen = await traccar.devices();
   // Une liste incomplète ne doit jamais remplacer une correspondance : le client REST échoue si la pagination plafonne.
   for (const group of chunksOf(seen, 1000)) {
     await callWorkerFunction(database, 'telemetry.sync_traccar_devices', JSON.stringify(group));
     await callWorkerFunction(database, 'telemetry.note_unknown_traccar_devices', group.map(({ id }) => id), telemetry.rawKeepDays);
   }
+}
+
+/** Traite le push JSON avec les mêmes contrôles d'identité, de période et de réception que la réconciliation. */
+export async function ingestTraccarForward(database: Database, traccar: Traccar | null, value: unknown): Promise<void> {
+  const parsed = traccarWebhookJob.safeParse(value);
+  if (!parsed.success) throw new Error('Tâche de position Traccar invalide');
+  const [platform] = await callWorkerFunction(database, 'telemetry.platform_mode');
+  if (platform?.mode !== 'TEST_ONLY') return;
+  if (!traccar) throw new Error('Traccar non configuré pour la réception');
+  const { traccarDeviceId, payload } = parsed.data;
+  let [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId);
+  if (!target) {
+    // Le premier webhook peut arriver avant le premier tour de synchronisation de la liste des boîtiers.
+    await syncTraccarDevices(database, traccar);
+    [target] = await callWorkerFunction(database, 'telemetry.traccar_target', traccarDeviceId);
+  }
+  if (!target) {
+    await callWorkerFunction(database, 'telemetry.note_unknown_traccar_devices', [traccarDeviceId], telemetry.rawKeepDays);
+    return;
+  }
+  await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
+    receiveTraccarMessages(
+      transaction,
+      { id: target.device_id, ident: target.ident, assignedAt: target.assigned_at },
+      [payload as TraccarForwardRequest],
+    ),
+  );
+  await runTenantJob(database, { tenantId: target.tenant_id }, (transaction) =>
+    judgeMessages(transaction, { clockToleranceMinutes: telemetry.clockToleranceMinutes, limit: telemetry.pageMessages }),
+  );
+}
+
+async function readTraccar(
+  database: Database,
+  traccar: Traccar,
+  { catchUp, now }: { catchUp: boolean; now: Date },
+): Promise<void> {
+  await syncTraccarDevices(database, traccar);
   const known = await callWorkerFunction(database, 'telemetry.traccar_devices');
   const failures: string[] = [];
   for (const device of known) {
