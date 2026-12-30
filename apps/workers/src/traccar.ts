@@ -145,9 +145,9 @@ export function openTraccar({ url, token }: { url: string | undefined; token: st
       };
 
       await collect(from.getTime(), to.getTime());
-      const unique = new Map<string, TraccarPosition>();
-      for (const item of collected) unique.set(`${item.deviceId}:${item.fixTime}`, item);
-      return [...unique.values()].sort((left, right) => Date.parse(left.fixTime) - Date.parse(right.fixTime));
+      // Les sous-fenêtres sont disjointes à la milliseconde : ne pas dédupliquer par fixTime,
+      // car deux mesures distinctes d'un même boîtier peuvent partager le même horodatage.
+      return collected.sort((left, right) => Date.parse(left.fixTime) - Date.parse(right.fixTime));
     },
   };
 }
