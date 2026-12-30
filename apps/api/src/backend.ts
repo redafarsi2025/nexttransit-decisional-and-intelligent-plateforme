@@ -1,6 +1,6 @@
 // Les connexions de l'API : deux rôles de la base, Valkey et la file des e-mails.
 import { createHash } from 'node:crypto';
-import { mailQueueName, positionQueueName, type MailJob, type TraccarForwardRequest } from '@nexttransit/contracts';
+import { mailQueueName, positionQueueName, type MailJob, type TraccarForwardRequest, type TraccarForwardSignal } from '@nexttransit/contracts';
 import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
 import { FileStorage, linkKey, type Files } from '@nexttransit/evidence';
 import { mailDelivery, secondFactorKey, type Actor, type SecondFactorKey, type Session } from '@nexttransit/identity';
@@ -73,15 +73,16 @@ export class Backend implements OnApplicationShutdown {
     }
   }
 
-  /** Dépose un message Traccar assaini ; aucun tenant ni actif ne vient du webhook. */
+  /** Dépose un signal minimal : aucune coordonnée n'est conservée dans la file Redis. */
   async enqueueTraccarForward(payload: TraccarForwardRequest): Promise<void> {
     const traccarDeviceId = payload.position.deviceId;
     const { forwardAttempts, forwardRetryDelayMilliseconds } = settings.telemetry;
-    const key = createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex');
+    const signal: TraccarForwardSignal = { traccarDeviceId, fixTime: payload.position.fixTime };
+    const key = createHash('sha256').update(JSON.stringify(signal), 'utf8').digest('hex');
     try {
       await this.#positions.add(
         'traccar-forward',
-        { traccarDeviceId, payload },
+        signal,
         { jobId: `traccar-${key}`, attempts: forwardAttempts, backoff: { type: 'exponential', delay: forwardRetryDelayMilliseconds }, removeOnComplete: true, removeOnFail: true },
       );
     } catch {
