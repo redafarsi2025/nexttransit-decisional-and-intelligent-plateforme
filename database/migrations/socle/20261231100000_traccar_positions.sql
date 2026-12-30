@@ -18,7 +18,7 @@ CREATE TABLE telemetry.traccar_device (
 );
 CREATE INDEX traccar_device_ident_idx ON telemetry.traccar_device (ident);
 GRANT SELECT, INSERT (traccar_id, ident), UPDATE (last_seen_at, identity_conflict)
-  ON telemetry.traccar_device TO nt_worker;
+  ON telemetry.traccar_device TO nt_definer;
 
 -- Les ids Traccar reçus sans correspondance restent une quarantaine technique, sans coordonnées ni tenant.
 CREATE TABLE telemetry.unknown_traccar_device (
@@ -109,7 +109,11 @@ $$;
 
 -- Identifiants seulement : jamais les positions reçues d'un boîtier inconnu.
 CREATE FUNCTION telemetry.note_unknown_traccar_devices(p_ids integer[], p_keep_days integer)
-RETURNS SETOF void LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
+RETURNS SETOF void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $
+BEGIN
+  IF p_keep_days NOT BETWEEN 1 AND 90 THEN
+    RAISE EXCEPTION 'Durée de quarantaine invalide' USING ERRCODE = 'check_violation', CONSTRAINT = 'traccar_unknown_keep_days';
+  END IF;
   INSERT INTO telemetry.unknown_traccar_device (traccar_id)
   SELECT DISTINCT seen.id FROM unnest(p_ids[1:1000]) AS seen (id)
   WHERE seen.id > 0 AND NOT EXISTS (
@@ -118,10 +122,10 @@ RETURNS SETOF void LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
   ON CONFLICT (traccar_id) DO UPDATE SET last_seen_at = clock_timestamp();
 
   DELETE FROM telemetry.unknown_traccar_device u
-  WHERE p_keep_days NOT BETWEEN 1 AND 90
-     OR u.last_seen_at < clock_timestamp() - make_interval(days => p_keep_days)
-     OR EXISTS (SELECT FROM telemetry.traccar_devices() known WHERE known.traccar_id = u.traccar_id)
-$$;
+  WHERE u.last_seen_at < clock_timestamp() - make_interval(days => p_keep_days)
+     OR EXISTS (SELECT FROM telemetry.traccar_devices() known WHERE known.traccar_id = u.traccar_id);
+END
+$;
 
 GRANT EXECUTE ON FUNCTION telemetry.sync_traccar_devices(jsonb),
   telemetry.traccar_devices(), telemetry.traccar_target(integer),
