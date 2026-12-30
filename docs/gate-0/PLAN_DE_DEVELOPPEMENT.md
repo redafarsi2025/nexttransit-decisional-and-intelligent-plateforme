@@ -791,7 +791,7 @@ Le contenu livré et les critères proposés sont dans `09-version-pilote.md`. U
 |---|---|---|
 | 1 | Positions GPS chez un vrai client : Traccar, avec Flespi en secours | Construites par la 3.44 ; formalités ANPDP, et O-34 pour Flespi |
 | 2 | Trajets GPS replacés sur les routes par Valhalla, kilomètres mesurés, part de piste là où la surface est connue | Traccar ; un point toutes les 1 à 10 secondes ; missions 3.39, 3.40 et 3.44 ; conditions du suivi par conducteur |
-| 3 | Conduite : vitesse, freinages, accélérations, ralenti ; baisse brutale du niveau de carburant | Boîtier qui transmet ces mesures, conducteur identifié, conditions du suivi par conducteur |
+| 3 | Conduite : vitesse, freinages, accélérations, ralenti ; baisse brutale du niveau de carburant. Cadrage sécurité routière détaillé : [plan DRSI proposé](../reference/PLAN_DRIVER_ROAD_SAFETY_INTELLIGENCE.md) | Boîtier qui transmet ces mesures, conducteur identifié, conditions du suivi par conducteur ; aucun développement sans nouvel accord |
 | 4 | Optimisation des intervalles, analyse de survie, consommation de pièces | Assez de pannes et de remplacements enregistrés |
 | 5 | Registre des modèles, puis premiers algorithmes : refroidissement et carburant | Mesures réelles d'un véhicule ; voir le tableau ci-dessous |
 | 6 | Batterie, huile, freins, filtre à particules, dans l'ordre des mesures disponibles | Pannes réelles constatées dans les ordres de travail |
