@@ -7,6 +7,11 @@ import { earliestDay, latestDay, textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
+/** Traccar 6.x peut sérialiser le décalage horaire sans deux-points (+0000), contrairement à l'ISO strict de Zod. */
+export const traccarInstant = z
+  .string()
+  .regex(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:?\\d{2})$/)
+  .refine((value) => Number.isFinite(Date.parse(value)));
 const calendarDay = z.iso.date().refine((day) => day >= earliestDay && day <= latestDay);
 
 /** D'où vient une position : Traccar en source principale, Flespi en secours. */
@@ -18,9 +23,9 @@ export const traccarForwardRequest = z.object({
     /** Identifiant numérique Traccar, jamais un identifiant de client ou d'équipement NextTransit. */
     deviceId: z.number().int().positive().max(2_147_483_647),
     /** Heure de mesure retenue ; la position reste liée au boîtier à cette heure. */
-    fixTime: instant,
+    fixTime: traccarInstant,
     /** Heure de réception par Traccar, si la source la fournit. */
-    serverTime: instant.nullable().optional(),
+    serverTime: traccarInstant.nullable().optional(),
     valid: z.boolean(),
     latitude: z.number(),
     longitude: z.number(),
