@@ -417,13 +417,19 @@ describe('deux clients', () => {
     await expect(round(new Date(start))).rejects.toThrow('réponse 503');
     fake.state.status = 200;
     source.messages.push(fakeMessage(ident, ago(minute), setif));
-    const before = starts().length;
+    const beforeCatchUp = starts().length;
     await round(new Date(start + 30_000));
-    const [short] = starts().slice(before);
-    expect(short).toBeGreaterThan(start - (3 + settings.telemetry.overlapMinutes + 1) * minute);
+    const [longAfterFailure] = starts().slice(beforeCatchUp);
+    expect(longAfterFailure).toBeLessThan(start - (settings.telemetry.catchUpHours - 2) * hour);
     expect(await rowsOf(id)).toHaveLength(2);
+
+    const beforeShort = starts().length;
+    await round(new Date(start + 60_000));
+    const [short] = starts().slice(beforeShort);
+    expect(short).toBeGreaterThan(start - (3 + settings.telemetry.overlapMinutes + 1) * minute);
+
     const long = starts().length;
-    await round(new Date(start + settings.telemetry.catchUpEveryMinutes * minute));
+    await round(new Date(start + settings.telemetry.catchUpEveryMinutes * minute + 30_000));
     expect(starts()[long]).toBeLessThan(start - (settings.telemetry.catchUpHours - 2) * hour);
   });
 
