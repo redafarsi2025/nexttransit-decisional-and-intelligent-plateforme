@@ -58,6 +58,27 @@ services:
       retries: 10
       start_period: 180s
 
+  cleanup:
+    # Nettoyage PostgreSQL Traccar par lots ; aucun port ni accès réseau externe.
+    image: postgres:16.4-alpine
+    restart: unless-stopped
+    depends_on:
+      traccar:
+        condition: service_healthy
+    environment:
+      PGHOST: database
+      PGPORT: '5432'
+      PGDATABASE: traccar
+      PGUSER: traccar
+      PGPASSWORD: ${TRACCAR_DB_PASSWORD:?Lancer pnpm db:init}
+      TRACCAR_RETENTION_DAYS: '30'
+      TRACCAR_RETENTION_BATCH_SIZE: '10000'
+      TRACCAR_RETENTION_INTERVAL_SECONDS: '86400'
+    command: ['/bin/sh', '/opt/cleanup.sh']
+    volumes:
+      - ./cleanup.sh:/opt/cleanup.sh:ro
+    networks: [traccar]
+
 networks:
   traccar:
     internal: true
