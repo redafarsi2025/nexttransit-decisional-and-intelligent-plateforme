@@ -345,7 +345,7 @@ describe('toutes les routes', () => {
     source.device(ident).messages.push(fakeMessage(ident, new Date(), { latitude: 35.654321, longitude: 1.234567 }));
     const flespi = openFlespi({ url: source.url, token: source.token });
     if (!flespi) throw new Error('Flespi non ouvert');
-    await readPositions(product.services.jobs, flespi, { catchUp: false });
+    await readPositions(product.services.jobs, flespi, null, { catchUp: false });
     await source.stop();
     const trackUrl = `/positions/assets/${fleet.assetId}/track?day=${today.slice(0, 10)}`;
     // Un client de la victime et son contrat, avec un dossier de décision ouvert.
@@ -1036,8 +1036,12 @@ describe('toutes les routes', () => {
       [{ 'content-type': 'application/x-www-form-urlencoded' }, '415 json_required'],
     ];
     const writes = allRoutes().filter((route) => !route.startsWith('GET '));
-    expect(writes).toHaveLength(117);
-    for (const route of writes) {
+    expect(writes).toHaveLength(118);
+    expect(writes).toContain('POST /integrations/traccar/positions');
+    // Le webhook machine est exempt d'Origin par conception ; ses contrôles JSON et secret sont testés à part.
+    const browserWrites = writes.filter((route) => route !== 'POST /integrations/traccar/positions');
+    expect(browserWrites).toHaveLength(117);
+    for (const route of browserWrites) {
       const [method, url] = split(route);
       for (const [headers, refusal] of cases) {
         const answer = await product.send(method, url.replace(':id', randomUUID()), { cookie, headers });
