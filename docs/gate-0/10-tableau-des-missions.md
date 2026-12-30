@@ -2,7 +2,7 @@
 
 | Champ | Valeur |
 |---|---|
-| Date | État relevé sur GitHub le 24 décembre 2026 ; missions 3.43 à 3.45 ajoutées, carte avancée le 28 décembre 2026 ; missions 3.46 à 3.51 ajoutées le 29 décembre 2026 |
+| Date | État relevé sur GitHub le 30 décembre 2026 ; missions 3.43 à 3.45 ajoutées, carte avancée le 28 décembre 2026 ; missions 3.46 à 3.51 ajoutées le 29 décembre 2026 |
 | Rôle | Dire pour chaque mission où elle en est, ce qu'elle attend, quand elle est acceptée et par qui. Ce que le client voit reste dans `PLAN_DE_DEVELOPPEMENT.md`, qui fixe aussi l'ordre |
 | Mise à jour | À chaque fusion, par la mission suivante, avec `docs/HANDOFF.md` |
 
@@ -56,7 +56,7 @@ Les dépendances déjà fusionnées sont en italique. **Ordre en vigueur depuis 
 | **3.46** Cadre et menu des nouveaux écrans | À faire | *3.29* première partie | Chaque page actuelle est dans l'entrée prévue et son adresse marche encore ; aucun lien ne mène à un refus ; une entrée vide n'apparaît pas ; états d'attente, d'erreur et d'accès refusé dessinés ; couleurs d'état lisibles sur toutes les cartes | Akram | M | Avant |
 | **3.47** Décisions et dossier | À faire | *2.5*, *3.13*, *3.35*, 3.46 | Un dossier d'équipement et un dossier de contrat vont du signal au résultat sur le même écran ; un choix sans réponse sur sa réversibilité affiche « non renseigné » ; un constat demandé a une personne, une date et une réponse | Akram, Redha | M | Avant |
 | **3.48** Signaux | À faire | *2.3*, *3.25*, 3.46 | Le nombre affiché égale la liste ; un même fait n'est compté qu'une fois ; une personne sans droit sur les montants n'en voit aucun | Akram, Redha | M | Avant |
-| **3.49** Pilotage | À faire | *3.29* première partie, *3.35*, 3.46 à 3.48 | Chaque nombre ouvre sa liste exacte ; « rien n'a changé » n'est dit que si c'est vérifié ; les cartes suivent les droits | Akram, Redha | M | Avant |
+| **3.49** Pilotage | Fusionnée (PR #77, 30/12/2026 ; CI #184 réussi) | *3.29* première partie, *3.35*, 3.46 à 3.48 | Chaque nombre ouvre sa liste exacte ; « rien n'a changé » n'est dit que si c'est vérifié ; les cartes suivent les droits | Akram, Redha | M | Avant |
 | **3.45** Rôles réglés par le client | À faire | *1.2*, *1.3*, *3.35* | Le rôle d'un client est invisible et sans effet chez un autre ; après la reprise, chaque personne a exactement les mêmes droits ; personne ne donne plus que ce qu'il a ; le dernier administrateur reste ; un droit retiré est refusé dès la requête suivante. Ses écrans entrent dans le menu de la 3.46 | Akram, Redha | G | Avant |
 | **3.50** Fiche complète | À faire | *3.24*, *3.40*, 3.46, 3.47 | Chaque point de la ligne de temps ouvre son enregistrement ; une donnée absente se voit ; rien hors du périmètre de la personne | Akram, Redha | M | Pendant |
 | **3.51** Actions, résultats et recherche | À faire | *3.35*, *3.37*, 3.46 à 3.49 | La recherche ne révèle rien hors des droits ni d'un autre client, pas même un nombre de résultats ; une action n'apparaît qu'une fois | Akram, Redha | M | Pendant |

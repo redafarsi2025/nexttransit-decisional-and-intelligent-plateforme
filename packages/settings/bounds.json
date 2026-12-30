@@ -1,81 +1,408 @@
 {
   "accounts": {
-    "signupTokenHours": [1, 72],
-    "recoveryTokenMinutes": [5, 120],
-    "invitationDays": [1, 30],
-    "sessionIdleHours": [1, 72],
-    "sessionLifetimeDays": [1, 30],
-    "secondFactorPendingMinutes": [1, 15],
-    "recoveryCodes": [5, 20],
+    "signupTokenHours": [
+      1,
+      72
+    ],
+    "recoveryTokenMinutes": [
+      5,
+      120
+    ],
+    "invitationDays": [
+      1,
+      30
+    ],
+    "sessionIdleHours": [
+      1,
+      72
+    ],
+    "sessionLifetimeDays": [
+      1,
+      30
+    ],
+    "secondFactorPendingMinutes": [
+      1,
+      15
+    ],
+    "recoveryCodes": [
+      5,
+      20
+    ],
     "quotas": {
-      "login": { "minutes": [10, 1440], "pair": [1, 20], "network": [1, 1000] },
-      "signup": { "minutes": [30, 1440], "pair": [1, 20], "network": [1, 1000], "mailbox": [1, 50] },
-      "recovery": { "minutes": [30, 1440], "pair": [1, 20], "network": [1, 1000], "mailbox": [1, 50] },
-      "token": { "minutes": [10, 1440], "network": [1, 500] },
-      "password": { "minutes": [10, 1440], "subject": [1, 20] },
-      "invitation": { "minutes": [30, 1440], "subject": [1, 1000] },
-      "secondFactor": { "minutes": [10, 1440], "network": [1, 500], "subject": [1, 20] }
+      "login": {
+        "minutes": [
+          10,
+          1440
+        ],
+        "pair": [
+          1,
+          20
+        ],
+        "network": [
+          1,
+          1000
+        ]
+      },
+      "signup": {
+        "minutes": [
+          30,
+          1440
+        ],
+        "pair": [
+          1,
+          20
+        ],
+        "network": [
+          1,
+          1000
+        ],
+        "mailbox": [
+          1,
+          50
+        ]
+      },
+      "recovery": {
+        "minutes": [
+          30,
+          1440
+        ],
+        "pair": [
+          1,
+          20
+        ],
+        "network": [
+          1,
+          1000
+        ],
+        "mailbox": [
+          1,
+          50
+        ]
+      },
+      "token": {
+        "minutes": [
+          10,
+          1440
+        ],
+        "network": [
+          1,
+          500
+        ]
+      },
+      "password": {
+        "minutes": [
+          10,
+          1440
+        ],
+        "subject": [
+          1,
+          20
+        ]
+      },
+      "invitation": {
+        "minutes": [
+          30,
+          1440
+        ],
+        "subject": [
+          1,
+          1000
+        ]
+      },
+      "secondFactor": {
+        "minutes": [
+          10,
+          1440
+        ],
+        "network": [
+          1,
+          500
+        ],
+        "subject": [
+          1,
+          20
+        ]
+      }
     }
   },
-  "mail": { "attempts": [1, 20], "firstRetrySeconds": [1, 3600], "concurrency": [1, 50] },
-  "events": {
-    "batchSize": [1, 1000],
-    "relayEverySeconds": [1, 60],
-    "attempts": [1, 20],
-    "firstRetrySeconds": [1, 3600],
-    "keepDoneDays": [1, 30],
-    "keepFailedDays": [1, 90],
-    "concurrency": [1, 50]
+  "mail": {
+    "attempts": [
+      1,
+      20
+    ],
+    "firstRetrySeconds": [
+      1,
+      3600
+    ],
+    "concurrency": [
+      1,
+      50
+    ]
   },
-  "alerts": { "watchEveryMinutes": [1, 1440], "concurrency": [1, 20] },
+  "events": {
+    "batchSize": [
+      1,
+      1000
+    ],
+    "relayEverySeconds": [
+      1,
+      60
+    ],
+    "attempts": [
+      1,
+      20
+    ],
+    "firstRetrySeconds": [
+      1,
+      3600
+    ],
+    "keepDoneDays": [
+      1,
+      30
+    ],
+    "keepFailedDays": [
+      1,
+      90
+    ],
+    "concurrency": [
+      1,
+      50
+    ]
+  },
+  "alerts": {
+    "watchEveryMinutes": [
+      1,
+      1440
+    ],
+    "concurrency": [
+      1,
+      20
+    ]
+  },
   "api": {
-    "databaseConnections": [1, 100],
-    "valkeyTimeoutSeconds": [1, 30],
-    "pageSize": [1, 1000],
-    "formMaxKibibytes": [1, 1024]
+    "databaseConnections": [
+      1,
+      100
+    ],
+    "valkeyTimeoutSeconds": [
+      1,
+      30
+    ],
+    "pageSize": [
+      1,
+      1000
+    ],
+    "formMaxKibibytes": [
+      1,
+      1024
+    ]
   },
   "files": {
-    "maxMebibytes": [1, 25],
-    "signatureMaxDays": [1, 90],
-    "linkSeconds": [10, 600],
-    "antivirusTimeoutSeconds": [5, 300],
-    "storageTimeoutSeconds": [1, 120],
-    "upload": { "minutes": [1, 1440], "subject": [1, 1000] }
+    "maxMebibytes": [
+      1,
+      25
+    ],
+    "signatureMaxDays": [
+      1,
+      90
+    ],
+    "linkSeconds": [
+      10,
+      600
+    ],
+    "antivirusTimeoutSeconds": [
+      5,
+      300
+    ],
+    "storageTimeoutSeconds": [
+      1,
+      120
+    ],
+    "upload": {
+      "minutes": [
+        1,
+        1440
+      ],
+      "subject": [
+        1,
+        1000
+      ]
+    }
   },
   "field": {
-    "partKibibytes": [16, 4096],
-    "partMinimumKibibytes": [1, 1024],
-    "partKeepDays": [1, 30],
-    "pendingFiles": [1, 1000],
-    "pendingTenantMebibytes": [10, 100000],
-    "parts": { "minutes": [1, 1440], "subject": [10, 100000] },
-    "clockToleranceMinutes": [1, 60],
-    "heldDays": [1, 365],
-    "assets": [1, 20000],
-    "workOrders": [1, 5000]
+    "partKibibytes": [
+      16,
+      4096
+    ],
+    "partMinimumKibibytes": [
+      1,
+      1024
+    ],
+    "partKeepDays": [
+      1,
+      30
+    ],
+    "pendingFiles": [
+      1,
+      1000
+    ],
+    "pendingTenantMebibytes": [
+      10,
+      100000
+    ],
+    "parts": {
+      "minutes": [
+        1,
+        1440
+      ],
+      "subject": [
+        10,
+        100000
+      ]
+    },
+    "clockToleranceMinutes": [
+      1,
+      60
+    ],
+    "heldDays": [
+      1,
+      365
+    ],
+    "assets": [
+      1,
+      20000
+    ],
+    "workOrders": [
+      1,
+      5000
+    ]
   },
-  "map": { "tileDays": [1, 365] },
+  "map": {
+    "tileDays": [
+      1,
+      365
+    ]
+  },
   "telemetry": {
-    "readEverySeconds": [10, 3600],
-    "overlapMinutes": [1, 60],
-    "catchUpEveryMinutes": [10, 1440],
-    "catchUpHours": [1, 168],
-    "pageMessages": [10, 5000],
-    "maxPages": [1, 500],
-    "requestTimeoutSeconds": [1, 120],
-    "responseMaxMebibytes": [1, 50],
-    "clockToleranceMinutes": [1, 60],
-    "rawKeepDays": [1, 30],
-    "positionKeepDays": [30, 365],
-    "silenceMinutes": [1, 1440],
-    "refreshSeconds": [10, 600],
-    "readLogMinutes": [1, 60],
-    "trackPoints": [100, 20000]
+    "readEverySeconds": [
+      10,
+      3600
+    ],
+    "overlapMinutes": [
+      1,
+      60
+    ],
+    "catchUpEveryMinutes": [
+      10,
+      1440
+    ],
+    "catchUpHours": [
+      1,
+      168
+    ],
+    "pageMessages": [
+      10,
+      5000
+    ],
+    "maxPages": [
+      1,
+      500
+    ],
+    "requestTimeoutSeconds": [
+      1,
+      120
+    ],
+    "responseMaxMebibytes": [
+      1,
+      50
+    ],
+    "clockToleranceMinutes": [
+      1,
+      60
+    ],
+    "rawKeepDays": [
+      1,
+      30
+    ],
+    "positionKeepDays": [
+      30,
+      365
+    ],
+    "silenceMinutes": [
+      1,
+      1440
+    ],
+    "refreshSeconds": [
+      10,
+      600
+    ],
+    "readLogMinutes": [
+      1,
+      60
+    ],
+    "trackPoints": [
+      100,
+      20000
+    ],
+    "traccarUniqueIdMaximumLength": [
+      16,
+      256
+    ],
+    "forwardAttempts": [
+      1,
+      20
+    ],
+    "forwardRetryDelayMilliseconds": [
+      250,
+      60000
+    ],
+    "traccarMaxPositionsPerQuery": [
+      100,
+      50000
+    ],
+    "traccarMinQueryWindowMilliseconds": [
+      100,
+      60000
+    ],
+    "traccarLocalHostsMaximum": [
+      1,
+      16
+    ]
   },
-  "worker": { "databaseConnections": [1, 100] },
-  "indicators": { "minimumFailures": [2, 100] },
+  "worker": {
+    "databaseConnections": [
+      1,
+      100
+    ]
+  },
+  "indicators": {
+    "minimumFailures": [
+      2,
+      100
+    ]
+  },
   "proposals": {
-    "alertPolicy": { "criticalHours": [1, 720], "highDays": [1, 90], "mediumDays": [1, 90], "criticalBudget": [1, 100] },
-    "decisionReviewDays": [1, 3650]
+    "alertPolicy": {
+      "criticalHours": [
+        1,
+        720
+      ],
+      "highDays": [
+        1,
+        90
+      ],
+      "mediumDays": [
+        1,
+        90
+      ],
+      "criticalBudget": [
+        1,
+        100
+      ]
+    },
+    "decisionReviewDays": [
+      1,
+      3650
+    ]
   }
 }

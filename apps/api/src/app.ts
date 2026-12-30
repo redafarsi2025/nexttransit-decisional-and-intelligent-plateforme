@@ -36,6 +36,7 @@ import { OrganizationController } from './organization.controller.js';
 import { SecondFactorController } from './second-factor.controller.js';
 import { ServicePlansController } from './service-plans.controller.js';
 import { SessionController } from './session.controller.js';
+import { TraccarController } from './traccar.controller.js';
 
 @Module({})
 class AppModule {
@@ -70,6 +71,7 @@ class AppModule {
         AttachmentsController,
         MapController,
         PositionsController,
+        TraccarController,
       ],
       providers: [
         { provide: Backend, useValue: backend },

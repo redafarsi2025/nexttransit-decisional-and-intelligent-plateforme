@@ -38,6 +38,9 @@ const localSettings = {
   ANTIVIRUS_ADDRESS: addresses.antivirus,
   // Le jeton, lui, se saisit par « pnpm gps token » ; sans jeton, Flespi n'est jamais appelée.
   FLESPI_URL: addresses.flespi,
+  // Traccar local, isolé : son REST est lié à 127.0.0.1 et son push reste désactivé tant que l'API n'est pas joignable.
+  TRACCAR_URL: 'http://127.0.0.1:8182',
+  TRACCAR_FORWARD_URL: '',
 };
 
 if (existsSync(envFile)) {
@@ -68,6 +71,8 @@ const laterSecrets = {
   FILES_ACCESS_KEY: () => randomBytes(10).toString('hex'),
   FILES_SECRET_KEY: () => randomBytes(24).toString('hex'),
   FILE_LINK_KEY: () => randomBytes(32).toString('base64url'),
+  TRACCAR_FORWARD_TOKEN: () => randomBytes(32).toString('base64url'),
+  TRACCAR_DB_PASSWORD: () => randomBytes(32).toString('hex'),
 };
 for (const [name, make] of Object.entries(laterSecrets)) {
   if (present[name] === undefined) appendFileSync(envFile, `${name}=${make()}\n`);

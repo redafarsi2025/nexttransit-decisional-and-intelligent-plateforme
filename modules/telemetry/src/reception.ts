@@ -1,9 +1,10 @@
 // La réception, en deux temps : le message entre dans la boîte tel qu'il est arrivé, puis il est jugé. Le worker peut
 // s'arrêter entre les deux sans rien perdre, et relire le même message n'ajoute rien.
 import { activeTenant, recordProcessing, sql, type TenantTransaction } from '@nexttransit/database';
-import type { ReceptionMode } from '@nexttransit/contracts';
+import type { ReceptionMode, TraccarForwardRequest } from '@nexttransit/contracts';
 import type { DeviceId } from '@nexttransit/domain';
 import { fixOf, readFlespiMessage, type ReceivedMessage } from './flespi.js';
+import { readTraccarMessage } from './traccar.js';
 
 /** Finalité inscrite au carnet de la loi 18-07. */
 export const positionPurpose = 'vehicle_position';
@@ -50,6 +51,34 @@ export async function receiveFlespiMessages(
   return added.length;
 }
 
+/** Dépose les positions Traccar déjà réduites par le contrat du webhook ou par le client REST. */
+export async function receiveTraccarMessages(
+  transaction: TenantTransaction,
+  device: ReadDevice,
+  messages: readonly TraccarForwardRequest[],
+): Promise<number> {
+  const kept = messages
+    .map((message) => readTraccarMessage(message, device.ident))
+    .filter((message) => message.measuredAt >= device.assignedAt);
+  if (kept.length === 0) return 0;
+  const added = await transaction
+    .insertInto('telemetry.telemetry_inbox')
+    .values(
+      kept.map(({ measuredAt, receivedAt, payload }) => ({
+        tenant_id: activeTenant,
+        device_id: device.id,
+        source: 'TRACCAR' as const,
+        measured_at: measuredAt,
+        received_at: receivedAt,
+        payload: JSON.stringify(payload),
+      })),
+    )
+    .onConflict((conflict) => conflict.constraint('telemetry_inbox_message_key').doNothing())
+    .returning('id')
+    .execute();
+  return added.length;
+}
+
 /**
  * Juge au plus `limit` messages en attente, et rend combien l'ont été. Une position se garde à la seconde : la même
  * mesure, reçue deux fois ou par deux sources, n'en fait qu'une.
@@ -61,13 +90,14 @@ export async function judgeMessages(
   const { rows: pending } = await sql<{
     id: string;
     device_id: DeviceId;
+    source: 'FLESPI' | 'TRACCAR';
     measured_at: Date;
     received_at: Date | null;
     payload: Record<string, unknown>;
     future: boolean;
     released: boolean;
   }>`
-    SELECT i.id, i.device_id, i.measured_at, i.received_at, i.payload,
+    SELECT i.id, i.device_id, i.source, i.measured_at, i.received_at, i.payload,
       i.measured_at > clock_timestamp() + make_interval(mins => ${clockToleranceMinutes}) AS future,
       d.released_at IS NOT NULL AND i.measured_at >= d.released_at AS released
     FROM telemetry.telemetry_inbox i
@@ -96,7 +126,7 @@ export async function judgeMessages(
           .map(({ message, fix, second }) => ({
             tenant_id: activeTenant,
             device_id: message.device_id,
-            source: 'FLESPI' as const,
+            source: message.source,
             measured_at: new Date(second),
             received_at: message.received_at,
             latitude: fix.kind === 'PLACE' ? fix.latitude.toFixed(6) : null,

@@ -975,6 +975,14 @@
       "scope": "TECHNICAL_INTERNAL",
       "rights": { "nt_definer": ["SELECT", "INSERT (ident)", "UPDATE (last_seen_at)", "DELETE"] }
     },
+    "telemetry.traccar_device": {
+      "scope": "TECHNICAL_INTERNAL",
+      "rights": { "nt_definer": ["SELECT", "INSERT (traccar_id, ident)", "UPDATE (last_seen_at, identity_conflict)"] }
+    },
+    "telemetry.unknown_traccar_device": {
+      "scope": "TECHNICAL_INTERNAL",
+      "rights": { "nt_definer": ["SELECT", "INSERT (traccar_id)", "UPDATE (last_seen_at)", "DELETE"] }
+    },
     "telemetry.telemetry_inbox": {
       "scope": "TENANT_SCOPED",
       "rights": {
@@ -984,7 +992,7 @@
           "UPDATE (state, rejection)",
           "DELETE"
         ],
-        "nt_definer": ["SELECT (tenant_id, device_id, measured_at, rejection)"]
+        "nt_definer": ["SELECT (tenant_id, device_id, source, measured_at, rejection)"]
       }
     },
     "telemetry.gps_position": {
@@ -1083,6 +1091,10 @@
     "telemetry.flespi_devices()": ["nt_worker"],
     "telemetry.tenants_with_devices()": ["nt_worker"],
     "telemetry.note_unknown_devices(p_idents text[], p_keep_days integer)": ["nt_worker"],
+    "telemetry.sync_traccar_devices(p_devices jsonb)": ["nt_worker"],
+    "telemetry.traccar_devices(p_keep_days integer)": ["nt_worker"],
+    "telemetry.traccar_target(p_traccar_id bigint, p_measured_at timestamp with time zone, p_keep_days integer)": ["nt_worker"],
+    "telemetry.note_unknown_traccar_devices(p_ids bigint[], p_keep_days integer)": ["nt_worker"],
     "privacy.record_repeated_reading(p_purpose text, p_subject_type text, p_subject_ids uuid[], p_minutes integer, p_day date)": ["nt_app"]
   }
 }

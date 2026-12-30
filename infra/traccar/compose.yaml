@@ -1,0 +1,94 @@
+# Instance Traccar séparée de la base NextTransit.
+# L'API d'administration est publiée uniquement sur loopback ; aucun port de protocole GPS n'est ouvert ici.
+name: nexttransit-traccar
+
+services:
+  database:
+    image: postgres:16.4-alpine
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      POSTGRES_DB: traccar
+      POSTGRES_USER: traccar
+      POSTGRES_PASSWORD: ${TRACCAR_DB_PASSWORD:?Lancer pnpm db:init}
+    volumes:
+      - traccar_postgres:/var/lib/postgresql/data
+    networks: [traccar]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U traccar -d traccar']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  traccar:
+    image: traccar/traccar:6.15.2
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      TZ: UTC
+      CONFIG_USE_ENVIRONMENT_VARIABLES: 'true'
+      DATABASE_DRIVER: org.postgresql.Driver
+      DATABASE_URL: jdbc:postgresql://database:5432/traccar
+      DATABASE_USER: traccar
+      DATABASE_PASSWORD: ${TRACCAR_DB_PASSWORD:?Lancer pnpm db:init}
+      WEB_PORT: '8082'
+      REPORT_MAX_POSITIONS: '5000'
+      FORWARD_TYPE: json
+      FORWARD_URL: ${TRACCAR_FORWARD_URL:-}
+      FORWARD_HEADER: 'X-NextTransit-Traccar-Token: ${TRACCAR_FORWARD_TOKEN:?Lancer pnpm db:init}'
+      FORWARD_RETRY_ENABLE: 'true'
+      FORWARD_RETRY_DELAY: '1000'
+      FORWARD_RETRY_COUNT: '10'
+      FORWARD_RETRY_LIMIT: '100'
+      GEOCODER_ENABLE: 'false'
+      GEOLOCATION_ENABLE: 'false'
+      SPEED_LIMIT_ENABLE: 'false'
+      SERVER_STATISTICS: ''
+    ports:
+      # Le REST Traccar est consommé par le worker NextTransit sur la même machine.
+      # Ne pas publier l'interface Traccar sur 0.0.0.0 ni sur l'Internet public.
+      - '127.0.0.1:8182:8082'
+    volumes:
+      - traccar_logs:/opt/traccar/logs
+    networks: [traccar]
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8082/api/health']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
+  cleanup:
+    # Nettoyage PostgreSQL Traccar par lots ; aucun port ni accès réseau externe.
+    image: postgres:16.4-alpine
+    restart: unless-stopped
+    depends_on:
+      traccar:
+        condition: service_healthy
+    environment:
+      TZ: UTC
+      PGTZ: UTC
+      PGHOST: database
+      PGPORT: '5432'
+      PGDATABASE: traccar
+      PGUSER: traccar
+      PGPASSWORD: ${TRACCAR_DB_PASSWORD:?Lancer pnpm db:init}
+      TRACCAR_RETENTION_DAYS: '30'
+      TRACCAR_RETENTION_BATCH_SIZE: '10000'
+      TRACCAR_RETENTION_INTERVAL_SECONDS: '86400'
+    command: ['/bin/sh', '/opt/cleanup.sh']
+    volumes:
+      - ./cleanup.sh:/opt/cleanup.sh:ro
+      - traccar_logs:/opt/traccar/logs
+    networks: [traccar]
+
+networks:
+  traccar:
+    internal: true
+
+volumes:
+  traccar_postgres:
+  traccar_logs:

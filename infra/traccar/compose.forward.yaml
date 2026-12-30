@@ -1,0 +1,10 @@
+# Optionnel : autoriser Traccar à émettre vers une API NextTransit HTTPS externe.
+# La base PostgreSQL reste sur son réseau interne et n'a pas d'accès egress.
+services:
+  traccar:
+    networks:
+      - egress
+
+networks:
+  egress:
+    driver: bridge

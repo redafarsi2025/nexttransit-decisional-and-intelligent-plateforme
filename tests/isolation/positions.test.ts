@@ -7,6 +7,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openFlespi, type Flespi } from '../../apps/workers/dist/flespi.js';
 import { positionRounds, readPositions } from '../../apps/workers/dist/positions.js';
+import type { Traccar } from '../../apps/workers/dist/traccar.js';
 import { checkFlespiToken } from '../../tools/flespi-token.ts';
 import { assignDevice, findTenants, releaseDevice, setPlatformMode, setTenantMode, telemetryState } from '../../tools/telemetry-settings.ts';
 import { fakeMessage, startFakeFlespi, type FakeDevice, type FakeFlespi } from './flespi.ts';
@@ -101,7 +102,7 @@ const codeOf = async (assetId: string) =>
   (await admin.query<{ code: string }>('SELECT internal_code AS code FROM assets.asset WHERE id = $1', [assetId])).rows[0]?.code ?? '';
 const attach = async ({ cookie }: Client, deviceId: string, assetId: string, from: Date) =>
   (await call<{ mappingId: string }>(product, cookie, 'POST', `/devices/${deviceId}/mappings`, { assetCode: await codeOf(assetId), from: local(from) })).mappingId;
-const read = (catchUp = false) => readPositions(product.services.jobs, flespi, { catchUp });
+const read = (catchUp = false) => readPositions(product.services.jobs, flespi, null, { catchUp });
 const positionsOf = async (cookie: string) => positionsResponse.parse(await call(product, cookie, 'GET', '/positions'));
 const vehicleOf = async (cookie: string, assetId: string) => (await positionsOf(cookie)).vehicles.find((one) => one.assetId === assetId);
 const trackOf = async (cookie: string, assetId: string, at: Date) =>
@@ -406,7 +407,7 @@ describe('deux clients', () => {
     const { id, ident, source } = await deviceOf(client);
     source.messages.push(fakeMessage(ident, ago(3 * minute), oran));
     await read();
-    const round = positionRounds(product.services.jobs, flespi);
+    const round = positionRounds(product.services.jobs, flespi, null);
     const start = Date.now();
     const starts = () =>
       fake.requests
@@ -416,14 +417,153 @@ describe('deux clients', () => {
     await expect(round(new Date(start))).rejects.toThrow('réponse 503');
     fake.state.status = 200;
     source.messages.push(fakeMessage(ident, ago(minute), setif));
-    const before = starts().length;
+    const beforeCatchUp = starts().length;
     await round(new Date(start + 30_000));
-    const [short] = starts().slice(before);
-    expect(short).toBeGreaterThan(start - (3 + settings.telemetry.overlapMinutes + 1) * minute);
+    const [longAfterFailure] = starts().slice(beforeCatchUp);
+    expect(longAfterFailure).toBeLessThan(start - (settings.telemetry.catchUpHours - 2) * hour);
     expect(await rowsOf(id)).toHaveLength(2);
+
+    const beforeShort = starts().length;
+    await round(new Date(start + 60_000));
+    const [short] = starts().slice(beforeShort);
+    expect(short).toBeGreaterThan(start - (3 + settings.telemetry.overlapMinutes + 1) * minute);
+
     const long = starts().length;
-    await round(new Date(start + settings.telemetry.catchUpEveryMinutes * minute));
+    await round(new Date(start + settings.telemetry.catchUpEveryMinutes * minute + 30_000));
     expect(starts()[long]).toBeLessThan(start - (settings.telemetry.catchUpHours - 2) * hour);
+  });
+
+  it('continue à interroger un boîtier actif attribué depuis plus longtemps que la conservation brute', async () => {
+    const client = await clientOf();
+    const { id, ident } = await deviceOf(client);
+    await rewrite("UPDATE telemetry.device SET assigned_at = assigned_at - interval '60 days' WHERE id = $1", [id]);
+    const at = ago(3 * minute);
+    let requested = false;
+    const primary: Traccar = {
+      devices: () => Promise.resolve([{ id: 9878, uniqueId: ident }]),
+      positions: (_deviceId, from, to) => {
+        requested = true;
+        expect(from.getTime()).toBeGreaterThan(Date.now() - (settings.telemetry.rawKeepDays + 1) * 24 * hour);
+        expect(to.getTime()).toBeGreaterThan(at.getTime());
+        return Promise.resolve([{
+          deviceId: 9878,
+          fixTime: at.toISOString(),
+          valid: true,
+          latitude: oran.latitude,
+          longitude: oran.longitude,
+        }]);
+      },
+    };
+
+    await readPositions(product.services.jobs, null, primary, { catchUp: false });
+    expect(requested).toBe(true);
+    expect(await rowsOf(id)).toMatchObject([{ latitude: '35.698700', trial: true }]);
+  });
+
+  it('ne rattache pas au précédent client une position à la borne de retrait du boîtier', async () => {
+    const previous = await clientOf();
+    const next = await clientOf();
+    const ident = newIdent();
+    const oldDeviceId = await assignDevice(admin, previous.tenant, ident, signed);
+    await rewrite("UPDATE telemetry.device SET assigned_at = assigned_at - interval '2 days' WHERE id = $1", [oldDeviceId]);
+    expect(await releaseDevice(admin, previous.tenant, ident, signed)).toBe(true);
+    const newDeviceId = await assignDevice(admin, next.tenant, ident, signed);
+
+    const releasedAt = (await admin.query<{ released_at: Date }>(
+      'SELECT released_at FROM telemetry.device WHERE id = $1',
+      [oldDeviceId],
+    )).rows[0]?.released_at;
+    const assignedAt = (await admin.query<{ assigned_at: Date }>(
+      'SELECT assigned_at FROM telemetry.device WHERE id = $1',
+      [newDeviceId],
+    )).rows[0]?.assigned_at;
+    if (!releasedAt || !assignedAt || assignedAt <= releasedAt) {
+      throw new Error('Les deux périodes d’attribution fictives ne sont pas ordonnées');
+    }
+
+    // Les positions GPS sont conservées à la seconde entière. Aligner aussi les périodes
+    // fictives sur des secondes passées pour tester exactement la borne [assigned_at, released_at).
+    const releaseBoundary = new Date(Math.floor((Date.now() - 60_000) / 1000) * 1000);
+    const assignmentStart = new Date(releaseBoundary.getTime() + 10_000);
+    await rewrite('UPDATE telemetry.device SET released_at = $2 WHERE id = $1', [oldDeviceId, releaseBoundary]);
+    await rewrite('UPDATE telemetry.device SET assigned_at = $2 WHERE id = $1', [newDeviceId, assignmentStart]);
+
+    const oldMeasuredAt = new Date(releaseBoundary.getTime() - 30_000);
+    const boundaryMeasuredAt = releaseBoundary;
+    const newMeasuredAt = new Date(assignmentStart.getTime() + 30_000);
+    const readings = [oldMeasuredAt, boundaryMeasuredAt, newMeasuredAt];
+    const traccarId = 9879;
+    const primary: Traccar = {
+      devices: () => Promise.resolve([{ id: traccarId, uniqueId: ident }]),
+      positions: (_deviceId, from, to) => Promise.resolve(readings
+        .filter((measuredAt) => measuredAt >= from && measuredAt <= to)
+        .map((measuredAt) => ({
+          deviceId: traccarId,
+          fixTime: measuredAt.toISOString(),
+          valid: true,
+          latitude: measuredAt.getTime() === oldMeasuredAt.getTime() ? oran.latitude : setif.latitude,
+          longitude: measuredAt.getTime() === oldMeasuredAt.getTime() ? oran.longitude : setif.longitude,
+        }))),
+    };
+
+    await readPositions(product.services.jobs, null, primary, { catchUp: false });
+    const oldRows = await rowsOf(oldDeviceId);
+    const newRows = await rowsOf(newDeviceId);
+    expect(oldRows.map(({ measured_at }) => measured_at.toISOString())).toEqual([oldMeasuredAt.toISOString()]);
+    expect(newRows.map(({ measured_at }) => measured_at.toISOString())).toEqual([newMeasuredAt.toISOString()]);
+    expect([...oldRows, ...newRows].some(({ measured_at }) => measured_at.toISOString() === boundaryMeasuredAt.toISOString())).toBe(false);
+  });
+
+  it('une même seconde Traccar/Flespi ne crée qu’une position canonique', async () => {
+    const client = await clientOf();
+    const { id, ident, source } = await deviceOf(client);
+    const at = ago(4 * minute);
+    source.messages.push(fakeMessage(ident, at, setif));
+    const flespiRequestsBefore = fake.requests.length;
+    const primary: Traccar = {
+      devices: () => Promise.resolve([{ id: 9876, uniqueId: ident }]),
+      positions: () => Promise.resolve([{
+        deviceId: 9876,
+        fixTime: at.toISOString(),
+        serverTime: new Date(at.getTime() + 1_000).toISOString(),
+        valid: true,
+        latitude: oran.latitude,
+        longitude: oran.longitude,
+      }]),
+    };
+
+    await readPositions(product.services.jobs, flespi, primary, { catchUp: false });
+    expect(fake.requests).toHaveLength(flespiRequestsBefore);
+    await readPositions(product.services.jobs, flespi, null, { catchUp: false });
+
+    const kept = await rowsOf(id);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ latitude: '35.698700', trial: true });
+    const { rows: inbox } = await admin.query<{ source: string }>(
+      'SELECT source FROM telemetry.telemetry_inbox WHERE device_id = $1 AND measured_at = $2 ORDER BY source',
+      [id, at],
+    );
+    expect(inbox.map(({ source: one }) => one).sort()).toEqual(['FLESPI', 'TRACCAR']);
+    const { rows: position } = await admin.query<{ source: string }>(
+      'SELECT source FROM telemetry.gps_position WHERE device_id = $1 AND measured_at = $2',
+      [id, at],
+    );
+    expect(position).toEqual([{ source: 'TRACCAR' }]);
+  });
+
+  it('Traccar en panne bascule sur Flespi sans faire échouer le passage si le secours réussit', async () => {
+    const client = await clientOf();
+    const { id, ident, source } = await deviceOf(client);
+    const at = ago(2 * minute);
+    source.messages.push(fakeMessage(ident, at, oran));
+    const unavailable: Traccar = {
+      devices: () => Promise.reject(new Error('panne fictive Traccar')),
+      positions: () => Promise.resolve([]),
+    };
+
+    await expect(readPositions(product.services.jobs, flespi, unavailable, { catchUp: false })).resolves.toBeUndefined();
+    expect(await rowsOf(id)).toMatchObject([{ latitude: '35.698700', trial: true }]);
+    expect(fake.requests.length).toBeGreaterThan(0);
   });
 
   it('un client en panne n’arrête pas les autres', async () => {
@@ -434,7 +574,7 @@ describe('deux clients', () => {
       devices: () => flespi.devices(),
       messages: (device, from) => (device.ident === broken.ident ? Promise.reject(new Error('panne fictive')) : flespi.messages(device, from)),
     };
-    await expect(readPositions(product.services.jobs, partial, { catchUp: false })).rejects.toThrow('panne fictive');
+    await expect(readPositions(product.services.jobs, partial, null, { catchUp: false })).rejects.toThrow('panne fictive');
     expect(await rowsOf(broken.id)).toEqual([]);
     expect(await rowsOf(fine.id)).toHaveLength(1);
   });

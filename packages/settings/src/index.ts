@@ -151,6 +151,23 @@ const settingsSchema = z.strictObject({
       readLogMinutes: whole,
       /** Points dessinés au plus pour un jour de trajet. */
       trackPoints: whole,
+      /** Longueur maximale d'un uniqueId tel que servi par le catalogue Traccar. */
+      traccarUniqueIdMaximumLength: whole,
+      /** Hôtes HTTP sans TLS explicitement permis pour le laboratoire local, jamais pour un hôte distant. */
+      traccarLocalHosts: z.array(z.string().min(1)).min(1),
+      /** Nombre maximal d'hôtes sans TLS explicitement autorisés pour les essais locaux. */
+      traccarLocalHostsMaximum: whole,
+      /** Tentatives de dépôt webhook côté API, avant rattrapage REST. */
+      forwardAttempts: whole,
+      /** Délai exponentiel initial des dépôts webhook, en millisecondes. */
+      forwardRetryDelayMilliseconds: whole,
+      /** Plafond configuré sur Traccar report.maxPositions ; une réponse saturée est subdivisée temporellement. */
+      traccarMaxPositionsPerQuery: whole,
+      /** Plus petite largeur de plage autorisée lors de la subdivision d'une réponse saturée. */
+      traccarMinQueryWindowMilliseconds: whole,
+    })
+    .refine((one) => one.traccarLocalHosts.length <= one.traccarLocalHostsMaximum, {
+      error: 'telemetry : trop d’hôtes locaux sans TLS',
     })
     .refine((one) => one.rawKeepDays <= one.positionKeepDays && one.catchUpHours <= one.rawKeepDays * 24, {
       error: 'telemetry : la relecture tient dans la conservation du message brut, et celle-ci dans la conservation des positions',

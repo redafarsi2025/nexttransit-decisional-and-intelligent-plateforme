@@ -1,5 +1,6 @@
 // Les connexions de l'API : deux rôles de la base, Valkey et la file des e-mails.
-import { mailQueueName, type MailJob } from '@nexttransit/contracts';
+import { createHash } from 'node:crypto';
+import { mailQueueName, positionQueueName, type MailJob, type TraccarForwardRequest, type TraccarForwardSignal } from '@nexttransit/contracts';
 import { openDatabase, withTenant, type Database, type TenantTransaction } from '@nexttransit/database';
 import { FileStorage, linkKey, type Files } from '@nexttransit/evidence';
 import { mailDelivery, secondFactorKey, type Actor, type SecondFactorKey, type Session } from '@nexttransit/identity';
@@ -30,11 +31,14 @@ export class Backend implements OnApplicationShutdown {
   readonly auth: Database;
   readonly valkey: Redis;
   readonly secondFactorKey: SecondFactorKey;
+  readonly traccarForwardToken: string | null;
   readonly #mail: Queue<MailJob>;
+  readonly #positions: Queue;
 
   constructor(config: ApiConfig) {
     this.webOrigin = config.webOrigin;
     this.importLimits = config.importLimits;
+    this.traccarForwardToken = config.traccarForwardToken;
     // Lue avant toute connexion : une clé absente ou mal formée arrête le démarrage.
     this.secondFactorKey = secondFactorKey(config.secondFactorKey);
     this.files = { ...config.files, linkKey: linkKey(config.files.linkKey), storage: new FileStorage(config.files.storage) };
@@ -51,6 +55,8 @@ export class Backend implements OnApplicationShutdown {
     this.valkey.on('error', report('Valkey'));
     this.#mail = new Queue(mailQueueName, { connection: this.valkey });
     this.#mail.on('error', report('File des e-mails'));
+    this.#positions = new Queue(positionQueueName, { connection: this.valkey });
+    this.#positions.on('error', report('File des positions'));
   }
 
   /** À appeler après la validation de la transaction. La tâche, qui porte une adresse, ne reste pas dans Valkey. */
@@ -63,6 +69,24 @@ export class Backend implements OnApplicationShutdown {
         removeOnFail: true,
       });
     } catch {
+      throw new Refusal(503, 'unavailable');
+    }
+  }
+
+  /** Dépose un signal minimal : aucune coordonnée n'est conservée dans la file Redis. */
+  async enqueueTraccarForward(payload: TraccarForwardRequest): Promise<void> {
+    const traccarDeviceId = payload.position.deviceId;
+    const { forwardAttempts, forwardRetryDelayMilliseconds } = settings.telemetry;
+    const signal: TraccarForwardSignal = { traccarDeviceId, fixTime: payload.position.fixTime };
+    const key = createHash('sha256').update(JSON.stringify(signal), 'utf8').digest('hex');
+    try {
+      await this.#positions.add(
+        'traccar-forward',
+        signal,
+        { jobId: `traccar-${key}`, attempts: forwardAttempts, backoff: { type: 'exponential', delay: forwardRetryDelayMilliseconds }, removeOnComplete: true, removeOnFail: true },
+      );
+    } catch {
+      // Traccar reçoit 503 et réessaie ; la réconciliation REST rattrape aussi toute livraison abandonnée.
       throw new Refusal(503, 'unavailable');
     }
   }
@@ -98,7 +122,7 @@ export class Backend implements OnApplicationShutdown {
   }
 
   async onApplicationShutdown(): Promise<void> {
-    await this.#mail.close();
+    await Promise.all([this.#mail.close(), this.#positions.close()]);
     this.valkey.disconnect();
     this.files.storage.close();
     await Promise.all([this.api.close(), this.auth.close()]);

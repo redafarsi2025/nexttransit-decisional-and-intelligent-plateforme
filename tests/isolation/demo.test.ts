@@ -152,6 +152,7 @@ beforeAll(async () => {
     api: {
       appDatabaseUrl: database.urlOf('nt_app'),
       authDatabaseUrl: database.urlOf('nt_auth'),
+      traccarForwardToken: null,
       valkeyUrl: valkey.url,
       webOrigin,
       secondFactorKey: newSecondFactorKey(),

@@ -7,10 +7,38 @@ import { earliestDay, latestDay, textLimits } from './limits.js';
 
 const id = <T extends string>() => z.uuid() as unknown as z.ZodType<T, string>;
 const instant = z.iso.datetime({ offset: true });
+/** Traccar 6.x peut sérialiser le décalage horaire sans deux-points (+0000), contrairement à l'ISO strict de Zod. */
+export const traccarInstant = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})$/)
+  .refine((value) => Number.isFinite(Date.parse(value)));
 const calendarDay = z.iso.date().refine((day) => day >= earliestDay && day <= latestDay);
 
-/** D'où vient une position. Traccar arrivera avec la partie 2. */
-export const positionSources = ['FLESPI'] as const;
+/** D'où vient une position : Traccar en source principale, Flespi en secours. */
+export const positionSources = ['TRACCAR', 'FLESPI'] as const;
+
+/** Champs utiles du JSON forwardé par Traccar ; le reste (dont vitesse, attributs et noms) est écarté par Zod. */
+export const traccarForwardRequest = z.object({
+  position: z.object({
+    /** Identifiant numérique Traccar, jamais un identifiant de client ou d'équipement NextTransit. */
+    deviceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    /** Heure de mesure retenue ; la position reste liée au boîtier à cette heure. */
+    fixTime: traccarInstant,
+    /** Heure de réception par Traccar, si la source la fournit. */
+    serverTime: traccarInstant.nullable().optional(),
+    valid: z.boolean(),
+    latitude: z.number(),
+    longitude: z.number(),
+  }),
+});
+export type TraccarForwardRequest = z.infer<typeof traccarForwardRequest>;
+
+/** Signal léger stocké en file : les coordonnées sont relues dans l'API REST Traccar, pas persistées dans Redis. */
+export const traccarForwardSignal = z.strictObject({
+  traccarDeviceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  fixTime: traccarInstant,
+});
+export type TraccarForwardSignal = z.infer<typeof traccarForwardSignal>;
 /** §10.9. `TEST_ONLY` : positions marquées « essai », chez un client fictif, sans aucun effet métier. */
 export const receptionModes = ['DISABLED', 'TEST_ONLY'] as const;
 

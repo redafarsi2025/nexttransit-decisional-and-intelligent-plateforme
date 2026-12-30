@@ -6,8 +6,9 @@ import { Redis } from 'ioredis';
 import { alertWatch, runAlertEngine, watchTenants } from './alerts.js';
 import { deliverEvent, eventDelivery, relayEvents } from './events.js';
 import type { Flespi } from './flespi.js';
+import type { Traccar } from './traccar.js';
 import { runMailJob, type MailServices } from './mail-job.js';
-import { positionReading, positionRounds } from './positions.js';
+import { ingestTraccarForward, positionReading, positionRounds } from './positions.js';
 
 export interface Worker {
   stop(): Promise<void>;
@@ -19,6 +20,8 @@ export interface WorkerServices extends MailServices {
   consumers?: readonly EventConsumer[];
   /** Absent : aucun jeton sur ce serveur, aucune position n'est cherchée. */
   flespi?: Flespi | null;
+  /** Absent : aucune source Traccar configurée ; Flespi reste le secours disponible. */
+  traccar?: Traccar | null;
 }
 
 export async function startWorker(valkeyUrl: string, services: WorkerServices): Promise<Worker> {
@@ -75,8 +78,14 @@ export async function startWorker(valkeyUrl: string, services: WorkerServices): 
   const watchWorker = new QueueWorker(alertWatchQueueName, () => watchTenants(services.jobs, alerts), { connection, concurrency: 1 });
   const positions = new Queue(positionQueueName, { connection });
   await positions.upsertJobScheduler('read', { every: positionReading.everyMs });
-  const readNow = positionRounds(services.jobs, services.flespi ?? null);
-  const positionWorker = new QueueWorker(positionQueueName, () => readNow(), { connection, concurrency: 1 });
+  const readNow = positionRounds(services.jobs, services.flespi ?? null, services.traccar ?? null);
+  const positionWorker = new QueueWorker(
+    positionQueueName,
+    (job) => job.name === 'traccar-forward'
+      ? ingestTraccarForward(services.jobs, services.traccar ?? null, job.data)
+      : readNow(),
+    { connection, concurrency: 1 },
+  );
   for (const [name, worker] of [
     ['Livraison des événements', delivery],
     ['Publication des événements', relayWorker],

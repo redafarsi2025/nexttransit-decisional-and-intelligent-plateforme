@@ -7,6 +7,8 @@ export interface ApiConfig {
   appDatabaseUrl: string;
   /** Connexion de nt_auth. */
   authDatabaseUrl: string;
+  /** Secret machine du webhook Traccar ; `null` ferme la route. */
+  traccarForwardToken: string | null;
   valkeyUrl: string;
   /** Adresse du site, seule origine permise pour une requête qui modifie. */
   webOrigin: string;
@@ -104,10 +106,20 @@ function readFiles(env: Env): ApiConfig['files'] {
   };
 }
 
+function readTraccarForwardToken(env: Env): string | null {
+  const token = env['TRACCAR_FORWARD_TOKEN']?.trim() ?? '';
+  if (token === '') return null;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw new Error('TRACCAR_FORWARD_TOKEN doit contenir 32 octets en base64url');
+  }
+  return token;
+}
+
 export function readConfig(env: Env): ApiConfig {
   return {
     appDatabaseUrl: required(env, 'DATABASE_URL_APP'),
     authDatabaseUrl: required(env, 'DATABASE_URL_AUTH'),
+    traccarForwardToken: readTraccarForwardToken(env),
     valkeyUrl: required(env, 'VALKEY_URL'),
     webOrigin: new URL(required(env, 'WEB_ORIGIN')).origin,
     secondFactorKey: required(env, 'SECOND_FACTOR_KEY'),
