@@ -103,6 +103,7 @@ export async function startProduct(sender?: MailSender, files = noFileServices()
     valkeyUrl: valkey.url,
     webOrigin,
     secondFactorKey: newSecondFactorKey(),
+    traccarForwardToken: 'JetonTraccarFictifPourLesEssaisSeulement_0123456789',
     importLimits,
     trustProxy: [trustedRelay],
     files,
