@@ -30,6 +30,9 @@ CREATE TABLE telemetry.unknown_traccar_device (
 GRANT SELECT, INSERT (traccar_id), UPDATE (last_seen_at), DELETE ON telemetry.unknown_traccar_device TO nt_definer;
 
 -- Synchronise seulement les paires vérifiées par l'API Traccar. Les doublons d'IMEI seront exclus à la lecture.
+GRANT CREATE ON SCHEMA telemetry TO nt_definer;
+SET ROLE nt_definer;
+
 CREATE FUNCTION telemetry.sync_traccar_devices(p_devices jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -153,15 +156,9 @@ BEGIN
 END
 $$;
 
-GRANT CREATE ON SCHEMA telemetry TO nt_definer;
 GRANT EXECUTE ON FUNCTION telemetry.sync_traccar_devices(jsonb),
   telemetry.traccar_devices(integer), telemetry.traccar_target(bigint, timestamptz, integer),
   telemetry.note_unknown_traccar_devices(bigint[], integer) TO nt_worker;
-SET ROLE nt_definer;
-ALTER FUNCTION telemetry.sync_traccar_devices(jsonb) OWNER TO nt_definer;
-ALTER FUNCTION telemetry.traccar_devices(integer) OWNER TO nt_definer;
-ALTER FUNCTION telemetry.traccar_target(bigint, timestamptz, integer) OWNER TO nt_definer;
-ALTER FUNCTION telemetry.note_unknown_traccar_devices(bigint[], integer) OWNER TO nt_definer;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA telemetry FROM nt_definer;
 
