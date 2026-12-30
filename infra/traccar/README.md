@@ -1,0 +1,63 @@
+# Traccar dédié — environnement d'essai
+
+Cette pile est **séparée de PostgreSQL NextTransit**. Elle utilise Traccar 6.15.2, avec une base PostgreSQL dédiée et le service web lié à l'adresse loopback de la machine. Aucun port GPS de protocole n'est publié par défaut.
+
+## Préparation
+
+1. Exécuter une fois `pnpm db:init` à la racine pour créer les variables locales non suivies par Git.
+2. Vérifier dans le `.env` racine que `TRACCAR_URL=http://127.0.0.1:8182` et `TRACCAR_FORWARD_URL` est vide tant que l'API n'est pas joignable depuis le conteneur.
+3. Démarrer la pile :
+
+```powershell
+docker compose --env-file .env -f infra/traccar/compose.yaml up -d --wait
+```
+
+L'interface et l'API Traccar sont accessibles seulement depuis la machine sur `http://127.0.0.1:8182`. Le worker NextTransit qui tourne sur cette machine utilise `TRACCAR_URL` et un jeton d'accès Traccar dédié dans `TRACCAR_TOKEN`.
+
+## Configuration Traccar
+
+- Créer un compte technique Traccar en lecture seule, sans droits d'administration et limité aux appareils nécessaires.
+- Générer un jeton d'accès Traccar pour ce compte et le saisir dans `TRACCAR_TOKEN` sur le serveur du worker. Le client REST envoie ce jeton comme Bearer token.
+- Créer les équipements Traccar explicitement et régler `uniqueId` à l'IMEI attribué par l'exploitant. Ne pas activer l'enregistrement automatique des identifiants inconnus.
+- L'identifiant numérique Traccar est interne au catalogue de correspondance ; l'IMEI reste le lien avec `telemetry.device`.
+
+## Transmission rapide (facultative)
+
+La réconciliation REST périodique reste la voie de rattrapage. Le push JSON n'est activé que lorsque Traccar peut joindre une URL NextTransit sécurisée et que le test de bout en bout est effectué.
+
+Définir `TRACCAR_FORWARD_URL` sur une URL HTTPS privée accessible **depuis le conteneur Traccar**, par exemple le point machine `/integrations/traccar/positions` derrière le proxy/API de déploiement. Le secret `TRACCAR_FORWARD_TOKEN` généré par `pnpm db:init` est envoyé dans l'en-tête `X-NextTransit-Traccar-Token`. Ne jamais ajouter ce secret à l'URL, à un dépôt Git ou aux journaux.
+
+Pour un environnement local où le conteneur ne peut pas joindre l'API hôte, laisser `TRACCAR_FORWARD_URL` vide ; le worker lit les positions par REST. Ne pas remplacer cela par `localhost` dans le conteneur : cette adresse désignerait le conteneur Traccar lui-même.
+
+Traccar réessaie les transmissions non livrées selon ses paramètres de retry ; la file interne de retransmission reste bornée. Le rattrapage REST NextTransit reste indispensable, car aucune file webhook ne garantit seule la livraison complète. Référence : [Forwarding officiel Traccar](https://www.traccar.org/forward/).
+
+## Ports des boîtiers
+
+Aucun port de protocole GPS n'est exposé par ce Compose. Avant d'en ouvrir un :
+- confirmer le modèle matériel exact, son protocole et son transport TCP/UDP ;
+- vérifier que la version 6.15.2 décode réellement les trames du boîtier ;
+- ouvrir uniquement le port nécessaire au niveau Compose, pare-feu hôte et pare-feu VPS ;
+- effectuer un essai sur un boîtier fictif ou un boîtier propre explicitement autorisé.
+
+La liste officielle de Traccar associe le **Sinocastel LT-168** au protocole `castel` sur le port 5086, mais cela ne prouve pas la compatibilité de la variante **LT-168L**. Ne pas ouvrir ni configurer ce port sur la seule base de la proximité du nom commercial : capturer et valider une trame de test d'abord. Voir [appareils pris en charge](https://www.traccar.org/devices/) et [identification de protocole](https://www.traccar.org/identify-protocol/).
+
+## Stockage, arrêt et suppression
+
+- La base Traccar est dans le volume `traccar_postgres`, séparé des volumes de NextTransit.
+- Les journaux sont dans `traccar_logs`.
+- Arrêter sans effacer :
+
+```powershell
+docker compose --env-file .env -f infra/traccar/compose.yaml down
+```
+
+- La suppression des données exige une décision explicite et une sauvegarde préalable. Ne pas ajouter `--volumes` à `down` par automatisme.
+- La politique de purge des positions Traccar brutes doit être activée et vérifiée avant de connecter des appareils réels. Cette pile seule ne constitue pas l'approbation de conservation ni la levée du mode `TEST_ONLY`.
+
+## Garde-fous
+
+- Ne pas publier le port 8182 sur une interface publique.
+- Ne pas exposer PostgreSQL Traccar.
+- Ne pas ouvrir un large intervalle de ports GPS.
+- Pas de réception réelle avant revue ANPDP, information des conducteurs, règles de conservation et accord d'ouverture séparé.
+- Cette configuration Docker reste un profil d'essai ; le durcissement VPS, les sauvegardes, les mises à jour d'image et les tests réseau relèvent du contrôle de déploiement avant production.
