@@ -148,13 +148,17 @@ describe('Traccar contract and REST client', () => {
         }))));
       } else {
         const measuredAt = start === from.getTime() ? from.getTime() + 1_000 : middle + 2_000;
-        response.end(JSON.stringify([{
+        const fixes = [{
           deviceId: 77,
           fixTime: new Date(measuredAt).toISOString(),
           valid: true,
           latitude: 35.6987,
           longitude: -0.6349,
-        }]));
+        }];
+        if (start === from.getTime()) {
+          fixes.push({ ...fixes[0]!, longitude: -0.6350 });
+        }
+        response.end(JSON.stringify(fixes));
       }
     });
     const traccar = openTraccar({ url, token });
@@ -167,8 +171,10 @@ describe('Traccar contract and REST client', () => {
     expect(calls.every(({ url: query }) => !query.includes('limit=') && !query.includes('offset='))).toBe(true);
     expect(positions.map(({ fixTime }) => fixTime)).toEqual([
       new Date(from.getTime() + 1_000).toISOString(),
+      new Date(from.getTime() + 1_000).toISOString(),
       new Date(middle + 2_000).toISOString(),
     ]);
+    expect(positions[0]?.longitude).not.toBe(positions[1]?.longitude);
   });
 
   it('refuses a Traccar history window that remains saturated at minimum precision', async () => {
