@@ -2,7 +2,7 @@
 
 Plateforme d'intelligence opérationnelle et décisionnelle, multi-tenant et multi-activité, avec ou sans télématique.
 
-**État : étapes 0, 1 et 2 terminées ; étape 3 en cours (10/42 missions fusionnées : `3.1`, `3.2`, `3.3`, `3.5`, `3.13`, `3.20` calcul, `3.23 p.1`, `3.24`, `3.25`, `3.35`, `3.37`). Voir [Passation](docs/HANDOFF.md) et [Plan multi-agents](docs/PLAN_MULTI_AGENTS.md).**
+**État au 31/12/2026 : étapes 0, 1 et 2 terminées ; étape 3 en cours. Les missions 3.44 (partie Flespi et intégration Traccar) et 3.49 (pilotage) ont du code fusionné dans `main`, mais leur validation complète reste distincte de la fusion. Le VPS de staging sert l'application sur `https://nexttransit-decision.com`. Voir [Passation](docs/HANDOFF.md) pour les preuves, limites et prochaines étapes.**
 
 ## Démarrer sous Windows
 
