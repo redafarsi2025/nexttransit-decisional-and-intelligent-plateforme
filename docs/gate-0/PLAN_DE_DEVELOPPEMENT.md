@@ -9,6 +9,23 @@
 | État | Approuvé par le porteur le 19/12/2026. **La révision du 22/12/2026 est approuvée par la fusion de sa demande (n° 17)** ; les neuf règles croisées, acceptées par le porteur le 22/12/2026, s'y ajoutent. **Le 22/12/2026, le porteur a demandé que le MVP couvre toute l'activité de l'entreprise ; fusion de la demande 21 (missions 3.24 à 3.34).** Le même jour, il a retenu une critique en huit points sur le passage des chiffres aux décisions ; la fusion de sa révision (missions 3.35 à 3.38) vaut accord. **Le 23/12/2026, il a demandé d'ajouter Valhalla pour les cartes et le GPS ; la fusion de cette révision (missions 3.39 et 3.40) vaut accord.** **Le même jour, il a demandé de prévoir une application Android pour le chauffeur ; la fusion de cette révision (missions 3.41 et 3.42) vaut accord.** **Le même jour, il a demandé pourquoi un client nous choisirait ; fusion de la demande 33 (nouvel ordre des vagues 2 à 7).** **Le même jour, il a accepté d'ajouter quatre points (hors ligne, mesure des prédictions, restauration testée, pilote mesuré) et une feuille de route « après le MVP » ; la fusion de cette révision vaut accord, sans mission ajoutée** |
 | Avancement | Étapes 0, 1 et 2 finies. Étape 3 en cours au 31/12/2026 : l'avancement détaillé et les missions fusionnées sont suivis dans `10-tableau-des-missions.md` et `docs/HANDOFF.md`. Les missions 3.46 à 3.49 et les deux parties de la 3.44 (Flespi et Traccar) sont fusionnées dans `main`. Les validations indépendantes et visuelles restantes ne sont pas assimilées à des validations acquises. Prochaine mission selon l'ordre approuvé : 3.39, essai mesuré d'abord. |
 
+## Révision opérationnelle du 01/01/2027 — cible VPS unique et parcours publics
+
+Le porteur confirme que la cible produit est un **MVP opérationnel**. Le VPS actuel (`https://nexttransit-decision.com/`) est l'unique serveur de validation et de déploiement en conditions réelles : aucun second VPS ni serveur de staging séparé. Le dépôt GitHub officiel reste la source de vérité ; ne pas réinitialiser les bases, volumes ou services existants. Le détail d'application et la matrice de correspondance sont dans `docs/product/MVP_OPERATIONNEL_CIBLE.md`.
+
+Cette révision **ne crée aucune mission de l'étape 3 et ne modifie pas l'ordre approuvé**. Elle rattache les travaux aux sections existantes :
+- Inscription, connexion et récupération : étape 1, missions 1.2, 1.3, 1.3b et 1.4, déjà fusionnées ; la fermeture Caddy actuelle et la configuration SMTP sont des écarts entre le code et la cible opérationnelle.
+- Accueil et navigation : mission 3.46, fusionnée mais encore à valider en navigateur et par revue indépendante.
+- Démonstration publique sans compte et en lecture seule : voie « Montrer » du §4.2, jeux fictifs et missions d'écran 3.29, 3.46 à 3.51. Le parcours anonyme read-only n'est pas réputé livré tant que ses tests d'isolation et d'absence d'écriture ne sont pas prouvés.
+- Rôles réglables par client : mission 3.45, encore à faire et requise par la version pilote.
+- Trajets et pneus : 3.39 reste à faire avec essai mesuré de vingt trajets ; 3.10 reste requise pour la prédiction pneus du volet transport/logistique, pas pour le volet engins.
+- Assemblage des trois secteurs : étape 4. Préparation avant données réelles, y compris conformité, sécurité, SMTP, sauvegardes/restauration, supervision, charge et procédure d'incident : étape 5 et `13-avant-donnees-reelles.md`.
+- Les missions 3.50 et 3.51 ainsi que les autres éléments marqués « Pendant » dans le tableau 10 restent livrables pendant le pilote, conformément à `09-version-pilote.md`. Les modules et algorithmes explicitement classés « Après la première mise en service » ou dans la feuille « après le MVP » ne sont pas avancés sans leur déclencheur et un nouvel accord.
+
+L'inscription ouverte à de vraies personnes et l'envoi de leurs e-mails restent conditionnés à la fermeture des verrous de données personnelles et d'hébergement du document 13. Les développements et tests peuvent utiliser les identités fictives existantes en attendant. Aucun refus 403 ne doit être supprimé sans validation de l'API, des protections et des obligations applicables.
+
+---
+
 ---
 
 > **Révision du 24/12/2026, demandée par le porteur après un avis d'expert.** Cinq ajouts, sans mission nouvelle et sans code :
