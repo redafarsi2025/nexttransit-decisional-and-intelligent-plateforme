@@ -1,83 +1,113 @@
 # Cible produit et déploiement — MVP opérationnel NextTransit
 
-**Statut : décision de cadrage à appliquer au dépôt et au VPS.**  
+**Statut : décision opérationnelle à intégrer au plan approuvé, sans le remplacer.**  
 **Dépôt de référence :** `redafarsi2025/nexttransit-decisional-and-intelligent-plateforme`  
-**Serveur de validation et de déploiement :** `https://nexttransit-decision.com/`
+**Serveur unique de validation et de déploiement :** `https://nexttransit-decision.com/`
 
-## 1. Décision produit
+## 1. Décision et hiérarchie documentaire
 
-NextTransit doit être développé et livré comme un **MVP opérationnel**, et non comme un « serveur d'essai » ou une installation destinée uniquement à montrer des écrans.
+NextTransit est construit et livré comme un **MVP opérationnel**, et non comme un serveur d'essai destiné seulement à montrer des écrans.
 
-Le VPS existant est l'unique serveur de déploiement et de validation du MVP. Il est utilisé comme un serveur réel : accès public HTTPS, services persistants, base de données, API, tâches de fond, supervision, sauvegardes, sécurité et déploiements contrôlés. Cette décision ne demande ni second VPS ni environnement de validation isolé.
+Le VPS déjà existant est l'unique serveur de déploiement et de validation en conditions réelles. Aucun second VPS ni serveur de staging séparé ne fait partie de la cible. Le dépôt GitHub officiel reste la source de vérité : développement sur branches, contrôles, revue, fusion, puis déploiement d'un commit identifié sur ce même VPS.
 
-Le dépôt GitHub officiel reste la source de vérité du code, des migrations, de la configuration versionnée, des tests et de la documentation. Le serveur ne devient pas un lieu de développement manuel : les changements sont préparés dans des branches, contrôlés, fusionnés, puis déployés depuis un commit identifié.
+Ce document ne crée pas un deuxième plan et ne remplace aucune décision métier ou technique déjà approuvée. L'ordre, les dépendances et les critères restent ceux de :
+- `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md` — étapes 0 à 5 et feuille de route après MVP ;
+- `docs/gate-0/09-version-pilote.md` — contenu exact de la première livraison pilote ;
+- `docs/gate-0/10-tableau-des-missions.md` — état et ordre des 51 missions de l'étape 3 ;
+- `docs/gate-0/11-dossier-de-decision.md` et `12-seuils-de-validation.md` — contrat décisionnel et seuils, ces derniers restant soumis aux validations indiquées ;
+- `docs/gate-0/13-avant-donnees-reelles.md` — verrou préalable à toute donnée réelle ;
+- `docs/HANDOFF.md` — état de réalisation et validations restant à consigner.
 
-## 2. Deux parcours publics distincts
+**Aucune mission supplémentaire n'est créée par cette décision.** Les travaux d'accès public, de démonstration publique et de transformation de la configuration d'installation sont rattachés aux sections et missions existantes ci-dessous. Toute nécessité d'ajouter une nouvelle mission devra être justifiée séparément, sans modifier silencieusement le périmètre approuvé.
 
-Le site public doit proposer clairement :
+## 2. Deux parcours depuis le site public
 
-1. **Accéder à NextTransit** : parcours réel d'inscription, vérification de l'adresse e-mail, création d'une organisation, connexion, gestion des membres et utilisation des fonctions métier autorisées.
-2. **Consulter la démonstration** : parcours consultable sans inscription obligatoire, alimenté exclusivement par des données fictives, avec possibilité de parcourir les secteurs et fonctions représentés.
+La page d'accueil doit proposer deux entrées clairement distinctes :
 
-La démonstration ne doit jamais partager les données, les identifiants, les sessions, les autorisations ou les espaces de stockage des organisations réelles. Elle ne doit permettre aucune action sur les données d'un client. Les comptes et jeux de données de démonstration sont explicitement identifiés et réinitialisables.
+1. **Accéder à NextTransit** : inscription, vérification de l'adresse, création d'une organisation, connexion, récupération de compte, invitations et utilisation des fonctions métier autorisées.
+2. **Consulter la démonstration** : accès sans création de compte, en lecture seule, avec données fictives clairement identifiées et scénarios des secteurs transport, logistique et BTPH.
 
-## 3. Périmètre opérationnel du MVP
+La démonstration publique doit être un parcours de consultation distinct. Elle ne doit pas réutiliser un compte partagé dont les identifiants seraient visibles, ni exposer les données d'une organisation réelle, ni permettre d'écrire, d'importer, d'inviter, de modifier ou de supprimer. Les comptes `.demo.invalid` de la démonstration interne peuvent rester utiles aux essais et à la validation par rôle ; ils ne deviennent pas des identifiants publics.
 
-Le MVP doit fournir un parcours de bout en bout, et pas seulement des pages frontend :
+Le dépôt contient déjà les jeux de trois tenants fictifs et les commandes `demo:load`, `demo:reset` et `demo:remove`. La fiche `docs/missions/donnees-de-demonstration.md` décrit ces scénarios et comptes. **L'existence d'une démonstration publique anonyme et read-only n'est pas encore établie** par les fichiers vérifiés : elle doit donc être construite et testée comme une façade publique dédiée, adossée aux données fictives, sans considérer le seul chargement des tenants comme suffisant.
 
-- identité : inscription, validation d'adresse, connexion, déconnexion et récupération de compte ;
-- organisations : création, profil, membres, invitations et rôles ;
-- sécurité multi-tenant : contexte d'organisation issu de la session vérifiée, contrôle serveur et RLS PostgreSQL ;
-- socle métier : actifs/parc, relevés, anomalies, interventions/maintenance, indicateurs, coûts et dossiers de décision selon les missions déjà approuvées ;
-- traçabilité : historique des actions importantes, auteur, horodatage et preuves associées ;
-- démonstration : consultation séparée et données fictives ;
-- exploitation : e-mails transactionnels, sauvegardes testées, journaux, surveillance, mises à jour et procédure de retour arrière.
+Rattachement au plan : plan §4.2 (voie « Montrer » et voie « Construire »), données de démonstration, mission 3.29 (accueil par rôle), mission 3.46 (cadre/menu), missions 3.47 à 3.49 (décisions, signaux, pilotage), puis 3.50 et 3.51 pour la fiche détaillée, les actions, résultats et recherche. Le travail de la démonstration ne doit pas retarder l'ordre des missions déjà approuvé.
 
-Les fonctions non encore implémentées ou non validées doivent être marquées comme telles dans l'interface et la documentation. Aucun écran de démonstration ne doit être présenté comme une fonction opérationnelle si son API, ses règles métier et ses tests ne sont pas disponibles.
+## 3. Synchronisation avec le plan et missions non terminées
 
-## 4. E-mails et inscription
+| Exigence opérationnelle | Référence du plan existant | Situation vérifiée dans les documents du dépôt | Suite à faire, sans nouvel axe parallèle |
+|---|---|---|---|
+| Inscription, connexion, récupération, invitations | Étape 1 ; missions 1.2, 1.3, 1.3b, 1.4 | Missions fusionnées dans `main`. Les pages signup/login existent. Le relais Caddy de `infra/trial/Caddyfile` répond encore 403 sur signup et recovery | Revalider les parcours web/API et leurs protections ; corriger la configuration du relais afin que les routes suivent l'état de préparation réel, pas une fermeture héritée du mode d'essai |
+| Rôles configurés par organisation | Mission 3.45 ; tableau 10 | **À faire**, requise avant la version pilote | Développer la mission 3.45 dans son ordre approuvé ; tester SoD, absence d'élévation, maintien du dernier administrateur et isolation entre tenants |
+| Accueil et navigation publique | Mission 3.46 ; étape 4 | 3.46 fusionnée, mais contrôles navigateur FR/AR/EN à 1360 px et 390 px et revue indépendante restent à consigner | Rejouer tous les liens sur le VPS ; faire apparaître les deux accès publics, y compris la démonstration read-only, et corriger tout lien menant à un refus |
+| Décisions et dossier de décision | 2.5, 3.13, 3.35, 3.47 | 2.5 et missions 3.13/3.35 fusionnées ; 3.47 fusionnée, contrôles navigateur et revue indépendante restants | Valider le parcours signal → dossier → options → décision → action → résultat ; ne pas assimiler la vue démo à une décision réelle |
+| Signaux et pilotage | 3.48, 3.49 | Fusionnées ; relectures navigateur FR/AR/EN, RTL/mobile et revue indépendante à terminer selon les fiches | Consigner les preuves exactes, vérifier les droits sur les montants et la concordance nombre/liste |
+| GPS et distances | 3.40, 3.44, 3.39 | 3.40 fusionnée ; 3.44 Flespi et Traccar fusionnée, revue indépendante et validation Traccar 6.15.2 à consigner ; 3.39 **à faire**, essai de vingt trajets d'abord | Respecter l'ordre : 3.44 puis essai 3.39 ; aucun GPS réel chez un client sans les formalités et preuves de la liste 13. Le GPS n'est pas un prérequis du pilote |
+| Version pilote engins | `09-version-pilote.md` ; missions 3.1 à 3.8, 3.12, 3.13, 3.29, 3.46 à 3.49, 3.45 | Plusieurs missions fusionnées ; 3.45 reste à faire et les validations de 3.46 à 3.49 restent à consigner | Finir la chaîne pilote étroite, puis étape 4 pour le secteur concerné et toutes les conditions de l'étape 5 avant données réelles |
+| Version pilote transport/logistique | `09-version-pilote.md` ; chemin engins + 3.10 ; l'ordre carte 3.40/3.44/3.39 s'applique | 3.10 **à faire** ; 3.39 **à faire** ; 3.44 fusionnée avec validations restantes | Ne pas annoncer la prédiction pneus comme prête avant 3.10 et les validations de `12-seuils-de-validation.md`. Le volet engins n'attend pas la 3.10 |
+| Fonctions livrées pendant le pilote | Tableau 10 : 3.50, 3.51, 3.43, 3.9, 3.20 (écrans absents), 3.11, 3.21, 3.22 (sept règles restantes), 3.23 seconde partie, 3.38 | Majoritairement **à faire** ou partielles selon le tableau 10 | Continuer ces travaux dans les vagues et dépendances prévues ; ne pas les requalifier en prérequis de départ lorsqu'ils sont marqués « Pendant » |
+| Assemblage des secteurs | Étape 4 du plan | Pas encore établi comme validé dans la passation | Tester un compte neuf et les parcours bout en bout en FR/AR/EN pour transport, logistique et BTPH ; les différences doivent venir des packs, pas de forks de code |
+| Droits des personnes et conformité | Étape 5 ; liste 13 §1 | Plusieurs obligations absentes ou partielles : demande d'accès/rectification/effacement/opposition, registres, DPO, formalités ANPDP, flux transfrontaliers, conservation et revue juridique | Fermer les cases bloquantes avec preuves et responsables ; aucune donnée personnelle réelle avant levée des verrous applicables |
+| Journaux et suivi par client | Étape 5 ; liste 13 §2 et §4 | Journal sécurité, carnet complet, attribution des erreurs/charges au tenant et lectures d'exploitation restent incomplets | Exécuter les travaux déjà décrits dans le plan : journaux complets, suivi par client et alertes d'exploitation |
+| E-mails et événements fiables | Étape 5 : « E-mails et événements sans perte » ; mission 1.3 | Le relais dirige les e-mails d'essai vers Mailpit ; l'installation réelle SMTP et la reprise fiable après panne ne sont pas prouvées | Mettre en œuvre SMTP réel approuvé, garder les secrets hors Git, tester vérification d'adresse, invitation et récupération ; réussir aussi les essais de file durable, reprise et absence de perte/doublon |
+| Mise en route / fichiers | Étape 5 ; O-44 ; import 1.6 | CSV disponible ; import direct XLSX et rapport de préparation explicitement listés comme travaux non réalisés | Réaliser le lecteur XLSX approuvé et le rapport de préparation selon les critères de l'étape 5 |
+| Sauvegarde, restauration, supervision, incidents, charge, contrôle sécurité | Étape 5 ; liste 13 §3 et §4 | Restauration chronométrée, supervision, procédure d'incident, tests de charge et contrôle de sécurité complet restent à prouver | Fermer chaque ligne avec un compte rendu ; restauration sans écraser la base active ni interrompre les services |
+| Deuxième client | Étape 5 §5 | Test d'intrusion tiers, verrou S-08/registre dans le produit, console 3.18 et restauration par client sont prévus avant le deuxième client | Ne pas les déplacer silencieusement avant le pilote ni les oublier pour le deuxième client ; suivre la liste 13 |
+| Après la première mise en service | Plan, section « Après la première mise en service » et feuille « après le MVP » | Explicitement hors du périmètre immédiat | GPS réel, algorithmes complets à partir de mesures réelles, API/connecteurs, modules complets finance/stocks/opérations et certifications restent soumis à leurs déclencheurs et à un accord séparé |
 
-La configuration de production doit utiliser un fournisseur SMTP réel, avec TLS, identité d'expéditeur vérifiée, secrets conservés uniquement dans l'environnement du serveur et jamais dans Git. `SMTP_URL=CONFIGURE` et `MAIL_FROM=CONFIGURE` sont des marqueurs non opérationnels et ne constituent pas une livraison.
+### Ordre de référence à préserver
 
-Les e-mails d'inscription, de vérification, d'invitation et de récupération doivent être testés de bout en bout. Mailpit peut rester réservé aux tests locaux automatisés ; il ne doit pas remplacer le transport réel du VPS.
+Le plan approuvé indique comme ordre courant de l'étape 3 : 3.44 (partie Flespi déjà fusionnée, partie Traccar fusionnée), 3.46 à 3.49 (fusionnées avec validations restantes), 3.39 (essai mesuré d'abord), 3.45 (à faire), 3.50, 3.51, puis 3.10 (à faire pour transport/logistique). Les autres missions de l'étape 3 poursuivent les vagues prévues par le plan et le tableau 10.
 
-L'inscription publique ne doit pas être bloquée par Caddy si le parcours d'inscription sécurisé est prêt. La validation métier et technique doit être réalisée dans l'API, avec limitation des tentatives, jetons à usage unique, réponses non révélatrices et protection CSRF.
+Pour le premier pilote, `09-version-pilote.md` fait foi : le volet engins et le volet transport/logistique ne sont pas identiques ; 3.10 est nécessaire à la prédiction pneus du volet transport/logistique, pas au volet engins. Les 51 missions de l'étape 3 restent l'objectif de la plateforme complète, mais ne sont pas toutes exigées avant le démarrage du pilote.
 
-## 5. Utilisation du VPS existant
+## 4. Déploiement : une cible unique, sans réinitialisation
 
-- Ne pas créer un deuxième serveur ni un environnement isolé de validation.
-- Ne pas réinitialiser le VPS, les volumes ou les bases existantes pour appliquer cette décision.
-- Préserver PostgreSQL, Traccar, Valkey, Caddy, les workers et les autres services existants.
-- Auditer les ports, réseaux, volumes, variables et unités systemd avant chaque changement.
-- Sauvegarder les données et vérifier la possibilité de restauration avant toute migration ou modification risquée.
-- Déployer une version issue d'un commit GitHub identifié ; vérifier santé API/site, inscription, connexion, e-mails, fonctions prioritaires et isolation après déploiement.
-- Prévoir un retour arrière applicatif. Une migration de base irréversible exige une stratégie de restauration documentée avant exécution.
+Le VPS actuel est à la fois le serveur de déploiement et l'environnement de validation en conditions réelles. La modification de la cible ne justifie pas une réinstallation à blanc, une suppression de volumes, une recréation des bases ou l'arrêt de services existants.
 
-## 6. Conditions avant ouverture aux données de vrais clients
+Les fichiers actuellement nommés `infra/trial` constituent une installation héritée : le README et `install.sh` disent explicitement « données fictives seulement », et le script vérifie le refus public de signup/recovery comme critère d'installation réussie. Cette configuration ne correspond donc pas à la cible opérationnelle. Son évolution devra être une migration contrôlée de configuration, de documentation et d'unités de service — pas un simple renommage de dossier.
 
-Le VPS est le serveur réel de déploiement et de validation du MVP. Cela ne dispense pas des contrôles obligatoires avant de traiter des données personnelles ou commerciales de clients :
+Avant toute opération sur le VPS :
+- identifier le commit réellement déployé et le comparer à la branche GitHub destinée à la livraison ;
+- inventorier Caddy, services systemd, conteneurs, ports, réseaux, volumes, migrations et état des bases sans afficher de secrets ;
+- sauvegarder et valider un plan de retour arrière ;
+- préserver les services actuels, notamment PostgreSQL, Traccar, Valkey, workers et API/site ;
+- déployer un commit contrôlé et vérifier la santé des services et les parcours concernés ;
+- ne jamais exécuter une commande destructive de nettoyage, de réinitialisation ou de suppression de volume pour « repartir proprement ».
 
-- conformité juridique et autorisations applicables à l'hébergement et au traitement des données en Algérie ;
-- isolation multi-tenant vérifiée par des tests positifs et négatifs sur PostgreSQL/RLS et l'API ;
-- gestion des rôles et séparation des responsabilités ;
-- TLS, secrets, limitation des tentatives, journalisation sans secrets ;
-- sauvegarde automatisée et restauration effectivement testée ;
-- surveillance, mises à jour de sécurité, procédure d'incident et réversibilité.
+Un essai de restauration peut employer une base cible temporaire non servie sur le même hôte, afin de ne jamais écraser la base active ; cela ne crée pas un second VPS ni une seconde cible de déploiement.
 
-Tant qu'un contrôle n'est pas démontré, il reste explicitement ouvert. Ne pas annoncer la conformité ou la disponibilité commerciale sur la base d'une simple configuration.
+## 5. Inscription publique : règle de sécurité et conformité
 
-## 7. Ordre de réalisation
+Le code du produit contient les pages signup/login et le socle d'authentification de l'étape 1. Cela ne suffit pas pour rendre l'inscription publique opérationnelle : le relais Caddy bloque actuellement signup et recovery, l'envoi SMTP réel n'est pas configuré et la reprise fiable des e-mails n'est pas prouvée.
 
-1. **Audit du dépôt et du déploiement courant** : comparer le commit déployé au dépôt officiel, cartographier Caddy, services, API, frontend, variables (sans afficher les secrets), migrations et état de santé.
-2. **Accès public** : corriger l'accueil du site et proposer les deux parcours « Accéder à NextTransit » et « Consulter la démonstration ».
-3. **Inscription et e-mails** : lever le blocage Caddy après validation de l'API, configurer SMTP et réussir les scénarios complets.
-4. **Démonstration séparée** : rendre les données fictives consultables sans exposer ni modifier les données des clients.
-5. **MVP métier** : sélectionner les parcours métier prioritaires déjà cadrés et les valider de bout en bout.
-6. **Sécurité et exploitation** : prouver l'isolation, tester les sauvegardes/restaurations, la supervision et le retour arrière.
-7. **Validation utilisateur** : exécuter les scénarios réels sur le VPS et publier les preuves par commit.
+Le blocage hérité doit être retiré seulement après validation des routes, limites de tentatives, jetons à usage unique, CSRF, second facteur requis, journalisation et tests d'abus. L'ouverture de l'inscription et le traitement d'adresses e-mail sont eux-mêmes des traitements de données personnelles. **L'ouverture publique à de vraies personnes reste donc soumise aux cases bloquantes de `13-avant-donnees-reelles.md`, notamment O-04 et aux validations juridiques/ANPDP applicables.**
 
-## 8. Règle de communication
+Jusqu'à la levée de ces verrous, les parcours peuvent être développés et testés avec des identités et données fictives, sans prétendre que l'inscription publique réelle est ouverte. L'hébergement du SMTP, le lieu de traitement, les sauvegardes, les destinataires et les flux sortants doivent être vérifiés avant de confier des adresses réelles à un fournisseur.
 
-Ne jamais qualifier le produit de « MVP opérationnel » sur la seule base d'une compilation ou de pages visibles. Le statut doit être établi par des tests de bout en bout et des preuves datées. Distinguer clairement : implémenté, déployé, testé, validé et encore ouvert.
+## 6. E-mails et configuration réelle
 
-Cette décision remplace, pour la cible produit et la stratégie de déploiement, les formulations « serveur d'essai », « données fictives uniquement » et « ce n'est pas la mise en service » des anciens documents. Les fichiers historiques d'installation peuvent être conservés comme historique, mais ne doivent plus définir la cible du produit.
+L'autorisation de mettre en place un transport SMTP réel est donnée. Il ne faut toutefois inventer ni fournisseur, ni serveur, ni adresse expéditeur, ni identifiants. `SMTP_URL=CONFIGURE` et `MAIL_FROM=CONFIGURE` ne constituent pas une configuration opérationnelle.
+
+Le fournisseur sera choisi et configuré après vérification de son emplacement, de ses sous-traitants et des flux de données autorisés. Les secrets resteront dans l'environnement du VPS et ne seront jamais écrits dans Git, les logs ou les comptes rendus. Les tests couvriront vérification d'adresse, invitation, récupération, seconde facteur, erreurs du fournisseur, redémarrage du worker et livraison sans perte ni doublon.
+
+## 7. Conditions de déclaration « MVP opérationnel »
+
+Distinguer les états suivants : **développé**, **fusionné**, **déployé**, **testé**, **revu indépendamment**, **validé en exploitation**. Un état ne permet pas de revendiquer le suivant.
+
+La démonstration peut être déclarée opérationnelle uniquement après preuve du parcours public read-only, de la séparation des jeux fictifs, de l'absence d'écriture et de l'absence d'accès aux données réelles.
+
+Le pilote ne peut être déclaré prêt qu'après les missions requises de `09-version-pilote.md`, l'étape 4 applicable, et la fermeture des cases bloquantes de l'étape 5 et du document 13. La plateforme MVP complète ne peut être déclarée assemblée qu'après les 51 missions et les validations d'étape 4 prévues dans le plan.
+
+Ne jamais transformer une simulation en preuve terrain, ni une CI verte en certification, ni l'installation du site en preuve de fonctionnement métier.
+
+## 8. Prochaine séquence de travail
+
+1. Synchroniser le présent document et le plan approuvé ; confirmer les états exacts dans `10-tableau-des-missions.md` et `HANDOFF.md`.
+2. Auditer les routes d'authentification et la chaîne SMTP du dépôt ; identifier les protections déjà livrées et les tests manquants.
+3. Auditer le routage public Caddy et les scripts `infra/trial` ; concevoir une migration non destructive vers la cible opérationnelle.
+4. Examiner le mode de démonstration existant ; concevoir un parcours public read-only sans compte partagé et sans accès aux tenants clients.
+5. Reprendre les missions non terminées dans l'ordre existant, sans réinventer les modules ni avancer une mission devant ses dépendances.
+6. Vérifier le code sur le commit exact, obtenir la revue indépendante requise, puis préparer le déploiement sur le même VPS avec sauvegarde et retour arrière.
+7. Exécuter sur le VPS les preuves de validation après déploiement, sans effacer ni interrompre les services existants.
+
