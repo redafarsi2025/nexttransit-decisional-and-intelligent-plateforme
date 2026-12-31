@@ -1,6 +1,6 @@
 # Passation
 
-État au 30/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 31/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
@@ -41,8 +41,17 @@
 | 3.8 Saisie sans réseau et code QR | Fusionnée dans `main` (demande 62, le 28/12/2026) ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41. |
 | 3.29 Accueil de chacun, première partie | Fusionnée dans `main` (demande 64, le 28/12/2026) ; fiche `docs/missions/3.29-accueil-de-chacun.md`. Une nouvelle liste à traiter ajoute sa carte à `home.ts` (contrats) et sa condition dans son module, la même pour le nombre et la liste |
 | 3.40 Carte des sites et des équipements | Fusionnée dans `main` (demande 68, le 28/12/2026) ; fiche `docs/missions/3.40-carte-des-sites.md`. Demande `pnpm db:init`, puis `pnpm map:fetch` (250 Mo) sur chaque machine |
-| 3.44 Positions GPS | Première partie Flespi fusionnée (demande 69, 29/12/2026) ; seconde partie Traccar engagée dans `agent/3.44-traccar`. Fiches `docs/missions/3.44-positions-gps-partie-1.md` et `docs/missions/3.44-positions-gps-partie-2.md` |
+| 3.44 Positions GPS | Partie Flespi fusionnée (demande 69) ; intégration Traccar fusionnée dans `main` par PR #78 (commit `9c62a8b`, 31/12/2026). Le code est livré, mais la validation complète de déploiement et le parcours GPS réel de bout en bout restent ouverts. Fiches `docs/missions/3.44-positions-gps-partie-1.md` et `docs/missions/3.44-positions-gps-partie-2.md` |
 | 3.49 Pilotage | Fusionnée dans `main` (PR #77, 30/12/2026 ; CI #184 réussi). Contrôle indépendant et validation navigateur à 390 px / écran large restent à réaliser. Fiche `docs/missions/3.49-pilotage.md` |
+
+## État du VPS de staging — 31/12/2026
+
+- Dépôt officiel : `main`, commit déployé de référence `9c62a8ba120d50dd477b6ed349a784b7c528925e` (PR #78, intégration Traccar). Le VPS reste un environnement d'essai ; aucune donnée de client réel.
+- Domaine : `nexttransit-decision.com` résout en IPv4 vers `15.235.243.85`. Caddy écoute sur 80/443, le certificat Let's Encrypt est obtenu ; le test HTTPS forcé vers l'IP du VPS a renvoyé NextTransit en HTTP 200 avec `Via: 1.1 Caddy`. Après vidage du cache DNS et redémarrage de la box, le porteur confirme que l'accès normal fonctionne. Aucun changement DNS supplémentaire n'est requis à cette date.
+- Application : API, Web et Workers installés par le programme officiel de staging ; versions serveur observées : Node.js 26.15.1 et pnpm 11.25.0. Les services et conteneurs observés sont démarrés ; PostgreSQL, Valkey, fichiers et antivirus indiquaient un état healthy.
+- GPS/Flespi : jeton Flespi enregistré hors du dépôt et validé par l'outil (un boîtier détecté) ; mode plateforme réglé sur `TEST_ONLY`. Aucun tenant fictif n'a encore été créé ni configuré, aucun boîtier n'est attribué à un tenant ; `gps status` indiquait qu'aucune position n'entrait. **La carte GPS n'a donc pas encore été validée avec une position reçue et affichée.** Aucun secret ni identifiant de boîtier n'est consigné ici.
+- Traccar : les conteneurs Traccar et sa base dédiés étaient démarrés et healthcheck OK. Toutefois, le port hôte `127.0.0.1:8182` n'était pas à l'écoute lors du diagnostic ; l'accès REST depuis le worker n'est donc pas validé sur le VPS. Ne pas confondre « conteneur healthy » avec « intégration de bout en bout validée ».
+- Écart d'architecture à arbitrer avant de modifier le code : le dépôt implémente Traccar comme source principale et Flespi comme secours. Le souhait opérationnel exprimé pendant l'essai est de pouvoir lire Flespi directement et de ne pas rendre Traccar obligatoire. Aucun changement de priorité de source n'est autorisé implicitement ; il faut une décision explicite et une mise à jour de la fiche/ADR si cette règle change.
 
 ## Étape 3 en cours
 
