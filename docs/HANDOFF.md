@@ -1,6 +1,6 @@
 # Passation
 
-État au 30/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 31/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
 
 ## Où en est-on
 
@@ -41,7 +41,10 @@
 | 3.8 Saisie sans réseau et code QR | Fusionnée dans `main` (demande 62, le 28/12/2026) ; fiche `docs/missions/3.8-saisie-hors-ligne.md`. Sert de base à la 3.41. |
 | 3.29 Accueil de chacun, première partie | Fusionnée dans `main` (demande 64, le 28/12/2026) ; fiche `docs/missions/3.29-accueil-de-chacun.md`. Une nouvelle liste à traiter ajoute sa carte à `home.ts` (contrats) et sa condition dans son module, la même pour le nombre et la liste |
 | 3.40 Carte des sites et des équipements | Fusionnée dans `main` (demande 68, le 28/12/2026) ; fiche `docs/missions/3.40-carte-des-sites.md`. Demande `pnpm db:init`, puis `pnpm map:fetch` (250 Mo) sur chaque machine |
-| 3.44 Positions GPS | Première partie Flespi fusionnée (demande 69, 29/12/2026) ; seconde partie Traccar engagée dans `agent/3.44-traccar`. Fiches `docs/missions/3.44-positions-gps-partie-1.md` et `docs/missions/3.44-positions-gps-partie-2.md` |
+| 3.44 Positions GPS | Première partie Flespi fusionnée (demande 69, 29/12/2026) ; seconde partie Traccar fusionnée par la PR #78 le 30/12/2026. CI `verify` réussie sur le commit de branche `e051c1c`. La revue indépendante et la validation opérationnelle Traccar 6.15.2 restent à consigner. Fiches `docs/missions/3.44-positions-gps-partie-1.md` et `docs/missions/3.44-positions-gps-partie-2.md` |
+| 3.46 Cadre et menu | Fusionnée par la PR #73 le 29/12/2026. Les parcours navigateur FR/AR/EN à 1360 px et 390 px et la relecture indépendante restent à consigner. Fiche `docs/missions/3.46-cadre-et-menu.md` |
+| 3.47 Décisions et dossier | Fusionnée par la PR #74 le 29/12/2026. La relecture indépendante et les parcours navigateur FR/AR/EN restent à consigner. Fiche `docs/missions/3.47-decisions-et-dossier.md` |
+| 3.48 Signaux | Fusionnée par la PR #76 le 29/12/2026. La relecture indépendante, les essais navigateur FR/AR/EN, RTL et mobile restent à consigner. Fiche `docs/missions/3.48-signaux.md` |
 | 3.49 Pilotage | Fusionnée dans `main` (PR #77, 30/12/2026 ; CI #184 réussi). Contrôle indépendant et validation navigateur à 390 px / écran large restent à réaliser. Fiche `docs/missions/3.49-pilotage.md` |
 
 ## Étape 3 en cours
@@ -50,7 +53,7 @@
 
 **Accepté par le porteur le 28/12/2026, après l'avis d'un expert**, sans mission nouvelle : la page des preuves de fin de l'étape 3, deux cas d'essai d'isolation (tâches simultanées, tâche relancée), le boîtier déplacé dans les critères de la 3.44, et cinq travaux avant le premier client réel (journaux complets, e-mails et événements sans perte, menu, devenu la 3.46, import Excel, rapport de préparation). Rien n'est codé. Contenu : plan, « Quand l'étape 3 est finie » et étape 5.
 
-**Accepté par le porteur le 29/12/2026 : des écrans organisés autour des décisions**, avec des cartes sobres. Six missions, 3.46 à 3.51. Ordre : 3.44 première partie, **3.46 à 3.49** (3.49 fusionnée le 30/12/2026), 3.44 seconde partie (Traccar), 3.39, 3.45, 3.50, 3.51, 3.10. Contenu, menu et règles : plan, « Des écrans organisés autour des décisions ». À lire avant tout nouvel écran.
+**Accepté par le porteur le 29/12/2026 : des écrans organisés autour des décisions**, avec des cartes sobres. Six missions, 3.46 à 3.51. Ordre : 3.44 première partie, **3.46 à 3.49** (fusionnées dans `main` par les PR #73 à #77), 3.44 seconde partie (Traccar, fusionnée par la PR #78 le 30/12/2026), 3.39, 3.45, 3.50, 3.51, 3.10. La prochaine mission dans cet ordre est la **3.39 — distances par la route (Valhalla)** ; elle commence par un essai mesuré sur vingt trajets connus, selon le dossier de seuils, et attend l'accord technique de Redha déjà prévu par le plan. Contenu, menu et règles : plan, « Des écrans organisés autour des décisions ». À lire avant tout nouvel écran.
 
 ## Ce qu'apporte la 1.3b
 
