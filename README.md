@@ -2,7 +2,7 @@
 
 Plateforme d'intelligence opérationnelle et décisionnelle, multi-tenant et multi-activité, avec ou sans télématique.
 
-**État : étapes 0, 1 et 2 terminées ; étape 3 en cours (10/42 missions fusionnées : `3.1`, `3.2`, `3.3`, `3.5`, `3.13`, `3.20` calcul, `3.23 p.1`, `3.24`, `3.25`, `3.35`, `3.37`). Voir [Passation](docs/HANDOFF.md) et [Plan multi-agents](docs/PLAN_MULTI_AGENTS.md).**
+**État au 31/12/2026 : étapes 0, 1 et 2 terminées ; étape 3 en cours. Les missions 3.46 à 3.49 et les deux parties de la 3.44 (Flespi puis Traccar) sont fusionnées dans `main`. Les validations indépendantes et visuelles encore ouvertes sont recensées dans [Passation](docs/HANDOFF.md) et les fiches de mission. La prochaine mission de l'ordre approuvé est la 3.39 (distances par la route, essai mesuré d'abord).**
 
 ## Démarrer sous Windows
 

@@ -1,6 +1,6 @@
 # Cadre qualité, validation et preuves de confiance
 
-**Statut :** proposition de gouvernance à faire relire avant fusion  
+**Statut :** cadre de gouvernance intégré dans `main` par la PR #79 le 30/12/2026  
 **Portée :** toutes les missions, tous les modules et toutes les versions de NextTransit  
 **Référence d'exécution :** `CLAUDE.md`, `docs/agents.md`, `pnpm verify`
 
