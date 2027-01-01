@@ -453,6 +453,7 @@ async function main(): Promise<void> {
     if (containerStarted) {
       try {
         docker(['stop', '--time', '5', container], 15_000);
+        docker(['rm', container], 15_000);
       } catch {
         try {
           docker(['rm', '--force', container], 15_000);
