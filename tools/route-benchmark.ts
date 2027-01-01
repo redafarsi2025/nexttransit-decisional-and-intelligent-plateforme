@@ -304,8 +304,8 @@ async function main(): Promise<void> {
   let containerStarted = false;
   let networkCreated = false;
   let sampler: ReturnType<typeof startResourceSampler> | null = null;
-  let observations: RouteObservation[] = [];
-  let warmup: RouteObservation[] = [];
+  const observations: RouteObservation[] = [];
+  const warmup: RouteObservation[] = [];
   let serviceReadyMs: number | null = null;
   let containerImageId = 'non lu';
   let failure: unknown = null;
@@ -415,7 +415,13 @@ async function main(): Promise<void> {
         dockerNetwork: network,
         networkInternal: internalNetwork === 'true',
       },
-      dataset: { name: dataset.name, createdAt: dataset.createdAt, routes: dataset.routes },
+      dataset: {
+        name: dataset.name,
+        createdAt: dataset.createdAt,
+        routes: dataset.routes,
+        tracks: dataset.tracks,
+        edgeCases: dataset.edgeCases,
+      },
       warmup,
       rounds: options.rounds,
       timing,
