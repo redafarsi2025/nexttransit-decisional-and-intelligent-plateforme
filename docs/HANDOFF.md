@@ -14,6 +14,12 @@ Constats vérifiés dans `main` :
 
 Le parcours public anonyme read-only est tracé comme exigence additionnelle du porteur, sans nouveau numéro de mission ni changement d'ordre. Les travaux non terminés restent ceux du plan : 3.39 (essai mesuré de vingt trajets), 3.45 avant pilote, 3.50/3.51 pendant pilote, 3.10 avant prédiction pneus du volet transport/logistique, puis validations de l'étape 4 et verrous de l'étape 5/document 13 selon le volet retenu.
 
+## Mission 3.39 — qualification Valhalla en préparation
+
+Branche `mission/3.39-valhalla-qualification`. L'outillage préalable est écrit : `tools/route-benchmark.ts`, `tools/route-benchmark-core.ts`, `tests/route-benchmark.test.ts` et `infra/routing/README.md`. La commande `pnpm route:benchmark` exige vingt références indépendantes, utilise une image Valhalla épinglée, un réseau Docker temporaire `internal` et un port publié uniquement sur `127.0.0.1`. Les fichiers cartographiques et la configuration sont montés en lecture seule.
+
+**État : code de l'outil écrit ; tests automatisés non exécutés ; benchmark VPS non exécuté ; rapport des vingt trajets absent ; décision GO/GO avec limites/NO-GO non prise.** Aucun endpoint d'application, service Valhalla permanent, port public, volume, base ou service existant du VPS n'a été modifié. L'intégration produit reste interdite par la porte de sortie de la fiche 3.39 jusqu'au rapport, à la revue technique de Redha, à la confirmation des seuils par Akram et à une fiche d'implémentation distincte.
+
 ## Où en est-on
 
 | Mission | État |
