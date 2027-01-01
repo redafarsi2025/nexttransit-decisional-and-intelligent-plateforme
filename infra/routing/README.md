@@ -36,9 +36,10 @@ Les valeurs ci-dessus illustrent uniquement la structure. **Elles ne constituent
 
 ## Exécution
 
-Depuis la racine du dépôt, après avoir fourni le fichier de référence sur le VPS. Avant l'exécution, définir `OSM_DATE_VERIFIED` à la date réellement publiée avec l'extrait OSM (lire le manifeste ou le journal de téléchargement ; ne pas déduire cette date du seul nom du fichier) :
+Depuis la racine du dépôt, après avoir fourni le fichier de référence sur le VPS. Avant l'exécution, saisir la date réellement publiée avec l'extrait OSM (lire le manifeste ou le journal de téléchargement ; ne pas déduire cette date du seul nom du fichier) :
 
 ```bash
+read -r -p 'Date source OSM vérifiée (AAAA-MM-JJ) : ' OSM_DATE_VERIFIED
 pnpm route:benchmark -- \
   --data /srv/valhalla/custom_files \
   --config /srv/valhalla/custom_files/valhalla.json \
