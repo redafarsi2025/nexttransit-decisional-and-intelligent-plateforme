@@ -46,6 +46,7 @@ pnpm range ses paquets sur le disque du dépôt. Son cache va sur C : pour l'év
 | pnpm verify | Tous les contrôles, avec un résumé. Docker doit tourner. Obligatoire avant toute livraison |
 | pnpm test | Les essais seuls, sur la version déjà construite (pnpm build) |
 | pnpm demo:load, demo:reset, demo:remove | Ajoute, remet à neuf ou retire trois organisations fictives pour la démonstration ([mode d'emploi](docs/missions/donnees-de-demonstration.md)) |
+| pnpm route:benchmark | Qualifie Valhalla sur vingt trajets de référence, uniquement sur le VPS et sans intégration API tant que le GO 3.39 n'est pas accordé ([mode d'emploi](infra/routing/README.md)) |
 | pnpm db:migrate | Applique les migrations en attente |
 | pnpm db:seal | Enregistre l'empreinte d'une nouvelle migration. Une migration publiée ne change plus |
 
@@ -59,6 +60,7 @@ Une nouvelle table se déclare dans database/isolation.json, dans la même livra
 | [Passation](docs/HANDOFF.md) | État du travail, à lire en premier |
 | [Document de référence maître](docs/reference/NEXTTRANSIT_DOCUMENT_REFERENCE_MAITRE_v1.0_12.2027.md) | Référence du projet |
 | [Plan de développement](docs/gate-0/PLAN_DE_DEVELOPPEMENT.md) | Étapes et accords |
+| [Qualification Valhalla 3.39](infra/routing/README.md) | Essai préalable, réseau Docker interne, rapport des vingt trajets |
 | [Suivi du cadrage](docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md) | Décisions et livrables |
 | [Schéma du noyau](docs/gate-0/01-schema-noyau.md) | Données |
 | [Glossaire](docs/gate-0/02-glossaire-fr-ar-en.md) | Trois langues |
