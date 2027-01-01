@@ -44,7 +44,10 @@ function optionsOf(args: string[]): Options {
     const key = input[index];
     const value = input[index + 1];
     if (!key?.startsWith('--') || !value || value.startsWith('--')) {
-      throw new Error('Arguments attendus : --data, --config, --routes, --image ; --rounds et --output sont facultatifs.');
+      throw new Error('Arguments attendus : --data, --config, --routes, --image, --osm-date ; --rounds et --output sont facultatifs.');
+    }
+    if (!['--data', '--config', '--routes', '--image', '--osm-date', '--rounds', '--output'].includes(key)) {
+      throw new Error(`Option inconnue : ${key}`);
     }
     if (values.has(key)) throw new Error(`Argument répété : ${key}`);
     values.set(key, value);
@@ -72,6 +75,7 @@ function optionsOf(args: string[]): Options {
   if (!existsSync(dataDirectory) || !statSync(dataDirectory).isDirectory()) throw new Error('--data doit désigner un dossier existant.');
   if (!existsSync(configFile) || !statSync(configFile).isFile()) throw new Error('--config doit désigner un fichier existant.');
   if (!existsSync(routesFile) || !statSync(routesFile).isFile()) throw new Error('--routes doit désigner un fichier existant.');
+  if (output === configFile || output === routesFile) throw new Error('--output ne peut remplacer ni la configuration ni le jeu de références.');
   const relativeOutput = relative(dataDirectory, output);
   if (relativeOutput === '' || (!isAbsolute(relativeOutput) && relativeOutput !== '..' && !relativeOutput.startsWith(`..${sep}`))) {
     throw new Error('Le rapport ne doit pas être écrit dans le dossier de données Valhalla monté en lecture seule.');
