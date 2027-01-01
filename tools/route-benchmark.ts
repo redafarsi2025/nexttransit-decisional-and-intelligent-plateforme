@@ -202,6 +202,25 @@ async function waitForService(origin: string, container: string): Promise<number
   throw new Error(`Valhalla n'est pas prêt après 120 secondes (${lastFailure}). ${detail.slice(-1800)}`);
 }
 
+async function invalidRequestStatus(origin: string): Promise<number> {
+  const response = await fetch(`${origin}/route`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{"locations":[',
+    signal: AbortSignal.timeout(5000),
+  });
+  return response.status;
+}
+
+async function serviceHealthy(origin: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${origin}/status`, { signal: AbortSignal.timeout(3000) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function routeRequest(origin: string, route: BenchmarkRoute, round: number): Promise<RouteObservation> {
   const started = performance.now();
   try {
@@ -319,7 +338,7 @@ async function main(): Promise<void> {
     const internalNetwork = docker(['network', 'inspect', '--format', '{{.Internal}}', network]);
     if (internalNetwork !== 'true') throw new Error('Le réseau Docker du benchmark ne confirme pas Internal=true.');
     docker([
-      'run', '--detach', '--rm', '--pull=never',
+      'run', '--detach', '--pull=never',
       '--name', container,
       '--network', network,
       '--publish', `127.0.0.1:${String(port)}:8002`,
@@ -351,6 +370,16 @@ async function main(): Promise<void> {
     const roadAccuracy = accuracySummary(dataset, observations, 'road');
     const trackAccuracy = accuracySummary(dataset, observations, 'track');
     const resourceSamples = sampler.samples;
+    await sampler.stop();
+    sampler = null;
+
+    const invalidRequestHttpStatus = await invalidRequestStatus(origin);
+    const serviceHealthyAfterInvalidRequest = await serviceHealthy(origin);
+    docker(['restart', container], 30_000);
+    const restartReadyMs = await waitForService(origin, container);
+    const firstRoute = dataset.routes[0];
+    if (!firstRoute) throw new Error('Le jeu de référence ne contient aucun trajet.');
+    const postRestartSample = await routeRequest(origin, firstRoute, options.rounds + 1);
     const report = {
       schemaVersion: 1,
       qualificationOnly: true,
@@ -374,6 +403,11 @@ async function main(): Promise<void> {
         graphBuildDurationMs: null,
         graphBuildPeakMemoryBytes: null,
         serviceReadyMs,
+        invalidRequestHttpStatus,
+        invalidRequestRejected: invalidRequestHttpStatus >= 400 && invalidRequestHttpStatus < 500,
+        serviceHealthyAfterInvalidRequest,
+        restartReadyMs,
+        postRestartSample,
         listener: publishedAddress,
         dockerNetwork: network,
         networkInternal: internalNetwork === 'true',
@@ -396,6 +430,7 @@ async function main(): Promise<void> {
         'Les trajets de catégorie track sont évalués séparément des routes ordinaires.',
         'Les seuils du dossier 12 restent des propositions ; cet outil ne donne jamais automatiquement GO/NO-GO.',
         'Les durées de téléchargement et de génération du graphe, ainsi que son pic mémoire, restent à extraire des journaux d’origine ; elles sont nulles ici, jamais estimées.',
+        'Le statut HTTP de la requête invalide, la santé juste après et le délai de retour après redémarrage sont enregistrés séparément.'
       ],
     };
     writeFileSync(options.output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
