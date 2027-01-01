@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accuracySummary,
   edgeCaseSummary,
+  isValhallaNoRoute,
   percentile,
   timingSummary,
   validateDataset,
@@ -58,6 +59,22 @@ function sampleDataset(): BenchmarkDataset {
   });
   return routes;
 }
+
+describe('classification des réponses Valhalla', () => {
+  it('recognizes no-route codes 170 and 171 and their messages', () => {
+    expect(isValhallaNoRoute({ errorCode: 170 })).toBe(true);
+    expect(isValhallaNoRoute({ errorCode: 171 })).toBe(true);
+    expect(isValhallaNoRoute({ tripStatus: 171 })).toBe(true);
+    expect(isValhallaNoRoute({ message: 'No suitable edges near location' })).toBe(true);
+    expect(isValhallaNoRoute({ message: 'Locations are in unconnected regions' })).toBe(true);
+  });
+
+  it('does not classify malformed input or internal failures as missing roads', () => {
+    expect(isValhallaNoRoute({ errorCode: 400, message: 'Failed to parse json request' })).toBe(false);
+    expect(isValhallaNoRoute({ errorCode: 199, message: 'Unknown graph error' })).toBe(false);
+    expect(isValhallaNoRoute({ message: 'No costing method found for auto' })).toBe(false);
+  });
+});
 
 describe('jeu de référence Valhalla 3.39', () => {
   it('requires exactly twenty ordinary roads and the three road scenarios', () => {
