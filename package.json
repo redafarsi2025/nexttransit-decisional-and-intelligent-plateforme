@@ -25,7 +25,8 @@
     "demo:load": "node tools/demo.ts load",
     "demo:remove": "node tools/demo.ts remove",
     "demo:reset": "node tools/demo.ts reset",
-    "events:lock": "node tools/events-lock.ts"
+    "events:lock": "node tools/events-lock.ts",
+    "route:benchmark": "node tools/route-benchmark.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

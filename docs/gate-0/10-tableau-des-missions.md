@@ -27,6 +27,14 @@
 
 **Pour toutes les missions**, sans le répéter : `pnpm verify` réussi, isolation entre deux clients essayée, trois langues, écran de 390 pixels, chapitre de démonstration, contrôle par un agent séparé. Une donnée absente est dite « inconnue ».
 
+## Exigence additionnelle du porteur — parcours publics
+
+Demande du 01/01/2027, **hors des 51 numéros de mission** : la page publique doit distinguer « Accéder à NextTransit » et « Consulter la démonstration ». Cette seconde voie doit être consultable sans inscription, en lecture seule et sur les seuls jeux fictifs. Elle ne doit pas réutiliser les comptes partagés `.demo.invalid`, permettre une écriture, ni dévoiler l'existence ou les identifiants des tenants réels.
+
+Le plan initial prévoit les démonstrations avec données fictives, les scénarios des vagues 1 à 5, le même déroulé sectoriel à l'étape 4 et le chapitre de démonstration joint aux missions. Il ne spécifiait pas explicitement l'accès anonyme public ni un mode lecture seule. Cette demande est donc tracée comme **critère additionnel** rattaché aux données de démonstration, à la navigation publique (3.46) et à l'assemblage de l'étape 4 ; elle ne modifie ni le nombre de missions ni leur ordre. La conception technique, les essais d'isolation et la validation indépendante doivent être consignés avant de qualifier la démonstration de publique et opérationnelle. Détail et correspondances : `docs/product/MVP_OPERATIONNEL_CIBLE.md`.
+
+---
+
 ## 2. Le tableau
 
 Les dépendances déjà fusionnées sont en italique. **Ordre en vigueur depuis le 29/12/2026 : 3.44 première partie, 3.46 à 3.49, 3.44 seconde partie, 3.39, 3.45, 3.50, 3.51, 3.10.** La 3.44 garde une seule ligne pour ses deux parties.

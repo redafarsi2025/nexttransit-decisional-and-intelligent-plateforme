@@ -1,6 +1,24 @@
 # Passation
 
-État au 31/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 01/01/2027, heure d'Alger. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+
+## Cible MVP opérationnel — cadrage en branche, non fusionné
+
+La branche `mvp/operational-product-direction` synchronise `README.md`, `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`, `docs/gate-0/10-tableau-des-missions.md` et `docs/product/MVP_OPERATIONNEL_CIBLE.md`. **Aucun code applicatif, aucun service du VPS et aucune donnée n'ont été modifiés par ce cadrage.** La PR et le contrôle indépendant ne sont pas encore réalisés.
+
+Constats vérifiés dans `main` :
+- Les pages signup/login/recovery et endpoints d'authentification existent ; `infra/trial/Caddyfile` redirige toutefois la racine vers login et renvoie 403 sur signup/recovery.
+- Les trois tenants fictifs et chapitres de démonstration existent ; aucune route publique anonyme read-only n'a été identifiée. Les comptes `.demo.invalid` restent des comptes internes de démonstration, pas des identifiants publics.
+- Nodemailer existe ; configuration SMTP réelle non prouvée. La livraison durable et atomique des e-mails/événements reste le travail de l'étape 5.
+- Aucun déploiement ni test de production n'a été effectué dans ce cadrage.
+
+Le parcours public anonyme read-only est tracé comme exigence additionnelle du porteur, sans nouveau numéro de mission ni changement d'ordre. Les travaux non terminés restent ceux du plan : 3.39 (essai mesuré de vingt trajets), 3.45 avant pilote, 3.50/3.51 pendant pilote, 3.10 avant prédiction pneus du volet transport/logistique, puis validations de l'étape 4 et verrous de l'étape 5/document 13 selon le volet retenu.
+
+## Mission 3.39 — qualification Valhalla en préparation
+
+Branche `mission/3.39-valhalla-qualification`. L'outillage préalable est écrit : `tools/route-benchmark.ts`, `tools/route-benchmark-core.ts`, `tests/route-benchmark.test.ts` et `infra/routing/README.md`. La commande `pnpm route:benchmark` exige vingt références indépendantes de routes ordinaires pour le dénominateur 18/20 ; les pistes ont leur propre groupe et les cas route absente/position imprécise sont évalués hors de ce dénominateur. Les vingt routes couvrent urbain, interurbain et inter-wilayas ; chaque référence porte source, méthode, date et distance. La date OSM doit être fournie depuis le manifeste ou le journal source. L'image Valhalla est épinglée par digest ; le conteneur utilise un réseau Docker temporaire `internal`, un port publié uniquement sur `127.0.0.1`, et des montages en lecture seule.
+
+**État au 01/01/2027 :** le run GitHub Actions `verify` nº 246 sur `bf7c9e4` a révélé des erreurs de type et de style ainsi qu'un échec d'isolation. Le run nº 251 sur le commit `3223a5b` confirme que les tests et l'isolation passent (1 541 tests, 42 fichiers), mais échoue encore sur deux diagnostics dans `tools/route-benchmark-core.ts` : TS2322 à la ligne 140 (la propriété `category` conservait le type `unknown`) et ESLint `no-unnecessary-type-assertion` à la ligne 93. Le commit `d5897de` corrige le retour de `readRoute` en utilisant la catégorie validée `expectedCategory`, passe la catégorie d'un cas limite après son contrôle de flux, et remplace l'assertion du code d'erreur par un prédicat explicite. La correction d'isolation antérieure se trouve dans `tests/isolation/alerts.test.ts:499` : FL-01 applique un arrondi au dixième inférieur, donc `80,6` est attendu (commit `f73aaa0`). **Le commit `d5897de` attend encore son propre `pnpm verify` ; aucun résultat vert n'est annoncé.** Le benchmark VPS n'a pas été exécuté ; le rapport des vingt trajets est absent ; aucune décision GO/GO avec limites/NO-GO n'est prise. Aucun endpoint d'application, service Valhalla permanent, port public, volume, base ou service existant du VPS n'a été modifié. L'intégration produit reste interdite par la porte de sortie de la fiche 3.39 jusqu'au rapport, à la revue technique de Redha, à la confirmation des seuils par Akram et à une fiche d'implémentation distincte.
 
 ## Où en est-on
 

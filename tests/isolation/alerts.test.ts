@@ -493,10 +493,11 @@ describe('un indicateur sous sa cible', () => {
       owner: { membershipId: chief.id },
       window: { from: `${lastMonth}-01` },
     });
-    // Six jours d'arrêt sur le mois d'un seul équipement.
+    // FL-01 arrondit le taux au dixième inférieur (règle de availability.ts), sans arrondi au plus proche.
     const days = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
+    const expectedTenths = Math.floor((1000 * (days - 6)) / days);
     const value = Number(alert.facts?.kind === 'INDICATOR_BELOW_TARGET' && alert.facts.value);
-    expect(value).toBeCloseTo((100 * (days - 6)) / days, 3);
+    expect(value).toBe(expectedTenths / 10);
     // La cible retirée, la règle ne juge plus : ni corrigé au registre, ni « le fait a cessé » sur l'alerte.
     await target(org, null);
     await pass(org);
