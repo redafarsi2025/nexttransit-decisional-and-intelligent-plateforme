@@ -45,6 +45,19 @@ describe('jeu de référence Valhalla 3.39', () => {
     expect(() => validateDataset(invalidCoordinate)).toThrow('hors limites');
   });
 
+  it('rejects impossible reference dates and missing measurement provenance', () => {
+    const invalidDate = structuredClone(sampleDataset());
+    const first = invalidDate.routes[0];
+    if (!first) throw new Error('Fixture route absente.');
+    first.reference.measuredOn = '2027-02-30';
+    expect(() => validateDataset(invalidDate)).toThrow('date attendue');
+    const missingSource = structuredClone(sampleDataset());
+    const another = missingSource.routes[0];
+    if (!another) throw new Error('Fixture route absente.');
+    another.reference.source = '   ';
+    expect(() => validateDataset(missingSource)).toThrow('source de référence');
+  });
+
   it('keeps uncalculable routes in the accuracy denominator', () => {
     const dataset = sampleDataset();
     const observations: RouteObservation[] = dataset.routes.slice(0, 19).flatMap((route, index) => {
