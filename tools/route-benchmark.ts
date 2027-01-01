@@ -62,7 +62,7 @@ function optionsOf(args: string[]): Options {
   if (!/@sha256:[a-f0-9]{64}$/.test(image)) throw new Error('--image doit être épinglée par digest SHA-256.');
   const osmDate = required('--osm-date');
   const parsedOsmDate = new Date(`${osmDate}T00:00:00Z`);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(osmDate) || Number.isNaN(parsedOsmDate.getTime()) || parsedOsmDate.toISOString().slice(0, 10) !== osmDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(osmDate) || Number.isNaN(parsedOsmDate.getTime()) || parsedOsmDate.toISOString().slice(0, 10) !== osmDate) {
     throw new Error('--osm-date doit être la date source OSM vérifiée au format AAAA-MM-JJ.');
   }
   const dataDirectory = resolve(required('--data'));
