@@ -74,7 +74,7 @@ function optionsOf(args: string[]): Options {
   const dataDirectory = resolve(required('--data'));
   const configFile = resolve(required('--config'));
   const routesFile = resolve(required('--routes'));
-  const output = resolve(values.get('--output') ?? join(process.cwd(), `route-benchmark-${Date.now()}.json`));
+  const output = resolve(values.get('--output') ?? join(process.cwd(), `route-benchmark-${String(Date.now())}.json`));
   if (!existsSync(dataDirectory) || !statSync(dataDirectory).isDirectory()) throw new Error('--data doit désigner un dossier existant.');
   if (!existsSync(configFile) || !statSync(configFile).isFile()) throw new Error('--config doit désigner un fichier existant.');
   if (!existsSync(routesFile) || !statSync(routesFile).isFile()) throw new Error('--routes doit désigner un fichier existant.');
@@ -98,7 +98,7 @@ function docker(args: string[], timeout = 30_000): string {
 
 async function sha256(path: string): Promise<string> {
   const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
   return hash.digest('hex');
 }
 
@@ -161,7 +161,11 @@ function startResourceSampler(container: string) {
       if (spawnFailure) return;
       if (processStats.exitCode === null && processStats.signalCode === null) {
         processStats.kill('SIGTERM');
-        await new Promise<void>((done) => processStats.once('close', () => done()));
+        await new Promise<void>((done) => {
+          processStats.once('close', () => {
+            done();
+          });
+        });
       }
     },
   };
@@ -187,7 +191,7 @@ async function waitForService(origin: string, container: string): Promise<number
     try {
       const response = await fetch(`${origin}/status`, { signal: AbortSignal.timeout(1500) });
       if (response.ok) return performance.now() - started;
-      lastFailure = `HTTP ${response.status}`;
+      lastFailure = `HTTP ${String(response.status)}`;
     } catch (error) {
       lastFailure = error instanceof Error ? error.message : String(error);
     }
@@ -238,7 +242,7 @@ async function routeRequest(origin: string, route: BenchmarkRoute, round: number
     try {
       value = JSON.parse(raw) as unknown;
     } catch {
-      return { routeId: route.id, round, status: 'error', distanceKm: null, latencyMs: performance.now() - started, errorCode: `HTTP_${response.status}_NON_JSON` };
+      return { routeId: route.id, round, status: 'error', distanceKm: null, latencyMs: performance.now() - started, errorCode: `HTTP_${String(response.status)}_NON_JSON` };
     }
     const root = recordOf(value);
     const trip = recordOf(root?.['trip']);
@@ -258,7 +262,7 @@ async function routeRequest(origin: string, route: BenchmarkRoute, round: number
       status: notCalculable ? 'not_calculable' : 'error',
       distanceKm: null,
       latencyMs: performance.now() - started,
-      errorCode: `HTTP_${response.status}${description ? `_${description.replace(/[^A-Za-z0-9]+/g, '_').slice(0, 70)}` : ''}`,
+      errorCode: `HTTP_${String(response.status)}${description ? `_${description.replace(/[^A-Za-z0-9]+/g, '_').slice(0, 70)}` : ''}`,
     };
   } catch (error) {
     return {
@@ -300,8 +304,8 @@ async function main(): Promise<void> {
   let sampler: ReturnType<typeof startResourceSampler> | null = null;
   const observations: RouteObservation[] = [];
   const warmup: RouteObservation[] = [];
-  let serviceReadyMs: number | null = null;
-  let containerImageId = 'non lu';
+  let serviceReadyMs: number;
+  let containerImageId: string;
   let failure: unknown = null;
 
   try {
@@ -415,7 +419,7 @@ async function main(): Promise<void> {
         postRestartSample,
         listener: publishedAddress,
         dockerNetwork: network,
-        networkInternal: internalNetwork === 'true',
+        networkInternal: true,
       },
       dataset: {
         name: dataset.name,
@@ -453,7 +457,7 @@ async function main(): Promise<void> {
     console.log(`Erreur relative médiane (routes) : ${roadAccuracy.medianAbsoluteRelativeErrorPercent?.toFixed(2) ?? 'n/a'} % ; calculables ${String(roadAccuracy.calculated)}/${String(roadAccuracy.requested)}`);
     console.log('Décision : revue technique et métier requise ; aucune intégration applicative autorisée par ce rapport seul.');
   } catch (error) {
-    failure = error;
+    failure = error instanceof Error ? error : new Error(String(error));
   } finally {
     if (sampler) {
       try {
