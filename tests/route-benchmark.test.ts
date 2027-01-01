@@ -12,26 +12,51 @@ function sampleDataset(): BenchmarkDataset {
   return validateDataset({
     name: 'algeria-public-reference',
     createdAt: '2027-01-01',
-    routes: Array.from({ length: 20 }, (_, index) => ({
-      id: `route-${String(index + 1).padStart(2, '0')}`,
-      category: index === 19 ? 'track' : 'road',
-      from: { lat: 36.7, lon: 3.05 + index / 100 },
-      to: { lat: 36.8, lon: 3.15 + index / 100 },
-      reference: {
-        distanceKm: 12,
-        source: 'measured-public-reference',
-        method: 'documented-independent-measurement',
-        measuredOn: '2027-01-01',
-      },
-    })),
+    routes: Array.from({ length: 20 }, (_, index) => {
+      const isTrack = index === 19;
+      const isNoRoute = index === 18;
+      const scenario = index === 0
+        ? 'urban'
+        : index === 2
+          ? 'multi_wilaya'
+          : isTrack
+            ? 'track_access'
+            : isNoRoute
+              ? 'no_route'
+              : 'interurban';
+      return {
+        id: `route-${String(index + 1).padStart(2, '0')}`,
+        category: isTrack ? 'track' : 'road',
+        scenario,
+        expectedOutcome: isNoRoute ? 'not_calculable' : 'routable',
+        from: { lat: 36.7, lon: 3.05 + index / 100 },
+        to: { lat: 36.8, lon: 3.15 + index / 100 },
+        reference: {
+          distanceKm: isNoRoute ? null : 12,
+          source: 'measured-public-reference',
+          method: 'documented-independent-measurement',
+          measuredOn: '2027-01-01',
+        },
+      };
+    }),
   });
 }
 
 describe('jeu de référence Valhalla 3.39', () => {
-  it('requires exactly twenty routes with neutral ids and traceable references', () => {
-    expect(sampleDataset().routes).toHaveLength(20);
-    const incomplete = { name: 'test', createdAt: '2027-01-01', routes: sampleDataset().routes.slice(0, 19) };
+  it('requires twenty routes and the scenario coverage in the fiche 3.39', () => {
+    const dataset = sampleDataset();
+    expect(dataset.routes).toHaveLength(20);
+    const incomplete = {
+      name: 'test',
+      createdAt: '2027-01-01',
+      routes: dataset.routes.slice(0, 19),
+    };
     expect(() => validateDataset(incomplete)).toThrow('exactement vingt');
+    const missingScenario = structuredClone(dataset);
+    const urbana = missingScenario.routes[0];
+    if (!urbana) throw new Error('Fixture route absente.');
+    urbana.scenario = 'interurban';
+    expect(() => validateDataset(missingScenario)).toThrow('scénario urban');
   });
 
   it('rejects duplicate ids and coordinates outside the geographic range', () => {
@@ -58,25 +83,39 @@ describe('jeu de référence Valhalla 3.39', () => {
     expect(() => validateDataset(missingSource)).toThrow('source de référence');
   });
 
-  it('keeps uncalculable routes in the accuracy denominator', () => {
+  it('keeps an expected but uncalculable road route in the accuracy denominator', () => {
     const dataset = sampleDataset();
-    const observations: RouteObservation[] = dataset.routes.slice(0, 19).flatMap((route, index) => {
-      if (index === 18) return [{ routeId: route.id, round: 1, status: 'not_calculable', distanceKm: null, latencyMs: 80 }];
-      const distance = index === 17 ? 14 : 12.6;
-      return [1, 2, 3].map((round) => ({
-        routeId: route.id,
-        round,
-        status: 'ok' as const,
-        distanceKm: distance,
-        latencyMs: 40 + round,
-      }));
-    });
+    const observations: RouteObservation[] = dataset.routes
+      .filter(({ category }) => category === 'road')
+      .flatMap((route, index) => {
+        if (route.expectedOutcome === 'not_calculable' || index === 17) {
+          return [{ routeId: route.id, round: 1, status: 'not_calculable', distanceKm: null, latencyMs: 80 }];
+        }
+        const distance = index === 16 ? 14 : 12.6;
+        return [1, 2, 3].map((round) => ({
+          routeId: route.id,
+          round,
+          status: 'ok' as const,
+          distanceKm: distance,
+          latencyMs: 40 + round,
+        }));
+      });
     const result = accuracySummary(dataset, observations, 'road');
-    expect(result).toMatchObject({ requested: 19, calculated: 18, notCalculable: 1, failed: 0, withinTenPercent: 17 });
+    expect(result).toMatchObject({
+      requested: 18,
+      calculated: 17,
+      notCalculable: 1,
+      failed: 0,
+      withinTenPercent: 16,
+      specialCasesRequested: 1,
+      specialCasesCorrectlyNotCalculable: 1,
+      specialCasesUnexpectedlyCalculated: 0,
+      specialCasesFailed: 0,
+    });
     expect(result.medianAbsoluteRelativeErrorPercent).toBeCloseTo(5, 8);
   });
 
-  it('separates tracks from ordinary roads', () => {
+  it('separates tracks from ordinary roads and checks expected unrouteable cases', () => {
     const dataset = sampleDataset();
     const trackRoute = dataset.routes[19];
     if (!trackRoute) throw new Error('Trajet piste absent.');
@@ -87,8 +126,12 @@ describe('jeu de référence Valhalla 3.39', () => {
       distanceKm: 15,
       latencyMs: 60,
     };
-    expect(accuracySummary(dataset, [observation], 'road').requested).toBe(19);
-    expect(accuracySummary(dataset, [observation], 'track').requested).toBe(1);
+    expect(accuracySummary(dataset, [observation], 'road').requested).toBe(18);
+    expect(accuracySummary(dataset, [observation], 'track')).toMatchObject({
+      requested: 1,
+      specialCasesRequested: 0,
+      calculated: 1,
+    });
   });
 
   it('computes nearest-rank p50 and p95 without inventing a value for an empty sample', () => {
