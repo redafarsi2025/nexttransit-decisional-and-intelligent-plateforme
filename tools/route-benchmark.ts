@@ -256,13 +256,16 @@ async function routeRequest(origin: string, route: BenchmarkRoute, round: number
     } catch {
       return { routeId: route.id, round, status: 'error', distanceKm: null, latencyMs: performance.now() - started, errorCode: `HTTP_${response.status}_NON_JSON` };
     }
-    const trip = recordOf(value)?.['trip'];
-    const summary = recordOf(trip)?.['summary'];
-    const distance = recordOf(summary)?.['length'];
-    if (response.ok && typeof distance === 'number' && Number.isFinite(distance) && distance > 0) {
+    const root = recordOf(value);
+    const trip = recordOf(root?.['trip']);
+    const summary = recordOf(trip?.['summary']);
+    const distance = summary?.['length'];
+    const tripStatus = trip?.['status'];
+    const tripStatusIsSuccessful = tripStatus === undefined || tripStatus === 0 || tripStatus === '0';
+    if (response.ok && tripStatusIsSuccessful && typeof distance === 'number' && Number.isFinite(distance) && distance > 0) {
       return { routeId: route.id, round, status: 'ok', distanceKm: distance, latencyMs: performance.now() - started };
     }
-    const message = recordOf(value)?.['error'] ?? recordOf(value)?.['status'];
+    const message = root?.['error'] ?? root?.['status_message'] ?? trip?.['status_message'] ?? root?.['status'] ?? tripStatus;
     const description = typeof message === 'string' ? message : '';
     const notCalculable = isUnroutable(description);
     return {
