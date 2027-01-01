@@ -1,4 +1,4 @@
-# Qualification locale du moteur Valhalla — mission 3.39
+# Qualification Valhalla sur le VPS unique — mission 3.39
 
 Cet outil prépare la preuve obligatoire avant toute intégration de Valhalla dans l'API NextTransit. Il ne constitue pas un service applicatif et ne modifie aucune donnée métier.
 
