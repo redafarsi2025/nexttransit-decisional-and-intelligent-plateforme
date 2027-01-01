@@ -31,7 +31,7 @@ La démonstration publique doit être un parcours de consultation distinct. Elle
 
 Le dépôt contient déjà les jeux de trois tenants fictifs et les commandes `demo:load`, `demo:reset` et `demo:remove`. La fiche `docs/missions/donnees-de-demonstration.md` décrit ces scénarios et comptes. **L'existence d'une démonstration publique anonyme et read-only n'est pas encore établie** par les fichiers vérifiés : elle doit donc être construite et testée comme une façade publique dédiée, adossée aux données fictives, sans considérer le seul chargement des tenants comme suffisant.
 
-Rattachement au plan : plan §4.2 (voie « Montrer » et voie « Construire »), données de démonstration, mission 3.29 (accueil par rôle), mission 3.46 (cadre/menu), missions 3.47 à 3.49 (décisions, signaux, pilotage), puis 3.50 et 3.51 pour la fiche détaillée, les actions, résultats et recherche. Le travail de la démonstration ne doit pas retarder l'ordre des missions déjà approuvé.
+Rattachement au plan existant : section « Démonstrations possibles » (vagues 1 à 5, dont la démonstration complète en fin de vague 5), étape 4 (assemblage des trois secteurs), jeux fictifs décrits dans `docs/missions/donnees-de-demonstration.md`, mission 3.29 (accueil par rôle), mission 3.46 (cadre/navigation), missions 3.47 à 3.49 (décisions, signaux, pilotage), puis 3.50 et 3.51 (fiche détaillée, actions, résultats et recherche). **Le parcours public anonyme et read-only est une exigence additionnelle demandée le 01/01/2027 : il n'est pas explicitement décrit dans le plan initial.** Il doit être spécifié comme extension de la démonstration existante, sans inventer un état de livraison et sans déplacer les missions déjà ordonnées.
 
 ## 3. Synchronisation avec le plan et missions non terminées
 
