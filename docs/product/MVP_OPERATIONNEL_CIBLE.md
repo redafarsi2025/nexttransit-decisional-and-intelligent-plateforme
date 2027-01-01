@@ -105,11 +105,11 @@ Ne jamais transformer une simulation en preuve terrain, ni une CI verte en certi
 
 ## 8. Prochaine séquence de travail
 
-1. Synchroniser le présent document et le plan approuvé ; confirmer les états exacts dans `10-tableau-des-missions.md` et `HANDOFF.md`.
-2. Auditer les routes d'authentification et la chaîne SMTP du dépôt ; identifier les protections déjà livrées et les tests manquants.
-3. Auditer le routage public Caddy et les scripts `infra/trial` ; concevoir une migration non destructive vers la cible opérationnelle.
-4. Examiner le mode de démonstration existant ; concevoir un parcours public read-only sans compte partagé et sans accès aux tenants clients.
-5. Reprendre les missions non terminées dans l'ordre existant, sans réinventer les modules ni avancer une mission devant ses dépendances.
-6. Vérifier le code sur le commit exact, obtenir la revue indépendante requise, puis préparer le déploiement sur le même VPS avec sauvegarde et retour arrière.
-7. Exécuter sur le VPS les preuves de validation après déploiement, sans effacer ni interrompre les services existants.
+1. **Conserver l'ordre approuvé de l'étape 3.** La prochaine mission est 3.39 : commencer par l'essai mesuré de vingt trajets connus. Poursuivre ensuite selon le plan et le tableau 10 : 3.45 ; 3.50 et 3.51 pendant le pilote ; 3.10 avant la prédiction pneus du volet transport/logistique. Ne pas avancer une mission devant ses dépendances.
+2. **Fermer les validations déjà ouvertes** des missions fusionnées : revue indépendante et validation Traccar 6.15.2 pour 3.44 ; parcours navigateur FR/AR/EN, RTL/mobile et revue indépendante pour 3.46 à 3.49. Consigner les preuves dans les fiches et `HANDOFF.md`.
+3. **Achever le périmètre requis du pilote** défini par `09-version-pilote.md`, sans imposer au volet engins la 3.10 ; livrer les éléments « Pendant » (dont 3.43, 3.9, 3.20, 3.11, 3.21, 3.22, 3.23 seconde partie, 3.38, 3.50 et 3.51) au rythme indiqué.
+4. **Passer à l'étape 4** : compte neuf et parcours de bout en bout en français, arabe et anglais pour BTPH, transport et logistique ; appliquer les Country/Sector Packs, sans forks de code.
+5. **Fermer l'étape 5 et le document 13 avant toute donnée réelle** : droits des personnes et formalités, suivi par client, journaux complets, e-mails/événements sans perte, import XLSX et rapport de préparation, contrôle de sécurité, sauvegarde/restauration, charge, supervision, incident, export et guide de démarrage. Les décisions ouvertes de Redha et du juriste ne sont pas devinées.
+6. **Intégrer les deux parcours publics à leurs portes existantes** : la démonstration anonyme read-only est une exigence additionnelle liée aux données fictives et à l'assemblage de l'étape 4 ; l'inscription réelle et SMTP sont ouvertes seulement après validation des protections et des verrous applicables du document 13. La correction Caddy ne doit pas rendre accessibles des routes qui ne satisfont pas encore ces conditions.
+7. **Déployer sur le VPS unique** depuis un commit identifié, après contrôles, revue indépendante et accord séparé de déploiement ; sauvegarder et vérifier le retour arrière. Aucun effacement de volume, réinitialisation de base ou arrêt non maîtrisé des services existants.
 
