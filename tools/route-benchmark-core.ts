@@ -85,12 +85,12 @@ export function validateDataset(value: unknown): BenchmarkDataset {
     readRoute(row, index, ids, 'track', ['track_access'], 'routable'),
   );
   const edgeCases = edgeCaseRows.map((row, index) => {
-    if (!isRecord(row)) throw new Error(`Cas limite ${index + 1} : objet invalide.`);
+    if (!isRecord(row)) throw new Error(`Cas limite ${String(index + 1)} : objet invalide.`);
     const category = row['category'];
     if (category !== 'road' && category !== 'track') {
-      throw new Error(`Cas limite ${index + 1} : category doit être road ou track.`);
+      throw new Error(`Cas limite ${String(index + 1)} : category doit être road ou track.`);
     }
-    return readRoute(row, index, ids, category, ['no_route', 'imprecise_position'], 'not_calculable');
+    return readRoute(row, index, ids, category as RouteCategory, ['no_route', 'imprecise_position'], 'not_calculable');
   });
 
   return { name, createdAt, routes, tracks, edgeCases };
@@ -104,8 +104,8 @@ function readRoute(
   allowedScenarios: readonly RouteScenario[],
   expectedOutcome: ExpectedOutcome,
 ): BenchmarkRoute {
-  if (!isRecord(value)) throw new Error(`Trajet ${index + 1} : objet invalide.`);
-  const id = nonBlank(value['id'], `routes[${index}].id`);
+  if (!isRecord(value)) throw new Error(`Trajet ${String(index + 1)} : objet invalide.`);
+  const id = nonBlank(value['id'], `routes[${String(index)}].id`);
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/.test(id)) {
     throw new Error(`Trajet ${id} : identifiant neutre invalide.`);
   }
