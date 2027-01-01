@@ -21,7 +21,12 @@ export interface BenchmarkRoute {
 export interface BenchmarkDataset {
   name: string;
   createdAt: string;
+  /** Vingt trajets routiers ordinaires : dénominateur du seuil proposé 18/20. */
   routes: BenchmarkRoute[];
+  /** Pistes et accès chantier : mesurés et rapportés séparément. */
+  tracks: BenchmarkRoute[];
+  /** Routes absentes ou positions imprécises : essais de comportement, hors seuil de précision. */
+  edgeCases: BenchmarkRoute[];
 }
 
 export interface RouteObservation {
@@ -41,20 +46,16 @@ export interface AccuracySummary {
   failed: number;
   medianAbsoluteRelativeErrorPercent: number | null;
   withinTenPercent: number;
-  specialCasesRequested: number;
-  specialCasesCorrectlyNotCalculable: number;
-  specialCasesUnexpectedlyCalculated: number;
-  specialCasesFailed: number;
 }
 
-const scenarios: readonly RouteScenario[] = [
-  'urban',
-  'interurban',
-  'multi_wilaya',
-  'track_access',
-  'no_route',
-  'imprecise_position',
-];
+export interface EdgeCaseSummary {
+  requested: number;
+  correctlyNotCalculable: number;
+  unexpectedlyCalculated: number;
+  failed: number;
+}
+
+const roadScenarios: readonly RouteScenario[] = ['urban', 'interurban', 'multi_wilaya'];
 
 export function validateDataset(value: unknown): BenchmarkDataset {
   if (!isRecord(value)) throw new Error('Le jeu de référence doit être un objet JSON.');
@@ -62,68 +63,79 @@ export function validateDataset(value: unknown): BenchmarkDataset {
   const createdAt = validDate(value['createdAt'], 'createdAt');
   const rows = value['routes'];
   if (!Array.isArray(rows) || rows.length !== 20) {
-    throw new Error('Le jeu de référence doit contenir exactement vingt trajets.');
+    throw new Error('Le jeu de référence doit contenir exactement vingt trajets routiers ordinaires.');
+  }
+  if (!Array.isArray(value['tracks']) || value['tracks'].length === 0) {
+    throw new Error('Au moins une piste doit être décrite séparément.');
+  }
+  if (!Array.isArray(value['edgeCases']) || value['edgeCases'].length === 0) {
+    throw new Error('Au moins un cas limite de route absente ou de position imprécise est requis.');
   }
 
   const ids = new Set<string>();
-  const routes = rows.map((row, index): BenchmarkRoute => {
-    if (!isRecord(row)) throw new Error(`Trajet ${index + 1} : objet invalide.`);
-    const id = nonBlank(row['id'], `routes[${index}].id`);
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/.test(id)) {
-      throw new Error(`Trajet ${id} : identifiant neutre invalide.`);
+  const routes = rows.map((row, index) => readRoute(row, index, ids, 'road', roadScenarios, 'routable'));
+  for (const scenario of roadScenarios) {
+    if (!routes.some((route) => route.scenario === scenario)) {
+      throw new Error(`Les vingt routes doivent couvrir le scénario ${scenario}.`);
     }
-    if (ids.has(id)) throw new Error(`Trajet ${id} : identifiant dupliqué.`);
-    ids.add(id);
-
+  }
+  const tracks = value['tracks'].map((row, index) =>
+    readRoute(row, index, ids, 'track', ['track_access'], 'routable'),
+  );
+  const edgeCases = value['edgeCases'].map((row, index) => {
+    if (!isRecord(row)) throw new Error(`Cas limite ${index + 1} : objet invalide.`);
     const category = row['category'];
     if (category !== 'road' && category !== 'track') {
-      throw new Error(`Trajet ${id} : category doit être "road" ou "track".`);
+      throw new Error(`Cas limite ${index + 1} : category doit être road ou track.`);
     }
-    const scenarioValue = row['scenario'];
-    if (typeof scenarioValue !== 'string' || !scenarios.includes(scenarioValue as RouteScenario)) {
-      throw new Error(`Trajet ${id} : scénario absent ou inconnu.`);
-    }
-    const scenario = scenarioValue as RouteScenario;
-    if (scenario === 'track_access' && category !== 'track') {
-      throw new Error(`Trajet ${id} : un accès chantier doit être classé track.`);
-    }
-    const expectedOutcome = row['expectedOutcome'];
-    if (expectedOutcome !== 'routable' && expectedOutcome !== 'not_calculable') {
-      throw new Error(`Trajet ${id} : expectedOutcome invalide.`);
-    }
-    if (scenario === 'no_route' && expectedOutcome !== 'not_calculable') {
-      throw new Error(`Trajet ${id} : le scénario no_route doit attendre not_calculable.`);
-    }
-    const from = coordinates(row['from'], `Trajet ${id}, départ`);
-    const to = coordinates(row['to'], `Trajet ${id}, arrivée`);
-    if (!isRecord(row['reference'])) throw new Error(`Trajet ${id} : référence absente.`);
-    const reference = row['reference'];
-    const distanceKm = expectedOutcome === 'routable'
-      ? positiveNumber(reference['distanceKm'], `Trajet ${id}, distance de référence`)
-      : null;
-    if (expectedOutcome === 'not_calculable' && reference['distanceKm'] !== null) {
-      throw new Error(`Trajet ${id} : la référence d'un trajet non calculable doit avoir distanceKm=null.`);
-    }
-    const source = nonBlank(reference['source'], `Trajet ${id}, source de référence`);
-    const method = nonBlank(reference['method'], `Trajet ${id}, méthode de référence`);
-    const measuredOn = validDate(reference['measuredOn'], `Trajet ${id}, date de référence`);
-
-    return { id, category, scenario, expectedOutcome, from, to, reference: { distanceKm, source, method, measuredOn } };
+    return readRoute(row, index, ids, category, ['no_route', 'imprecise_position'], 'not_calculable');
   });
 
-  const requiredScenarios: readonly RouteScenario[] = ['urban', 'interurban', 'multi_wilaya', 'track_access'];
-  for (const scenario of requiredScenarios) {
-    if (!routes.some((route) => route.scenario === scenario)) {
-      throw new Error(`Le jeu doit couvrir le scénario ${scenario}.`);
-    }
+  return { name, createdAt, routes, tracks, edgeCases };
+}
+
+function readRoute(
+  value: unknown,
+  index: number,
+  ids: Set<string>,
+  expectedCategory: RouteCategory,
+  allowedScenarios: readonly RouteScenario[],
+  expectedOutcome: ExpectedOutcome,
+): BenchmarkRoute {
+  if (!isRecord(value)) throw new Error(`Trajet ${index + 1} : objet invalide.`);
+  const id = nonBlank(value['id'], `routes[${index}].id`);
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/.test(id)) {
+    throw new Error(`Trajet ${id} : identifiant neutre invalide.`);
   }
-  if (!routes.some((route) => route.scenario === 'no_route' || route.scenario === 'imprecise_position')) {
-    throw new Error('Le jeu doit inclure un cas de route absente ou de position imprécise.');
+  if (ids.has(id)) throw new Error(`Trajet ${id} : identifiant dupliqué.`);
+  ids.add(id);
+
+  const category = value['category'];
+  if (category !== expectedCategory) {
+    throw new Error(`Trajet ${id} : catégorie attendue ${expectedCategory}.`);
   }
-  if (!routes.some(({ category }) => category === 'road')) {
-    throw new Error('Au moins un trajet routier ordinaire est requis.');
+  const scenarioValue = value['scenario'];
+  if (typeof scenarioValue !== 'string' || !allowedScenarios.includes(scenarioValue as RouteScenario)) {
+    throw new Error(`Trajet ${id} : scénario absent ou incompatible avec sa catégorie.`);
   }
-  return { name, createdAt, routes };
+  const scenario = scenarioValue as RouteScenario;
+  if (value['expectedOutcome'] !== expectedOutcome) {
+    throw new Error(`Trajet ${id} : expectedOutcome doit être ${expectedOutcome} dans ce groupe.`);
+  }
+  const from = coordinates(value['from'], `Trajet ${id}, départ`);
+  const to = coordinates(value['to'], `Trajet ${id}, arrivée`);
+  if (!isRecord(value['reference'])) throw new Error(`Trajet ${id} : référence absente.`);
+  const reference = value['reference'];
+  const distanceKm = expectedOutcome === 'routable'
+    ? positiveNumber(reference['distanceKm'], `Trajet ${id}, distance de référence`)
+    : null;
+  if (expectedOutcome === 'not_calculable' && reference['distanceKm'] !== null) {
+    throw new Error(`Trajet ${id} : la référence d'un cas limite doit avoir distanceKm=null.`);
+  }
+  const source = nonBlank(reference['source'], `Trajet ${id}, source de référence`);
+  const method = nonBlank(reference['method'], `Trajet ${id}, méthode de référence`);
+  const measuredOn = validDate(reference['measuredOn'], `Trajet ${id}, date de référence`);
+  return { id, category, scenario, expectedOutcome, from, to, reference: { distanceKm, source, method, measuredOn } };
 }
 
 export function percentile(values: readonly number[], fraction: number): number | null {
@@ -145,33 +157,23 @@ function median(values: readonly number[]): number | null {
 }
 
 export function accuracySummary(
-  dataset: BenchmarkDataset,
+  routes: readonly BenchmarkRoute[],
   observations: readonly RouteObservation[],
   category: RouteCategory,
 ): AccuracySummary {
-  const routes = dataset.routes.filter((route) => route.category === category);
+  const selected = routes.filter((route) => route.category === category && route.expectedOutcome === 'routable');
   const relativeErrors: number[] = [];
   let calculated = 0;
   let notCalculable = 0;
   let failed = 0;
   let withinTenPercent = 0;
-  let specialCasesCorrectlyNotCalculable = 0;
-  let specialCasesUnexpectedlyCalculated = 0;
-  let specialCasesFailed = 0;
 
-  for (const route of routes) {
+  for (const route of selected) {
     const routeObservations = observations.filter((one) => one.routeId === route.id);
-    const readings = routeObservations.filter((one) => one.status === 'ok' && one.distanceKm !== null);
-    const distances = readings.flatMap((one) => one.distanceKm === null ? [] : [one.distanceKm]);
+    const distances = routeObservations.flatMap((one) =>
+      one.status === 'ok' && one.distanceKm !== null ? [one.distanceKm] : [],
+    );
     const routeDistance = median(distances);
-
-    if (route.expectedOutcome === 'not_calculable') {
-      if (routeDistance !== null) specialCasesUnexpectedlyCalculated += 1;
-      else if (routeObservations.length > 0 && routeObservations.every((one) => one.status === 'not_calculable')) specialCasesCorrectlyNotCalculable += 1;
-      else specialCasesFailed += 1;
-      continue;
-    }
-
     if (routeDistance === null) {
       if (routeObservations.length > 0 && routeObservations.every((one) => one.status === 'not_calculable')) notCalculable += 1;
       else failed += 1;
@@ -187,17 +189,30 @@ export function accuracySummary(
 
   return {
     category,
-    requested: routes.filter((route) => route.expectedOutcome === 'routable').length,
+    requested: selected.length,
     calculated,
     notCalculable,
     failed,
     medianAbsoluteRelativeErrorPercent: median(relativeErrors),
     withinTenPercent,
-    specialCasesRequested: routes.filter((route) => route.expectedOutcome === 'not_calculable').length,
-    specialCasesCorrectlyNotCalculable,
-    specialCasesUnexpectedlyCalculated,
-    specialCasesFailed,
   };
+}
+
+export function edgeCaseSummary(
+  routes: readonly BenchmarkRoute[],
+  observations: readonly RouteObservation[],
+): EdgeCaseSummary {
+  let correctlyNotCalculable = 0;
+  let unexpectedlyCalculated = 0;
+  let failed = 0;
+  for (const route of routes) {
+    const routeObservations = observations.filter((one) => one.routeId === route.id);
+    const calculated = routeObservations.some((one) => one.status === 'ok' && one.distanceKm !== null);
+    if (calculated) unexpectedlyCalculated += 1;
+    else if (routeObservations.length > 0 && routeObservations.every((one) => one.status === 'not_calculable')) correctlyNotCalculable += 1;
+    else failed += 1;
+  }
+  return { requested: routes.length, correctlyNotCalculable, unexpectedlyCalculated, failed };
 }
 
 export function timingSummary(observations: readonly RouteObservation[]) {
