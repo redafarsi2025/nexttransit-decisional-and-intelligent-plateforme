@@ -357,7 +357,7 @@ async function main(): Promise<void> {
     ]);
     containerStarted = true;
     const publishedAddress = docker(['port', container, '8002/tcp']);
-    const portMatch = /^127\\.0\\.0\\.1:(\\d+)$/.exec(publishedAddress);
+    const portMatch = /^127\.0\.0\.1:(\d+)$/.exec(publishedAddress);
     if (!portMatch?.[1]) throw new Error('Le port Valhalla n’est pas publié uniquement sur 127.0.0.1.');
     const origin = `http://127.0.0.1:${portMatch[1]}`;
     serviceReadyMs = await waitForService(origin, container);
