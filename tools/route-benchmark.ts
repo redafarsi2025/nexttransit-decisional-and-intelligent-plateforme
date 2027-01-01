@@ -292,11 +292,14 @@ async function main(): Promise<void> {
     const effectiveConfigSha256 = await sha256(tempConfig);
     const pbfFiles = readdirSync(options.dataDirectory).filter((name) => name.endsWith('.osm.pbf'));
     const archive = join(options.dataDirectory, 'valhalla_tiles.tar');
-    const graphArchive = existsSync(archive) ? {
+    if (!existsSync(archive) || !statSync(archive).isFile()) {
+      throw new Error('Archive source valhalla_tiles.tar absente : la provenance du graphe doit être vérifiable.');
+    }
+    const graphArchive = {
       file: basename(archive),
       bytes: statSync(archive).size,
       sha256: await sha256(archive),
-    } : null;
+    };
     const osm = pbfFiles.length === 1 ? {
       file: pbfFiles[0] ?? '',
       bytes: statSync(join(options.dataDirectory, pbfFiles[0] ?? '')).size,
@@ -400,12 +403,22 @@ async function main(): Promise<void> {
   } catch (error) {
     failure = error;
   } finally {
-    if (sampler) await sampler.stop();
+    if (sampler) {
+      try {
+        await sampler.stop();
+      } catch {
+        // Une panne du collecteur de ressources ne doit pas empêcher l'arrêt du conteneur et du réseau.
+      }
+    }
     if (containerStarted) {
       try {
         docker(['stop', '--time', '5', container], 15_000);
       } catch {
-        // Le conteneur peut déjà être arrêté après une erreur de démarrage.
+        try {
+          docker(['rm', '--force', container], 15_000);
+        } catch {
+          // Le conteneur peut déjà avoir été supprimé après une erreur de démarrage.
+        }
       }
     }
     if (networkCreated) {
