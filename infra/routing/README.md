@@ -13,16 +13,18 @@ Cet outil prépare la preuve obligatoire avant toute intégration de Valhalla da
 
 ## Format du jeu de référence
 
-Le fichier JSON contient `name`, `createdAt` et vingt éléments `routes`. Exemple d'un élément :
+Le fichier JSON contient `name`, `createdAt` et vingt éléments `routes`. Chaque ligne porte un `scenario` (`urban`, `interurban`, `multi_wilaya`, `track_access`, `no_route` ou `imprecise_position`) et un `expectedOutcome` (`routable` ou `not_calculable`). La validation exige au minimum les scénarios urbain, interurbain, inter-wilayas, accès chantier, et un cas route absente ou position imprécise. Un accès chantier doit être classé `track` et les pistes sont évaluées séparément. Exemple d'un élément routable :
 
 ```json
 {
   "id": "R01",
   "category": "road",
+  "scenario": "interurban",
+  "expectedOutcome": "routable",
   "from": { "lat": 36.7538, "lon": 3.0588 },
   "to": { "lat": 35.6971, "lon": -0.6308 },
   "reference": {
-    "distanceKm": 0,
+    "distanceKm": 145.2,
     "source": "À REMPLACER PAR LA SOURCE INDÉPENDANTE",
     "method": "À REMPLACER PAR LA MÉTHODE DE MESURE",
     "measuredOn": "2027-01-01"
@@ -30,7 +32,7 @@ Le fichier JSON contient `name`, `createdAt` et vingt éléments `routes`. Exemp
 }
 ```
 
-Les valeurs ci-dessus illustrent uniquement la structure. **Elles ne sont pas une référence de distance validée** ; `distanceKm: 0` sera rejeté. Les catégories sont `road` (route ordinaire) ou `track` (piste/accès chantier). Les pistes sont rapportées séparément.
+Les valeurs ci-dessus illustrent uniquement la structure. **Elles ne constituent pas la référence réellement mesurée** ; remplacer coordonnées, distance, source, méthode et date par les preuves du jeu de terrain/public sélectionné. `distanceKm` doit rester positif pour un trajet `routable` ; pour `not_calculable`, écrire explicitement `null`. Les catégories sont `road` (route ordinaire) ou `track` (piste/accès chantier). Les pistes sont rapportées séparément.
 
 ## Exécution
 
@@ -42,18 +44,20 @@ pnpm route:benchmark -- \
   --config /srv/valhalla/custom_files/valhalla.json \
   --routes /srv/valhalla/benchmark.routes.json \
   --image ghcr.io/valhalla/valhalla-scripted@sha256:edd354d52d4200ef10baf88cb9954c08d10af5211a24fbcb295ecb6393d4ec27 \
+  --osm-date 2026-12-30 \
   --rounds 3 \
   --output /srv/valhalla/benchmark-report.json
 ```
 
 L'image doit déjà être présente localement ; l'outil utilise `--pull=never`. Le conteneur et son réseau Docker temporaire `internal` sont éphémères. Le port est publié uniquement sur `127.0.0.1` ; le réseau interne n'a pas de sortie Internet. La configuration source et le graphe sont montés en lecture seule. À la fin, le conteneur est arrêté et la configuration temporaire supprimée.
 
-Le premier passage chauffe le cache des tuiles ; les trois passages suivants fournissent les latences publiées. Le rapport contient les empreintes SHA-256 de la configuration, du PBF et de l'archive de tuiles (quand ces fichiers sont présents), les latences p50/p95/max, l'écart relatif médian, les trajets non calculables, les pistes séparées et les échantillons CPU/RAM du conteneur.
+Le premier passage chauffe le cache des tuiles ; les trois passages suivants fournissent les latences publiées. Le rapport contient la date source OSM fournie explicitement par `--osm-date`, les empreintes SHA-256 de la configuration, du fichier de vingt références, du PBF et de l'archive de tuiles, les latences p50/p95/max, l'écart relatif médian, les trajets non calculables, les pistes séparées et les échantillons CPU/RAM du conteneur.
 
 ## Interprétation
 
-- Un trajet non routable est `not_calculable`, jamais une distance de zéro.
-- Un échec HTTP/technique est distinct d'un trajet non calculable.
+- Un trajet attendu calculable mais rejeté par le moteur reste `not_calculable` et entre dans son dénominateur d'évaluation.
+- Un scénario `no_route` ou `imprecise_position` attendu non calculable est contrôlé séparément ; si le moteur lui calcule une distance, le rapport le signale comme inattendu.
+- Les erreurs HTTP/techniques ne sont classées non calculables que lorsque la réponse Valhalla identifie explicitement l'absence de route ; un autre 4xx reste une erreur technique.
 - Les seuils du document `docs/gate-0/12-seuils-de-validation.md` restent des propositions tant qu'ils n'ont pas été confirmés par Akram et Redha.
 - Le rapport indique toujours `REQUIRES_REDHA_REVIEW_AND_AKRAM_THRESHOLD_CONFIRMATION`. Il ne décide jamais automatiquement GO, GO avec limites ou NO-GO.
 - Le pic mémoire et la durée de construction du graphe doivent être repris du journal de génération déjà réalisé ; les requêtes seules ne permettent pas de reconstituer ces mesures.
