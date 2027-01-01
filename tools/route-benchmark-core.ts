@@ -140,6 +140,16 @@ function readRoute(
   return { id, category, scenario, expectedOutcome, from, to, reference: { distanceKm, source, method, measuredOn } };
 }
 
+export function isValhallaNoRoute(value: {
+  errorCode?: unknown;
+  tripStatus?: unknown;
+  message?: string;
+}): boolean {
+  const codes = [170, 171, '170', '171'];
+  if (codes.includes(value.errorCode as number | string) || codes.includes(value.tripStatus as number | string)) return true;
+  return /no suitable edges near location|no path could be found|no path found|no route found|no matching road|locations are in unconnected regions/i.test(value.message ?? '');
+}
+
 export function percentile(values: readonly number[], fraction: number): number | null {
   if (values.length === 0) return null;
   if (fraction < 0 || fraction > 1) throw new Error('Le percentile doit être compris entre 0 et 1.');
