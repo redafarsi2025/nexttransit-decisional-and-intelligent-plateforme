@@ -16,6 +16,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   accuracySummary,
+  edgeCaseSummary,
   timingSummary,
   validateDataset,
   type BenchmarkRoute,
@@ -359,16 +360,18 @@ async function main(): Promise<void> {
     if (!publishedAddress.startsWith('127.0.0.1:')) throw new Error('Le port Valhalla n’est pas publié uniquement sur 127.0.0.1.');
     serviceReadyMs = await waitForService(origin, container);
     sampler = startResourceSampler(container);
+    const allRoutes = [...dataset.routes, ...dataset.tracks, ...dataset.edgeCases];
 
     // Une première requête par trajet chauffe les tuiles ; elle est publiée séparément, pas dans les latences mesurées.
-    for (const route of dataset.routes) warmup.push(await routeRequest(origin, route, 0));
+    for (const route of allRoutes) warmup.push(await routeRequest(origin, route, 0));
     for (let round = 1; round <= options.rounds; round++) {
-      for (const route of dataset.routes) observations.push(await routeRequest(origin, route, round));
+      for (const route of allRoutes) observations.push(await routeRequest(origin, route, round));
     }
 
     const timing = timingSummary(observations);
-    const roadAccuracy = accuracySummary(dataset, observations, 'road');
-    const trackAccuracy = accuracySummary(dataset, observations, 'track');
+    const roadAccuracy = accuracySummary(dataset.routes, observations, 'road');
+    const trackAccuracy = accuracySummary(dataset.tracks, observations, 'track');
+    const edgeCases = edgeCaseSummary(dataset.edgeCases, observations);
     const resourceSamples = sampler.samples;
     await sampler.stop();
     sampler = null;
@@ -417,6 +420,7 @@ async function main(): Promise<void> {
       rounds: options.rounds,
       timing,
       accuracy: { road: roadAccuracy, track: trackAccuracy },
+      edgeCases,
       resources: {
         sampleCount: resourceSamples.length,
         peakCpuPercent: resourceSamples.length ? Math.max(...resourceSamples.map(({ cpuPercent }) => cpuPercent)) : null,
@@ -436,7 +440,7 @@ async function main(): Promise<void> {
     writeFileSync(options.output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
     chmodSync(options.output, 0o600);
     console.log(`Rapport créé : ${options.output}`);
-    console.log(`Routes : ${String(dataset.routes.length)} ; requêtes mesurées : ${String(observations.length)} ; non calculables : ${String(observations.filter(({ status }) => status === 'not_calculable').length)}`);
+    console.log(`Routes de référence : ${String(dataset.routes.length)} ; pistes : ${String(dataset.tracks.length)} ; cas limites : ${String(dataset.edgeCases.length)} ; requêtes mesurées : ${String(observations.length)}`);
     console.log(`Latence p50/p95/max : ${timing.p50Ms?.toFixed(1) ?? 'n/a'} / ${timing.p95Ms?.toFixed(1) ?? 'n/a'} / ${timing.maxMs?.toFixed(1) ?? 'n/a'} ms`);
     console.log(`Erreur relative médiane (routes) : ${roadAccuracy.medianAbsoluteRelativeErrorPercent?.toFixed(2) ?? 'n/a'} % ; calculables ${String(roadAccuracy.calculated)}/${String(roadAccuracy.requested)}`);
     console.log('Décision : revue technique et métier requise ; aucune intégration applicative autorisée par ce rapport seul.');
