@@ -135,7 +135,7 @@ describe('jeu de référence Valhalla 3.39', () => {
 
   it('preserves the full 20-road denominator when one reference route is not calculated', () => {
     const dataset = sampleDataset();
-    const observations: RouteObservation[] = dataset.routes.flatMap((route, index) => {
+    const observations: RouteObservation[] = dataset.routes.flatMap<RouteObservation>((route, index) => {
       if (index === 17) {
         return [{ routeId: route.id, round: 1, status: 'not_calculable', distanceKm: null, latencyMs: 80 }];
       }
