@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { freemem, loadavg, platform, release, tmpdir, totalmem } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   accuracySummary,
@@ -27,6 +27,7 @@ interface Options {
   configFile: string;
   routesFile: string;
   image: string;
+  osmDate: string;
   rounds: number;
   output: string;
 }
@@ -58,6 +59,11 @@ function optionsOf(args: string[]): Options {
   }
   const image = required('--image');
   if (!/@sha256:[a-f0-9]{64}$/.test(image)) throw new Error('--image doit être épinglée par digest SHA-256.');
+  const osmDate = required('--osm-date');
+  const parsedOsmDate = new Date(`${osmDate}T00:00:00Z`);
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(osmDate) || Number.isNaN(parsedOsmDate.getTime()) || parsedOsmDate.toISOString().slice(0, 10) !== osmDate) {
+    throw new Error('--osm-date doit être la date source OSM vérifiée au format AAAA-MM-JJ.');
+  }
   const dataDirectory = resolve(required('--data'));
   const configFile = resolve(required('--config'));
   const routesFile = resolve(required('--routes'));
@@ -65,8 +71,11 @@ function optionsOf(args: string[]): Options {
   if (!existsSync(dataDirectory) || !statSync(dataDirectory).isDirectory()) throw new Error('--data doit désigner un dossier existant.');
   if (!existsSync(configFile) || !statSync(configFile).isFile()) throw new Error('--config doit désigner un fichier existant.');
   if (!existsSync(routesFile) || !statSync(routesFile).isFile()) throw new Error('--routes doit désigner un fichier existant.');
-  if (output.startsWith(dataDirectory + '/')) throw new Error('Le rapport ne doit pas être écrit dans le dossier de données Valhalla monté en lecture seule.');
-  return { dataDirectory, configFile, routesFile, image, rounds, output };
+  const relativeOutput = relative(dataDirectory, output);
+  if (relativeOutput === '' || (!isAbsolute(relativeOutput) && relativeOutput !== '..' && !relativeOutput.startsWith(`..${sep}`))) {
+    throw new Error('Le rapport ne doit pas être écrit dans le dossier de données Valhalla monté en lecture seule.');
+  }
+  return { dataDirectory, configFile, routesFile, image, osmDate, rounds, output };
 }
 
 function docker(args: string[], timeout = 30_000): string {
@@ -148,7 +157,7 @@ function startResourceSampler(container: string) {
   return {
     samples,
     stop: async () => {
-      if (spawnFailure) throw new Error(`Lecture des ressources Docker impossible : ${spawnFailure.message}`);
+      if (spawnFailure) return;
       if (processStats.exitCode === null && processStats.signalCode === null) {
         processStats.kill('SIGTERM');
         await new Promise<void>((done) => processStats.once('close', () => done()));
@@ -257,7 +266,6 @@ async function main(): Promise<void> {
 
   const tempDirectory = mkdtempSync(join(tmpdir(), 'nexttransit-valhalla-benchmark-'));
   const tempConfig = join(tempDirectory, 'valhalla.json');
-  writeFileSync(tempConfig, JSON.stringify(config), { mode: 0o644 });
   const suffix = randomUUID().slice(0, 8);
   const container = `nt-valhalla-benchmark-${suffix}`;
   const network = `nt-valhalla-benchmark-${suffix}`;
@@ -274,6 +282,7 @@ async function main(): Promise<void> {
   let failure: unknown = null;
 
   try {
+    writeFileSync(tempConfig, JSON.stringify(config), { mode: 0o644 });
     containerImageId = docker(['image', 'inspect', '--format', '{{.Id}}', options.image]);
     const configSha256 = await sha256(options.configFile);
     const effectiveConfigSha256 = await sha256(tempConfig);
@@ -291,6 +300,7 @@ async function main(): Promise<void> {
     } : null;
     if (pbfFiles.length !== 1) throw new Error('Un seul fichier .osm.pbf source doit être présent dans le dossier de données pour prouver la provenance OSM.');
     const dataDirectoryBytes = directoryBytes(options.dataDirectory);
+    const routesFileSha256 = await sha256(options.routesFile);
 
     docker(['network', 'create', '--driver', 'bridge', '--internal', network]);
     networkCreated = true;
@@ -344,8 +354,13 @@ async function main(): Promise<void> {
         configSha256,
         effectiveConfigSha256,
         dataDirectoryBytes,
-        osm,
+        osm: osm ? { ...osm, sourceDate: options.osmDate } : null,
         graphArchive,
+        routesFile: basename(options.routesFile),
+        routesFileSha256,
+        downloadDurationMs: null,
+        graphBuildDurationMs: null,
+        graphBuildPeakMemoryBytes: null,
         serviceReadyMs,
         listener: publishedAddress,
         dockerNetwork: network,
@@ -368,7 +383,7 @@ async function main(): Promise<void> {
         'La distance absente ou non routable reste null ; elle ne devient jamais zéro.',
         'Les trajets de catégorie track sont évalués séparément des routes ordinaires.',
         'Les seuils du dossier 12 restent des propositions ; cet outil ne donne jamais automatiquement GO/NO-GO.',
-        'La génération du graphe et son pic mémoire doivent être documentés depuis le journal de construction existant.',
+        'Les durées de téléchargement et de génération du graphe, ainsi que son pic mémoire, restent à extraire des journaux d’origine ; elles sont nulles ici, jamais estimées.',
       ],
     };
     writeFileSync(options.output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
