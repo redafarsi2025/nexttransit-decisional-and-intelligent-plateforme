@@ -65,10 +65,12 @@ export function validateDataset(value: unknown): BenchmarkDataset {
   if (!Array.isArray(rows) || rows.length !== 20) {
     throw new Error('Le jeu de référence doit contenir exactement vingt trajets routiers ordinaires.');
   }
-  if (!Array.isArray(value['tracks']) || value['tracks'].length === 0) {
+  const trackRows = value['tracks'];
+  if (!Array.isArray(trackRows) || trackRows.length === 0) {
     throw new Error('Au moins une piste doit être décrite séparément.');
   }
-  if (!Array.isArray(value['edgeCases']) || value['edgeCases'].length === 0) {
+  const edgeCaseRows = value['edgeCases'];
+  if (!Array.isArray(edgeCaseRows) || edgeCaseRows.length === 0) {
     throw new Error('Au moins un cas limite de route absente ou de position imprécise est requis.');
   }
 
@@ -79,10 +81,10 @@ export function validateDataset(value: unknown): BenchmarkDataset {
       throw new Error(`Les vingt routes doivent couvrir le scénario ${scenario}.`);
     }
   }
-  const tracks = value['tracks'].map((row, index) =>
+  const tracks = trackRows.map((row, index) =>
     readRoute(row, index, ids, 'track', ['track_access'], 'routable'),
   );
-  const edgeCases = value['edgeCases'].map((row, index) => {
+  const edgeCases = edgeCaseRows.map((row, index) => {
     if (!isRecord(row)) throw new Error(`Cas limite ${index + 1} : objet invalide.`);
     const category = row['category'];
     if (category !== 'road' && category !== 'track') {
