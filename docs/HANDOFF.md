@@ -1,6 +1,18 @@
 # Passation
 
-État au 31/12/2026, heure d'Alger. Le travail passe de l'ordinateur du porteur au cloud. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+État au 01/01/2027, heure d'Alger. **GitHub est la référence.** À mettre à jour à la fin de chaque mission ; garder ce fichier court.
+
+## Cible MVP opérationnel — cadrage en branche, non fusionné
+
+La branche `mvp/operational-product-direction` synchronise `README.md`, `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`, `docs/gate-0/10-tableau-des-missions.md` et `docs/product/MVP_OPERATIONNEL_CIBLE.md`. **Aucun code applicatif, aucun service du VPS et aucune donnée n'ont été modifiés par ce cadrage.** La PR et le contrôle indépendant ne sont pas encore réalisés.
+
+Constats vérifiés dans `main` :
+- Les pages signup/login/recovery et endpoints d'authentification existent ; `infra/trial/Caddyfile` redirige toutefois la racine vers login et renvoie 403 sur signup/recovery.
+- Les trois tenants fictifs et chapitres de démonstration existent ; aucune route publique anonyme read-only n'a été identifiée. Les comptes `.demo.invalid` restent des comptes internes de démonstration, pas des identifiants publics.
+- Nodemailer existe ; configuration SMTP réelle non prouvée. La livraison durable et atomique des e-mails/événements reste le travail de l'étape 5.
+- Aucun déploiement ni test de production n'a été effectué dans ce cadrage.
+
+Le parcours public anonyme read-only est tracé comme exigence additionnelle du porteur, sans nouveau numéro de mission ni changement d'ordre. Les travaux non terminés restent ceux du plan : 3.39 (essai mesuré de vingt trajets), 3.45 avant pilote, 3.50/3.51 pendant pilote, 3.10 avant prédiction pneus du volet transport/logistique, puis validations de l'étape 4 et verrous de l'étape 5/document 13 selon le volet retenu.
 
 ## Où en est-on
 
