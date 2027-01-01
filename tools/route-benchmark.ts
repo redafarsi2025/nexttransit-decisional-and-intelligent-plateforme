@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import {
+  chmodSync,
   createReadStream,
   existsSync,
   mkdtempSync,
@@ -142,9 +143,12 @@ function startResourceSampler(container: string) {
     }
   });
   processStats.stderr.resume();
+  let spawnFailure: Error | null = null;
+  processStats.once('error', (error) => { spawnFailure = error; });
   return {
     samples,
     stop: async () => {
+      if (spawnFailure) throw new Error(`Lecture des ressources Docker impossible : ${spawnFailure.message}`);
       if (processStats.exitCode === null && processStats.signalCode === null) {
         processStats.kill('SIGTERM');
         await new Promise<void>((done) => processStats.once('close', () => done()));
@@ -285,7 +289,7 @@ async function main(): Promise<void> {
       bytes: statSync(join(options.dataDirectory, pbfFiles[0] ?? '')).size,
       sha256: await sha256(join(options.dataDirectory, pbfFiles[0] ?? '')),
     } : null;
-    if (pbfFiles.length > 1) throw new Error('Plusieurs fichiers .osm.pbf trouvés : sélectionnez un seul extrait Algérie.');
+    if (pbfFiles.length !== 1) throw new Error('Un seul fichier .osm.pbf source doit être présent dans le dossier de données pour prouver la provenance OSM.');
     const dataDirectoryBytes = directoryBytes(options.dataDirectory);
 
     docker(['network', 'create', '--driver', 'bridge', '--internal', network]);
@@ -303,6 +307,7 @@ async function main(): Promise<void> {
       '--security-opt', 'no-new-privileges',
       '--pids-limit', '128',
       '--volume', `${options.dataDirectory}:/data:ro`,
+      '--volume', `${options.dataDirectory}:/custom_files:ro`,
       '--volume', `${tempConfig}:/run/valhalla.json:ro`,
       '--entrypoint', 'valhalla_service',
       options.image,
@@ -367,6 +372,7 @@ async function main(): Promise<void> {
       ],
     };
     writeFileSync(options.output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
+    chmodSync(options.output, 0o600);
     console.log(`Rapport créé : ${options.output}`);
     console.log(`Routes : ${String(dataset.routes.length)} ; requêtes mesurées : ${String(observations.length)} ; non calculables : ${String(observations.filter(({ status }) => status === 'not_calculable').length)}`);
     console.log(`Latence p50/p95/max : ${timing.p50Ms?.toFixed(1) ?? 'n/a'} / ${timing.p95Ms?.toFixed(1) ?? 'n/a'} / ${timing.maxMs?.toFixed(1) ?? 'n/a'} ms`);
