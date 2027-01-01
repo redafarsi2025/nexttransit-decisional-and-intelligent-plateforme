@@ -18,6 +18,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
   accuracySummary,
   edgeCaseSummary,
+  isValhallaNoRoute,
   timingSummary,
   validateDataset,
   type BenchmarkRoute,
@@ -250,7 +251,7 @@ async function routeRequest(origin: string, route: BenchmarkRoute, round: number
     }
     const message = root?.['error'] ?? root?.['status_message'] ?? trip?.['status_message'] ?? root?.['status'] ?? tripStatus;
     const description = typeof message === 'string' ? message : '';
-    const notCalculable = isUnroutable(description);
+    const notCalculable = isValhallaNoRoute({ errorCode: root?.['error_code'], tripStatus, message: description });
     return {
       routeId: route.id,
       round,
@@ -271,9 +272,6 @@ async function routeRequest(origin: string, route: BenchmarkRoute, round: number
   }
 }
 
-function isUnroutable(message: string): boolean {
-  return /no suitable edges near location|no path could be found|no path found|no route found|no matching road/i.test(message);
-}
 
 function recordOf(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;
