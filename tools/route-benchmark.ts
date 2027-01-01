@@ -352,7 +352,7 @@ async function main(): Promise<void> {
       },
       observations,
       notes: [
-        'Écoute HTTP limitée à 127.0.0.1 ; aucun port publié dans Docker.',
+        'Port HTTP publié uniquement sur 127.0.0.1 ; réseau Docker temporaire interne sans sortie Internet.',
         'Le dossier de données et la configuration source sont montés en lecture seule.',
         'La distance absente ou non routable reste null ; elle ne devient jamais zéro.',
         'Les trajets de catégorie track sont évalués séparément des routes ordinaires.',
