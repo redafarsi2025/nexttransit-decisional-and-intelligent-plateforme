@@ -131,23 +131,6 @@ function hostSnapshot() {
   };
 }
 
-async function loopbackPort(): Promise<number> {
-  const { createServer } = await import('node:net');
-  const server = createServer();
-  await new Promise<void>((resolveReady, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolveReady());
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    server.close();
-    throw new Error('Impossible de réserver un port local.');
-  }
-  const { port } = address;
-  await new Promise<void>((resolveClosed, reject) => server.close((error) => error ? reject(error) : resolveClosed()));
-  return port;
-}
-
 function startResourceSampler(container: string) {
   const samples: ResourceSample[] = [];
   const processStats: ChildProcessWithoutNullStreams = spawn(
@@ -304,7 +287,6 @@ async function main(): Promise<void> {
   const httpd = recordOf(recordOf(config)?.['httpd']);
   const service = recordOf(httpd?.['service']);
   if (!service) throw new Error('Configuration Valhalla invalide : httpd.service est absent.');
-  const port = await loopbackPort();
   service['listen'] = 'tcp://*:8002';
 
   const tempDirectory = mkdtempSync(join(tmpdir(), 'nexttransit-valhalla-benchmark-'));
@@ -312,8 +294,7 @@ async function main(): Promise<void> {
   const suffix = randomUUID().slice(0, 8);
   const container = `nt-valhalla-benchmark-${suffix}`;
   const network = `nt-valhalla-benchmark-${suffix}`;
-  const origin = `http://127.0.0.1:${String(port)}`;
-  const startedAt = new Date().toISOString();
+    const startedAt = new Date().toISOString();
   const hostBefore = hostSnapshot();
   const diskBefore = diskSnapshot(options.dataDirectory);
   let containerStarted = false;
@@ -357,7 +338,7 @@ async function main(): Promise<void> {
       'run', '--detach', '--pull=never',
       '--name', container,
       '--network', network,
-      '--publish', `127.0.0.1:${String(port)}:8002`,
+      '--publish', '127.0.0.1::8002',
       '--read-only',
       '--tmpfs', '/tmp:rw,nosuid,nodev,size=128m',
       '--cap-drop', 'ALL',
@@ -376,7 +357,9 @@ async function main(): Promise<void> {
     ]);
     containerStarted = true;
     const publishedAddress = docker(['port', container, '8002/tcp']);
-    if (!publishedAddress.startsWith('127.0.0.1:')) throw new Error('Le port Valhalla n’est pas publié uniquement sur 127.0.0.1.');
+    const portMatch = /^127\\.0\\.0\\.1:(\\d+)$/.exec(publishedAddress);
+    if (!portMatch?.[1]) throw new Error('Le port Valhalla n’est pas publié uniquement sur 127.0.0.1.');
+    const origin = `http://127.0.0.1:${portMatch[1]}`;
     serviceReadyMs = await waitForService(origin, container);
     sampler = startResourceSampler(container);
     const allRoutes = [...dataset.routes, ...dataset.tracks, ...dataset.edgeCases];
