@@ -8,6 +8,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statfsSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -108,6 +109,16 @@ function directoryBytes(path: string): number {
     else if (entry.isFile()) total += statSync(fullPath).size;
   }
   return total;
+}
+
+function diskSnapshot(path: string) {
+  const fs = statfsSync(path);
+  return {
+    totalBytes: fs.blocks * fs.bsize,
+    usedBytes: (fs.blocks - fs.bfree) * fs.bsize,
+    freeBytes: fs.bfree * fs.bsize,
+    availableBytes: fs.bavail * fs.bsize,
+  };
 }
 
 function hostSnapshot() {
@@ -301,6 +312,7 @@ async function main(): Promise<void> {
   const origin = `http://127.0.0.1:${String(port)}`;
   const startedAt = new Date().toISOString();
   const hostBefore = hostSnapshot();
+  const diskBefore = diskSnapshot(options.dataDirectory);
   let containerStarted = false;
   let networkCreated = false;
   let sampler: ReturnType<typeof startResourceSampler> | null = null;
@@ -391,6 +403,7 @@ async function main(): Promise<void> {
       finishedAt: new Date().toISOString(),
       environment: {
         host: { before: hostBefore, after: hostSnapshot() },
+        disk: { before: diskBefore, after: diskSnapshot(options.dataDirectory) },
         node: process.version,
         dockerImage: options.image,
         dockerImageId: containerImageId,
