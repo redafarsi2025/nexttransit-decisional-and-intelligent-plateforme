@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import {
   createReadStream,
@@ -249,16 +249,19 @@ async function main(): Promise<void> {
   const service = recordOf(httpd?.['service']);
   if (!service) throw new Error('Configuration Valhalla invalide : httpd.service est absent.');
   const port = await loopbackPort();
-  service['listen'] = `tcp://127.0.0.1:${String(port)}`;
+  service['listen'] = 'tcp://*:8002';
 
   const tempDirectory = mkdtempSync(join(tmpdir(), 'nexttransit-valhalla-benchmark-'));
   const tempConfig = join(tempDirectory, 'valhalla.json');
   writeFileSync(tempConfig, JSON.stringify(config), { mode: 0o644 });
-  const container = `nt-valhalla-benchmark-${String(process.pid)}`;
+  const suffix = randomUUID().slice(0, 8);
+  const container = `nt-valhalla-benchmark-${suffix}`;
+  const network = `nt-valhalla-benchmark-${suffix}`;
   const origin = `http://127.0.0.1:${String(port)}`;
   const startedAt = new Date().toISOString();
   const hostBefore = hostSnapshot();
   let containerStarted = false;
+  let networkCreated = false;
   let sampler: ReturnType<typeof startResourceSampler> | null = null;
   let observations: RouteObservation[] = [];
   let warmup: RouteObservation[] = [];
@@ -284,10 +287,13 @@ async function main(): Promise<void> {
     if (pbfFiles.length > 1) throw new Error('Plusieurs fichiers .osm.pbf trouvés : sélectionnez un seul extrait Algérie.');
     const dataDirectoryBytes = directoryBytes(options.dataDirectory);
 
+    docker(['network', 'create', '--driver', 'bridge', '--internal', network]);
+    networkCreated = true;
     docker([
       'run', '--detach', '--rm', '--pull=never',
       '--name', container,
-      '--network', 'host',
+      '--network', network,
+      '--publish', `127.0.0.1:${String(port)}:8002`,
       '--read-only',
       '--tmpfs', '/tmp:rw,nosuid,nodev,size=128m',
       '--cap-drop', 'ALL',
@@ -331,6 +337,8 @@ async function main(): Promise<void> {
         graphArchive,
         serviceReadyMs,
         listener: `127.0.0.1:${String(port)}`,
+        dockerNetwork: network,
+        networkInternal: true,
       },
       dataset: { name: dataset.name, createdAt: dataset.createdAt, routes: dataset.routes },
       warmup,
@@ -367,6 +375,13 @@ async function main(): Promise<void> {
         docker(['stop', '--time', '5', container], 15_000);
       } catch {
         // Le conteneur peut déjà être arrêté après une erreur de démarrage.
+      }
+    }
+    if (networkCreated) {
+      try {
+        docker(['network', 'rm', network]);
+      } catch {
+        // Un réseau inutilisé peut déjà avoir été supprimé.
       }
     }
     rmSync(tempDirectory, { recursive: true, force: true });
