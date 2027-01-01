@@ -79,10 +79,11 @@ export function validateDataset(value: unknown): BenchmarkDataset {
     if (category !== 'road' && category !== 'track') {
       throw new Error(`Trajet ${id} : category doit être "road" ou "track".`);
     }
-    const scenario = row['scenario'];
-    if (typeof scenario !== 'string' || !scenarios.includes(scenario as RouteScenario)) {
+    const scenarioValue = row['scenario'];
+    if (typeof scenarioValue !== 'string' || !scenarios.includes(scenarioValue as RouteScenario)) {
       throw new Error(`Trajet ${id} : scénario absent ou inconnu.`);
     }
+    const scenario = scenarioValue as RouteScenario;
     if (scenario === 'track_access' && category !== 'track') {
       throw new Error(`Trajet ${id} : un accès chantier doit être classé track.`);
     }
@@ -166,13 +167,13 @@ export function accuracySummary(
 
     if (route.expectedOutcome === 'not_calculable') {
       if (routeDistance !== null) specialCasesUnexpectedlyCalculated += 1;
-      else if (routeObservations.some((one) => one.status === 'not_calculable')) specialCasesCorrectlyNotCalculable += 1;
+      else if (routeObservations.length > 0 && routeObservations.every((one) => one.status === 'not_calculable')) specialCasesCorrectlyNotCalculable += 1;
       else specialCasesFailed += 1;
       continue;
     }
 
     if (routeDistance === null) {
-      if (routeObservations.some((one) => one.status === 'not_calculable')) notCalculable += 1;
+      if (routeObservations.length > 0 && routeObservations.every((one) => one.status === 'not_calculable')) notCalculable += 1;
       else failed += 1;
       continue;
     }
