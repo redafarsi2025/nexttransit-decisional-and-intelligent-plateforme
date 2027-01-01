@@ -13,7 +13,13 @@ Cet outil prépare la preuve obligatoire avant toute intégration de Valhalla da
 
 ## Format du jeu de référence
 
-Le fichier JSON contient `name`, `createdAt` et vingt éléments `routes`. Chaque ligne porte un `scenario` (`urban`, `interurban`, `multi_wilaya`, `track_access`, `no_route` ou `imprecise_position`) et un `expectedOutcome` (`routable` ou `not_calculable`). La validation exige au minimum les scénarios urbain, interurbain, inter-wilayas, accès chantier, et un cas route absente ou position imprécise. Un accès chantier doit être classé `track` et les pistes sont évaluées séparément. Exemple d'un élément routable :
+Le fichier JSON contient quatre clés : `name`, `createdAt`, `routes`, `tracks` et `edgeCases`.
+
+- `routes` : exactement vingt routes ordinaires (`category: road`, `expectedOutcome: routable`). C'est le dénominateur du seuil de précision proposé de 18/20. Elles couvrent les scénarios `urban`, `interurban` et `multi_wilaya`.
+- `tracks` : un ou plusieurs accès de chantier (`category: track`, `scenario: track_access`, `expectedOutcome: routable`). Ils sont mesurés et rapportés séparément ; ils ne sont pas ajoutés au dénominateur 20.
+- `edgeCases` : un ou plusieurs cas de route absente ou de position imprécise (`scenario: no_route` ou `imprecise_position`, `expectedOutcome: not_calculable`, `reference.distanceKm: null`). Ils testent le comportement « non calculable » sans diminuer les vingt références routières.
+
+Chaque élément porte sa source, sa méthode et sa date de référence. Exemple d'une route ordinaire :
 
 ```json
 {
@@ -32,7 +38,7 @@ Le fichier JSON contient `name`, `createdAt` et vingt éléments `routes`. Chaqu
 }
 ```
 
-Les valeurs ci-dessus illustrent uniquement la structure. **Elles ne constituent pas la référence réellement mesurée** ; remplacer coordonnées, distance, source, méthode et date par les preuves du jeu de terrain/public sélectionné. `distanceKm` doit rester positif pour un trajet `routable` ; pour `not_calculable`, écrire explicitement `null`. Les catégories sont `road` (route ordinaire) ou `track` (piste/accès chantier). Les pistes sont rapportées séparément.
+Les valeurs ci-dessus illustrent uniquement la structure. **Elles ne constituent pas la référence réellement mesurée** ; remplacer coordonnées, distance, source, méthode et date par les preuves du jeu de terrain/public sélectionné. Une route ou une piste `routable` exige une distance positive. Chaque cas limite `not_calculable` exige `distanceKm: null`. Les trois groupes ont des identifiants uniques entre eux.
 
 ## Exécution
 
@@ -52,12 +58,13 @@ pnpm route:benchmark -- \
 
 L'image doit déjà être présente localement ; l'outil utilise `--pull=never`. Le conteneur et son réseau Docker temporaire `internal` sont éphémères. Le port est publié uniquement sur `127.0.0.1` ; le réseau interne n'a pas de sortie Internet. La configuration source et le graphe sont montés en lecture seule. À la fin, le conteneur est arrêté et la configuration temporaire supprimée.
 
-Le premier passage chauffe le cache des tuiles ; les trois passages suivants fournissent les latences publiées. Le rapport contient la date source OSM fournie explicitement par `--osm-date`, les empreintes SHA-256 de la configuration, du fichier de vingt références, du PBF et de l'archive de tuiles, les latences p50/p95/max, l'écart relatif médian, les trajets non calculables, les pistes séparées et les échantillons CPU/RAM du conteneur. Il consigne aussi le statut de la requête invalide, l'état de santé après cette requête, le délai de redémarrage et une requête témoin après redémarrage.
+Le premier passage chauffe le cache des tuiles ; les trois passages suivants fournissent les latences publiées. Le rapport contient la date source OSM fournie explicitement par `--osm-date`, les empreintes SHA-256 de la configuration, du fichier de vingt références, du PBF et de l'archive de tuiles, les latences p50/p95/max, l'écart relatif médian sur les vingt routes ordinaires, les résultats des pistes dans un indicateur distinct, les cas limites dans un troisième indicateur et les échantillons CPU/RAM du conteneur. Il consigne aussi le statut de la requête invalide, l'état de santé après cette requête, le délai de redémarrage et une requête témoin après redémarrage.
 
 ## Interprétation
 
-- Un trajet attendu calculable mais rejeté par le moteur reste `not_calculable` et entre dans son dénominateur d'évaluation.
-- Un scénario `no_route` ou `imprecise_position` attendu non calculable est contrôlé séparément ; si le moteur lui calcule une distance, le rapport le signale comme inattendu.
+- Les vingt routes ordinaires attendues calculables forment toujours le dénominateur du seuil proposé 18/20. Une route rejetée par le moteur reste dans ce dénominateur avec le résultat `not_calculable`.
+- Les pistes sont évaluées séparément des vingt routes ordinaires.
+- Les scénarios `no_route` ou `imprecise_position` sont contrôlés à part ; si le moteur leur calcule une distance alors que le référentiel attend `not_calculable`, le rapport le signale comme inattendu.
 - Les erreurs HTTP/techniques ne sont classées non calculables que lorsque la réponse Valhalla identifie explicitement l'absence de route ; un autre 4xx reste une erreur technique.
 - Les seuils du document `docs/gate-0/12-seuils-de-validation.md` restent des propositions tant qu'ils n'ont pas été confirmés par Akram et Redha.
 - Le rapport indique toujours `REQUIRES_REDHA_REVIEW_AND_AKRAM_THRESHOLD_CONFIRMATION`. Il ne décide jamais automatiquement GO, GO avec limites ou NO-GO.
