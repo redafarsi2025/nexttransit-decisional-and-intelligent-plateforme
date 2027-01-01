@@ -228,7 +228,7 @@ async function routeRequest(origin: string, route: BenchmarkRoute, round: number
     }
     const message = recordOf(value)?.['error'] ?? recordOf(value)?.['status'];
     const description = typeof message === 'string' ? message : '';
-    const notCalculable = !response.ok && response.status >= 400 && response.status < 500;
+    const notCalculable = isUnroutable(description);
     return {
       routeId: route.id,
       round,
@@ -247,6 +247,10 @@ async function routeRequest(origin: string, route: BenchmarkRoute, round: number
       errorCode: error instanceof Error ? error.name : 'UNKNOWN',
     };
   }
+}
+
+function isUnroutable(message: string): boolean {
+  return /no suitable edges near location|no path could be found|no path found|no route found|no matching road/i.test(message);
 }
 
 function recordOf(value: unknown): Record<string, unknown> | null {
