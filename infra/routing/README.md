@@ -46,7 +46,7 @@ pnpm route:benchmark -- \
   --output /srv/valhalla/benchmark-report.json
 ```
 
-L'image doit déjà être présente localement ; l'outil utilise `--pull=never`. Le conteneur est éphémère, démarre le serveur sur une adresse IPv4 de boucle locale et ne publie aucun port Docker. La configuration originale et le graphe sont montés en lecture seule. À la fin, le conteneur est arrêté et la configuration temporaire supprimée.
+L'image doit déjà être présente localement ; l'outil utilise `--pull=never`. Le conteneur et son réseau Docker temporaire `internal` sont éphémères. Le port est publié uniquement sur `127.0.0.1` ; le réseau interne n'a pas de sortie Internet. La configuration source et le graphe sont montés en lecture seule. À la fin, le conteneur est arrêté et la configuration temporaire supprimée.
 
 Le premier passage chauffe le cache des tuiles ; les trois passages suivants fournissent les latences publiées. Le rapport contient les empreintes SHA-256 de la configuration, du PBF et de l'archive de tuiles (quand ces fichiers sont présents), les latences p50/p95/max, l'écart relatif médian, les trajets non calculables, les pistes séparées et les échantillons CPU/RAM du conteneur.
 
