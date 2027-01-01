@@ -306,7 +306,7 @@ async function main(): Promise<void> {
   const warmup: RouteObservation[] = [];
   let serviceReadyMs: number;
   let containerImageId: string;
-  let failure: unknown = null;
+  let failure: Error | null = null;
 
   try {
     writeFileSync(tempConfig, JSON.stringify(config), { mode: 0o644 });
