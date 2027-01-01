@@ -67,7 +67,7 @@ Le premier passage chauffe le cache des tuiles ; les trois passages suivants fou
 - Les scénarios `no_route` ou `imprecise_position` sont contrôlés à part ; si le moteur leur calcule une distance alors que le référentiel attend `not_calculable`, le rapport le signale comme inattendu.
 - Les erreurs HTTP/techniques ne sont classées non calculables que lorsque la réponse Valhalla identifie explicitement l'absence de route ; un autre 4xx reste une erreur technique.
 - Les seuils du document `docs/gate-0/12-seuils-de-validation.md` restent des propositions tant qu'ils n'ont pas été confirmés par Akram et Redha.
-- Le rapport indique toujours `REQUIRES_REDHA_REVIEW_AND_AKRAM_THRESHOLD_CONFIRMATION`. Il ne décide jamais automatiquement GO, GO avec limites ou NO-GO.
+- Le rapport indique toujours `REQUIRES_REDHA_REVIEW_AND_AKRAM_THRESHOLD_CONFIRMATION`. Il ne décide jamais automatiquement GO, GO avec limites ou NO-GO. Les durées de téléchargement et de génération du graphe ainsi que le pic RAM de génération restent `null` tant qu'elles n'ont pas été extraites des journaux historiques.
 - Le pic mémoire et la durée de construction du graphe doivent être repris du journal de génération déjà réalisé ; les requêtes seules ne permettent pas de reconstituer ces mesures.
 - Le rapport peut contenir les coordonnées des points publics de référence. Le conserver dans le dossier de preuve approprié et ne pas le committer automatiquement dans le dépôt.
 
