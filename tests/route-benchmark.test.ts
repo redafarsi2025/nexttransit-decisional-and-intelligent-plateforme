@@ -39,7 +39,9 @@ describe('jeu de référence Valhalla 3.39', () => {
     const duplicate = { ...valid, routes: [...valid.routes.slice(0, 19), valid.routes[0]] };
     expect(() => validateDataset(duplicate)).toThrow('dupliqué');
     const invalidCoordinate = structuredClone(valid);
-    invalidCoordinate.routes[0]!.from.lat = 91;
+    const first = invalidCoordinate.routes[0];
+    if (!first) throw new Error('Fixture route absente.');
+    first.from.lat = 91;
     expect(() => validateDataset(invalidCoordinate)).toThrow('hors limites');
   });
 
@@ -63,8 +65,10 @@ describe('jeu de référence Valhalla 3.39', () => {
 
   it('separates tracks from ordinary roads', () => {
     const dataset = sampleDataset();
+    const trackRoute = dataset.routes[19];
+    if (!trackRoute) throw new Error('Trajet piste absent.');
     const observation: RouteObservation = {
-      routeId: dataset.routes[19]!.id,
+      routeId: trackRoute.id,
       round: 1,
       status: 'ok',
       distanceKm: 15,
