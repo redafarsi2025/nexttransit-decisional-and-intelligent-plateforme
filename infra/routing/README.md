@@ -44,7 +44,7 @@ pnpm route:benchmark -- \
   --config /srv/valhalla/custom_files/valhalla.json \
   --routes /srv/valhalla/benchmark.routes.json \
   --image ghcr.io/valhalla/valhalla-scripted@sha256:edd354d52d4200ef10baf88cb9954c08d10af5211a24fbcb295ecb6393d4ec27 \
-  --osm-date "$OSM_DATE_VERIFIED" \\
+  --osm-date "$OSM_DATE_VERIFIED" \
   --rounds 3 \
   --output /srv/valhalla/benchmark-report.json
 ```
