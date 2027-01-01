@@ -8,6 +8,8 @@ Plateforme d'intelligence opérationnelle et décisionnelle, multi-tenant et mul
 - **Accéder à NextTransit** : inscription réelle, vérification e-mail, création d'organisation, connexion et fonctions métier.
 - **Consulter la démonstration** : consultation sans compte obligatoire, sur données exclusivement fictives et isolées des organisations réelles.
 
+**Attention — cible attendue, non encore opérationnelle sur le VPS :** le Caddy actuellement documenté redirige `/` vers `/fr/login` et renvoie 403 sur les pages et API signup/recovery. Le frontend et les endpoints d'authentification existent déjà, mais l'installation les masque encore. Aucune route publique anonyme en lecture seule pour la démonstration n'a été identifiée. Ne pas présenter ces deux parcours comme disponibles avant correction, tests et déploiement validé.
+
 La cible, les exigences d'acceptation et l'ordre de réalisation sont définis dans [MVP opérationnel — cible produit et déploiement](docs/product/MVP_OPERATIONNEL_CIBLE.md).
 
 **État du développement au 31/12/2026 :** étapes 0, 1 et 2 terminées ; étape 3 en cours. Les missions 3.46 à 3.49 et les deux parties de la 3.44 (Flespi puis Traccar) sont fusionnées dans main. Les validations indépendantes et visuelles encore ouvertes sont recensées dans [Passation](docs/HANDOFF.md) et les fiches de mission.
