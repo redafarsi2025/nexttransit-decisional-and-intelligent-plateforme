@@ -90,7 +90,7 @@ export function validateDataset(value: unknown): BenchmarkDataset {
     if (category !== 'road' && category !== 'track') {
       throw new Error(`Cas limite ${String(index + 1)} : category doit être road ou track.`);
     }
-    return readRoute(row, index, ids, category as RouteCategory, ['no_route', 'imprecise_position'], 'not_calculable');
+    return readRoute(row, index, ids, category, ['no_route', 'imprecise_position'], 'not_calculable');
   });
 
   return { name, createdAt, routes, tracks, edgeCases };
@@ -137,7 +137,7 @@ function readRoute(
   const source = nonBlank(reference['source'], `Trajet ${id}, source de référence`);
   const method = nonBlank(reference['method'], `Trajet ${id}, méthode de référence`);
   const measuredOn = validDate(reference['measuredOn'], `Trajet ${id}, date de référence`);
-  return { id, category, scenario, expectedOutcome, from, to, reference: { distanceKm, source, method, measuredOn } };
+  return { id, category: expectedCategory, scenario, expectedOutcome, from, to, reference: { distanceKm, source, method, measuredOn } };
 }
 
 export function isValhallaNoRoute(value: {
@@ -145,8 +145,9 @@ export function isValhallaNoRoute(value: {
   tripStatus?: unknown;
   message?: string;
 }): boolean {
-  const codes = [170, 171, '170', '171'];
-  if (codes.includes(value.errorCode as number | string) || codes.includes(value.tripStatus as number | string)) return true;
+  const isNoRouteCode = (code: unknown): boolean =>
+    code === 170 || code === 171 || code === '170' || code === '171';
+  if (isNoRouteCode(value.errorCode) || isNoRouteCode(value.tripStatus)) return true;
   return /no suitable edges near location|no path could be found|no path found|no route found|no matching road|locations are in unconnected regions/i.test(value.message ?? '');
 }
 
