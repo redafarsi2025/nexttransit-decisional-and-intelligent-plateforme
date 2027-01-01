@@ -52,7 +52,7 @@ pnpm route:benchmark -- \
 
 L'image doit déjà être présente localement ; l'outil utilise `--pull=never`. Le conteneur et son réseau Docker temporaire `internal` sont éphémères. Le port est publié uniquement sur `127.0.0.1` ; le réseau interne n'a pas de sortie Internet. La configuration source et le graphe sont montés en lecture seule. À la fin, le conteneur est arrêté et la configuration temporaire supprimée.
 
-Le premier passage chauffe le cache des tuiles ; les trois passages suivants fournissent les latences publiées. Le rapport contient la date source OSM fournie explicitement par `--osm-date`, les empreintes SHA-256 de la configuration, du fichier de vingt références, du PBF et de l'archive de tuiles, les latences p50/p95/max, l'écart relatif médian, les trajets non calculables, les pistes séparées et les échantillons CPU/RAM du conteneur.
+Le premier passage chauffe le cache des tuiles ; les trois passages suivants fournissent les latences publiées. Le rapport contient la date source OSM fournie explicitement par `--osm-date`, les empreintes SHA-256 de la configuration, du fichier de vingt références, du PBF et de l'archive de tuiles, les latences p50/p95/max, l'écart relatif médian, les trajets non calculables, les pistes séparées et les échantillons CPU/RAM du conteneur. Il consigne aussi le statut de la requête invalide, l'état de santé après cette requête, le délai de redémarrage et une requête témoin après redémarrage.
 
 ## Interprétation
 
