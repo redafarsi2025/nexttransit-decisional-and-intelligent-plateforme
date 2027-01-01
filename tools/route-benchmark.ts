@@ -272,6 +272,7 @@ async function main(): Promise<void> {
   try {
     containerImageId = docker(['image', 'inspect', '--format', '{{.Id}}', options.image]);
     const configSha256 = await sha256(options.configFile);
+    const effectiveConfigSha256 = await sha256(tempConfig);
     const pbfFiles = readdirSync(options.dataDirectory).filter((name) => name.endsWith('.osm.pbf'));
     const archive = join(options.dataDirectory, 'valhalla_tiles.tar');
     const graphArchive = existsSync(archive) ? {
@@ -289,6 +290,8 @@ async function main(): Promise<void> {
 
     docker(['network', 'create', '--driver', 'bridge', '--internal', network]);
     networkCreated = true;
+    const internalNetwork = docker(['network', 'inspect', '--format', '{{.Internal}}', network]);
+    if (internalNetwork !== 'true') throw new Error('Le réseau Docker du benchmark ne confirme pas Internal=true.');
     docker([
       'run', '--detach', '--rm', '--pull=never',
       '--name', container,
@@ -306,6 +309,8 @@ async function main(): Promise<void> {
       '/run/valhalla.json',
     ]);
     containerStarted = true;
+    const publishedAddress = docker(['port', container, '8002/tcp']);
+    if (!publishedAddress.startsWith('127.0.0.1:')) throw new Error('Le port Valhalla n’est pas publié uniquement sur 127.0.0.1.');
     serviceReadyMs = await waitForService(origin, container);
     sampler = startResourceSampler(container);
 
@@ -332,13 +337,14 @@ async function main(): Promise<void> {
         dockerImageId: containerImageId,
         configFile: basename(options.configFile),
         configSha256,
+        effectiveConfigSha256,
         dataDirectoryBytes,
         osm,
         graphArchive,
         serviceReadyMs,
-        listener: `127.0.0.1:${String(port)}`,
+        listener: publishedAddress,
         dockerNetwork: network,
-        networkInternal: true,
+        networkInternal: internalNetwork === 'true',
       },
       dataset: { name: dataset.name, createdAt: dataset.createdAt, routes: dataset.routes },
       warmup,
