@@ -39,9 +39,10 @@ interface ResourceSample {
 
 function optionsOf(args: string[]): Options {
   const values = new Map<string, string>();
-  for (let index = 0; index < args.length; index += 2) {
-    const key = args[index];
-    const value = args[index + 1];
+  const input = args[0] === '--' ? args.slice(1) : args;
+  for (let index = 0; index < input.length; index += 2) {
+    const key = input[index];
+    const value = input[index + 1];
     if (!key?.startsWith('--') || !value || value.startsWith('--')) {
       throw new Error('Arguments attendus : --data, --config, --routes, --image ; --rounds et --output sont facultatifs.');
     }
