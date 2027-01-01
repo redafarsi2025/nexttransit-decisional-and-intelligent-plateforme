@@ -13,7 +13,7 @@ Cet outil prépare la preuve obligatoire avant toute intégration de Valhalla da
 
 ## Format du jeu de référence
 
-Le fichier JSON contient quatre clés : `name`, `createdAt`, `routes`, `tracks` et `edgeCases`.
+Le fichier JSON contient cinq clés : `name`, `createdAt`, `routes`, `tracks` et `edgeCases`.
 
 - `routes` : exactement vingt routes ordinaires (`category: road`, `expectedOutcome: routable`). C'est le dénominateur du seuil de précision proposé de 18/20. Elles couvrent les scénarios `urban`, `interurban` et `multi_wilaya`.
 - `tracks` : un ou plusieurs accès de chantier (`category: track`, `scenario: track_access`, `expectedOutcome: routable`). Ils sont mesurés et rapportés séparément ; ils ne sont pas ajoutés au dénominateur 20.
@@ -56,7 +56,7 @@ pnpm route:benchmark -- \
   --output /srv/valhalla/benchmark-report.json
 ```
 
-L'image doit déjà être présente localement ; l'outil utilise `--pull=never`. Le conteneur et son réseau Docker temporaire `internal` sont éphémères. Le port est publié uniquement sur `127.0.0.1` ; le réseau interne n'a pas de sortie Internet. La configuration source et le graphe sont montés en lecture seule. À la fin, le conteneur est arrêté et la configuration temporaire supprimée.
+L'image doit déjà être présente localement ; l'outil utilise `--pull=never`. Le conteneur est plafonné à 2 CPU et 4 Gio de RAM (sans swap supplémentaire), comme garde-fou pour les services existants ; ce sont des limites d'essai, pas des seuils de performance. Son réseau Docker temporaire `internal` est éphémère. Le port est publié uniquement sur `127.0.0.1` ; le réseau interne n'a pas de sortie Internet. La configuration source et le graphe sont montés en lecture seule. À la fin, le conteneur, le réseau et la configuration temporaire sont supprimés.
 
 Le premier passage chauffe le cache des tuiles ; les trois passages suivants fournissent les latences publiées. Le rapport contient la date source OSM fournie explicitement par `--osm-date`, les empreintes SHA-256 de la configuration, du fichier de vingt références, du PBF et de l'archive de tuiles, les latences p50/p95/max, l'écart relatif médian sur les vingt routes ordinaires, les résultats des pistes dans un indicateur distinct, les cas limites dans un troisième indicateur et les échantillons CPU/RAM du conteneur. Il consigne aussi le statut de la requête invalide, l'état de santé après cette requête, le délai de redémarrage et une requête témoin après redémarrage.
 
@@ -68,7 +68,6 @@ Le premier passage chauffe le cache des tuiles ; les trois passages suivants fou
 - Les erreurs HTTP/techniques ne sont classées non calculables que lorsque la réponse Valhalla identifie explicitement l'absence de route ; un autre 4xx reste une erreur technique.
 - Les seuils du document `docs/gate-0/12-seuils-de-validation.md` restent des propositions tant qu'ils n'ont pas été confirmés par Akram et Redha.
 - Le rapport indique toujours `REQUIRES_REDHA_REVIEW_AND_AKRAM_THRESHOLD_CONFIRMATION`. Il ne décide jamais automatiquement GO, GO avec limites ou NO-GO. Les durées de téléchargement et de génération du graphe ainsi que le pic RAM de génération restent `null` tant qu'elles n'ont pas été extraites des journaux historiques.
-- Le pic mémoire et la durée de construction du graphe doivent être repris du journal de génération déjà réalisé ; les requêtes seules ne permettent pas de reconstituer ces mesures.
 - Le rapport peut contenir les coordonnées des points publics de référence. Le conserver dans le dossier de preuve approprié et ne pas le committer automatiquement dans le dépôt.
 
 Référence amont : [documentation officielle Valhalla](https://valhalla.github.io/valhalla/), notamment le service HTTP `/status` et l'action `/route`.
