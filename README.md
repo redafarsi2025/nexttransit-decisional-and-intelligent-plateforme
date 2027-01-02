@@ -60,6 +60,7 @@ Une nouvelle table se déclare dans database/isolation.json, dans la même livra
 | [Passation](docs/HANDOFF.md) | État du travail, à lire en premier |
 | [Document de référence maître](docs/reference/NEXTTRANSIT_DOCUMENT_REFERENCE_MAITRE_v1.0_12.2027.md) | Référence du projet |
 | [Plan de développement](docs/gate-0/PLAN_DE_DEVELOPPEMENT.md) | Étapes et accords |
+| [Plan de transformation de l'expérience produit](docs/design/PLAN_TRANSFORMATION_EXPERIENCE_PRODUIT.md) | Navigation horizontale, identité visuelle, centre de commandement, phases et critères de validation ; proposition documentaire sans modification du code |
 | [Qualification Valhalla 3.39](infra/routing/README.md) | Essai préalable, réseau Docker interne, rapport des vingt trajets |
 | [Suivi du cadrage](docs/gate-0/GATE_0_DOSSIER_DE_SUIVI.md) | Décisions et livrables |
 | [Schéma du noyau](docs/gate-0/01-schema-noyau.md) | Données |
