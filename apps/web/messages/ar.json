@@ -4578,19 +4578,17 @@
     "allPlaced": "كل مواقعكم على الخريطة.",
     "cannotPlace": "يحدّد مسؤول الحظيرة المواقع على الخريطة.",
     "credit": "© OpenStreetMap",
-    "overview": {
-      "title": "نظرة تشغيلية",
-      "scope": "مؤشرات محسوبة من المواقع المتاحة لدوركم.",
-      "sites": "المواقع",
-      "placed": "{placed} محدد · {unplaced} بحاجة إلى تحديد",
-      "equipment": "المعدّات التابعة",
-      "stopped": "متوقفة: {count}",
-      "transfers": "قيد النقل",
-      "transferHint": "عمليات نقل لم يُؤكّد استلامها بعد",
-      "alerts": "التنبيهات المفتوحة الظاهرة",
-      "alertsPartial": "رؤية جزئية · {count} مواقع مخفية وفق صلاحياتكم",
-      "alertsComplete": "في المواقع التي يمكنكم الاطلاع عليها"
-    }
+    "overviewTitle": "نظرة تشغيلية",
+    "overviewScope": "مؤشرات محسوبة من المواقع المتاحة لدوركم.",
+    "overviewSites": "المواقع",
+    "overviewPlaced": "{placed} محدد · {unplaced} بحاجة إلى تحديد",
+    "overviewEquipment": "المعدّات التابعة",
+    "overviewStopped": "متوقفة: {count}",
+    "overviewTransfers": "قيد النقل",
+    "overviewTransferHint": "عمليات نقل لم يُؤكّد استلامها بعد",
+    "overviewAlerts": "التنبيهات المفتوحة الظاهرة",
+    "overviewAlertsPartial": "رؤية جزئية · {count} مواقع مخفية وفق صلاحياتكم",
+    "overviewAlertsComplete": "في المواقع التي يمكنكم الاطلاع عليها"
   },
   "Positions": {
     "lead": "تُظهر العلامة البرتقالية آخر موقع وصل من جهاز تحديد المواقع، وتصبح رمادية عندما تكون الإشارة قديمة. وتبقى بقية المعدّات معروضة في مواقعها المسجّلة.",
