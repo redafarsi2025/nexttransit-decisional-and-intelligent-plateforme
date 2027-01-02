@@ -4578,19 +4578,17 @@
     "allPlaced": "All your sites are on the map.",
     "cannotPlace": "The fleet manager places sites on the map.",
     "credit": "© OpenStreetMap",
-    "overview": {
-      "title": "Operational overview",
-      "scope": "Indicators calculated from sites available to your role.",
-      "sites": "Sites",
-      "placed": "{placed} placed · {unplaced} to place",
-      "equipment": "Assigned equipment",
-      "stopped": "{count} stopped",
-      "transfers": "In transfer",
-      "transferHint": "Transfers not yet received",
-      "alerts": "Visible open alerts",
-      "alertsPartial": "Partial visibility · {count} sites hidden by your permissions",
-      "alertsComplete": "Across sites you can access"
-    }
+    "overviewTitle": "Operational overview",
+    "overviewScope": "Indicators calculated from sites available to your role.",
+    "overviewSites": "Sites",
+    "overviewPlaced": "{placed} placed · {unplaced} to place",
+    "overviewEquipment": "Assigned equipment",
+    "overviewStopped": "{count} stopped",
+    "overviewTransfers": "In transfer",
+    "overviewTransferHint": "Transfers not yet received",
+    "overviewAlerts": "Visible open alerts",
+    "overviewAlertsPartial": "Partial visibility · {count} sites hidden by your permissions",
+    "overviewAlertsComplete": "Across sites you can access"
   },
   "Positions": {
     "lead": "An orange marker shows the last position received from a GPS device; it turns grey when the signal is old. Other equipment stays shown on its recorded site.",
