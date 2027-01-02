@@ -4577,7 +4577,20 @@
     "noSite": "Aucun site à montrer : votre entreprise n'en a pas encore, ou votre rôle n'en couvre aucun.",
     "allPlaced": "Tous vos sites sont sur la carte.",
     "cannotPlace": "Le responsable du parc place les sites sur la carte.",
-    "credit": "© OpenStreetMap"
+    "credit": "© OpenStreetMap",
+    "overview": {
+      "title": "Vue opérationnelle",
+      "scope": "Indicateurs calculés sur les sites accessibles à votre rôle.",
+      "sites": "Sites",
+      "placed": "{placed} placés · {unplaced} à placer",
+      "equipment": "Équipements rattachés",
+      "stopped": "{count} à l’arrêt",
+      "transfers": "En transfert",
+      "transferHint": "Transferts non encore réceptionnés",
+      "alerts": "Alertes ouvertes visibles",
+      "alertsPartial": "Visibilité partielle · {count} sites masqués par vos droits",
+      "alertsComplete": "Sur les sites que vous pouvez consulter"
+    }
   },
   "Positions": {
     "lead": "Un repère orange montre la dernière position reçue d'un boîtier GPS ; il devient gris quand le signal est ancien. Les autres équipements restent montrés sur leur site enregistré.",
