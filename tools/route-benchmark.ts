@@ -19,6 +19,7 @@ import {
   accuracySummary,
   edgeCaseSummary,
   isValhallaNoRoute,
+  internalValhallaOrigin,
   timingSummary,
   validateDataset,
   type BenchmarkRoute,
@@ -340,7 +341,6 @@ async function main(): Promise<void> {
       'run', '--detach', '--pull=never',
       '--name', container,
       '--network', network,
-      '--publish', '127.0.0.1::8002',
       '--read-only',
       '--tmpfs', '/tmp:rw,nosuid,nodev,size=128m',
       '--cap-drop', 'ALL',
@@ -358,10 +358,10 @@ async function main(): Promise<void> {
       '/run/valhalla.json',
     ]);
     containerStarted = true;
-    const publishedAddress = docker(['port', container, '8002/tcp']);
-    const portMatch = /^127\.0\.0\.1:(\d+)$/.exec(publishedAddress);
-    if (!portMatch?.[1]) throw new Error('Le port Valhalla n’est pas publié uniquement sur 127.0.0.1.');
-    const origin = `http://127.0.0.1:${portMatch[1]}`;
+    const containerAddress = docker([
+      'inspect', '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', container,
+    ]);
+    const origin = internalValhallaOrigin(containerAddress);
     serviceReadyMs = await waitForService(origin, container);
     sampler = startResourceSampler(container);
     const allRoutes = [...dataset.routes, ...dataset.tracks, ...dataset.edgeCases];
@@ -417,7 +417,7 @@ async function main(): Promise<void> {
         serviceHealthyAfterInvalidRequest,
         restartReadyMs,
         postRestartSample,
-        listener: publishedAddress,
+        listener: `${containerAddress}:8002 (réseau Docker interne, aucun port publié sur l’hôte)`,
         dockerNetwork: network,
         networkInternal: true,
       },
@@ -440,7 +440,7 @@ async function main(): Promise<void> {
       },
       observations,
       notes: [
-        'Port HTTP publié uniquement sur 127.0.0.1 ; réseau Docker temporaire interne sans sortie Internet.',
+        'Aucun port publié sur l’hôte ; le processus de benchmark joint l’IPv4 privée du conteneur sur le réseau Docker Internal=true.',
         'Le dossier de données et la configuration source sont montés en lecture seule.',
         'La distance absente ou non routable reste null ; elle ne devient jamais zéro.',
         'Les trajets de catégorie track sont évalués séparément des routes ordinaires.',
