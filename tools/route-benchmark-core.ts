@@ -1,7 +1,18 @@
+import { isIP } from 'node:net';
+
 export type RouteCategory = 'road' | 'track';
 export type RouteScenario = 'urban' | 'interurban' | 'multi_wilaya' | 'track_access' | 'no_route' | 'imprecise_position';
 export type ExpectedOutcome = 'routable' | 'not_calculable';
 export type ObservationStatus = 'ok' | 'not_calculable' | 'error';
+
+/** Build an HTTP origin for a host process reaching Valhalla through an internal Docker bridge. */
+export function internalValhallaOrigin(value: string): string {
+  const address = value.trim();
+  if (isIP(address) !== 4) {
+    throw new Error('L’adresse IPv4 interne du conteneur Valhalla est absente ou invalide.');
+  }
+  return `http://${address}:8002`;
+}
 
 export interface BenchmarkRoute {
   id: string;
