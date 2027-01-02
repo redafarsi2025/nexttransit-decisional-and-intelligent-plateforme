@@ -3,6 +3,7 @@ import {
   accuracySummary,
   edgeCaseSummary,
   isValhallaNoRoute,
+  internalValhallaOrigin,
   percentile,
   timingSummary,
   validateDataset,
@@ -59,6 +60,18 @@ function sampleDataset(): BenchmarkDataset {
   });
   return routes;
 }
+
+describe('accès au conteneur Valhalla sur le réseau interne', () => {
+  it('construit une origine HTTP depuis une IPv4 privée du conteneur', () => {
+    expect(internalValhallaOrigin('172.22.0.2')).toBe('http://172.22.0.2:8002');
+  });
+
+  it('refuse une adresse absente ou invalide', () => {
+    expect(() => internalValhallaOrigin('')).toThrow('IPv4 interne');
+    expect(() => internalValhallaOrigin('not-an-ip')).toThrow('IPv4 interne');
+    expect(() => internalValhallaOrigin('2001:db8::1')).toThrow('IPv4 interne');
+  });
+});
 
 describe('classification des réponses Valhalla', () => {
   it('recognizes no-route codes 170 and 171 and their messages', () => {
