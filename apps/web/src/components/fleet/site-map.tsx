@@ -23,6 +23,47 @@ const isPlaced = (site: MapSite): site is Placed => site.position !== null;
 /** Ce que montre le panneau à côté de la carte. */
 type Panel = { kind: 'list'; only: string[] | null } | { kind: 'site'; id: string } | { kind: 'place'; id: string } | { kind: 'vehicles'; only: string[] } | { kind: 'vehicle'; id: string; day: string | null };
 
+/** Synthèse calculée uniquement à partir des données autorisées renvoyées par /map. */
+function MapOverview({ sites }: { sites: MapSite[] }) {
+  const t = useTranslations('Map');
+  const placed = sites.filter(isPlaced).length;
+  const equipment = sites.reduce((sum, site) => sum + site.equipment.onSite + site.equipment.inTransfer, 0);
+  const transfers = sites.reduce((sum, site) => sum + site.equipment.inTransfer, 0);
+  const stopped = sites.reduce((sum, site) => sum + site.equipment.stopped, 0);
+  const visibleAlerts = sites.reduce((sum, site) => sum + (site.alerts?.open ?? 0), 0);
+  const hiddenAlertSites = sites.filter((site) => site.alerts === null).length;
+  return (
+    <section {...card('asset')} className="panel card tone-asset map-overview" aria-labelledby="map-overview-title">
+      <h2 id="map-overview-title">{t('overviewTitle')}</h2>
+      <div className="map-overview__heading">
+        <span className="hint">{t('overviewScope')}</span>
+      </div>
+      <div className="map-overview__grid">
+        <article className="map-overview__metric">
+          <span>{t('overviewSites')}</span>
+          <strong>{sites.length}</strong>
+          <small>{t('overviewPlaced', { placed, unplaced: sites.length - placed })}</small>
+        </article>
+        <article className="map-overview__metric">
+          <span>{t('overviewEquipment')}</span>
+          <strong>{equipment}</strong>
+          <small>{t('overviewStopped', { count: stopped })}</small>
+        </article>
+        <article className="map-overview__metric">
+          <span>{t('overviewTransfers')}</span>
+          <strong>{transfers}</strong>
+          <small>{t('overviewTransferHint')}</small>
+        </article>
+        <article className="map-overview__metric">
+          <span>{t('overviewAlerts')}</span>
+          <strong>{visibleAlerts}</strong>
+          <small>{hiddenAlertSites > 0 ? t('overviewAlertsPartial', { count: hiddenAlertSites }) : t('overviewAlertsComplete')}</small>
+        </article>
+      </div>
+    </section>
+  );
+}
+
 /** Les nombres d'un site en une ligne : jamais « ici », toujours « sur le site ». */
 function SiteFacts({ site }: { site: MapSite }) {
   const t = useTranslations('Map');
@@ -66,6 +107,7 @@ export function SiteMap() {
       <PageHead title={t('title')} lead={t('lead')} />
       <Views label={views('sections')} tabs={[{ id: 'map', label: views('tab.map') }, { id: 'unplaced', label: views('tab.unplaced') }, ...(manages ? [{ id: 'devices', label: views('tab.devices') }] : [])]}>
         <View id="map">
+          <MapOverview sites={data.sites} />
           <section {...card('asset')} aria-labelledby="map-title">
             <h2 id="map-title">{t('mapTitle')}</h2>
             <PositionsNotice mayRead={gps.mayRead} positions={gps.positions} failure={gps.failure} active={active} />
