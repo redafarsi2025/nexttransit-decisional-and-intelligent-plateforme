@@ -33,31 +33,31 @@ function MapOverview({ sites }: { sites: MapSite[] }) {
   const visibleAlerts = sites.reduce((sum, site) => sum + (site.alerts?.open ?? 0), 0);
   const hiddenAlertSites = sites.filter((site) => site.alerts === null).length;
   return (
-    <section className="map-overview" aria-label={t('overview.title')}>
+    <section {...card('asset')} className="map-overview" aria-labelledby="map-overview-title">
+      <h2 id="map-overview-title">{t('overviewTitle')}</h2>
       <div className="map-overview__heading">
-        <h2>{t('overview.title')}</h2>
-        <span className="hint">{t('overview.scope')}</span>
+        <span className="hint">{t('overviewScope')}</span>
       </div>
       <div className="map-overview__grid">
         <article className="map-overview__metric">
-          <span>{t('overview.sites')}</span>
+          <span>{t('overviewSites')}</span>
           <strong>{sites.length}</strong>
-          <small>{t('overview.placed', { placed, unplaced: sites.length - placed })}</small>
+          <small>{t('overviewPlaced', { placed, unplaced: sites.length - placed })}</small>
         </article>
         <article className="map-overview__metric">
-          <span>{t('overview.equipment')}</span>
+          <span>{t('overviewEquipment')}</span>
           <strong>{equipment}</strong>
-          <small>{t('overview.stopped', { count: stopped })}</small>
+          <small>{t('overviewStopped', { count: stopped })}</small>
         </article>
         <article className="map-overview__metric">
-          <span>{t('overview.transfers')}</span>
+          <span>{t('overviewTransfers')}</span>
           <strong>{transfers}</strong>
-          <small>{t('overview.transferHint')}</small>
+          <small>{t('overviewTransferHint')}</small>
         </article>
         <article className="map-overview__metric">
-          <span>{t('overview.alerts')}</span>
+          <span>{t('overviewAlerts')}</span>
           <strong>{visibleAlerts}</strong>
-          <small>{hiddenAlertSites > 0 ? t('overview.alertsPartial', { count: hiddenAlertSites }) : t('overview.alertsComplete')}</small>
+          <small>{hiddenAlertSites > 0 ? t('overviewAlertsPartial', { count: hiddenAlertSites }) : t('overviewAlertsComplete')}</small>
         </article>
       </div>
     </section>
