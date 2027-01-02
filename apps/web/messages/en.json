@@ -4577,7 +4577,20 @@
     "noSite": "No site to show: your company has none yet, or your role covers none.",
     "allPlaced": "All your sites are on the map.",
     "cannotPlace": "The fleet manager places sites on the map.",
-    "credit": "© OpenStreetMap"
+    "credit": "© OpenStreetMap",
+    "overview": {
+      "title": "Operational overview",
+      "scope": "Indicators calculated from sites available to your role.",
+      "sites": "Sites",
+      "placed": "{placed} placed · {unplaced} to place",
+      "equipment": "Assigned equipment",
+      "stopped": "{count} stopped",
+      "transfers": "In transfer",
+      "transferHint": "Transfers not yet received",
+      "alerts": "Visible open alerts",
+      "alertsPartial": "Partial visibility · {count} sites hidden by your permissions",
+      "alertsComplete": "Across sites you can access"
+    }
   },
   "Positions": {
     "lead": "An orange marker shows the last position received from a GPS device; it turns grey when the signal is old. Other equipment stays shown on its recorded site.",
