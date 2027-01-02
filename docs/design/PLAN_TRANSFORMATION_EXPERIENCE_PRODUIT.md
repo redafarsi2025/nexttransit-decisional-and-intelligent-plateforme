@@ -4,8 +4,8 @@
 |---|---|
 | Date | 02/01/2027 |
 | Dépôt de référence | `redafarsi2025/nexttransit-decisional-and-intelligent-plateforme` |
-| Base de rédaction | `main` — commit `84b6adb908797b7b0bd12a90338dcc8ca7f89040` |
-| Statut | Proposition de plan — cadrage documentaire uniquement |
+| Base de rédaction | `main` — commit `04ace76f851b4d3bec7b26de19b12c9afcd07255` |
+| Statut | Plan de travail — audit statique P0 consigné ; validation navigateur restante ; aucun code modifié |
 | Portée | Expérience utilisateur, architecture de l'information, design system et présentation des écrans existants |
 | Hors portée à ce stade | Modification du code, nouvelle API, migration de base, nouvelle permission, nouvelle mission numérotée, déploiement VPS |
 
@@ -47,6 +47,7 @@ Références faisant autorité :
 - `docs/gate-0/PLAN_DE_DEVELOPPEMENT.md`
 - `docs/gate-0/10-tableau-des-missions.md`
 - `docs/HANDOFF.md`
+- `docs/design/AUDIT_INTERFACE_EXISTANTE_P0_20270102.md` — constat statique des routes, composants, navigation, langues et limites
 - `docs/missions/3.46-cadre-et-menu.md`
 - `docs/missions/3.47-decisions-et-dossier.md`
 - `docs/missions/3.48-signaux.md`
@@ -127,7 +128,7 @@ Le premier livrable visuel comprendra deux variantes comparables — **sombre pr
 
 | Phase | Travail | Livrable attendu | Porte de sortie |
 |---|---|---|---|
-| **P0 — Audit de l'existant** | Inventorier les routes, composants, styles, états, permissions, traductions et validations des 3.46 à 3.49. Capturer l'état de référence sans changer le code. | Carte des écrans et parcours ; inventaire des composants réutilisables ; liste des écarts et validations restantes. | Correspondance vérifiée entre routes, permissions, espaces et pages réellement disponibles. |
+| **P0 — Audit de l'existant** | Audit statique des routes, composants, styles, permissions, traductions et tests, puis contrôles navigateur sur le VPS officiel en FR/AR/EN, RTL et responsive. | Audit statique `AUDIT_INTERFACE_EXISTANTE_P0_20270102.md` ; captures navigateur et liste d'écarts à compléter. | Audit statique consigné ; parcours navigateur réellement rejoués ; validations restantes des 3.46 à 3.49 identifiées. |
 | **P1 — Direction artistique** | Concevoir les deux variantes clair/sombre du bandeau horizontal et du centre de commandement ; comparer lisibilité, densité, identité et accessibilité. | Maquette haute fidélité desktop et mobile en FR ; déclinaisons AR/RTL et EN ; décision de direction. | Validation explicite du porteur, dont le choix de thème et les écarts éventuels à la 3.46. |
 | **P2 — Design system** | Définir les tokens de couleur, typographie, grille, espacements, bordures, états, focus, graphiques, tables, cartes, filtres et navigation. | Spécification des tokens et bibliothèque de composants documentée, sans dépendance ajoutée par défaut. | Revue visuelle, responsive, clavier, contraste et RTL. |
 | **P3 — Pilote visuel Pilotage** | Recomposer l'écran existant de la 3.49 en centre de commandement, en conservant ses routes, données, contrats et permissions. | Prototype puis écran pilote fondé sur les sources déjà livrées. | Chaque nombre ouvre son détail exact ; aucun indicateur inventé ; tests de droits et de données. |
@@ -165,9 +166,9 @@ Les seuils précis de contraste et la méthode de contrôle d'accessibilité ser
 
 Après revue de cette proposition :
 
-1. réaliser l'inventaire P0 à partir de `main` et des pages réellement déployées ;
+1. compléter P0 avec les captures et contrôles navigateur sur le VPS officiel ; l'audit statique est consigné dans `docs/design/AUDIT_INTERFACE_EXISTANTE_P0_20270102.md` ;
 2. préparer la comparaison visuelle P1 sur le même écran et les mêmes données ;
 3. faire valider le thème, les libellés définitifs et les écarts éventuels à la 3.46 ;
 4. seulement ensuite, préparer une fiche de réalisation bornée pour le pilote visuel de la 3.49, sans modifier l'ordre des missions sans accord.
 
-**État actuel :** plan rédigé dans une branche documentaire. Pas de modification du code, pas de fusion dans `main`, pas de déploiement et pas de validation d'une nouvelle interface.
+**État actuel au 02/01/2027 :** plan et audit statique consignés dans une branche documentaire ; les contrôles navigateur restent à effectuer. Pas de modification du code, pas de fusion de cette branche, pas de déploiement et pas de validation d'une nouvelle interface.
