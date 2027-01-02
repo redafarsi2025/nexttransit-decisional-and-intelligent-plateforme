@@ -33,7 +33,7 @@ function MapOverview({ sites }: { sites: MapSite[] }) {
   const visibleAlerts = sites.reduce((sum, site) => sum + (site.alerts?.open ?? 0), 0);
   const hiddenAlertSites = sites.filter((site) => site.alerts === null).length;
   return (
-    <section {...card('asset')} className="map-overview" aria-labelledby="map-overview-title">
+    <section {...card('asset')} className="panel card tone-asset map-overview" aria-labelledby="map-overview-title">
       <h2 id="map-overview-title">{t('overviewTitle')}</h2>
       <div className="map-overview__heading">
         <span className="hint">{t('overviewScope')}</span>
